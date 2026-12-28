@@ -1,0 +1,361 @@
+// Gerente da interface: estados do jogo (capa, abertura, jogando, pausa), painéis, salvamento automático e legendas.
+import { Vector3 } from 'three';
+import { bus } from '../utils/events.js';
+import { clamp, damp, smoothstep } from '../utils/math.js';
+import { $, sty, txt } from './dom.js';
+import { Hud, clock } from './hud.js';
+import { Touch } from './mobile-ui.js';
+import { Panel, PAUSES } from './panel.js';
+import { Menus } from './menus.js';
+import { collect, restore } from '../systems/save.js';
+import { REGIONS } from '../world/places.js';
+import { U } from '../render/uniforms.js';
+
+const _p = new Vector3(), _t = new Vector3();
+const KEYTAB = { inventory: 'mochila', craft: 'criar', build: 'construir', map: 'mapa', journal: 'diario' };
+
+export class UI {
+  constructor(g, cfg, saves) {
+    this.g = g;
+    this.cfg = cfg;
+    this.saves = saves;
+    this.state = 'capa';
+    this.paused = false;
+    this.fresh = false;
+    this.frozen = 0;
+    this.auto = 0;
+    this.tt = 0;
+    this.hud = new Hud(g, this);
+    this.touch = new Touch(g, this);
+    this.panel = new Panel(g, this);
+    this.menus = new Menus(this);
+    this.sh = $('#sombra');
+    this.style();
+    this.wire();
+  }
+  sfx(k) {
+    bus.emit('ui', { k });
+  }
+  wire() {
+    const on = (e, f) => bus.on(e, f);
+    on('open', (e) => {
+      if (e.menu === 'craft') this.open('criar', e.st);
+      else if (e.menu === 'box') this.open('mochila', e.box);
+      else if (e.menu === 'build') this.open('construir');
+      else if (e.menu === 'note') this.open('diario', { note: e.id });
+    });
+    on('place', (e) => {
+      this.hud.banner(e.name, e.sub, 4.4);
+      this.fresh = true;
+      this.auto = Math.max(this.auto, 150);
+    });
+    on('region', (e) => this.hud.banner(e.name, e.sub, 4.4));
+    on('note', (e) => {
+      this.fresh = true;
+      this.hud.toast(`Anotação guardada no diário: ${e.title}`, 'good');
+    });
+    on('hurt', (e) => e.n > 3 && this.panel.tab && this.close());
+    on('settings', () => this.style());
+    on('slept', () => (this.auto = 1e3));
+    on('legend', (e) => this.cfg.v.legendas && this.hud.legend(e.t, e.T));
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden || this.state !== 'jogo') return;
+      if (!this.g.dead) this.save('auto');
+      if (!this.paused && !this.panel.tab && !this.g.dead) this.pause();
+    });
+    addEventListener('resize', () => {
+      this.g.eng.resize();
+      this.frozen = 3;
+    });
+    this.g.eng.onLost = () => this.menus.confirm('O navegador descarregou os gráficos. Recarregue a página para continuar do último salvamento.', 'Recarregar', () => location.reload());
+  }
+  set(k, v) {
+    this.cfg.set(k, v);
+    this.frozen = 4;
+  }
+  style() {
+    const v = this.cfg.v, r = document.documentElement.style;
+    r.setProperty('--kb', v.tamanho / 100);
+    r.setProperty('--op', v.opacidade / 100);
+    this.g.eng.cap = v.fps;
+  }
+  confirm(t, y, f) {
+    this.menus.confirm(t, y, f);
+  }
+
+  // ---- Fluxo ----
+  title() {
+    this.state = 'capa';
+    this.paused = false;
+    this.panel.close();
+    this.g.cine = 'capa';
+    this.g.menu = false;
+    this.show(false);
+    this.menus.title();
+    this.tt = 0;
+    bus.emit('scene', { k: 'capa' });
+  }
+  show(on) {
+    $('#hud').classList.toggle('off', !on);
+    $('#toque').style.visibility = on ? '' : 'hidden';
+    $('#hud').style.visibility = on ? '' : 'hidden';
+  }
+  fullscreen() {
+    const d = document, e = d.documentElement;
+    try {
+      if (d.fullscreenElement) d.exitFullscreen?.()?.catch?.(() => {});
+      else (e.requestFullscreen || e.webkitRequestFullscreen)?.call(e, { navigationUI: 'hide' })?.then?.(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}))?.catch?.(() => {});
+    } catch {}
+  }
+  begin() {
+    if (this.g.input.lastTouch && !document.fullscreenElement) this.fullscreen();
+    bus.emit('unlock', {});
+  }
+  async fade(f, t = '') {
+    txt(this.sh, t);
+    sty(this.sh, 'opacity', '1');
+    this.sh.on = true;
+    await new Promise((r) => setTimeout(r, 850));
+    await f();
+    await new Promise((r) => setTimeout(r, 120));
+    this.sh.on = false;
+    sty(this.sh, 'opacity', '0');
+  }
+  newGame() {
+    if (this.busy) return;
+    this.busy = true;
+    this.begin();
+    this.fade(async () => {
+      this.menus.clear();
+      restore(this.g, null);
+      this.enter();
+      this.busy = false;
+      this.g.intro ? this.g.intro.start() : this.g.story?.begin?.();
+    });
+  }
+  async load(s) {
+    if (this.busy) return;
+    this.busy = true;
+    this.begin();
+    const r = await this.saves.read(s);
+    if (!r) {
+      this.busy = false;
+      this.hud.toast('Este salvamento está danificado e não pôde ser recuperado.', 'bad');
+      return this.menus.confirm('Este salvamento está danificado e não pôde ser recuperado.', 'Entendi', () => {});
+    }
+    this.fade(async () => {
+      this.menus.clear();
+      restore(this.g, r.data);
+      this.enter();
+      this.busy = false;
+      if (r.rec) this.hud.toast('O último salvamento estava danificado. Recuperei a cópia anterior.', 'warn');
+    });
+  }
+  enter() {
+    const g = this.g;
+    this.state = 'jogo';
+    this.paused = false;
+    g.cine = null;
+    g.menu = false;
+    this.auto = 0;
+    this.show(true);
+    this.lockInput(false);
+    bus.emit('scene', { k: 'jogo' });
+  }
+  async toTitle(noSave) {
+    if (!noSave && !this.g.dead) await this.save('auto');
+    this.fade(async () => {
+      this.g.dead = null;
+      this.title();
+    });
+  }
+  revive() {
+    this.fade(async () => {
+      this.menus.clear();
+      this.g.revive();
+      this.paused = false;
+      this.over = false;
+      this.show(true);
+      this.lockInput(false);
+    }, 'Algumas horas depois');
+  }
+  async save(slot) {
+    const g = this.g, x = g.player.ctrl.pos;
+    if (this.state !== 'jogo' || g.cine || g.dead) return false;
+    const near = g.explore.places.find((p) => g.explore.seen.has(p.id) && Math.hypot(p.x - x.x, p.z - x.z) < p.r + 30), reg = REGIONS[g.world.biomeAt(x.x, x.z)];
+    let foto = '';
+    try {
+      g.render(0);
+      const c = document.createElement('canvas'), s = g.eng.canvas, a = s.width / s.height;
+      c.width = 200;
+      c.height = 150;
+      const w = Math.min(s.width, s.height * (4 / 3));
+      c.getContext('2d').drawImage(s, (s.width - w) / 2, 0, w, w * 0.75, 0, 0, 200, 150 * Math.min(1, a / 1.34));
+      foto = c.toDataURL('image/jpeg', 0.6);
+    } catch {}
+    this.auto = 0;
+    return this.saves.write(slot, collect(g), { day: g.time.day, h: g.time.h, place: near?.name || reg?.name || 'Costa da ilha', when: Date.now(), foto });
+  }
+
+  // ---- Painéis ----
+  lockInput(on) {
+    const I = this.g.input;
+    I.enabled = !on;
+    I.wantLock = !on;
+    if (on) {
+      I.clear();
+      I.release();
+      this.touch.reset();
+    }
+  }
+  open(tab, arg) {
+    const g = this.g;
+    if (this.state !== 'jogo' || g.dead || g.cine || g.sleeping || this.paused) return;
+    if (g.build.mode) g.build.cancel();
+    if (g.fish.state) g.fish.stop();
+    if (tab === 'mapa') this.panel.pages.mapa.chart = this.chart;
+    this.panel.open(tab, arg);
+    g.menu = true;
+    this.frozen = 24;
+    this.lockInput(true);
+    this.show(false);
+    $('.avisos').style.visibility = $('.ganhos').style.visibility = 'visible';
+    this.sfx('abrir');
+  }
+  close() {
+    if (!this.panel.tab) return;
+    this.panel.close();
+    this.g.menu = false;
+    this.lockInput(false);
+    this.show(true);
+    this.sfx('fechar');
+  }
+  pause() {
+    if (this.state !== 'jogo' || this.g.dead || this.g.cine || this.paused) return;
+    this.close();
+    this.paused = true;
+    this.g.menu = true;
+    this.frozen = 24;
+    this.lockInput(true);
+    this.show(false);
+    this.menus.pause();
+    this.sfx('abrir');
+    bus.emit('paused', { on: true });
+  }
+  resume() {
+    this.paused = false;
+    this.g.menu = false;
+    this.menus.clear();
+    this.lockInput(false);
+    this.show(true);
+    this.sfx('fechar');
+    bus.emit('paused', { on: false });
+  }
+  markers() {
+    const g = this.g, L = (this.mk ??= []);
+    L.length = 0;
+    const o = g.story?.target?.();
+    if (o) L.push({ id: 'o', x: o.x, z: o.z, g: 'alfinete' });
+    for (const [i, p] of g.explore.pins.entries()) L.push({ id: 'p' + i, x: p.x, z: p.z, g: 'bandeira', c: 'pino' });
+    if (g.bed) L.push({ id: 'b', x: g.bed.x, z: g.bed.z, g: 'casa', c: 'casa' });
+    return L;
+  }
+
+  // ---- Quadro ----
+  // Voo lento ao redor da ilha atrás do menu
+  fly(dt) {
+    const g = this.g, c = g.camera;
+    this.tt += dt;
+    U.uTime.value += dt;
+    g.t += dt;
+    const a = -0.55 + this.tt * 0.011, R = 800 - 130 * Math.sin(this.tt * 0.03);
+    _p.set(Math.sin(a) * R - 40, 0, Math.cos(a) * R + 40);
+    const h = Math.max(g.world.heightAt(_p.x, _p.z), g.world.heightAt(_p.x * 0.93, _p.z * 0.93), 0);
+    this.ty = damp(this.ty ?? h + 60, h + 58, 0.5, dt);
+    _p.y = this.ty;
+    _t.set(60, 38, -150);
+    c.position.copy(_p);
+    c.fov = 50;
+    c.updateProjectionMatrix();
+    c.matrixWorld.setPosition(_p);
+    c.lookAt(_t);
+    c.updateMatrix();
+    c.matrixWorld.copy(c.matrix);
+    c.updateMatrixWorld(true);
+    g.weather.update(dt, 0, _p, { h: g.time.h, night: g.sky.night || 0 }, {});
+    g.ambient(dt);
+  }
+  frame(dt) {
+    const g = this.g, I = g.input, P = I.press;
+    if (this.state === 'capa') {
+      this.fly(dt);
+      g.render(dt);
+      I.end();
+      return;
+    }
+    if (g.intro?.on) {
+      g.intro.update(dt);
+      if (P.pause || P.interact) g.intro.skipAsk?.();
+      this.hud.update(dt);
+      g.render(dt);
+      I.end();
+      return;
+    }
+    // Teclas de interface
+    if (P.pause) {
+      if (this.panel.tab) this.close();
+      else if (this.paused) this.menus.at === 'pausa' ? this.resume() : this.menus.back?.();
+      else if (g.build.mode) g.build.cancel();
+      else if (!g.dead) this.pause();
+      P.pause = false;
+    } else if (!this.paused && !g.dead && !g.sleeping) for (const k in KEYTAB) if (P[k] && !(k === 'build' && g.build.mode)) {
+      this.panel.tab === KEYTAB[k] ? this.close() : this.open(KEYTAB[k]);
+      break;
+    }
+    const still = this.paused || PAUSES.has(this.panel.tab);
+    if (!still) {
+      g.played = (g.played || 0) + dt;
+      g.update(dt);
+      g.explore.update(dt);
+      g.audio?.update(dt);
+      this.auto += dt;
+      if (this.auto > 180 && this.cfg.v.autosalvar && !g.cine && !g.dead && !g.busy && !g.sleeping && !g.trees.falling.size && !g.wild?.threat?.()) {
+        this.save('auto').then((ok) => ok && this.hud.toast('Progresso salvo.', 'good'));
+      }
+    } else if (this.frozen > 0) {
+      g.t += dt;
+      g.optics(dt);
+      g.audio?.update(dt);
+    }
+    // Pausado: desenha só até a imagem assentar e para, poupando bateria
+    if (!still || this.frozen > 0) {
+      this.frozen--;
+      if (!g.lite) g.render(dt);
+    }
+    this.hud.update(dt);
+    this.touch.update();
+    this.panel.update(dt);
+    this.goal();
+    // Sono e desmaio
+    const S = g.sleeping;
+    if (!this.sh.on) {
+      sty(this.sh, 'opacity', S ? String(smoothstep(0.2, 1.2, S.T).toFixed(2)) : '0');
+      if (S) txt(this.sh, `Dormindo. ${clock(g.time.h)}`);
+    }
+    if (g.dead && g.dead.t > 2.8 && !this.over) {
+      this.over = true;
+      this.paused = true;
+      this.close();
+      this.lockInput(true);
+      this.show(false);
+      this.menus.over(g.dead.cause);
+    }
+    if (!g.dead) this.over = false;
+    I.end();
+  }
+  goal() {
+    const o = this.g.story?.goals().find((q) => !q.done);
+    this.hud.goal(o ? o.t : '');
+  }
+}
+export { clamp };

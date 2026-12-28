@@ -478,7 +478,7 @@ export class Construction {
 
   // ---- Persistência ----
   save() {
-    const r = (v) => +v.toFixed(3), S = (b) => ({ h: r(b.hp), f: r(b.fuel), l: b.lit ? 1 : 0, w: r(b.w), i: b.inv ? b.inv.save().s ?? b.inv.save() : undefined });
+    const r = (v) => +v.toFixed(3), S = (b) => ({ h: r(b.hp), f: r(b.fuel), l: b.lit ? 1 : 0, w: r(b.w), i: b.inv ? b.inv.save().s : undefined });
     const fx = {};
     for (const b of this.list) if (b.fixed) fx[b.id] = S(b);
     return { l: this.list.filter((b) => !b.fixed).map((b) => ({ k: b.k, p: [r(b.x), r(b.y), r(b.z), r(b.yaw)], c: b.cave ? 1 : 0, ...S(b) })), fx };
@@ -489,7 +489,7 @@ export class Construction {
       if (Number.isFinite(s.h)) b.hp = s.h;
       b.fuel = s.f || 0;
       b.w = s.w || 0;
-      if (b.inv && s.i) b.inv.load(s.i);
+      if (b.inv && s.i) b.inv.load({ s: s.i });
       if (b.lit) this.light(b, false);
       if (s.l && DEF[b.k].fire) this.light(b, true);
     };

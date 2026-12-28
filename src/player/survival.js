@@ -115,7 +115,7 @@ export class Survival {
     if (g.dead) return;
     const sprint = c.sprint && v > 4.4 && !c.swim, busy = !!g.busy, sleeping = g.sleeping;
     // Fome, sede e cansaço acompanham o relógio do jogo
-    const h = gameHours, work = 1 + (sprint ? 0.9 : 0) + (busy ? 0.35 : 0) + (c.swim ? 0.5 : 0), slow = sleeping ? 0.45 : 1;
+    const h = gameHours * (this.pace || 1), work = 1 + (sprint ? 0.9 : 0) + (busy ? 0.35 : 0) + (c.swim ? 0.5 : 0), slow = sleeping ? 0.45 : 1;
     this.food = clamp(this.food - h * 2.1 * work * slow, 0, 100);
     this.water = clamp(this.water - h * 3.1 * work * slow * (1 + clamp((w.temp - 29) / 14) * 0.9), 0, 100);
     if (sleeping) this.rest = clamp(this.rest + h * 14, 0, 100);

@@ -3,11 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>Island Survival 3D</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="Jogo 3D de sobrevivência em mundo aberto para celular e computador. O jogador sobrevive a uma queda de avião e explora uma ilha com selva, neve, vulcão, deserto e cristais: coleta, cria ferramentas, derruba árvores, minera, pesca, planta, constrói abrigo e procura um jeito de ser resgatado. Tem botões na tela para jogar com o celular deitado, em terceira ou primeira pessoa. Também chamado de survival, craft, ilha, sobrevivência.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d2930">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<canvas id="tela"></canvas>
+<canvas id="tela" tabindex="0" aria-label="Island Survival 3D"></canvas>
+<div id="hud" class="off"></div>
+<div id="toque" hidden></div>
+<div id="sombra"></div>
+<div id="painel" hidden></div>
+<div id="menus"></div>
+<div id="carga"><h1>Island<br>Survival 3D</h1><p id="cargaT">Preparando a viagem</p><div class="trilho"><i id="cargaB" style="transform:scaleX(.01)"></i></div></div>
+<div id="gire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2.500" width="8" height="14" rx="1.500"/><path d="M3 15.500a9 9 0 0 0 6.500 5.500M9.500 21l-2.600.4M9.500 21l-.6-2.600"/></svg><p>Vire o celular de lado para jogar.</p></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -144,8 +144,8 @@ export class Geo {
           return this.v(...q, ...n, q[ax] * us, k * b * us * 2, ao);
         };
         const a = P(-1, 0), c = P(1, 0), e = P(1, 1), g = P(-1, 1);
-        if (su * sv > 0) this.quad(a, c, e, g);
-        else this.quad(a, g, e, c);
+        if (su * sv > 0) this.quad(a, g, e, c);
+        else this.quad(a, c, e, g);
       }
     }
     for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
@@ -248,16 +248,26 @@ export class Geo {
     const base = this.count, P = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(f(i / nu, j / nv));
     const w = nu + 1, r = o.rect || [0, 0, 1, 1];
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    let turn = 0;
+    // Dupla face: o verso tem vértices próprios, com a normal virada
+    for (const q of o.two ? [1, -1] : [1]) for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const k = j * w + i, a = P[j * w + Math.max(0, i - 1)], b = P[j * w + Math.min(nu, i + 1)], c = P[Math.max(0, j - 1) * w + i], d = P[Math.min(nv, j + 1) * w + i];
       let n = norm(cross(sub(b, a), sub(d, c)));
-      if (o.normal) n = o.normal(P[k], n, i / nu, j / nv);
+      if (o.normal) {
+        const m = o.normal(P[k], n, i / nu, j / nv);
+        turn += Math.sign(m[0] * n[0] + m[1] * n[1] + m[2] * n[2]);
+        n = m;
+      }
+      if (q < 0) n = [-n[0], -n[1], -n[2]];
       this.v(...P[k], ...n, r[0] + (r[2] - r[0]) * (i / nu), r[1] + (r[3] - r[1]) * (j / nv), o.ao ? o.ao(i / nu, j / nv, P[k]) : 1, o.tint ? o.tint(i / nu, j / nv) : 1);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const a = base + j * w + i;
+      const m = w * (nv + 1), a = base + j * w + i + (o.two && turn < 0 ? m : 0);
       this.i.push(a, a + 1, a + w, a + 1, a + w + 1, a + w);
-      if (o.two) this.i.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
+      if (o.two) {
+        const b = a + (turn < 0 ? -m : m);
+        this.i.push(b, b + w, b + 1, b + 1, b + w, b + w + 1);
+      }
     }
     return this;
   }

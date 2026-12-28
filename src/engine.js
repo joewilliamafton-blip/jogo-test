@@ -58,15 +58,28 @@ export class Engine {
   }
 
   setQuality(q) {
-    this.quality = q;
+    this.quality = this.rq = q;
     const p = PRESETS[q];
     this.maxH = p.maxH;
     setQualityDefines({ SHADOW_Q: q >= 1 ? 2 : 1, FAR_SHADOW: q >= 1 ? 1 : 0, QUALITY: q });
     this.shadows.setQuality(q);
     this.post.setQuality(q);
+    this.scale = q === 0 ? 0.9 : 1;
+    this.setReflection(q);
+  }
+  // Reflexo planar: 0 desliga, 1 resolução baixa, 2 completa
+  setReflection(q) {
+    this.rq = q;
     this.refl?.dispose();
     this.refl = null;
-    this.scale = q === 0 ? 0.9 : 1;
+    this.resize(true);
+  }
+  setResolution(k, dyn, maxH) {
+    this.top = k;
+    this.dynamic = dyn;
+    this.maxH = maxH;
+    this.scale = Math.min(k, dyn ? Math.max(this.scale, 0.6) : k);
+    if (!dyn) this.scale = k;
     this.resize(true);
   }
 
@@ -84,8 +97,8 @@ export class Engine {
     const rh = Math.max(200, Math.round((Math.min(H, this.maxH) * this.scale) / 8) * 8), rw = Math.round((rh * w) / h / 8) * 8;
     this.post.resize(rw, rh);
     U.uRes.value.set(rw, rh);
-    if (this.quality >= 1) {
-      const f = this.quality === 1 ? 0.33 : 0.5;
+    if (this.rq >= 1) {
+      const f = this.rq === 1 ? 0.33 : 0.5;
       const a = Math.round(rw * f), b = Math.round(rh * f);
       if (!this.refl || this.refl.width !== a || this.refl.height !== b) {
         this.refl?.dispose();
@@ -98,7 +111,7 @@ export class Engine {
   renderReflection() {
     const c = this.camera, m = this.reflCam, y = this.reflY, P = U.uReflP.value;
     P.set(y, 0, 1 / this.post.w, 1 / this.post.h);
-    if (this.quality < 1 || !this.reflOn || !this.refl) return;
+    if (this.rq < 1 || !this.reflOn || !this.refl) return;
     _p.setFromMatrixPosition(c.matrixWorld);
     if (_p.y < y + 0.05) return;
     const e = c.matrixWorld.elements;
@@ -157,14 +170,13 @@ export class Engine {
     if (!this.dynamic) return;
     this.scaleT += ms;
     if (this.scaleT < 2200) return;
-    const target = this.quality === 0 ? 30 : 34;
-    const min = PRESETS[this.quality].minScale;
+    const top = this.top ?? 1, target = this.cap === 30 ? 27 : 38, min = Math.min(top, 0.6);
     if (this.fpsAvg < target && this.scale > min) {
       this.scale = Math.max(min, this.scale - 0.1);
       this.scaleT = 0;
       this.resize();
-    } else if (this.fpsAvg > 55 && this.scale < 1) {
-      this.scale = Math.min(1, this.scale + 0.05);
+    } else if (this.fpsAvg > (this.cap === 30 ? 29.300 : 55) && this.scale < top) {
+      this.scale = Math.min(top, this.scale + 0.05);
       this.scaleT = -3000;
       this.resize();
     }

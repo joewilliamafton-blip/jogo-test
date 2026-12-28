@@ -30,8 +30,9 @@ export class CameraRig {
     this.shakeK = 1;
   }
   look(dx, dy) {
-    this.yaw -= dx * this.sens;
-    this.pitch = clamp(this.pitch - dy * this.sens, this.first ? -1.42 : -1.25, this.first ? 1.42 : 1.12);
+    const k = this.sens * lerp(1, this.sensAim ?? 0.8, this.aim);
+    this.yaw -= dx * k;
+    this.pitch = clamp(this.pitch - dy * k * (this.invY ? -1 : 1), this.first ? -1.42 : -1.25, this.first ? 1.42 : 1.12);
   }
   shake(v) {
     this.shakeV = Math.min(1.2, Math.max(this.shakeV, v));

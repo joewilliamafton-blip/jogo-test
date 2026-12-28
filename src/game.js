@@ -25,6 +25,7 @@ import { FishLife } from './systems/fish-life.js';
 import { Fishing } from './systems/fishing.js';
 import { Farming } from './systems/farming.js';
 import { Construction } from './systems/construction.js';
+import { Explore } from './systems/explore.js';
 import { ITEMS } from './systems/items.js';
 import { itemGeo } from './systems/item-models.js';
 import { bus } from './utils/events.js';
@@ -83,6 +84,7 @@ export class Game {
     this.build = new Construction(this);
     this.equip = new Equipment(this);
     this.inter = new Interaction(this);
+    this.explore = new Explore(this);
     this.lights = new Lights(this);
     this.amb = new Ambience(this);
     this.inter.register(this.drops, this.trees, this.res, this.farm, this.build);
@@ -91,6 +93,9 @@ export class Game {
     for (const p of this.water.lavaPts) if (!c || p.y > c.y) c = p;
     this.crater = c ? c.clone() : null;
     if (c) this.volcano = new VolcanoSmoke(s, c.x, c.y + 4, c.z, q);
+    const w0 = this.world.meta.sites.queda;
+    this.spawn = { x: w0.x + 3, z: w0.z - 9, yaw: 0 };
+    this.bed = null;
     this.wire();
   }
   get held() {
@@ -429,7 +434,8 @@ export class Game {
     if (P.drop) this.dropHeld();
     if (P.attack && !this.sitting) this.equip.attack();
     this.equip.holdAtk = !!H.attack;
-    if (!!H.block !== this.combat.blocking) this.combat.block(!!H.block);
+    if (P.block && this.fish.state) this.fish.stop();
+    else if (!!H.block !== this.combat.blocking) this.combat.block(!!H.block);
     this.combat.update(dt, !!H.attack);
     if (cam.first && !this.busy && !c.climb && !this.sitting) c.face = c.swim && m < 0.1 ? null : cam.yaw + Math.PI;
     else if (!cam.first && !this.busy && !this.sitting && c.face !== null) c.face = null;

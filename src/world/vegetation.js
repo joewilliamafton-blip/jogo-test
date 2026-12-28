@@ -492,6 +492,14 @@ export class Vegetation {
     }
     if (ch) this.chunks.clear();
   }
+  saveTaken() {
+    return [...this.taken].map(([k, d]) => [k, +d.toFixed(2)]);
+  }
+  loadTaken(l) {
+    this.taken = new Map((l || []).filter((e) => Array.isArray(e) && Number.isFinite(e[0])));
+    this.chunks.clear();
+    this.stamp = -1;
+  }
 
   // ---- Plantas por bloco ----
   genChunk(ci, cj) {

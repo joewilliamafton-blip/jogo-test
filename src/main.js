@@ -1,38 +1,84 @@
+// Partida: carrega tudo com progresso, cria o jogo e a interface e mantém o ciclo de quadros.
 import { boot } from './boot.js';
 import { Game } from './game.js';
 import { Controls } from './player/controls.js';
-import { U } from './render/uniforms.js';
+import { detectQuality } from './engine.js';
+import { Settings } from './settings.js';
+import { Saves, collect, restore } from './systems/save.js';
+import { makeIcons } from './ui/icons.js';
+import { makeChart } from './ui/map-ui.js';
+import { UI } from './ui/ui.js';
 import { bus } from './utils/events.js';
+import { U } from './render/uniforms.js';
+import { testKit } from './testkit.js';
 
-const Q = new URLSearchParams(location.search), q = +(Q.get('q') ?? 2);
-const canvas = document.getElementById('tela');
-const ctx = await boot(canvas, q, (k, t) => t && console.log(`${performance.now().toFixed(0)}ms ${t}`));
-if (Q.has('quente')) ctx.veg.warm = true;
-const g = new Game(ctx, new Controls(canvas));
-g.goto(-82, 318, 0);
-window.__game = g;
-window.__U = U;
-window.__bus = bus;
-// Avança n quadros; desenha só o último
-window.__run = (n = 1, dt = 1 / 60, draw = true) => {
-  g.lite = !draw;
-  for (let i = 0; i < n; i++) {
-    g.update(dt);
-    g.input.end();
+const Q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i), test = Q.has('q') || Q.has('teste');
+
+async function start(hot) {
+  const canvas = $('tela'), bar = (k, t) => {
+    $('cargaB').style.transform = `scaleX(${Math.min(1, k)})`;
+    if (t) $('cargaT').textContent = t;
+  };
+  const rest = () => new Promise((r) => setTimeout(r, 0));
+  try {
+    const cfg = new Settings(detectQuality()), q = Q.has('q') ? +Q.get('q') : cfg.base;
+    if (Q.has('q')) cfg.v.preset = String(q), ['sombras', 'vegetacao', 'relevo', 'efeitos', 'agua'].forEach((k) => (cfg.v[k] = q));
+    const saves = new Saves(), si = saves.init(), ctx = await boot(canvas, q, bar);
+    if (Q.has('quente')) ctx.veg.warm = true;
+    bar(0.93, 'Fotografando as ferramentas');
+    await rest();
+    makeIcons(ctx.eng.renderer, q ? 128 : 96);
+    bar(0.95, 'Arrumando a mochila');
+    await rest();
+    const g = new Game(ctx, new Controls(canvas));
+    await si;
+    const ui = new UI(g, cfg, saves);
+    cfg.bind(g);
+    bar(0.97, 'Desenhando a carta');
+    await rest();
+    ui.chart = await makeChart(ctx.world, rest);
+    g.ui = ui;
+    if (test) return testKit(g, ui, { U, bus, collect, restore });
+    ui.title();
+    if (hot?.save) {
+      restore(g, hot.save);
+      ui.menus.clear();
+      ui.enter();
+    }
+    try {
+      window.claude?.hot?.snapshot?.(() => (ui.state === 'jogo' && !g.cine && !g.dead ? { save: collect(g) } : {}));
+    } catch {}
+    // Dois quadros escondidos compilam os materiais antes de abrir a cortina
+    for (let i = 0; i < 2; i++) {
+      ui.frame(1 / 60);
+      bar(0.98 + i * 0.01, 'Abrindo os olhos');
+      await rest();
+    }
+    let last = performance.now(), bad = 0;
+    const loop = (now) => {
+      requestAnimationFrame(loop);
+      const ms = now - last;
+      if (cfg.v.fps === 30 && ms < 30.500) return;
+      last = now;
+      if (document.hidden) return;
+      try {
+        ui.frame(Math.min(0.066, ms / 1000));
+        if (ms < 400) g.eng.adapt(ms);
+        bad = 0;
+      } catch (e) {
+        console.error(e);
+        if (++bad === 30) ui.confirm('Algo deu errado no jogo. Recarregue para voltar ao último salvamento.', 'Recarregar', () => location.reload());
+      }
+    };
+    requestAnimationFrame(loop);
+    const c = $('carga');
+    c.classList.add('some');
+    setTimeout(() => c.remove(), 900);
+  } catch (e) {
+    console.error(e);
+    $('cargaT').textContent = /webgl/i.test(String(e)) ? 'Este navegador não abriu o WebGL 2, necessário para o jogo. Atualize o Chrome e tente de novo.' : `Não consegui abrir o jogo: ${e.message || e}`;
   }
-  if (draw) {
-    g.render(dt);
-    g.eng.renderer.getContext().finish();
-  }
-};
-window.__ready = true;
-console.log('pronto');
-import { SPECIES, ROCKS, PLANTS } from './world/tree-models.js';
-import { RECIPES, ITEMS, BUILDS } from './systems/items.js';
-window.__SP = (k) => SPECIES[k];
-window.__RK = (k) => ROCKS[k];
-window.__PL = (k) => PLANTS[k];
-window.__RC = RECIPES;
-window.__I = ITEMS;
-window.__B = BUILDS;
-window.__IT = Object.keys(ITEMS);
+}
+const H = window.claude?.hot;
+if (H?.ready) H.ready((d) => start(d || {}));
+else start(H?.data ?? {});

@@ -1,0 +1,188 @@
+// Menus de tela inteira: capa, pausa, configurações, salvamentos, fim de jogo e confirmação.
+import { SLOTS } from '../systems/save.js';
+import { $, $$, el, glyph, esc } from './dom.js';
+import { clock } from './hud.js';
+
+const Q3 = [[0, 'Baixo'], [1, 'Médio'], [2, 'Alto']], YN = [[true, 'Sim'], [false, 'Não']];
+const OPS = {
+  Gráficos: [
+    ['preset', 'Qualidade geral', 'Automática escolhe pelo aparelho', [['auto', 'Automática'], ['0', 'Baixa'], ['1', 'Média'], ['2', 'Alta']]],
+    ['resolucao', 'Resolução', 'Menor resolução deixa o jogo mais leve', 'r', 50, 100, 5, '%'],
+    ['dinamica', 'Ajustar resolução sozinho', 'Baixa um pouco quando o aparelho não acompanha', YN],
+    ['fps', 'Limite de quadros por segundo', '30 gasta menos bateria', [[30, '30'], [60, '60']]],
+    ['sombras', 'Sombras', '', Q3], ['vegetacao', 'Vegetação', 'Quantidade de grama e distância das plantas', Q3], ['relevo', 'Detalhe do relevo', '', Q3],
+    ['efeitos', 'Efeitos de imagem', 'Brilho, névoa com luz e desfoque', Q3], ['agua', 'Reflexos na água', '', [[0, 'Simples'], [1, 'Médios'], [2, 'Completos']]],
+    ['mostrarFps', 'Mostrar desempenho', '', YN],
+  ],
+  Som: [['musica', 'Música', '', 'r', 0, 100, 5, ''], ['ambiente', 'Ambiente', 'Vento, mar, rios e bichos', 'r', 0, 100, 5, ''], ['efeitosSom', 'Efeitos', 'Passos, ferramentas e golpes', 'r', 0, 100, 5, ''], ['interface', 'Interface', '', 'r', 0, 100, 5, '']],
+  Controles: [
+    ['sens', 'Sensibilidade da câmera', '', 'r', 30, 220, 5, '%'], ['sensMira', 'Sensibilidade ao mirar', '', 'r', 30, 150, 5, '%'], ['inverterY', 'Inverter eixo vertical', '', YN],
+    ['manche', 'Manche', 'Livre aparece onde o dedo encostar', [['fixo', 'Fixo'], ['livre', 'Livre']]], ['tamanho', 'Tamanho dos botões', '', 'r', 75, 135, 5, '%'], ['opacidade', 'Opacidade dos botões', '', 'r', 25, 100, 5, '%'],
+    ['canhoto', 'Trocar os lados', 'Manche à direita, botões à esquerda', YN], ['vibrar', 'Vibração', 'Nos aparelhos que permitem', YN],
+  ],
+  Jogo: [
+    ['dia', 'Duração de um dia', 'Em minutos reais', [[20, '20'], [30, '30'], [45, '45'], [60, '60']]], ['ritmo', 'Fome, sede e cansaço', '', [['calmo', 'Calmo'], ['normal', 'Normal'], ['duro', 'Duro']]],
+    ['autosalvar', 'Salvar sozinho', 'A cada três minutos, ao dormir e ao sair', YN], ['legendas', 'Legendas da história', '', YN],
+  ],
+};
+const HELP = [
+  ['mao', 'Interagir', 'Botão amarelo que surge perto de algo útil. No teclado, E.'], ['soco', 'Atacar e trabalhar', 'O mesmo botão corta, minera, ara, pesca e golpeia, conforme o item da mão. Segure para um golpe forte.'],
+  ['bloquear', 'Bloquear', 'Segure pouco antes do golpe para aparar.'], ['correr', 'Correr', 'Toque no corredor ou puxe o manche bem para cima.'], ['mochila', 'Mochila', 'Arraste itens para os seis atalhos.'],
+  ['construir', 'Construir', 'Abra a mochila e vá em Construir. Escolha o lugar, gire e confirme.'], ['mapa', 'Mapa', 'Toque para marcar um ponto. Ele aparece na bússola.'], ['olho', 'Câmera', 'Alterna entre terceira e primeira pessoa.'],
+];
+
+export class Menus {
+  constructor(ui) {
+    this.ui = ui;
+    this.host = $('#menus');
+    this.stack = [];
+  }
+  btn(at, t, gl, c, f, sub) {
+    const b = el('button', 'btn ' + c, `${gl ? glyph(gl) : ''}<span>${esc(t)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}`, at);
+    b.onclick = () => {
+      this.ui.sfx('toque');
+      f();
+    };
+    return b;
+  }
+  page(id, html) {
+    this.host.innerHTML = '';
+    const p = el('section', 'cheio', html, this.host);
+    p.id = id;
+    return p;
+  }
+  clear() {
+    this.host.innerHTML = '';
+    this.at = null;
+  }
+  title() {
+    const ui = this.ui, p = this.page('capa', '<h1>Island<br>Survival 3D</h1><div class="menu"></div><p class="pe"></p>'), m = $('.menu', p), L = ui.saves.last, i = L && ui.saves.meta[L];
+    this.at = 'capa';
+    if (i) this.btn(m, 'Continuar', 'tocar', 'forte', () => ui.load(L), `Dia ${i.day}, ${clock(i.h)}`);
+    this.btn(m, 'Novo jogo', 'aviao', i ? '' : 'forte', () => ui.newGame());
+    if (i) this.btn(m, 'Carregar', 'salvar', '', () => this.saves('carregar', () => this.title()));
+    this.btn(m, 'Configurações', 'engrenagem', '', () => this.settings(() => this.title()));
+    this.btn(m, 'Como jogar', 'info', '', () => this.help(() => this.title()));
+    $('.pe', p).textContent = ui.saves.kind === 'memoria' ? 'Este navegador bloqueou o armazenamento: o progresso vale só enquanto a página estiver aberta.' : 'Use fones de ouvido e jogue com o celular deitado.';
+  }
+  pause() {
+    const ui = this.ui, p = this.page('pausa', '<h2>Jogo pausado</h2><div class="menu"></div>'), m = $('.menu', p);
+    this.at = 'pausa';
+    m.style.gridTemplateColumns = 'repeat(2, max-content)';
+    this.btn(m, 'Continuar', 'tocar', 'forte', () => ui.resume());
+    this.btn(m, 'Salvar jogo', 'salvar', '', () => this.saves('salvar', () => this.pause()));
+    this.btn(m, 'Configurações', 'engrenagem', '', () => this.settings(() => this.pause()));
+    this.btn(m, 'Carregar', 'recolher', '', () => this.saves('carregar', () => this.pause()));
+    this.btn(m, 'Como jogar', 'info', '', () => this.help(() => this.pause()));
+    this.btn(m, 'Tela cheia', 'tela_cheia', '', () => ui.fullscreen());
+    this.btn(m, 'Sair para a capa', 'nao', '', () => ui.confirm('Sair para a capa? O jogo será salvo antes.', 'Sair', () => ui.toTitle()));
+  }
+  over(cause) {
+    const ui = this.ui, T = { queda: 'A queda foi alta demais.', fome: 'A fome venceu.', sede: 'Faltou água.', afogamento: 'O ar acabou debaixo d’água.', frio: 'O frio foi mais forte.', calor: 'O calor derrubou você.', lava: 'A lava não perdoa.', fogo: 'As chamas fecharam o caminho.', javali: 'O javali acertou em cheio.', onca: 'A onça foi mais rápida.', tronco: 'O tronco caiu em cima de você.' };
+    const p = this.page('fim', `<h2>Você desmaiou</h2><p>${esc(T[cause] || 'Seu corpo não aguentou.')} Algumas horas depois você pode acordar no último lugar seguro, mais fraco e com parte dos recursos soltos perdida.</p><div class="menu"></div>`), m = $('.menu', p), L = ui.saves.last;
+    this.at = 'fim';
+    this.btn(m, 'Acordar', 'tocar', 'forte', () => ui.revive());
+    if (L) this.btn(m, 'Carregar salvamento', 'salvar', '', () => this.saves('carregar', () => this.over(cause)));
+    this.btn(m, 'Sair para a capa', 'nao', '', () => ui.toTitle(true));
+  }
+  frame(id, title, back) {
+    const p = this.page(id, `<div class="topo"><h2>${title}</h2><div class="fichas"></div></div><button class="fecha" aria-label="Voltar">${glyph('nao')}</button>`);
+    $('.fecha', p).onclick = () => {
+      this.ui.sfx('toque');
+      back();
+    };
+    this.back = back;
+    return p;
+  }
+  help(back) {
+    const p = this.frame('cfg', 'Como jogar', back);
+    this.at = 'ajuda';
+    el('div', 'rola', `<ul class="metas" style="grid-template-columns:repeat(2,minmax(0,1fr));padding-top:calc(var(--u)*12)">${HELP.map(([g, t, d]) => `<li>${glyph(g)}<div>${t}<small>${d}</small></div></li>`).join('')}</ul>`, p);
+  }
+  settings(back) {
+    const ui = this.ui, p = this.frame('cfg', 'Configurações', back), f = $('.fichas', p), at = el('div', 'opcoes rola', '', p);
+    this.at = 'cfg';
+    this.tab ??= 'Gráficos';
+    const draw = () => {
+      const V = ui.cfg.v, y = at.scrollTop;
+      f.innerHTML = at.innerHTML = '';
+      for (const k in OPS) {
+        const b = el('button', k === this.tab ? 'on' : '', k, f);
+        b.onclick = () => {
+          this.tab = k;
+          ui.sfx('toque');
+          at.scrollTop = 0;
+          draw();
+        };
+      }
+      for (const [k, n, sub, kind, a, b, st, un] of OPS[this.tab]) {
+        const o = el('div', 'op', `<div>${n}${sub ? `<small>${sub}</small>` : ''}</div>`, at), v = el('div', 'val', '', o);
+        if (kind === 'r') {
+          const i = el('input', '', '', v), out = el('output', '', '', v), show = () => {
+            out.textContent = i.value + un;
+            i.style.setProperty('--p', `${((i.value - a) / (b - a)) * 100}%`);
+          };
+          Object.assign(i, { type: 'range', min: a, max: b, step: st, value: V[k], id: 'op-' + k });
+          i.setAttribute('aria-label', n);
+          show();
+          i.oninput = () => {
+            show();
+            if (k !== 'resolucao') ui.set(k, +i.value);
+          };
+          i.onchange = () => {
+            ui.set(k, +i.value);
+            ui.sfx('toque');
+          };
+        } else {
+          const s = el('div', 'segm', '', v);
+          for (const [val, t] of kind) {
+            const q = el('button', V[k] === val ? 'on' : '', t, s);
+            q.onclick = () => {
+              ui.sfx('toque');
+              ui.set(k, val);
+              draw();
+            };
+          }
+        }
+      }
+      at.scrollTop = y;
+    };
+    draw();
+  }
+  saves(mode, back) {
+    const ui = this.ui, p = this.frame('saves', mode === 'salvar' ? 'Salvar jogo' : 'Carregar jogo', back), at = el('div', 'fendas rola', '', p);
+    this.at = 'saves';
+    const draw = () => {
+      at.innerHTML = '';
+      for (const s of SLOTS) {
+        if (s === 'auto' && mode === 'salvar') continue;
+        const m = ui.saves.meta[s], c = el('div', 'fenda', `<div class="foto"></div><div><div><b>${s === 'auto' ? 'Automático' : `Espaço ${s[1]}`}</b>${m ? `<div class="fraco">Dia ${m.day}, ${clock(m.h)}. ${esc(m.place || '')}</div><div class="fraco">${new Date(m.when).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>` : '<div class="fraco">Vazio</div>'}</div><div class="acoes"></div></div>`, at), a = $('.acoes', c);
+        if (m?.foto) $('.foto', c).style.backgroundImage = `url(${m.foto})`;
+        if (mode === 'salvar') this.btn(a, 'Salvar aqui', 'salvar', 'forte', () => {
+          const go = async () => {
+            const ok = await ui.save(s);
+            ui.hud.toast(ok ? 'Jogo salvo.' : 'O navegador bloqueou o armazenamento. O progresso vale só até fechar a página.', ok ? 'good' : 'warn');
+            draw();
+          };
+          m ? ui.confirm('Substituir este salvamento?', 'Substituir', go) : go();
+        });
+        else if (m) this.btn(a, 'Carregar', 'tocar', 'forte', () => ui.load(s));
+        if (m) this.btn(a, 'Apagar', 'lixo', 'ruim', () => ui.confirm('Apagar este salvamento? Não dá para desfazer.', 'Apagar', async () => {
+          await ui.saves.remove(s);
+          draw();
+        }));
+      }
+    };
+    draw();
+  }
+  confirm(t, yes, f) {
+    const c = el('div', 'confirma', `<div role="alertdialog"><p>${esc(t)}</p><div class="acoes"></div></div>`, document.body), a = $('.acoes', c);
+    this.btn(a, 'Voltar', '', '', () => c.remove());
+    this.btn(a, yes, '', 'forte', () => {
+      c.remove();
+      f();
+    });
+    this.dlg = c;
+  }
+}
+export { $$ };
