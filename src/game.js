@@ -26,6 +26,7 @@ import { Fishing } from './systems/fishing.js';
 import { Farming } from './systems/farming.js';
 import { Construction } from './systems/construction.js';
 import { Explore } from './systems/explore.js';
+import { Wildlife } from './systems/wildlife.js';
 import { ITEMS } from './systems/items.js';
 import { itemGeo } from './systems/item-models.js';
 import { bus } from './utils/events.js';
@@ -96,6 +97,7 @@ export class Game {
     const w0 = this.world.meta.sites.queda;
     this.spawn = { x: w0.x + 3, z: w0.z - 9, yaw: 0 };
     this.bed = null;
+    this.wild = new Wildlife(this);
     this.wire();
   }
   get held() {

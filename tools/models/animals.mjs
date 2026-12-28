@@ -63,7 +63,8 @@ function beast(s) {
     ...side('hd', 'hc*', H[3], H[4], Q[3]),
   ]);
   M.scale = s.ao ?? 1;
-  M.pts = { eye: s.eye, nose: s.nose, back: add(s.mid, [0, s.r[1], 0]) };
+  // Medidas usadas pela animação: cascos, barriga e meia largura
+  M.pts = { eye: s.eye, nose: s.nose, back: add(s.mid, [0, s.r[1], 0]), ff: F[4], hf: H[4], size: [Math.max(...s.body.map(([c, r]) => c[0] + r[0])), Math.min(...s.body.map(([c, r]) => c[1] - r[1])), s.mid[1]] };
   const k = s.k, rough = (x, y, z) => (s.shag ? gnoise3(x * s.shag[0], y * s.shag[0] * 0.5, z * s.shag[0]) * s.shag[1] : 0);
   const legs = (x, y, z) => {
     let a = chain(x, y, z, [F[0], F[1], F[2], F[3]], [R[0], R[1], R[2], R[3]], k * 0.35), b = chain(x, y, z, [H[0], H[1], H[2], H[3]], [Q[0], Q[1], Q[2], Q[3]], k * 0.35);
@@ -413,7 +414,7 @@ function turtle() {
   B.push({ n: 'tail', p: 'hips', at: [0, 0.08, -0.32], to: [0, 0.05, -0.42], r: 0.03 });
   const M = new Model(B);
   M.scale = 0.7;
-  M.pts = { eye: [0.034, 0.156, 0.415], nose: [0, 0.135, 0.46], back: [0, 0.27, 0] };
+  M.pts = { eye: [0.034, 0.156, 0.415], nose: [0, 0.135, 0.46], back: [0, 0.27, 0], ff: [0.5, 0, 0.05], hf: [0.27, 0, -0.38], size: [0.26, 0.05, 0.13] };
   const outline = (z) => 1 - 0.16 * ss(0, -0.36, z) + 0.02;
   const shell = (X, y, z) => {
     const x = abs(X);
@@ -481,7 +482,7 @@ function lizard() {
   }
   const M = new Model(B);
   M.scale = 0.4;
-  M.pts = { eye: [0.0225, 0.128, 0.222], nose: [0, 0.112, 0.276], back: [0, 0.14, 0] };
+  M.pts = { eye: [0.0225, 0.128, 0.222], nose: [0, 0.112, 0.276], back: [0, 0.14, 0], ff: [0.128, 0, 0.118], hf: [0.132, 0, -0.098], size: [0.052, 0.033, 0.08] };
   const f = (X, y, z) => {
     const x = abs(X);
     let d = ell(x, y, z, [0, 0.080, -0.010], [0.052, 0.047, 0.125]);

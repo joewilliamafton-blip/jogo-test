@@ -78,7 +78,7 @@ export class Menus {
     this.btn(m, 'Sair para a capa', 'nao', '', () => ui.confirm('Sair para a capa? O jogo será salvo antes.', 'Sair', () => ui.toTitle()));
   }
   over(cause) {
-    const ui = this.ui, T = { queda: 'A queda foi alta demais.', fome: 'A fome venceu.', sede: 'Faltou água.', afogamento: 'O ar acabou debaixo d’água.', frio: 'O frio foi mais forte.', calor: 'O calor derrubou você.', lava: 'A lava não perdoa.', fogo: 'As chamas fecharam o caminho.', javali: 'O javali acertou em cheio.', onca: 'A onça foi mais rápida.', tronco: 'O tronco caiu em cima de você.' };
+    const ui = this.ui, T = { queda: 'A queda foi alta demais.', fome: 'A fome venceu.', sede: 'Faltou água.', afogamento: 'O ar acabou debaixo d’água.', frio: 'O frio foi mais forte.', calor: 'O calor derrubou você.', lava: 'A lava não perdoa.', fogo: 'As chamas fecharam o caminho.', javali: 'O javali acertou em cheio.', onca: 'A onça foi mais rápida.', cabra: 'A cabrada foi forte demais.', tronco: 'O tronco caiu em cima de você.' };
     const p = this.page('fim', `<h2>Você desmaiou</h2><p>${esc(T[cause] || 'Seu corpo não aguentou.')} Algumas horas depois você pode acordar no último lugar seguro, mais fraco e com parte dos recursos soltos perdida.</p><div class="menu"></div>`), m = $('.menu', p), L = ui.saves.last;
     this.at = 'fim';
     this.btn(m, 'Acordar', 'tocar', 'forte', () => ui.revive());
