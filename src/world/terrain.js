@@ -120,6 +120,16 @@ float rainRing(vec2 p, float t) {
 }
 `;
 
+// Boca de caverna vista de longe: o relevo ainda está fechado, então a abertura é pintada de escuro
+const DARK = /* glsl */ `
+uniform vec4 uDk[4];
+float mouthDark(vec3 p) {
+  float k = 1.0;
+  for (int i = 0; i < 2; i++) { vec4 c = uDk[i * 2], r = uDk[i * 2 + 1]; if (c.w < 0.001) continue; vec3 q = p - c.xyz; float a = r.w, u = q.x * cos(a) - q.z * sin(a), v = q.x * sin(a) + q.z * cos(a); k = min(k, mix(1.0, smoothstep(0.72, 1.04, length(vec3(u, q.y, v) / r.xyz)), c.w)); }
+  return k;
+}
+`;
+
 export const GROUND_FRAG = /* glsl */ `
   float dist = distance(cameraPosition, vWP);
   vec2 xz = vWP.xz, muv = xz / 2048.0 + 0.5;
@@ -213,7 +223,7 @@ export const GROUND_FRAG = /* glsl */ `
   s.vis = 1.0;
 `;
 
-const GROUND_POST = /* glsl */ `
+export const GROUND_POST = /* glsl */ `
   #if QUALITY >= 1
   if (pud > 0.05 && uReflP.y > 0.0) { vec2 ru = vec2(gl_FragCoord.x * uReflP.z, 1.0 - gl_FragCoord.y * uReflP.w); float same = smoothstep(0.7, 0.1, abs(vWP.y - uReflP.x)); vec3 rf = textureLod(uRefl, ru + s.N.xz * 0.05, 0.0).rgb; float f = 0.04 + 0.96 * pow(1.0 - saturate(dot(s.N, V)), 5.0); col = mix(col, rf, pud * same * uReflP.y * f); }
   #endif
@@ -226,7 +236,7 @@ const GROUND_POST = /* glsl */ `
 export class Terrain {
   constructor(world, tex, ground, q) {
     this.world = world;
-    this.uniforms = { uTA: { value: ground.A }, uTB: { value: ground.B }, uMats: { value: tex.mats }, uPrints: U.uPrints, uPrintsP: U.uPrintsP, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uTilled: { value: new Float32Array(96) }, uTilledN: { value: 0 }, uTilledB: { value: [0, 0, 0] }, uMorph: { value: Array.from({ length: LEVELS }, () => new Vector2()) } };
+    this.uniforms = { uTA: { value: ground.A }, uTB: { value: ground.B }, uMats: { value: tex.mats }, uPrints: U.uPrints, uPrintsP: U.uPrintsP, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uTilled: { value: new Float32Array(96) }, uTilledN: { value: 0 }, uTilledB: { value: [0, 0, 0] }, uDk: { value: new Float32Array(16) }, uHl: { value: new Float32Array(8) }, uMorph: { value: Array.from({ length: LEVELS }, () => new Vector2()) } };
     // Malha base 33x33 com a mesma diagonal usada pela física
     const g = new InstancedBufferGeometry();
     const p = new Float32Array((GRID + 1) * (GRID + 1) * 3);
@@ -253,15 +263,20 @@ export class Terrain {
       noSea: false,
       uniforms: this.uniforms,
       defines: { CANOPY_A: '300.0', CANOPY_B: '520.0' },
-      vpars: `attribute vec4 aNode;\nuniform vec2 uMorph[${LEVELS}];\n`,
+      vpars: `attribute vec4 aNode;\nuniform vec2 uMorph[${LEVELS}];\nuniform vec4 uHl[2];\n`,
       vert: `vec2 g = position.xz; vec2 xz = aNode.xy + g * aNode.z; int l = int(aNode.w + 0.5);
         float d = distance(vec3(xz.x, terrainH(xz), xz.y), uCam); vec2 mr = uMorph[l]; float k = clamp((d - mr.x) / (mr.y - mr.x), 0.0, 1.0);
+        // Ao redor de uma boca aberta a malha não se simplifica: a borda precisa casar com a caverna
+        if (l == 0) for (int i = 0; i < 2; i++) if (uHl[i].w > 0.5) k *= smoothstep(uHl[i].z + 1.0, uHl[i].z + 7.0, distance(xz, uHl[i].xy));
         g -= mod(g, 2.0) * k; xz = aNode.xy + g * aNode.z; wp = vec3(xz.x, terrainH(xz), xz.y); wn = vec3(0.0, 1.0, 0.0);`,
-      fpars: GROUND,
+      fpars: GROUND + DARK,
       frag: `vec4 tn0 = texture(uNormTex, vWP.xz / 2048.0 + 0.5); vec2 nq = tn0.xy * 2.0 - 1.0; ng = normalize(vec3(nq.x, sqrt(max(1.0 - dot(nq, nq), 0.02)), nq.y));` + GROUND_FRAG,
-      post: GROUND_POST,
+      post: GROUND_POST + ' col *= mix(0.07, 1.0, mouthDark(vWP));',
     });
     this.mesh = new Mesh(g, this.mat);
+    this.idx = idx;
+    this.holed = new Map(); // nós de 32 m com triângulos recortados
+    this.holes = [];
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.renderOrder = 5;
@@ -291,6 +306,71 @@ export class Terrain {
     this.frustum = new Frustum();
     this.pm = new Matrix4();
     this.box = new Box3();
+  }
+
+  // Aberturas da caverna mais próxima. Perto, os triângulos somem de verdade; longe, a boca é só pintada.
+  // hs: [{ x, y, z, r: [3], dark, inside(X, Y, Z) }]
+  setHoles(hs, yaw = 0) {
+    for (const m of this.holed.values()) {
+      this.mesh.parent?.remove(m);
+      m.geometry.dispose();
+    }
+    this.holed.clear();
+    this.holes = hs.map((h) => ({ ...h, reach: 0, open: false }));
+    const H = this.world.h, V = GRID + 1, D = this.uniforms.uDk.value, L = this.uniforms.uHl.value, nodes = new Map();
+    D.fill(0);
+    L.fill(0);
+    this.holes.forEach((h, n) => {
+      const R = Math.max(...h.r) + 1, i0 = Math.floor((h.x - R + HALF - 0.5) / GRID), i1 = Math.floor((h.x + R + HALF - 0.5) / GRID), j0 = Math.floor((h.z - R + HALF - 0.5) / GRID), j1 = Math.floor((h.z + R + HALF - 0.5) / GRID);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const key = j * 64 + i, cut = nodes.get(key) || new Set();
+        for (let t = 0; t < this.idx.length; t += 3) {
+          let X = 0, Y = 0, Z = 0;
+          for (let c = 0; c < 3; c++) {
+            const v = this.idx[t + c], a = v % V, b = (v / V) | 0;
+            X += (-HALF + 0.5 + i * GRID + a) / 3;
+            Z += (-HALF + 0.5 + j * GRID + b) / 3;
+            Y += H[Math.min(N - 1, j * GRID + b) * N + Math.min(N - 1, i * GRID + a)] / 3;
+          }
+          if (!h.inside(X, Y, Z)) continue;
+          cut.add(t);
+          (cut.of ??= new Set()).add(n);
+          this.holes[n].reach = Math.max(this.holes[n].reach, Math.hypot(X - h.x, Z - h.z) + 1);
+        }
+        if (cut.size) nodes.set(key, cut);
+      }
+      const o = this.holes[n], k = h.dark;
+      D.set([k.x, k.y, k.z, 1, ...k.r, yaw], n * 8);
+      L.set([h.x, h.z, o.reach, 0], n * 4);
+    });
+    for (const [key, cut] of nodes) {
+      const g = new InstancedBufferGeometry(), ix = new Uint16Array(this.idx.length - cut.size * 3);
+      let k = 0;
+      for (let t = 0; t < this.idx.length; t += 3) if (!cut.has(t)) for (let c = 0; c < 3; c++) ix[k++] = this.idx[t + c];
+      g.setAttribute('position', this.geo.attributes.position);
+      g.setIndex(new BufferAttribute(ix, 1));
+      g.setAttribute('aNode', new InstancedBufferAttribute(new Float32Array([-HALF + 0.5 + (key % 64) * GRID, -HALF + 0.5 + ((key / 64) | 0) * GRID, 1, 0]), 4));
+      g.instanceCount = 1;
+      const m = new Mesh(g, this.mat);
+      m.frustumCulled = m.matrixAutoUpdate = false;
+      m.renderOrder = 5;
+      m.layers.mask = this.mesh.layers.mask;
+      m.visible = false;
+      m.userData.of = [...cut.of];
+      this.mesh.parent.add(m);
+      this.holed.set(key, m);
+    }
+  }
+  // Decide por distância quais bocas estão abertas (a malha fina ainda cobre a borda inteira)
+  openHoles(p) {
+    const D = this.uniforms.uDk.value, L = this.uniforms.uHl.value;
+    this.holes.forEach((h, n) => {
+      const d = Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z), lim = this.base * 0.96 - h.reach - 7;
+      h.open = d < lim + (h.open ? 1.5 : 0);
+      D[n * 8 + 3] = h.open ? 0 : 1;
+      L[n * 4 + 3] = h.open ? 1 : 0;
+    });
+    this.anyOpen = this.holes.some((h) => h.open);
   }
 
   setQuality(q) {
@@ -323,6 +403,8 @@ export class Terrain {
     this.frustum.setFromProjectionMatrix(this.pm);
     const arr = this.nodes.array, mm = this.mm, fr = this.frustum, box = this.box, base = this.base;
     let cnt = 0;
+    for (const m of this.holed.values()) m.visible = false;
+    const holed = this.anyOpen && this.mesh.visible ? this.holed : null;
     const cx = lodPos.x, cy = lodPos.y, cz = lodPos.z;
     const visit = (l, i, j) => {
       const m = mm[l], size = GRID << l, k = j * m.n + i;
@@ -340,6 +422,11 @@ export class Terrain {
           visit(l - 1, i * 2 + 1, j * 2 + 1);
           return;
         }
+      }
+      const cut = l === 0 && holed?.get(j * 64 + i);
+      if (cut && cut.userData.of.every((n) => this.holes[n].open)) {
+        cut.visible = true;
+        return;
       }
       if (cnt < MAX) {
         const o = cnt++ * 4;

@@ -15,6 +15,7 @@ import { Vegetation } from './world/vegetation.js';
 import { Grass } from './world/grass.js';
 import { Trample, Prints } from './world/ground-fx.js';
 import { initPhysics, PhysicsWorld } from './physics/physics-world.js';
+import { readCaves, mouthZones } from './world/caves/data.js';
 
 const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
@@ -54,7 +55,8 @@ export async function boot(canvas, q, progress = () => {}) {
   vegU.uFA.value = fa;
   vegU.uFAs.value = fa.image.width;
   await step(0.68, 'Plantando a floresta');
-  const veg = new Vegetation(world, eng.scene, eng.renderer, fa, ground, tex.mats, q);
+  const caveData = readCaves(new Pack(embedded('caves')));
+  const veg = new Vegetation(world, eng.scene, eng.renderer, fa, ground, tex.mats, q, mouthZones(caveData), Object.values(caveData).flatMap((c) => c.m.ores));
   await step(0.82, 'Espalhando a grama');
   const grass = new Grass(world, eng.scene, ground, tex.mats, q);
   const trample = new Trample(eng.renderer), prints = new Prints(eng.renderer, q);
@@ -66,5 +68,5 @@ export async function boot(canvas, q, progress = () => {}) {
   await initPhysics();
   const phys = new PhysicsWorld(world, veg);
   await step(0.92, 'Acordando a vida selvagem');
-  return { eng, world, terrain, sky, water, veg, grass, trample, prints, models, phys, quality: q, tex, ground };
+  return { eng, world, terrain, sky, water, veg, grass, trample, prints, models, phys, caveData, quality: q, tex, ground };
 }

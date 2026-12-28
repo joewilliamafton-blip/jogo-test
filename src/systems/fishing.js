@@ -65,6 +65,7 @@ export class Fishing {
   aim(max) {
     const g = this.g, c = g.player.ctrl.pos, y = g.player.cam.yaw + Math.PI, L = g.fishes;
     let best = null, why = null;
+    if (g.player.ctrl.inCave) return { err: 'Nenhum peixe vem até aqui. Pesque lá fora.' };
     const want = clamp(max * (0.72 + g.player.cam.pitch * 0.9), 4, max);
     for (let d = 2.6; d <= max; d += 0.6) {
       const x = c.x + Math.sin(y) * d, z = c.z + Math.cos(y) * d, h = L.habitat(x, z);

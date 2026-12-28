@@ -81,7 +81,7 @@ export class CameraRig {
     const h = this.ph.sphere(_b.x, _b.y, _b.z, -_f.x, -_f.y, -_f.z, 0.2, want + 0.1);
     if (h !== null) d = Math.max(0.28, h - 0.06);
     // Relevo entre o personagem e a câmera
-    if (!o.cave) for (let i = 1; i <= 7; i++) {
+    if (!o.cave && !o.gate) for (let i = 1; i <= 7; i++) {
       const t = (want * i) / 7;
       if (t > d) break;
       const x = _b.x - _f.x * t, y = _b.y - _f.y * t, z = _b.z - _f.z * t;

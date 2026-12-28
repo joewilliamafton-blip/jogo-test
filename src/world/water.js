@@ -27,7 +27,7 @@ export class Water {
     this.sea = { value: 1 };
     this.group = new Group();
     scene.add(this.group);
-    const shared = { uSea: this.sea, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP };
+    const shared = { uSea: this.sea, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uCvF: U.uCvF, uCvG: U.uCvG };
     this.uni = shared;
 
     // ---- oceano: grade radial que acompanha a câmera
@@ -51,10 +51,10 @@ export class Water {
     g.setAttribute('position', new BufferAttribute(pos, 3));
     g.setIndex(idx);
     const LOOK = /* glsl */ `
-      uniform float uSea; uniform sampler2D uWaterTex; uniform sampler2D uRefl; uniform vec4 uReflP;
+      uniform float uSea; uniform sampler2D uWaterTex; uniform sampler2D uRefl; uniform vec4 uReflP; uniform sampler2D uCvF; uniform vec4 uCvG;
       vec2 rip(vec2 p, float t) { vec4 a = texture(uNoise, p * 0.043 + vec2(t * 0.0060, t * 0.0043)), b = texture(uNoise, p * 0.117 - vec2(t * 0.0101, -t * 0.0067)), c = texture(uNoise, p * 0.31 + vec2(-t * 0.021, t * 0.017)); return (a.rg - 0.5) * 0.85 + (b.gr - 0.5) * 0.62 + (c.rg - 0.5) * 0.34; }
       float rings(vec2 p, float t) { float r = 0.0; for (int k = 0; k < 2; k++) { vec2 q = p * (1.4 + float(k) * 0.9) + float(k) * 5.1, c = floor(q), f = fract(q) - 0.5; float h = h12(c + float(k) * 31.0), a = fract(t * 1.1 + h), d = length(f - (h22(c) - 0.5) * 0.5); r += sin((d - a * 0.46) * 40.0) * smoothstep(0.11, 0.0, abs(d - a * 0.46)) * (1.0 - a); } return r; }
-      vec3 reflectW(vec3 V, vec3 N, float y, float rough) { vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.004; R = normalize(R); vec3 c = skyL(R, rough * 5.0 + 0.4);
+      vec3 reflectW(vec3 V, vec3 N, float y, float rough) { vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.004; R = normalize(R); vec3 c = skyL(R, rough * 5.0 + 0.4); if (uCvO.w > 0.5) { vec4 e = caveL(vWP, R * 2.2); c = c * e.a + e.rgb * 0.55; }
         #if QUALITY >= 1
         if (uReflP.y > 0.0) { vec2 ru = vec2(gl_FragCoord.x * uReflP.z, 1.0 - gl_FragCoord.y * uReflP.w); ru += vec2(N.x, -N.z * 0.55 - abs(N.x) * 0.2) * 0.16; vec3 q = textureLod(uRefl, clamp(ru, vec2(0.002), vec2(0.998)), 0.0).rgb; c = mix(c, q, uReflP.y * smoothstep(1.4, 0.25, abs(y - uReflP.x))); }
         #endif
@@ -65,32 +65,36 @@ export class Water {
       name: 'oceano', noNormal: true, transparent: true, premultiplied: true, depthWrite: true, side: DoubleSide, noSea: true, shadow: false,
       uniforms: shared,
       varyings: 'varying vec4 vW;\nvarying vec2 vBase;\n',
-      vpars: WAVE_GLSL,
+      vpars: WAVE_GLSL + 'uniform vec4 uCvG;\n',
       vert: `vec2 xz = uCam.xz + position.xz; float r = position.y; float th = terrainH(clamp(xz, vec2(-1022.0), vec2(1022.0))); float dep = max(-th, 0.0); if (max(abs(xz.x), abs(xz.y)) > 1020.0) dep = 45.0;
         float att = smoothstep(0.1, 9.0, dep) * smoothstep(1500.0, 500.0, r); vec3 nr; vec3 o = gerst(xz, att, nr);
         // Vaivém da maré na praia
-        float sw = sin(uTime * 0.62 + (texture(uNoise, xz * 0.0021).r) * 14.0); o.y += (sw * 0.5 + 0.35) * 0.22 * uSea * smoothstep(5.0, 0.3, dep) * step(-0.9, th) + 0.0;
+        float sw = sin(uTime * 0.62 + (texture(uNoise, xz * 0.0021).r) * 14.0); o.y += (sw * 0.5 + 0.35) * 0.22 * uSea * smoothstep(5.0, 0.3, dep) * step(-0.9, th);
+        if (uCvG.w > 0.0) { vec2 cq = (xz - uCvG.xy) * uCvG.zw; if (all(greaterThan(cq, vec2(0.0))) && all(lessThan(cq, vec2(1.0)))) o.y = mix(o.y, 0.05 + 0.05 * sin(uTime * 0.62 + xz.x * 0.05), smoothstep(-0.3, 0.8, th)); }
         vBase = xz; vW = vec4(nr.xy, nr.z, dep); wp = vec3(xz.x + o.x, o.y, xz.y + o.z); wn = vec3(0.0, 1.0, 0.0);`,
       fpars: LOOK,
       frag: `
         vec2 muv = vBase / 2048.0 + 0.5; bool inMap = all(greaterThan(muv, vec2(0.001))) && all(lessThan(muv, vec2(0.999)));
         if (inMap) { vec2 wl = texture(uWaterTex, muv).rg; if (wl.y > 0.5 && wl.x > 0.12) discard; }
-        float th = inMap ? terrainH(vWP.xz) : -45.0; float dep = vWP.y - th; if (dep < -0.6) discard; float dist = distance(cameraPosition, vWP);
+        float th = inMap ? terrainH(vWP.xz) : -45.0;
+        // Mar que entra pela gruta: o fundo passa a ser o piso da caverna
+        vec4 cl = vec4(0.0, 0.0, 0.0, 1.0); if (uCvG.w > 0.0) { vec2 cq = (vWP.xz - uCvG.xy) * uCvG.zw; if (all(greaterThan(cq, vec2(0.0))) && all(lessThan(cq, vec2(1.0)))) { vec2 cf = texture(uCvF, cq).rg; th = mix(th, min(th, cf.x), smoothstep(0.02, 0.4, cf.y)); cl = caveL(vWP + vec3(0.0, 0.5, 0.0), vec3(0.0, 1.0, 0.0)); } }
+        float dep = vWP.y - th; if (dep < -0.6) discard; float dist = distance(cameraPosition, vWP);
         vec2 rp = rip(vWP.xz, uTime) * (0.24 + 0.20 * uSea) * smoothstep(900.0, 60.0, dist) + rip(vWP.xz * 0.13, uTime * 0.6) * 0.10; if (uWeather.y > 0.02 && dist < 40.0) rp += rings(vWP.xz, uTime) * uWeather.y * 0.22;
         vec3 N = normalize(vec3(vW.x * 0.9 + rp.x, 1.0, vW.y * 0.9 + rp.y)); bool under = !gl_FrontFacing;
         float nv = saturate(abs(dot(N, V))); float shal = saturate(dep / 9.0);
         // Cor do volume: turquesa no raso, azul profundo no fundo
         float path = max(dep, 0.0) * (1.0 + 0.9 / max(V.y, 0.2)); vec3 T = exp(-vec3(0.42, 0.088, 0.07) * path); float trn = dot(T, vec3(0.2, 0.45, 0.35));
-        float sv = sunVis(vWP, vec3(0.0, 1.0, 0.0)); vec3 light = uSunCol * saturate(uSunDir.y * 1.1 + 0.05) * sv / PI + uAmb[2] * uAmbK; vec3 body = mix(vec3(0.018, 0.215, 0.215), vec3(0.004, 0.052, 0.098), smoothstep(0.0, 22.0, dep)) * light * (1.0 - T * 0.9);
+        float sv = sunVis(vWP, vec3(0.0, 1.0, 0.0)); vec3 light = uSunCol * saturate(uSunDir.y * 1.1 + 0.05) * sv / PI + uAmb[2] * uAmbK * cl.a + cl.rgb; vec3 body = mix(vec3(0.018, 0.215, 0.215), vec3(0.004, 0.052, 0.098), smoothstep(0.0, 22.0, dep)) * light * (1.0 - T * 0.9);
         // Luz atravessando a crista das ondas
         float cr = saturate(vWP.y * 0.9 / max(uSea, 0.3)) * saturate(dep * 0.25); body += vec3(0.02, 0.20, 0.17) * uSunCol * sv * cr * pow(saturate(dot(-V, uSunDir) * 0.5 + 0.55), 4.0) * 0.36;
         float F = 0.02 + 0.98 * pow(1.0 - nv, 5.0); vec3 wc; float al;
-        if (under) { vec3 R = refract(-V, -N, 1.33); vec3 ab = dot(R, R) < 0.01 ? uUnderCol * 0.8 : skyL(normalize(vec3(R.x, abs(R.y), R.z)), 1.0) * 0.85 + uSunCol * pow(saturate(dot(R, uSunDir)), 220.0) * 6.0; s.emis = ab; s.alpha = 1.0; }
+        if (under) { vec3 R = refract(-V, -N, 1.33); vec3 ab = dot(R, R) < 0.01 ? uUnderCol * 0.8 : skyL(normalize(vec3(R.x, abs(R.y), R.z)), 1.0) * 0.85 * cl.a + cl.rgb + uSunCol * sv * pow(saturate(dot(R, uSunDir)), 220.0) * 6.0; s.emis = ab; s.alpha = 1.0; }
         else {
           vec3 rf = reflectW(V, N, vWP.y, 0.05); vec3 H = normalize(uSunDir + V); float sp = min(ggx(saturate(dot(N, H)), saturate(dot(N, uSunDir)), max(nv, 0.05), 0.085 + 0.05 * smoothstep(50.0, 500.0, dist)), 90.0); vec3 spec = uSunCol * sv * sp * saturate(dot(N, uSunDir)) * (0.02 + 0.98 * pow(1.0 - saturate(dot(V, H)), 5.0));
           for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 pd; vec3 pl = pointLight(i, vWP, N, 0.2, pd); vec3 ph = normalize(pd + V); spec += pl * min(ggx(saturate(dot(N, ph)), saturate(dot(N, pd)), nv, 0.12), 30.0) * 0.06; }
           // Espuma: beira, arrebentação e cristas
-          float ft = foamTex(vWP.xz + vW.xy * 1.5, uTime); float sw = sin(uTime * 0.62 + texture(uNoise, vBase * 0.0021).r * 14.0); float edge = smoothstep(0.42 + 0.22 * sw, 0.02, dep) * step(-0.6, dep); float band = 0.0; { float q = dep * 1.35 + uTime * 0.17 + texture(uNoise, vWP.xz * 0.011).r * 3.0; float b = fract(q); band = smoothstep(0.80, 0.97, b) * smoothstep(1.0, 0.97, b) * smoothstep(2.4, 0.5, dep) * smoothstep(0.05, 0.4, dep); }
+          float ft = foamTex(vWP.xz + vW.xy * 1.5, uTime); float sw = sin(uTime * 0.62 + texture(uNoise, vBase * 0.0021).r * 14.0); float edge = smoothstep(0.42 + 0.22 * sw, 0.02, dep) * step(-0.6, dep); float band = 0.0; { float q = dep * 1.35 + uTime * 0.17 + texture(uNoise, vWP.xz * 0.011).r * 3.0; float b = fract(q); band = cl.a * smoothstep(0.80, 0.97, b) * smoothstep(1.0, 0.97, b) * smoothstep(2.4, 0.5, dep) * smoothstep(0.05, 0.4, dep); }
           float cap = smoothstep(0.30, 0.62, vW.z * 1.15 + (ft - 0.5) * 0.15) * smoothstep(1.0, 3.5, dep) * smoothstep(0.7, 1.5, uSea); float foam = saturate((edge * 0.95 + band * 0.85) * (0.35 + 0.9 * ft) + cap * ft); foam *= smoothstep(400.0, 60.0, dist) * 0.75 + 0.25;
           float soft = smoothstep(0.0, 0.10, dep + foam * 0.05); al = mix(1.0 - trn, 1.0, F); wc = body * (1.0 - F) + rf * F + spec; vec3 fc = vec3(0.86, 0.90, 0.90) * light * 1.05; wc = mix(wc, fc, foam * 0.92); al = mix(al, 1.0, foam * 0.9); s.emis = wc * soft; s.alpha = al * soft;
         }`,

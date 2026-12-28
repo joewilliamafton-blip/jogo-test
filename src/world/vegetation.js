@@ -15,8 +15,8 @@ const BIG = 256, BN = SIZE / BIG; // blocos dos impostores
 export const S = Object.fromEntries(SPECIES.map((s, i) => [s.id, i]));
 export const P = Object.fromEntries(PLANTS.map((s, i) => [s.id, i]));
 export const R = Object.fromEntries(ROCKS.map((s, i) => [s.id, i]));
-const RFAR = { pedra: 120, pedra2: 260, granito: 260, basalto: 230, arenito: 240, ferro: 150, cobre: 150, enxofre: 130, cristal: 280, cristalG: 1100 };
-const RLAYER = { granito: 12, pedra: 12, pedra2: 12, basalto: 14, arenito: 13, ferro: 12, cobre: 13, enxofre: 14, cristal: 15, cristalG: 15 };
+const RFAR = { pedra: 120, pedra2: 260, granito: 260, basalto: 230, arenito: 240, ferro: 150, cobre: 150, enxofre: 130, cristal: 280, cristalG: 1100, carvao: 90, obsidiana: 90 };
+const RLAYER = { granito: 12, pedra: 12, pedra2: 12, basalto: 14, arenito: 13, ferro: 12, cobre: 13, enxofre: 14, cristal: 15, cristalG: 15, carvao: 12, obsidiana: 14 };
 
 // Lista instanciada compacta: 8 números por item
 export class Inst {
@@ -66,12 +66,15 @@ export class Inst {
 const SWAY = { samauma: 0.10, jatoba: 0.16, embauba: 0.42, coqueiro: 0.85, acai: 0.95, bananeira: 1.6, pinheiro: 0.20, tamareira: 0.55, acacia: 0.45, figueira: 0.16, carbonizada: 0.12, lumina: 0.35, ipe: 0.28 };
 
 export class Vegetation {
-  constructor(world, scene, renderer, atlas, ground, matsTex, q, exclude = []) {
+  constructor(world, scene, renderer, atlas, ground, matsTex, q, exclude = [], ores = []) {
     this.w = world;
     this.scene = scene;
     this.r = renderer;
     this.q = q;
     this.exclude = exclude;
+    this.ores = ores; // minérios dentro das cavernas: [tipo, x, y, z, tamanho]
+    this.deep = false; // caverna à vista: desenha os minérios
+    this.off = false; // câmera no fundo da terra: a mata não aparece
     this.day = 1;
     this.taken = new Map(); // plantas colhidas: id -> dia
     this.time = 0;
@@ -220,6 +223,8 @@ export class Vegetation {
       const t = ROCKS[k], s = t.crystal ? 0.75 + rand2(i, j, 204) * 0.8 : 0.62 + Math.pow(rand2(i, j, 204), 1.6) * 1.25;
       L.push([x, y - 0.10 * t.r * s - sl * t.r * s * 0.35, z, s, rand2(i, j, 205) * 6.283, k, rand2(i, j, 206), j * RN + i]);
     }
+    // Depois das rochas da superfície, com números próprios que o salvamento guarda
+    this.ores.forEach(([k, x, y, z, s], i) => L.push([x, y - 0.06, z, s, rand2(i, 7, 205) * 6.283, R[k], rand2(i, 7, 206), RN * RN + i]));
     const key = (t) => (((t[2] + HALF) / CH) | 0) * CN + (((t[0] + HALF) / CH) | 0);
     L.sort((a, b) => key(a) - key(b) || a[7] - b[7]);
     const n = (this.nr = L.length), f = () => new Float32Array(n);
@@ -233,6 +238,7 @@ export class Vegetation {
     this.rk = new Uint8Array(n);
     this.rst = new Uint8Array(n); // 0 inteira, 1 esgotada
     this.rid = new Uint32Array(n);
+    this.rcv = new Uint8Array(n); // 1 = dentro de caverna
     this.rcell = new Map();
     this.rstart = new Uint32Array(CN * CN + 1);
     this.giants = [];
@@ -240,6 +246,7 @@ export class Vegetation {
       const t = L[i];
       [this.rx[i], this.ry[i], this.rz[i], this.rs[i], this.ra[i], this.rk[i], this.re[i], this.rid[i]] = t;
       this.rcell.set(t[7], i);
+      this.rcv[i] = t[7] >= RN * RN ? 1 : 0;
       this.rstart[key(t) + 1]++;
       if (t[5] === R.cristalG) this.giants.push(i);
     }
@@ -471,6 +478,14 @@ export class Vegetation {
     }
     this.setTree(t, 0);
   }
+  // Muda o que é desenhado conforme a câmera desce para uma caverna
+  setDeep(deep, off) {
+    if (this.deep === deep && this.off === off) return;
+    this.deep = deep;
+    this.off = off;
+    for (const m of this.imp) m.visible = !off;
+    this.stamp = -1;
+  }
   setRock(k, damage, gone) {
     this.rd[k] = damage;
     this.rst[k] = gone ? 1 : 0;
@@ -591,7 +606,7 @@ export class Vegetation {
       const bx = -HALF + (i + 0.5) * CH, bz = -HALF + (j + 0.5) * CH;
       const k = j * CN + i;
       if (!this.sphere(bx, cy, bz, 60)) continue;
-      if (dm < D1 + 24) for (let t = this.tstart[k], q = this.tstart[k + 1]; t < q; t++) {
+      if (dm < D1 + 24 && !this.off) for (let t = this.tstart[k], q = this.tstart[k + 1]; t < q; t++) {
         if (this.tst[t]) continue;
         const x = this.tx[t], y = this.ty[t], z = this.tz[t], d = Math.hypot(x - cx, y - cy, z - cz);
         if (d > D1 + m) continue;
@@ -602,7 +617,7 @@ export class Vegetation {
         if (d > D0 - 5 - m) this.t1[tk[t]].add(x, y, z, s, this.ta[t], this.te[t], this.tw[t], sw);
       }
       for (let t = this.rstart[k], q = this.rstart[k + 1]; t < q; t++) {
-        if (this.rst[t]) continue;
+        if (this.rst[t] || (this.rcv[t] ? !this.deep : this.off)) continue;
         const kk = this.rk[t];
         if (kk === R.cristalG) continue;
         const x = this.rx[t], y = this.ry[t], z = this.rz[t], d = Math.hypot(x - cx, y - cy, z - cz), s = this.rs[t];
@@ -612,7 +627,7 @@ export class Vegetation {
       }
     }
     for (const t of this.giants) {
-      if (this.rst[t]) continue;
+      if (this.rst[t] || this.off) continue;
       const x = this.rx[t], y = this.ry[t], z = this.rz[t], d = Math.hypot(x - cx, y - cy, z - cz), s = this.rs[t];
       if (d > 1100 || !this.sphere(x, y, z, 6 * s)) continue;
       if (d < 31) this.r0[R.cristalG].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], 15);
@@ -630,7 +645,7 @@ export class Vegetation {
     for (const l of this.p1) l.begin();
     const far = 130 * this.PK, ring = Math.ceil(far / CH), z0 = this.pl0.uLod.value.z, z1 = this.pl0.uLod.value.w;
     let made = 0;
-    for (const [dx, dz, dm] of order(ring)) {
+    if (!this.off) for (const [dx, dz, dm] of order(ring)) {
       const i = ci + dx, j = cj + dz;
       if (i < 0 || j < 0 || i >= CN || j >= CN || dm > far + 24) continue;
       const k = j * CN + i;
@@ -681,7 +696,7 @@ export class Vegetation {
         T[this.tk[t]].add(x, y, z, s, this.ta[t], this.te[t], 0, SWAYK[this.tk[t]] / Math.max(0.5, s));
       }
       for (let t = this.rstart[k], q = this.rstart[k + 1]; t < q; t++) {
-        if (this.rst[t]) continue;
+        if (this.rst[t] || (this.rcv[t] && !this.deep)) continue;
         const s = this.rs[t], x = this.rx[t], y = this.ry[t], z = this.rz[t];
         if (inside(x, y, z, 2.5 * s)) K[this.rk[t]].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], 12);
       }

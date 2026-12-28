@@ -28,6 +28,7 @@ import { Construction } from './systems/construction.js';
 import { Explore } from './systems/explore.js';
 import { Wildlife } from './systems/wildlife.js';
 import { Pois } from './systems/pois.js';
+import { Caves } from './world/caves/index.js';
 import { ITEMS } from './systems/items.js';
 import { itemGeo } from './systems/item-models.js';
 import { bus } from './utils/events.js';
@@ -98,6 +99,7 @@ export class Game {
     const w0 = this.world.meta.sites.queda;
     this.spawn = { x: w0.x + 3, z: w0.z - 9, yaw: 0 };
     this.bed = null;
+    this.caves = new Caves(this);
     this.wild = new Wildlife(this);
     this.pois = new Pois(this);
     this.inter.register(this.pois);
@@ -148,11 +150,14 @@ export class Game {
 
   // ---- Mundo ----
   waterY(x, z) {
-    if (this.player?.ctrl.inCave) return this.caves ? this.caves.waterAt(x, z) : -Infinity;
-    return this.water.surface(x, z);
+    return this.caves?.waterAt(x, z, this.player.ctrl.inCave) ?? this.water.surface(x, z);
+  }
+  // Chão sob o jogador e arredores: dentro da caverna é o piso dela, não o relevo lá em cima
+  floorY(x, z) {
+    return (this.player.ctrl.inCave ? this.caves.floorAt(x, z) : null) ?? this.world.heightAt(x, z);
   }
   soil(x, z) {
-    const c = SOIL[this.world.surfaceAt(x, z)] || SOIL.dirt, k = 1 - this.weather.wetness * 0.45;
+    const c = SOIL[(this.player.ctrl.inCave && this.caves.surface) || this.world.surfaceAt(x, z)] || SOIL.dirt, k = 1 - (this.player.ctrl.inCave ? 0.3 : this.weather.wetness * 0.45);
     return [c[0] * k, c[1] * k, c[2] * k];
   }
   addMesh(id) {
@@ -355,7 +360,7 @@ export class Game {
       const c = this.soil(s.x, s.z);
       for (let i = 0; i < (s.v > 5 ? 3 : 1); i++) this.parts.dust(s.x, s.y + 0.04, s.z, c, 0.5 + s.v * 0.06);
     }
-    if (W.wetness > 0.55 && s.v > 2 && su !== 'snow' && su !== 'ice') this.parts.splash(s.x, s.y + 0.02, s.z, 0.05);
+    if (W.wetness > 0.55 && !cave && s.v > 2 && su !== 'snow' && su !== 'ice') this.parts.splash(s.x, s.y + 0.02, s.z, 0.05);
     if (s.v > 0.3) this.stats.walked += s.v > 3 ? 1.2 : 0.75;
   }
 
@@ -475,12 +480,14 @@ export class Game {
       let d = 1e9;
       if (!c.inCave) for (const q of this.water.lavaPts) d = Math.min(d, Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) - 6);
       for (const l of this.lights.extra) if (l.lava) d = Math.min(d, Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z) - 1.5);
+      const L = c.inCave && this.caves.lavaAt(p.x, p.z);
+      if (L) d = Math.min(d, Math.hypot(Math.max(0, L.d - L.r), p.y - L.y) + 2);
       this.lavaHeat = 34 * clamp(1 - Math.max(0, d) / 16) ** 1.5;
       this.surv.shelter = c.inCave || this.build.covered(p.x, p.y + 0.8, p.z);
       this.build.refreshCover();
       this.indoorT = c.inCave ? 0 : this.build.roofAt(p.x, p.y + 0.8, p.z)?.dark || 0;
     }
-    const lv = c.inCave ? -Infinity : this.world.lavaLevel(p.x, p.z);
+    const La = c.inCave ? this.caves.lavaAt(p.x, p.z) : null, lv = c.inCave ? (La && La.d < La.r + 0.4 ? La.y : -Infinity) : this.world.lavaLevel(p.x, p.z);
     if (lv > -900 && p.y < lv + 0.35 && !this.dead) {
       this.surv.tick('lava', dt, 0.35, () => {
         this.surv.damage(16, 'lava');
@@ -497,7 +504,7 @@ export class Game {
     if (un) {
       V.y = sea ? 1 : 2.1;
       V.z = l;
-      const a = (A.x + A.y + A.z) / 3 * (c.inCave ? 0.12 : 1);
+      const e4 = this.caves.eye, a = (A.x + A.y + A.z) / 3 * e4[3] + (e4[0] + e4[1] + e4[2]) / 3;
       U.uUnderCol.value.set(...(sea ? [0.020, 0.235, 0.290] : [0.045, 0.185, 0.125])).multiplyScalar(k * a * 1.25);
     }
     if (un !== this.camUnder) {
@@ -505,17 +512,17 @@ export class Game {
       bus.emit('camUnder', { on: un });
     }
     if (this.quality >= 1) this.reflect(dt, x, y, z);
-    // Cavernas: ambiente cai e a pupila abre devagar
-    const ck = this.caveK || 0;
+    // Cavernas: a luz assada já escurece a cena; a pupila abre conforme o que sobra dela
+    const ck = this.caves.k, ey = this.caves.eye, lum = ey[0] * 0.3 + ey[1] * 0.5 + ey[2] * 0.2 + ey[3] * (A.x * 0.3 + A.y * 0.5 + A.z * 0.2) * 1.4;
     // Sob a copa fechada chega luz rebatida pelas folhas
     const cf = (this.canopy = damp(this.canopy || 0, c.inCave ? 0 : clamp(this.world.forestAt(c.pos.x, c.pos.z) * 1.25), 0.8, dt));
     // Dentro de construções a luz do céu quase não entra
     const ind = (this.indoor = damp(this.indoor || 0, this.indoorT || 0, 2.6, dt));
-    U.uAmbK.value = lerp(lerp(1, 1.7, cf) * lerp(1, 0.42, ind), 0.035, ck);
-    const P = this.eng.post, want = this.sky.exposure * lerp(1, 2.0, ck) * lerp(1, 1.2, cf) * lerp(1, 1.35, ind) * (un ? 1.15 : 1);
+    U.uAmbK.value = lerp(1, 1.7, cf) * lerp(1, 0.42, ind);
+    const P = this.eng.post, want = lerp(this.sky.exposure, clamp(1.02 * (lum + 0.02) ** -0.36, 1, 3.4), ck) * lerp(1, 1.2, cf) * lerp(1, 1.35, ind) * (un ? 1.15 : 1);
     P.tint.set(1 + 0.03 * cf, 1 + 0.015 * cf, 1 - 0.10 * cf);
     P.exposure = damp(P.exposure || want, want, 1.6, dt);
-    P.uFin.uNt.value = Math.max(this.sky.night, ck * 0.8);
+    P.uFin.uNt.value = lerp(this.sky.night, 0.75 * smoothstep(0.16, 0.01, lum), ck);
     const s = this.surv, fx = P.fx;
     this.hurtFx = Math.max(0, (this.hurtFx || 0) - dt * 1.8);
     const low = clamp(1 - s.hp / 30) * (0.55 + 0.25 * Math.sin(this.t * 5));
@@ -553,6 +560,13 @@ export class Game {
         // Chão encharcado espelha perto do jogador
         const w = this.weather.wetness;
         if (!g && w > 0.4) g = { y: this.world.heightAt(x + (fx / n) * 3.5, z + (fz / n) * 3.5) + 0.01, k: smoothstep(0.4, 0.8, w), soft: 1 };
+      } else for (const d of [1, 4, 8, 14, 22]) {
+        // Poço violeta, lago congelado e o mar da gruta também espelham a rocha
+        const l = this.caves.mirrorAt(x + (fx / n) * d, z + (fz / n) * d);
+        if (l !== null && y > l + 0.06) {
+          g = { y: l, k: 1 };
+          break;
+        }
       }
       this.rf = g;
     }
@@ -593,13 +607,13 @@ export class Game {
     }
     this.advance(hours);
     const T = this.time, P = this.player, c = P.ctrl, W = this.weather;
-    W.update(S && hours ? Math.max(dt, 0.4) : dt, hours, c.pos, { h: T.h, night: this.sky.night || 0 }, { cave: c.inCave });
+    W.update(S && hours ? Math.max(dt, 0.4) : dt, hours, c.pos, { h: T.h, night: this.sky.night || 0 }, { cave: c.inCave ? this.caves.temp : undefined });
 
     // Física e personagem
     if (this.surv.tired && c.sprint) c.sprint = false;
     const over = this.inv.weight() / this.inv.cap;
     c.mul = (over > 0.85 ? lerp(1, 0.82, clamp((over - 0.85) / 0.15)) : 1) * (this.surv.sick > 0 ? 0.9 : 1) * (this.surv.body < -60 ? 0.88 : 1) * (this.surv.tired ? 0.86 : 1);
-    this.caves?.update(dt);
+    this.caves.update(dt);
     this.phys.stream(c.pos.x, c.pos.z);
     this.phys.step(dt);
     const s = this.surv;
@@ -644,7 +658,7 @@ export class Game {
     } else this.sky.setTime(T.h, T.day, W.sky);
     for (let i = this.flashes.length - 1; i >= 0; i--) if ((this.flashes[i].t -= dt) <= 0) this.flashes.splice(i, 1);
     this.amb.update(dt);
-    const dry = c.inCave ? 60 : this.surv.shelter ? 2.6 : 0;
+    const dry = c.inCave ? (this.caves.sees ? 0 : 60) : this.surv.shelter ? 2.6 : 0;
     this.precip.update(dt, W, dry, this.parts, c.pos, this.world);
     if (this.volcano) this.volcano.u.uPow.value = 0.6 + 0.12 * Math.sin(this.t * 0.4) + 0.08 * Math.sin(this.t * 1.7);
     this.parts.update();

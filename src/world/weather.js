@@ -124,7 +124,7 @@ export class Weather {
 
     // Raios
     this.flash = Math.max(0, this.flash - dt * 5);
-    if (s.bolt > 0.5 && !o.cave) {
+    if (s.bolt > 0.5 && o.cave === undefined) {
       this.bolt -= dt;
       if (this.bolt <= 0) {
         this.bolt = rnd(5, 17);
@@ -140,7 +140,7 @@ export class Weather {
     const sun = Math.sin(((day.h - 8) / 24) * 6.283) * 5.5;
     let t = 25 + sun - p.y * 0.095 - s.wet * 4 - s.wind * 1.5;
     t += this.des * (6 + sun * 1.5) - this.cold * 11 - this.snow * 5 + this.vol * 7 - this.dark * 2;
-    if (o.cave) t = lerp(t, 17, 0.75);
+    if (o.cave !== undefined) t = lerp(t, o.cave, 0.9);
     this.temp = damp(this.temp, t, 0.25, dt);
   }
   // Clarão somado à luz ambiente

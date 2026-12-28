@@ -9,7 +9,7 @@ import { LAYER } from '../render/layers.js';
 import { bus } from '../utils/events.js';
 import { clamp, rnd, TAU } from '../utils/math.js';
 
-const MATS = { pedra: 'pedra', pedra2: 'pedra', granito: 'granito', basalto: 'basalto', arenito: 'arenito', ferro: 'metal', cobre: 'metal', enxofre: 'enxofre', cristal: 'cristal', cristalG: 'cristal' };
+const MATS = { pedra: 'pedra', pedra2: 'pedra', granito: 'granito', basalto: 'basalto', arenito: 'arenito', ferro: 'metal', cobre: 'metal', enxofre: 'enxofre', cristal: 'cristal', cristalG: 'cristal', carvao: 'pedra', obsidiana: 'cristal' };
 export class Mining {
   constructor(g) {
     this.g = g;
@@ -32,7 +32,7 @@ export class Mining {
     }
     const a = this.hp.get(k) ?? max, b = a - pow * rnd(0.9, 1.1), f0 = 1 - a / max, f1 = clamp(1 - b / max);
     this.hp.set(k, b);
-    const gy = g.world.heightAt(p.x, p.z), tint = r.tint;
+    const gy = g.floorY(p.x, p.z), tint = r.tint;
     g.parts.chips(p.x, p.y, p.z, -d.x, -d.z, tint, 9, gy);
     g.parts.dust(p.x, p.y, p.z, tint.map((c) => c * 0.9 + 0.1), 0.6);
     if (!r.crystal) g.parts.sparks(p.x, p.y, p.z, -d.x, -d.z, r.metal ? 9 : 3);

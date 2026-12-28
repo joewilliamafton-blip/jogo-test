@@ -366,11 +366,11 @@ const rockGeo = (seed, sx, sy, sz, col, layer = LAYER.ROCK) => (lod) => {
   g.push(0, sy * 0.52, 0).rock(sx, sy, sz, seed, lod ? 10 : 22, { cuts: 9, us: Math.max(2, sx * 2.4), vs: Math.max(1.2, sy * 1.8), ao: (p) => 0.5 + 0.5 * Math.min(1, Math.max(0, (p[1] / sy + 0.7) * 1.1)) }).pop();
   return g;
 };
-const oreGeo = (seed, s, base, vein, glow, layer = LAYER.ROCK) => (lod) => {
+const oreGeo = (seed, s, base, vein, glow, layer = LAYER.ROCK, vm = [LAYER.RUST, 0.55, 0.85]) => (lod) => {
   const g = rockGeo(seed, s, s * 0.85, s * 0.92, base, layer)(lod), r = new Rng(seed);
   for (let i = 0; i < (lod ? 7 : 16); i++) {
     const a = i * 2.4, y = r.range(0.05, 0.92), q = Math.sqrt(1 - Math.pow(y * 1.3 - 0.5, 2) * 0.9);
-    g.set(vein, LAYER.RUST, 0.55, 0.85, glow);
+    g.set(vein, ...vm, glow);
     g.push(Math.cos(a) * q * s * 0.88, y * s * 1.35 + 0.05, Math.sin(a) * q * s * 0.82, r.range(-1, 1), a, r.range(-1, 1)).rock(0.13 * s, 0.09 * s, 0.11 * s, seed + i, 6, { cuts: 4 }).pop();
   }
   return g;
@@ -383,6 +383,16 @@ const crystalGeo = (seed, n, s, col) => (lod) => {
     const a = i * 2.4 + r.range(-0.3, 0.3), t = i / n, d = s * (i ? 0.16 + 0.36 * t : 0.02), h = s * (i ? r.range(0.42, 1.0) * (1.15 - t * 0.6) : 1.65), q = h * r.range(0.13, 0.18);
     g.set(col, LAYER.CRYSTAL, 1, 0, 1);
     g.push(Math.cos(a) * d, s * 0.08, Math.sin(a) * d, Math.sin(a) * (i ? 0.2 + 0.5 * t : 0.05), 0, -Math.cos(a) * (i ? 0.2 + 0.5 * t : 0.05)).crystal(q, h, lod ? 5 : 6, { phase: r.next() }).pop();
+  }
+  return g;
+};
+// Obsidiana: lascas negras e lustrosas brotando do basalto
+const shardGeo = (seed, s) => (lod) => {
+  const g = rockGeo(seed, s * 0.85, s * 0.5, s * 0.8, srgb(0x2b2825))(lod), r = new Rng(seed);
+  for (let i = 0; i < (lod ? 6 : 11); i++) {
+    const a = i * 2.4, d = s * (0.12 + 0.55 * (i / 11)), h = s * r.range(0.45, 1.05) * (1.15 - (i / 11) * 0.5);
+    g.set(srgb(i % 3 ? 0x15131a : 0x241d2e), LAYER.SMOOTH, 0.12, 0.1, 0);
+    g.push(Math.cos(a) * d, s * 0.28, Math.sin(a) * d, Math.sin(a) * (0.15 + i * 0.05), a, -Math.cos(a) * (0.15 + i * 0.05)).crystal(h * 0.19, h, 5, { tip: 0.55, phase: r.next(), lean: r.range(-0.5, 0.5) }).pop();
   }
   return g;
 };
@@ -444,5 +454,7 @@ export const ROCKS = [
   { id: 'enxofre', name: 'Depósito de enxofre', make: oreGeo(45, 0.7, srgb(0x3f3a35), srgb(0xd8c22e), 0), r: 0.66, hp: 10, need: 1, drop: [['enxofre', 3], ['pedra', 2]], tint: [0.7, 0.62, 0.12] },
   { id: 'cristal', name: 'Cristal violeta', make: crystalGeo(51, 9, 1.0, srgb(0x9a52e8)), r: 0.6, hp: 9, need: 1, drop: [['cristal', 3]], tint: [0.55, 0.25, 0.9], glow: [0.62, 0.26, 1.0], crystal: true },
   { id: 'cristalG', name: 'Cristal gigante', make: crystalGeo(57, 13, 2.6, srgb(0x8a44e0)), r: 1.5, hp: 26, need: 2, drop: [['cristal', 9]], tint: [0.55, 0.25, 0.9], glow: [0.55, 0.22, 1.0], crystal: true },
+  { id: 'carvao', name: 'Veio de carvão', make: oreGeo(63, 0.85, srgb(0x514c48), srgb(0x17161a), 0, LAYER.ROCK, [LAYER.SMOOTH, 0.5, 0]), r: 0.8, hp: 9, need: 1, drop: [['carvao', 5], ['pedra', 1]], tint: [0.12, 0.12, 0.13] },
+  { id: 'obsidiana', name: 'Obsidiana', make: shardGeo(69, 0.95), r: 0.72, hp: 12, need: 1, drop: [['obsidiana', 3], ['pedra', 1]], tint: [0.08, 0.07, 0.10], glass: true },
 ];
 export { strip, card, crossed, leafy, wood };

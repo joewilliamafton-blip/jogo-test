@@ -1,4 +1,5 @@
 // Biblioteca GLSL compartilhada: uniforms globais, ruído, céu, sombras, névoa e iluminação.
+import { SKYP } from './cave-sky.js';
 
 export const PARS = /* glsl */ `
 #define saturate(x) clamp(x, 0.0, 1.0)
@@ -52,6 +53,11 @@ uniform int uPN;
 uniform vec4 uPL[4];
 uniform vec3 uPC[4];
 uniform float uAmbK;
+uniform highp sampler3D uCvT;
+uniform vec4 uCvO;
+uniform vec4 uCvS;
+uniform vec4 uCvK;
+uniform vec4 uCvW[6];
 
 struct Surf {
   vec3 alb; vec3 N; vec3 emis; vec3 sssCol;
@@ -74,6 +80,55 @@ vec3 skyL(vec3 d, float lod) { return textureLod(uSkyLut, skyUv(d), lod).rgb; }
 vec3 ambient(vec3 n) {
   vec3 q = n * n;
   return (n.x > 0.0 ? uAmb[0] : uAmb[1]) * q.x + (n.y > 0.0 ? uAmb[2] : uAmb[3]) * q.y + (n.z > 0.0 ? uAmb[4] : uAmb[5]) * q.z;
+}
+
+// ---- Debaixo da terra: luz assada num volume 3D que acompanha a caverna mais próxima ----
+float buried(vec3 p) {
+  if (uCvO.w < 0.5) return 0.0;
+  vec3 q = (p - uCvO.xyz) * uCvS.xyz;
+  if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) return 0.0;
+  return smoothstep(0.15, 1.5, terrainH(p.xz) - p.y);
+}
+// rgb = luz própria (cristais, lava) já rebatida; a = parcela da luz do céu que chega até aqui
+vec4 caveL(vec3 p, vec3 n) {
+  float b = buried(p);
+  if (b <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
+  vec4 t = textureLod(uCvT, (p + n * 0.8 - uCvO.xyz) * uCvS.xyz, 0.0);
+  // Céu: curva mais branda que a física, para a penumbra ainda mostrar a rocha
+  t = vec4(t.rgb * t.rgb * uCvS.w, pow(t.a, ${SKYP}));
+  return mix(vec4(0.0, 0.0, 0.0, 1.0), t, b);
+}
+// Sol que atravessa a abertura: elipse no plano do relevo (boca), depois a entrada do túnel; e o poço da claraboia
+float cvIn(float r, float t) { float s = 0.12 + min(max(t, 0.0) * 0.012, 0.35); return 1.0 - smoothstep(1.0 - s, 1.0 + s * 0.4, r); }
+float caveSun(vec3 p) {
+  float v = 0.0;
+  if (uCvW[0].w > 0.5) {
+    vec4 c = uCvW[0], n = uCvW[1];
+    vec3 N = vec3(n.x, sqrt(max(1.0 - dot(n.xy, n.xy), 0.0)), n.y);
+    float dn = dot(uSunDir, N), t = dot(c.xyz - p, N) / max(dn, 0.03);
+    if (dn > 0.03 && t > -0.6) {
+      vec3 q = p + uSunDir * t - c.xyz, T = normalize(vec3(N.z, 0.0, -N.x)), B = cross(T, N);
+      v = cvIn(length(vec2(dot(q, T) / n.z, dot(q, B) / n.w)), t);
+      c = uCvW[2]; n = uCvW[3];
+      float bk = dot(c.xz - p.xz, n.xy), d2 = dot(uSunDir.xz, n.xy);
+      if (bk > 0.0 && v > 0.0) {
+        t = bk / max(d2, 0.03);
+        q = p + uSunDir * t - c.xyz;
+        v = d2 > 0.03 ? v * cvIn(length(vec2((q.x * n.y - q.z * n.x) / n.z, q.y / n.w)), t) : 0.0;
+      }
+    }
+  }
+  if (uCvW[4].w > 0.5 && uSunDir.y > 0.05) {
+    vec4 c = uCvW[4], n = uCvW[5];
+    float t = (c.y - p.y) / uSunDir.y;
+    if (t > 0.0) {
+      float r = length(p.xz + uSunDir.xz * t - c.xz) / n.z;
+      // Poço fundo: a luz também precisa passar pela borda de baixo
+      if (p.y < c.y - n.w) r = max(r, length(p.xz + uSunDir.xz * ((c.y - n.w - p.y) / uSunDir.y) - c.xz) / n.z);
+      v = max(v, cvIn(r, t));
+    }
+  }
+  return v;
 }
 
 // Sombra suave: filtro tenda 5x5 com comparação bilinear de hardware (9 leituras) ou 3x3 (4 leituras).
@@ -117,12 +172,13 @@ float cloudShadow(vec3 wp) {
 
 // Visibilidade do sol: relevo distante + cascata longe + cascata perto + nuvens.
 float sunVis(vec3 wp, vec3 ng) {
-  float v = 1.0;
+  float v = 1.0, bu = buried(wp);
   vec2 tuv = wp.xz / 2048.0 + 0.5;
-  if (all(greaterThan(tuv, vec2(0.0))) && all(lessThan(tuv, vec2(1.0)))) {
+  if (bu < 0.25 && all(greaterThan(tuv, vec2(0.0))) && all(lessThan(tuv, vec2(1.0)))) {
     float sh = textureLod(uTerrSh, tuv, 0.0).r;
     v = smoothstep(sh - 1.5, sh + 4.0, wp.y);
   }
+  if (bu > 0.0) v = mix(v, caveSun(wp), smoothstep(0.0, 0.25, bu));
   if (v <= 0.001) return 0.0;
   float nl = saturate(dot(ng, uSunDir));
   vec3 q = wp + ng * uShNP.w * (1.2 - nl);
@@ -187,13 +243,17 @@ vec3 shade(Surf s, vec3 wp, vec3 V, vec3 ng) {
     float back = pow(saturate(dot(V, -normalize(uSunDir + N * 0.4))), 3.0) * 1.1 + saturate(-nl * 0.55 + 0.25) * 0.55;
     col += s.sssCol * s.sss * back * uSunCol * sv / PI;
   }
-  vec3 amb = ambient(N) * uAmbK;
+  vec4 cv = caveL(wp, ng * 0.5 + N * 0.8);
+  float ak = uAmbK * cv.a;
+  vec3 amb = ambient(N) * ak + cv.rgb;
   col += dif * amb * s.ao;
-  if (s.sss > 0.0) col += s.sssCol * s.sss * ambient(-N) * uAmbK * s.ao * 0.35;
+  if (s.sss > 0.0) col += s.sssCol * s.sss * (ambient(-N) * ak + cv.rgb) * s.ao * 0.35;
   vec3 R = reflect(-V, N);
   vec2 ab = envBRDF(s.rough, nv);
   float so = saturate(s.ao * s.ao + (s.ao - 1.0) * 0.4 * (1.0 - s.rough)) * saturate(1.0 + 1.3 * dot(R, ng));
-  col += skyL(vec3(R.x, abs(R.y) * 0.9 + 0.02, R.z), s.rough * 5.5) * uAmbK * (F0 * ab.x + ab.y * s.spec) * so;
+  vec3 env = skyL(vec3(R.x, abs(R.y) * 0.9 + 0.02, R.z), s.rough * 5.5) * ak;
+  if (cv.a < 0.999) env += caveL(wp, R * 1.6).rgb * 1.15;
+  col += env * (F0 * ab.x + ab.y * s.spec) * so;
   for (int i = 0; i < 4; i++) {
     if (i >= uPN) break;
     vec3 pd;
@@ -205,7 +265,7 @@ vec3 shade(Surf s, vec3 wp, vec3 V, vec3 ng) {
   if (s.rim > 0.0) {
     float fr = pow(1.0 - nv, 3.4);
     float bk = 0.35 + 0.9 * pow(saturate(dot(-V, uSunDir) * 0.5 + 0.5), 2.0) * sv;
-    col += s.rim * fr * (skyL(normalize(vec3(-V.x, 0.35, -V.z)), 3.0) * uAmbK * 0.9 + uSunCol * 0.10 * bk) * mix(vec3(1.0), s.alb * 2.0, 0.35) * s.ao;
+    col += s.rim * fr * (skyL(normalize(vec3(-V.x, 0.35, -V.z)), 3.0) * ak * 0.9 + cv.rgb * 0.8 + uSunCol * 0.10 * bk * cv.a) * mix(vec3(1.0), s.alb * 2.0, 0.35) * s.ao;
   }
   return col + s.emis;
 }
@@ -223,6 +283,8 @@ vec3 applyFog(vec3 col, vec3 wp) {
     vec3 sc = uUnderCol * (0.55 + 0.45 * saturate(rd.y * 0.7 + 0.5)) * exp(-up * 0.7);
     return col * T + sc * (1.0 - T);
   }
+  // Dentro da caverna o ar é limpo; a névoa de fora só pesa no que está lá fora
+  if (uCvK.x > 0.0) { float bu = buried(wp); if (bu > 0.99) return col; L *= 1.0 - bu * uCvK.x; }
   float k = uFog.y, dy = rd.y * L;
   float fh = uFog.x * exp(-k * max(cameraPosition.y, 0.0));
   float od = abs(dy * k) > 0.001 ? fh * (1.0 - exp(-dy * k)) / (rd.y * k) : fh * L;

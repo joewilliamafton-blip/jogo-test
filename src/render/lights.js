@@ -13,11 +13,12 @@ export class Lights {
   // Fontes fixas do cenário ao redor (refeitas duas vezes por segundo)
   scan(p) {
     const g = this.g, l = (this.near = []), v = g.veg;
-    if (!g.player.ctrl.inCave) {
-      v.rocksNear(p.x, p.z, 26, (k) => {
-        const r = ROCKS[v.rk[k]];
-        if (r.crystal && !v.rst[k]) l.push({ x: v.rx[k], y: v.ry[k] + 1.1 * v.rs[k], z: v.rz[k], r: 7 + 4 * v.rs[k], c: [1.15 * v.rs[k], 0.42 * v.rs[k], 2.2 * v.rs[k]], amb: 1 });
-      });
+    const cave = g.player.ctrl.inCave ? 1 : 0;
+    v.rocksNear(p.x, p.z, 26, (k) => {
+      const r = ROCKS[v.rk[k]];
+      if (r.crystal && !v.rst[k] && v.rcv[k] === cave) l.push({ x: v.rx[k], y: v.ry[k] + 1.1 * v.rs[k], z: v.rz[k], r: 7 + 4 * v.rs[k], c: [1.15 * v.rs[k], 0.42 * v.rs[k], 2.2 * v.rs[k]], amb: cave ? 0 : 1 });
+    });
+    if (!cave) {
       v.treesNear(p.x, p.z, 24, (t) => {
         const s = SPECIES[v.tk[t]];
         if (s.id === 'lumina' && !v.tst[t]) l.push({ x: v.tx[t], y: v.ty[t] + s.h * v.ts[t] * 0.55, z: v.tz[t], r: 11, c: [0.7, 0.45, 1.7], amb: 1 });

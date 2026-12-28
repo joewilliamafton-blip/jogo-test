@@ -143,10 +143,11 @@ export class Animal {
       o.push({ x: v.tx[t], z: v.tz[t], r: SPECIES[v.tk[t]].r * v.ts[t], tree: t });
     });
     v.rocksNear(this.x, this.z, R + 3, (k) => {
-      if (v.rst[k]) return;
+      if (v.rst[k] || v.rcv[k]) return;
       const s = v.rs[k];
       if (s * ROCKS[v.rk[k]].r > 0.35) o.push({ x: v.rx[k], z: v.rz[k], r: ROCKS[v.rk[k]].r * s * 0.85, hard: 1 });
     });
+    for (const m of g.caves.mouths) if (Math.abs(m.x - this.x) < 26 && Math.abs(m.z - this.z) < 26) o.push(m);
     for (const b of g.build.list) {
       const d = Math.hypot(b.x - this.x, b.z - this.z);
       if (d < 12) o.push({ x: b.x, z: b.z, r: (BUILDS[b.k]?.r || 0.8) * 0.9, hard: 1, fire: b.lit && (b.k === 'fogueira' || b.k === 'poste' || b.k === 'forno') ? 1 : 0 });

@@ -25,8 +25,9 @@ const premul = (m) => {
 const LIT = /* glsl */ `
 vec3 pLight(vec3 p, float back) {
   vec3 l = ambient(vec3(0.0, 1.0, 0.0)) * 0.55 + ambient(normalize(cameraPosition - p)) * 0.45;
-  l *= uAmbK;
-  l += uSunCol * (0.16 + back * 0.30) * cloudShadow(p);
+  vec4 cv = caveL(p, vec3(0.0));
+  l = l * uAmbK * cv.a + cv.rgb;
+  l += uSunCol * (0.16 + back * 0.30) * cloudShadow(p) * (buried(p) > 0.5 ? caveSun(p) : 1.0);
   for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 d = uPL[i].xyz - p; float l2 = dot(d, d), w = saturate(1.0 - l2 / (uPL[i].w * uPL[i].w)); l += uPC[i] * w * w / (1.0 + l2 * 0.35) * 0.35; }
   return l;
 }

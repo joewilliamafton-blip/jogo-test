@@ -25,7 +25,7 @@ export class Post {
     const D = { uDepth: { value: null }, uNF: { value: this.nf }, uInvVP: { value: this.inv }, uCP: { value: new Vector3() } };
     this.D = D;
     const fogU = {};
-    for (const k of ['uTime', 'uWind', 'uWeather', 'uCam', 'uPlayerPos', 'uNoise', 'uHeightTex', 'uNormTex', 'uSunDir', 'uSunCol', 'uAmb', 'uFog', 'uFogTint', 'uUnder', 'uUnderCol', 'uSkyLut', 'uTerrSh', 'uShN', 'uShF', 'uShNM', 'uShFM', 'uShNP', 'uShFP', 'uCloudSh', 'uPN', 'uPL', 'uPC', 'uAmbK']) fogU[k] = U[k];
+    for (const k of ['uTime', 'uWind', 'uWeather', 'uCam', 'uPlayerPos', 'uNoise', 'uHeightTex', 'uNormTex', 'uSunDir', 'uSunCol', 'uAmb', 'uFog', 'uFogTint', 'uUnder', 'uUnderCol', 'uSkyLut', 'uTerrSh', 'uShN', 'uShF', 'uShNM', 'uShFM', 'uShNP', 'uShFP', 'uCloudSh', 'uPN', 'uPL', 'uPC', 'uAmbK', 'uCvT', 'uCvO', 'uCvS', 'uCvK', 'uCvW']) fogU[k] = U[k];
     this.uVol = { ...D, ...fogU, uVolK: { value: 1 }, uFrame: { value: 0 } };
     this.pVol = new Pass(PARS + FRAG + DEPTH + `uniform float uVolK; uniform float uFrame;
       void main() {
@@ -38,6 +38,7 @@ export class Post {
           float den = uUnder.x > 0.5 ? 0.020 : uVolK * (0.0022 * exp(-max(p.y - 4.0, 0.0) * 0.016) + uFog.x * 1.1 * exp(-uFog.y * max(p.y, 0.0)));
           if (uUnder.x < 0.5) { float n = textureLod(uNoise, p.xz * 0.012 + vec2(p.y * 0.021, 0.0) - uWind.xy * uWind.w * 0.004, 0.0).r; den *= 0.35 + 1.5 * n * n; }
           float v = 1.0; vec2 tuv = p.xz / 2048.0 + 0.5; float sh = textureLod(uTerrSh, tuv, 0.0).r; v = smoothstep(sh - 1.0, sh + 3.0, p.y);
+          float bu = uUnder.x > 0.5 ? 0.0 : buried(p); if (bu > 0.0) { float dn = uCvK.y * (0.45 + 1.1 * textureLod(uNoise, p.xz * 0.05 + vec2(p.y * 0.07, uTime * 0.004), 0.0).g); den = mix(den, dn, bu); if (bu > 0.5) v = caveSun(p) * 3.0; vec4 c = caveL(p, vec3(0.0)); acc += (c.rgb * 0.8 + uAmb[2] * uAmbK * c.a * 0.22) * den * T * dt * bu; }
           if (v > 0.0) { vec3 q = (uShNM * vec4(p, 1.0)).xyz; if (all(greaterThan(q, vec3(0.0))) && all(lessThan(q, vec3(1.0)))) v *= texture(uShN, vec3(q.xy, q.z - uShNP.z));
             #if FAR_SHADOW == 1
             else { q = (uShFM * vec4(p, 1.0)).xyz; if (all(greaterThan(q, vec3(0.0))) && all(lessThan(q, vec3(1.0)))) v *= texture(uShF, vec3(q.xy, q.z - uShFP.z)); }
@@ -47,7 +48,7 @@ export class Post {
           acc += uSunCol * v * ph * den * T * dt; T *= exp(-den * dt);
         }
         if (uUnder.x > 0.5) acc *= uUnderCol * 5.0;
-        for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 q = uPL[i].xyz - uCP; float t0 = dot(q, rd), h = sqrt(max(dot(q, q) - t0 * t0, 0.02)); float k = 1.75; float hh = sqrt(h * h + k); float I = (atan((L - t0) / hh) - atan(-t0 / hh)) / hh; I *= smoothstep(uPL[i].w, uPL[i].w * 0.25, h); acc += uPC[i] * I * (0.0010 + uVolK * 0.0009 + uFog.x * 0.8); }
+        for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 q = uPL[i].xyz - uCP; float t0 = dot(q, rd), h = sqrt(max(dot(q, q) - t0 * t0, 0.02)); float k = 1.75; float hh = sqrt(h * h + k); float I = (atan((L - t0) / hh) - atan(-t0 / hh)) / hh; I *= smoothstep(uPL[i].w, uPL[i].w * 0.25, h); acc += uPC[i] * I * mix(0.0010 + uVolK * 0.0009 + uFog.x * 0.8, 0.0010 + uCvK.y * 0.16, uCvK.x); }
         gl_FragColor = vec4(min(acc, vec3(8.0)), 1.0);
       }`, this.uVol, { defines: { VSTEPS: 16, FAR_SHADOW: 1, SHADOW_Q: 1 } });
     this.uAO = { ...D, uTx: { value: new Vector2() }, uPS: { value: 1 }, uFrame: this.uVol.uFrame };

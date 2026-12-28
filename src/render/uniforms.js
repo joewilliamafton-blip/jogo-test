@@ -34,6 +34,13 @@ export const U = {
   uPL: { value: Array.from({ length: 4 }, () => new Vector4()) },
   uPC: { value: Array.from({ length: 4 }, () => new Vector3()) },
   uAmbK: { value: 1 },
+  uCvT: tex(), // caverna: volume de luz assada (rgb luz própria, a céu que entra)
+  uCvO: v4(0, 0, 0, 0), // canto do volume, ligado
+  uCvS: v4(1, 1, 1, 1), // 1/tamanho, brilho máximo
+  uCvK: v4(0, 0, 0, 0), // câmera debaixo da terra, névoa, tipo, chão do nível d'água
+  uCvW: { value: Array.from({ length: 6 }, () => new Vector4(0, 0, 0, 0)) }, // boca no relevo, começo do túnel, claraboia: centro + ligada; normal xz + meia largura + altura
+  uCvF: tex(), // altura do piso da caverna, para a água
+  uCvG: v4(0, 0, 0, 0), // canto xz e 1/tamanho dessa grade; w 0 = sem mar lá dentro
   uRefl: tex(), // reflexo planar
   uReflP: v4(0, 0, 0, 0), // altura do plano, peso, 1/largura, 1/altura da tela
   uTrample: tex(),

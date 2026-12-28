@@ -137,7 +137,7 @@ uniform highp sampler2DArray uTA; uniform highp sampler2DArray uMats; uniform sa
     this.fr.setFromProjectionMatrix(this.pm);
     const R = this.R, N = this.near, F = this.far, ok = this.ok, pl = this.fr.planes;
     N.n = F.n = 0;
-    if (cy - this.w.heightAt(cx, cz) < R) {
+    if (!this.off && cy - this.w.heightAt(cx, cz) < R) {
       const i0 = Math.floor((cx - R + HALF) / T), i1 = Math.floor((cx + R + HALF) / T), j0 = Math.floor((cz - R + HALF) / T), j1 = Math.floor((cz + R + HALF) / T);
       for (let j = Math.max(0, j0); j <= Math.min(Q - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(Q - 1, i1); i++) {
         if (!ok[j * Q + i]) continue;

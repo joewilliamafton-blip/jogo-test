@@ -107,7 +107,7 @@ export class Player {
 
   camera(dt, o = {}) {
     const c = this.ctrl;
-    this.cam.update(dt, c, { head: this.eye, speed: c.speed, low: c.low, swim: c.swim, under: c.under, cave: c.inCave, ...o });
+    this.cam.update(dt, c, { head: this.eye, speed: c.speed, low: c.low, swim: c.swim, under: c.under, cave: c.inCave, gate: this.g?.caves?.gate, ...o });
   }
   // Direção do olhar no plano
   dir(out) {

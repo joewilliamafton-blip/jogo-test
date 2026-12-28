@@ -208,15 +208,15 @@ const ROCK_FRAG = /* glsl */ `
       s.alb = mix(s.alb, s.alb * 1.55 + 0.02, max(vRk.y, smoothstep(0.62, 0.78, c2.r + dm * 0.35) * dm) * 0.7);
       s.alb *= 1.0 - cr * 0.86; s.ao *= 1.0 - cr * 0.6;
     }
-    vec4 tn = terrainN(vWP.xz); vec4 m1 = texture(uMats, vec3(vWP.xz / 2048.0 + 0.5, 1.0)), m0 = texture(uMats, vec3(vWP.xz / 2048.0 + 0.5, 0.0));
+    float open = 1.0 - buried(vWP); vec4 tn = terrainN(vWP.xz); vec4 m1 = texture(uMats, vec3(vWP.xz / 2048.0 + 0.5, 1.0)) * open, m0 = texture(uMats, vec3(vWP.xz / 2048.0 + 0.5, 0.0)) * open;
     float moss = smoothstep(0.35, 0.75, ng.y + rc.a * 0.4 + (nB.g - 0.5) * 0.7) * (m0.w * 1.1 + m0.z * 0.5) * (1.0 - m1.z) * (1.0 - dm);
     s.alb = mix(s.alb, vec3(0.058, 0.086, 0.020) * (0.6 + 0.9 * rc.a), saturate(moss) * 0.82);
-    float sn = smoothstep(0.42, 0.62, ng.y + (rc.a - 0.5) * 0.3) * smoothstep(0.2, 0.6, m1.z + uWeather.z * 0.5) * (1.0 - vRk.y);
+    float sn = smoothstep(0.42, 0.62, ng.y + (rc.a - 0.5) * 0.3) * smoothstep(0.2, 0.6, m1.z + uWeather.z * 0.5) * (1.0 - vRk.y) * open;
     s.alb = mix(s.alb, vec3(0.80, 0.85, 0.92), sn); s.rough = mix(s.rough, 0.7, sn);
-    s.alb = mix(s.alb, vec3(0.075, 0.07, 0.07), uWeather.w * smoothstep(0.4, 0.9, ng.y) * 0.6);
-    float wt = max(uWeather.x * smoothstep(-0.2, 0.6, ng.y) * (1.0 - sn), smoothstep(0.75, 0.1, vWP.y) * 0.9);
+    s.alb = mix(s.alb, vec3(0.075, 0.07, 0.07), uWeather.w * smoothstep(0.4, 0.9, ng.y) * 0.6 * open);
+    float wt = max(uWeather.x * open * smoothstep(-0.2, 0.6, ng.y) * (1.0 - sn), smoothstep(0.75, 0.1, vWP.y) * 0.9);
     s.alb *= mix(1.0, 0.55, wt); s.rough = mix(s.rough, 0.24, wt * 0.85);
-    s.ao *= 0.5 + 0.5 * tn.z; s.rim = 0.16;
+    s.ao *= mix(1.0, 0.5 + 0.5 * tn.z, open); s.rim = 0.16;
   } else if (lay0 == ${LAYER.CRYSTAL}.0) {
     vec3 N = normalize(cross(dFdx(vWP), dFdy(vWP))); N *= sign(dot(N, V)); ng = N;
     vec3 rd = refract(-V, N, 0.66);
