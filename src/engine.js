@@ -1,5 +1,5 @@
 // Motor gráfico: renderizador, câmera, reflexo planar, sombras, qualidade adaptativa.
-import { WebGLRenderer, Scene, PerspectiveCamera, Vector3, Vector4, Plane, Matrix4, LinearFilter, UnsignedInt101111Type, RGBFormat, NoToneMapping, LinearSRGBColorSpace } from 'three';
+import { WebGLRenderer, Scene, PerspectiveCamera, Vector3, Vector4, Plane, Matrix4, LinearFilter, UnsignedInt101111Type, RGBFormat, NoToneMapping, LinearSRGBColorSpace, DataTexture } from 'three';
 import { U } from './render/uniforms.js';
 import { Post } from './render/post.js';
 import { Shadows, LAYER_REFL } from './render/shadows.js';
@@ -124,9 +124,13 @@ export class Engine {
     m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
     for (const f of this.beforeRefl) f(m);
     const r = this.renderer;
+    // A própria textura não pode ser lida enquanto é desenhada
+    U.uRefl.value = this.noRefl ??= new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    this.noRefl.needsUpdate = this.noRefl.version === 0;
     r.setRenderTarget(this.refl);
     r.clear(true, true, false);
     r.render(this.scene, m);
+    U.uRefl.value = this.refl.texture;
     P.y = this.reflOn;
   }
 

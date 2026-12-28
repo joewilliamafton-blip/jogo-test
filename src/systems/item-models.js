@@ -416,6 +416,39 @@ export const ITEM_GEO = {
     g.set(C.stone, L.ROCK, 1).push(0, 0.215, 0).rock(0.032, 0.034, 0.058, 41, 10, { cuts: 6 }).pop();
     return wrap(g, 0.215, 0.036, 2);
   },
+  obsidiana2: () => blade(new Geo(), 0.062, 0.014, 0.075, 8, C.stoneD),
+  varaF: () => ITEM_GEO.vara(true),
+  cuiaC: () => ITEM_GEO.cuia(true),
+  cuia2: () => {
+    const g = ITEM_GEO.cuia(false);
+    g.set(srgb(0x9a5a24), L.PLASTIC, 0.25).push(0, 0.024, 0).lathe([[0, 0, 1], [0.0485, 0, 1]].reverse(), 14, {}).pop();
+    for (const [x, z, c] of [[0.015, 0.01, C.orange], [-0.02, 0.012, srgb(0xd8b070)], [0.0, -0.022, C.green], [0.026, -0.014, srgb(0x7a4526)]]) g.set(c, L.SMOOTH, 0.8).push(x, 0.026, z).ball(0.011, 0.007, 0.01, 7, 5).pop();
+    return g;
+  },
+  sementeM: () => ITEM_GEO.semente(srgb(0xe8c23a)),
+  sementeF: () => ITEM_GEO.semente(srgb(0x5a2f22)),
+  sementeP: () => ITEM_GEO.semente(srgb(0xe6b070)),
+  sementeR: () => new Geo().set(srgb(0x7a5fd0), L.SMOOTH, 0.7, 0, 0.35).ball(0.035, 0.045, 0.035, 12, 9, (d) => (d[1] > 0.4 ? 1 - (d[1] - 0.4) * 0.8 : 1 + 0.05 * Math.sin(Math.atan2(d[2], d[0]) * 6)), {}).set(C.fibre, L.SMOOTH, 1).push(0, 0.03, 0).cyl(0.006, 0.002, 0.05, 5, {}).pop(),
+  rosetaF: () => {
+    const g = new Geo();
+    for (let i = 0; i < 14; i++) {
+      const t = i / 14, a = i * 2.4, r = 0.015 + t * 0.035;
+      g.push(0, 0.02 - t * 0.022, 0, 0, a, 0).set([0.55 - t * 0.2, 0.18 + t * 0.12, 0.85], L.SMOOTH, 0.6, 0, 0.5 * (1 - t)).sheet(4, 5, (u, v) => [(u - 0.5) * 0.045 * Math.sin(0.5 + v * 2.2), 0.028 * (1 - t) * v + 0.01 * Math.sin(v * 3), v * (r + 0.02)], { two: true }).pop();
+    }
+    return g.set(C.green, L.SMOOTH, 1).push(0, -0.045, 0).cyl(0.005, 0.004, 0.06, 6, {}).pop();
+  },
+  cachecol: () => {
+    const g = new Geo().set(srgb(0x8a5a38), L.FUR, 1);
+    g.tube(curve(22, (t) => [Math.sin(t * 6.283) * 0.088, Math.cos(t * 6.283) * -0.012 + Math.sin(t * 12) * 0.006, Math.cos(t * 6.283) * 0.092]), (t, a) => 0.036 * (1 + 0.12 * Math.sin(t * 31 + a * 2)), 9, { up: [0, 1, 0], us: 2, vs: 8 });
+    g.tube([[-0.03, -0.01, 0.10], [-0.045, -0.08, 0.135], [-0.05, -0.17, 0.135], [-0.045, -0.25, 0.125]], [0.034, 0.036, 0.038, 0.034], 8, { flat: 0.4, us: 2, vs: 8, cap1: true });
+    return g;
+  },
+  chapeu: () => new Geo().set(srgb(0xcfae62), L.ROPE, 1).lathe([[0.001, 0.115], [0.055, 0.11], [0.085, 0.085], [0.098, 0.03], [0.104, 0.0], [0.15, -0.006], [0.20, -0.022], [0.212, -0.03], [0.20, -0.028], [0.15, -0.013], [0.10, -0.006], [0.092, 0.03], [0.08, 0.08], [0.001, 0.105]], 28, { us: 9, vs: 40 }).set(C.red, L.CLOTH, 1).lathe([[0.1055, 0.002], [0.1005, 0.03]], 28, { us: 5, vs: 20 }),
+  mochilaG: () => {
+    const g = new Geo();
+    for (const s of [-1, 1]) g.set(C.leather, L.LEATHER, 1).push(s * 0.09, 0, 0).box(0.12, 0.17, 0.09, { bevel: 0.02, us: 5 }).pop().push(s * 0.09, 0.055, 0.012).box(0.125, 0.07, 0.085, { bevel: 0.015, us: 5 }).pop().set(C.copper, L.RUST, 0.5, 0.9).push(s * 0.09, 0.02, 0.058).box(0.02, 0.016, 0.006, { bevel: 0.002 }).pop();
+    return g;
+  },
   sinalizador: () => new Geo().set(C.red, L.PLASTIC, 0.9).push(0, -0.10, 0).cyl(0.016, 0.016, 0.19, 10, {}).pop().set(C.black, L.PLASTIC, 1).push(0, 0.088, 0).cyl(0.0175, 0.0175, 0.028, 10, {}).pop(),
 };
 function oreGeo(base, vein, metal, seed) {

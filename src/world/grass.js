@@ -43,14 +43,14 @@ export class Grass {
       ok[i] = raw[i] | raw[i - 1] | raw[i + 1] | raw[i - Q] | raw[i + Q];
     }
     this.G = { value: new Vector4(1, 30, 1, 1) };
-    this.u = { uTA: { value: ground.A }, uMats: { value: matsTex }, uWaterTex: U.uWaterTex, uTrample: U.uTrample, uTrampleP: U.uTrampleP, uG: this.G };
+    this.u = { uTA: { value: ground.A }, uMats: { value: matsTex }, uWaterTex: U.uWaterTex, uTrample: U.uTrample, uTrampleP: U.uTrampleP, uG: this.G, uClr: U.uClr, uClrN: U.uClrN };
     this.mat = makeMat({
       name: 'grama',
       noNormal: true,
       varyings: 'varying vec4 vG;\nvarying vec3 vC;\n',
       vpars: `${FRAG.replace(/uniform (float|int|vec3|vec4|mat4|sampler2D|highp sampler2DShadow) /g, 'uniform $1 ')}
 attribute vec4 aB; attribute vec3 aT;
-uniform highp sampler2DArray uTA; uniform highp sampler2DArray uMats; uniform sampler2D uWaterTex; uniform sampler2D uTrample; uniform vec4 uTrampleP; uniform vec4 uG;
+uniform highp sampler2DArray uTA; uniform highp sampler2DArray uMats; uniform sampler2D uWaterTex; uniform sampler2D uTrample; uniform vec4 uTrampleP; uniform vec4 uG; uniform vec4 uClr[16]; uniform int uClrN;
 `,
       vert: /* glsl */ `
         float side = position.x, t = position.y, k = position.z;
@@ -62,6 +62,7 @@ uniform highp sampler2DArray uTA; uniform highp sampler2DArray uMats; uniform sa
         vec4 m0 = textureLod(uMats, vec3(muv, 0.0), 0.0), m1 = textureLod(uMats, vec3(muv, 1.0), 0.0); vec4 tn = terrainN(xz); vec2 nq = tn.xy * 2.0 - 1.0; float up = sqrt(max(1.0 - dot(nq, nq), 0.02));
         float gw = smoothstep(0.16, 0.55, m0.z * 1.10 + m0.w * 0.62 * smoothstep(0.30, 0.60, n2.r) + (n1.g - 0.5) * 0.35) * (1.0 - smoothstep(0.22, 0.5, m1.x)) * (1.0 - smoothstep(0.1, 0.45, m1.z)) * smoothstep(0.74, 0.86, up);
         float y = terrainH(xz); vec2 wl = textureLod(uWaterTex, muv, 0.0).rg; gw *= step(0.75, y) * (1.0 - step(0.25, wl.y) * step(y, wl.x + 0.03));
+        for (int i = 0; i < uClrN; i++) { float cd = distance(xz, uClr[i].xy); gw *= smoothstep(uClr[i].z - 0.12, uClr[i].z + 0.22, cd + (n2.r - 0.5) * 0.25); }
         float tall = 0.62 + 0.70 * smoothstep(0.35, 0.72, n1.r) + 0.5 * (n2.g - 0.5);
         float H = (0.24 + 0.36 * aB.z) * tall * uG.z * gw * keep; float W = (0.0105 + 0.0075 * aB.w) * mix(1.0, 3.4, smoothstep(4.0, 26.0, d)) * (0.55 + 0.45 * gw) * uG.w;
         float g = windGust(xz), an = aB.w * 6.283 + aT.z * 20.0;

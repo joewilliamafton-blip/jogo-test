@@ -19,7 +19,7 @@ const RFAR = { pedra: 120, pedra2: 260, granito: 260, basalto: 230, arenito: 240
 const RLAYER = { granito: 12, pedra: 12, pedra2: 12, basalto: 14, arenito: 13, ferro: 12, cobre: 13, enxofre: 14, cristal: 15, cristalG: 15 };
 
 // Lista instanciada compacta: 8 números por item
-class Inst {
+export class Inst {
   constructor(geo, mat, max) {
     const g = new InstancedBufferGeometry();
     for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
@@ -96,8 +96,19 @@ export class Vegetation {
       const s = st[k], r = s.r + pad;
       if ((x - s.x) ** 2 + (z - s.z) ** 2 < r * r) return true;
     }
-    for (const e of this.exclude) if ((x - e.x) ** 2 + (z - e.z) ** 2 < (e.r + pad) ** 2) return true;
+    for (const e of this.exclude) {
+      const q = e.dyn ? e.r : e.r + pad;
+      if (q > 0 && (x - e.x) ** 2 + (z - e.z) ** 2 < q * q) return true;
+    }
     return false;
+  }
+
+  // Área limpa criada pelo jogador ou por estruturas: some com plantas do local
+  clearZone(x, z, r, on = true) {
+    if (on) this.exclude.push({ x, z, r, dyn: true });
+    else this.exclude = this.exclude.filter((e) => !(e.dyn && e.x === x && e.z === z));
+    for (let j = -1; j <= 1; j += 2) for (let i = -1; i <= 1; i += 2) this.chunks?.delete((((z + j * r + HALF) / CH) | 0) * CN + (((x + i * r + HALF) / CH) | 0));
+    this.stamp = -1;
   }
 
   species(b, x, z, h, r) {
@@ -691,4 +702,4 @@ function order(n) {
   }
   return o;
 }
-export { SPECIES, PLANTS, ROCKS, Inst, smoothstep, Vector3 };
+export { SPECIES, PLANTS, ROCKS, smoothstep, Vector3 };

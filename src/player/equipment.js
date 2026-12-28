@@ -1,0 +1,268 @@
+// Uso do item na mão: escolhe a ação certa para a ferramenta e o alvo, com desgaste e custo de fôlego.
+import { Vector3 } from 'three';
+import { ITEMS } from '../systems/items.js';
+import { SPECIES, ROCKS } from '../world/tree-models.js';
+import { CUT } from '../systems/trees.js';
+import { bus } from '../utils/events.js';
+import { angDiff, clamp } from '../utils/math.js';
+import { FX } from '../world/particles.js';
+
+export class Equipment {
+  constructor(g) {
+    this.g = g;
+    this.lit = false;
+    this.flT = 0;
+    this.tgt = null;
+    this.tt = 0;
+    this.sel = -1;
+    this.wearM = {};
+  }
+  // Melhor alvo para a ferramenta atual dentro do alcance
+  target(kind) {
+    const g = this.g, c = g.player.ctrl, p = c.pos, cy = g.player.cam.yaw + Math.PI, v = g.veg;
+    let best = null, bs = 1e9;
+    const test = (x, y, z, surf, max, o) => {
+      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), gap = d - surf;
+      if (gap > max || Math.abs(y - p.y - 0.8) > 2.2) return;
+      const a = Math.atan2(dx, dz), e = Math.min(Math.abs(angDiff(cy, a)), g.player.cam.k1 > 0.5 ? 9 : Math.abs(angDiff(c.yaw, a)) + 0.15);
+      if (e > 1.1 && gap > 0.5) return;
+      const s = gap + e * 1.4;
+      if (s < bs) {
+        bs = s;
+        best = { ...o, x, y, z, d, gap, a, surf };
+      }
+    };
+    if (kind === 'axe') {
+      v.treesNear(p.x, p.z, 4, (t) => {
+        if (v.tst[t] === 1 || v.ts[t] < 0.45) return;
+        test(v.tx[t], v.ty[t] + CUT, v.tz[t], v.treeRadius(t), 1.7, { type: 'tree', i: t });
+      });
+      for (const L of g.trees.logs) {
+        if (!L.rest || L.m.position.distanceToSquared(p) > 900) continue;
+        g.trees.at(L, L.y0, _a);
+        g.trees.at(L, L.bare ? L.y1 : L.y1 * 1.02, _b);
+        _c.subVectors(_b, _a);
+        const u = clamp(((p.x - _a.x) * _c.x + (p.z - _a.z) * _c.z) / (_c.x * _c.x + _c.z * _c.z + 1e-6), 0.02, 0.98);
+        test(_a.x + _c.x * u, _a.y + _c.y * u, _a.z + _c.z * u, SPECIES[L.k].r * L.sc * 0.9, 1.7, { type: 'log', L });
+      }
+    } else if (kind === 'pick') {
+      v.rocksNear(p.x, p.z, 6, (k) => {
+        if (v.rst[k]) return;
+        const r = ROCKS[v.rk[k]];
+        test(v.rx[k], v.ry[k] + 0.4 * v.rs[k], v.rz[k], r.r * v.rs[k] * 0.9, 1.7, { type: 'rock', i: k });
+      });
+    }
+    return best;
+  }
+  // Rótulo do botão principal conforme o contexto
+  label() {
+    const g = this.g, it = g.held, k = it?.tool?.kind;
+    if (g.fish.state) return g.fish.label();
+    if (k === 'axe') return this.tgt ? (this.tgt.type === 'tree' ? 'machado' : 'tronco') : 'golpe';
+    if (k === 'pick') return this.tgt ? 'picareta' : 'golpe';
+    if (k === 'hoe') return 'enxada';
+    if (k === 'rod') return 'pesca';
+    if (k === 'water') return g.farm.near ? 'regar' : 'beber';
+    if (k === 'spear') return 'estocada';
+    if (it?.food || it?.use) return 'comer';
+    if (it?.seed) return 'plantar';
+    return k ? 'golpe' : 'soco';
+  }
+
+  attack() {
+    const g = this.g, c = g.player.ctrl, it = g.held, k = it?.tool?.kind;
+    if (g.fish.state) return g.fish.primary();
+    if (c.swim || c.climb) return;
+    if (k === 'axe' || k === 'pick') {
+      const t = this.target(k);
+      if (t) return this.work(k, t);
+    }
+    if (k === 'hoe' && !g.wild?.nearest(c.pos, 3.2, g.player.cam.yaw + Math.PI, 0.8)) return this.till();
+    if (k === 'rod') return g.fish.cast();
+    if (k === 'water') return this.pour();
+    if (k === 'flare') return this.toggle();
+    if (it?.seed && !k) return this.plant();
+    if (it && !it.tool && (it.food || it.use)) return this.consume(g.inv.sel);
+    g.combat.begin();
+  }
+  // Golpe de trabalho em árvore, tronco ou rocha
+  work(kind, t) {
+    const g = this.g, c = g.player.ctrl, tool = g.held.tool;
+    if (g.busy) {
+      if (g.busy === 'work') this.again = true;
+      return;
+    }
+    if (!g.surv.spend(tool.stam, 4)) return;
+    this.again = false;
+    // Ajusta a distância para a lâmina encostar no alvo
+    const want = kind === 'axe' ? 0.92 : 0.98, off = clamp(t.gap - want, -0.35, 0.8);
+    if (Math.abs(off) > 0.08 && c.grounded) c.dash = { x: Math.sin(t.a) * Math.sign(off), z: Math.cos(t.a) * Math.sign(off), v: Math.abs(off) / 0.145, t: 0, T: 0.2 };
+    const h = t.type === 'tree' ? g.veg.ty[t.i] + CUT : t.type === 'log' ? t.y + 0.12 : t.y + 0.1, i = g.inv.sel;
+    g.act(t.type === 'log' ? 'mine' : kind === 'axe' ? 'chop' : 'mine', {
+      tag: 'work', faceYaw: t.a, speed: g.surv.tired ? 0.72 : 1, aimY: h - c.pos.y,
+      hit: () => {
+        const dx = Math.sin(t.a), dz = Math.cos(t.a), p = { x: t.x - dx * t.surf, y: h, z: t.z - dz * t.surf };
+        let r;
+        if (t.type === 'tree') r = { left: g.trees.chop(t.i, { x: dx, z: dz }, p, tool.pow) };
+        else if (t.type === 'log') r = g.trees.cutLog(t.L, { x: t.x, y: t.y + 0.1, z: t.z }, { x: dx, z: dz }, tool.pow);
+        else r = g.mining.hit(t.i, { x: dx, z: dz }, p, null, tool.pow, tool.tier);
+        g.player.cam.kick = -0.012;
+        if (r?.hard) {
+          g.player.cam.shake(0.22);
+          bus.emit('toast', { t: 'Duro demais. Precisa de uma picareta de ferro.', k: 'warn' });
+        }
+        g.inv.use(i, r?.hard ? 3 : 1);
+        bus.emit('progress', { left: r?.left ?? null, name: t.type === 'tree' ? SPECIES[g.veg.tk[t.i]].name : t.type === 'log' ? (r?.what === 'copa' ? 'Limpando a copa' : 'Cortando tora') : ROCKS[g.veg.rk[t.i]].name });
+        return 0.07;
+      },
+      end: () => {
+        if (this.again || this.holdAtk) {
+          const n = g.held?.tool?.kind === kind && this.target(kind);
+          if (n) this.work(kind, n);
+        }
+      },
+    });
+  }
+  till() {
+    const g = this.g, c = g.player.ctrl;
+    if (g.busy) {
+      this.again = g.busy === 'work';
+      return;
+    }
+    const spot = g.farm.spot();
+    if (spot.err) return bus.emit('toast', { t: spot.err, k: 'warn' });
+    if (!g.surv.spend(g.held.tool.stam, 4)) return;
+    const i = g.inv.sel;
+    g.act('hoe', { tag: 'work', faceYaw: Math.atan2(spot.x - c.pos.x, spot.z - c.pos.z), hit: () => {
+      g.farm.till(spot);
+      g.inv.use(i, 1);
+      return 0.05;
+    } });
+  }
+  plant() {
+    const g = this.g, c = g.player.ctrl;
+    if (g.busy) return;
+    const f = g.farm.freePlot();
+    if (!f) return bus.emit('toast', { t: 'Prepare a terra com a enxada antes de plantar.', k: 'warn' });
+    const i = g.inv.sel;
+    g.act('plant', { faceYaw: Math.atan2(f.x - c.pos.x, f.z - c.pos.z), hit: () => g.farm.sow(f, i) });
+  }
+  pour() {
+    const g = this.g, c = g.player.ctrl, s = g.inv.held;
+    if (g.busy) return;
+    const f = g.farm.thirsty();
+    if (f && s.w > 0) {
+      if (s.q === 'sal') return bus.emit('toast', { t: 'Água salgada mataria a planta.', k: 'warn' });
+      return g.act('pour', { faceYaw: Math.atan2(f.x - c.pos.x, f.z - c.pos.z), hit: () => g.farm.water(f, s) });
+    }
+    this.consume(g.inv.sel);
+  }
+  consume(i) {
+    const g = this.g, s = g.inv.s[i], it = s && ITEMS[s.id];
+    if (!it || g.busy) return;
+    if (it.tool?.cap && !(s.w > 0)) return bus.emit('toast', { t: 'Está vazia. Encha em um rio, lago ou coletor.', k: 'warn' });
+    if (it.use?.hp && g.surv.hp > 99 && !g.surv.sick) return bus.emit('toast', { t: 'Você está bem.', k: 'info' });
+    if (!it.food && !it.use && !it.tool?.cap) return;
+    const drink = it.tool?.cap || it.id === 'agua' || it.id === 'remedio', held = g.inv.sel === i;
+    if (!held) g.player.equip({ model: it.model, carry: 'cup' });
+    const done = () => !held && (this.sel = -1);
+    g.act(it.use && !it.use.cure ? 'craft' : drink ? 'drink' : 'eat', {
+      hit: () => {
+        const e = g.inv.s[i] === s && g.surv.consume(i);
+        if (e) bus.emit('toast', { t: e, k: 'warn' });
+      },
+      end: done, cancel: done,
+    });
+  }
+  // Botão "usar": consome, acende ou apaga
+  use() {
+    const g = this.g, it = g.held;
+    if (!it) return;
+    const k = it.tool?.kind;
+    if (k === 'torch' || k === 'flare') return this.toggle();
+    if (k === 'hammer') return bus.emit('open', { menu: 'build' });
+    if (k === 'water') return this.pour();
+    if (it.seed && !it.food) return this.plant();
+    if (it.wear) return g.inv.putOn(g.inv.sel) && bus.emit('wearOn', { id: it.id });
+    if (it.food || it.use) return this.consume(g.inv.sel);
+  }
+  toggle() {
+    const g = this.g, it = g.held;
+    if (this.lit && it.tool.kind === 'torch') {
+      this.lit = false;
+      bus.emit('torchOff', {});
+      return;
+    }
+    if (g.player.ctrl.swim || g.player.wet.y > 0.85) return bus.emit('toast', { t: 'Molhado demais para acender.', k: 'warn' });
+    this.lit = it.tool.kind;
+    bus.emit('torchOn', { kind: it.tool.kind });
+  }
+
+  update(dt) {
+    const g = this.g, inv = g.inv, s = inv.held, it = s && ITEMS[s.id];
+    // Troca de item visível
+    const key = s ? s.id + (it.tool?.cap && s.w > 0 ? '+' : '') : '';
+    if (this.sel !== key && !g.busy) {
+      this.sel = key;
+      this.lit = false;
+      const model = it?.tool?.cap && s.id === 'cuia' && s.w > 0 ? 'cuiaC' : it?.model;
+      g.player.equip(it ? { model, carry: it.tool?.carry || (it.tool ? 'tool' : 'cup'), item: it } : null);
+    }
+    // Vestíveis presos ao esqueleto
+    this.dress();
+    this.tt -= dt;
+    if (this.tt <= 0) {
+      this.tt = 0.15;
+      const k = it?.tool?.kind;
+      this.tgt = k === 'axe' || k === 'pick' ? this.target(k) : null;
+    }
+    // Tocha e sinalizador: luz, chama, consumo, chuva e água apagam
+    this.light = null;
+    if (this.lit && it?.tool && s) {
+      const c = g.player.ctrl, fl = this.lit === 'flare';
+      if (c.swim || (!fl && g.weather.rain > 0.6 && !g.surv.shelter && Math.random() < dt * 0.05)) {
+        this.lit = false;
+        bus.emit('torchOff', { wet: true });
+        return;
+      }
+      s.d ??= it.tool.dur;
+      s.d -= dt;
+      _a.set(0, fl ? 0.12 : 0.42, 0).applyMatrix4(g.player.anim.itemM);
+      const f = 0.86 + 0.14 * Math.sin(g.t * 17) * Math.sin(g.t * 23.7);
+      this.light = fl ? { x: _a.x, y: _a.y, z: _a.z, r: 26, c: [9 * f, 1.1 * f, 0.7 * f] } : { x: _a.x, y: _a.y + 0.05, z: _a.z, r: 15, c: [5.4 * f, 2.5 * f, 0.85 * f] };
+      this.flT -= dt;
+      if (this.flT <= 0) {
+        this.flT = 0.055;
+        const v = c.vel;
+        if (fl) g.parts.spawn(_a.x, _a.y, _a.z, v.x * 0.4, 0.8, v.z * 0.4, FLARE);
+        g.parts.spawn(_a.x, _a.y, _a.z, v.x * 0.55 + (Math.random() - 0.5) * 0.2, 0.75, v.z * 0.55 + (Math.random() - 0.5) * 0.2, fl ? RED : Math.random() < 0.5 ? FX.flame : FL2);
+        if (Math.random() < 0.18) g.parts.spawn(_a.x, _a.y, _a.z, v.x * 0.4, 1.2, v.z * 0.4, FX.ember);
+      }
+      if (s.d <= 0) {
+        this.lit = false;
+        s.n--;
+        if (s.n > 0) s.d = it.tool.dur;
+        else inv.s[inv.sel] = null;
+        inv.changed();
+        bus.emit('toast', { t: fl ? 'O sinalizador queimou até o fim.' : 'A tocha se consumiu.', k: 'info' });
+      }
+    }
+  }
+  dress() {
+    const g = this.g, w = g.inv.wear, a = g.player.anim, P = g.player;
+    const map = { cabeca: ['head', [0, 1.735, -0.012], [-0.10, 0, 0], 1.0], pescoco: ['chest', [0, 1.452, 0.004], [0.22, 0, 0], 0.98], costas: ['pack', [0, 1.02, -0.30], [0, Math.PI, 0], 0.95] };
+    for (const slot in map) {
+      const id = w[slot], cur = this.wearM[slot], [bone, off, rot, sc] = map[slot];
+      if (cur?.id !== (id || undefined)) {
+        if (cur) g.dropMesh(cur.m);
+        this.wearM[slot] = id ? { id, m: g.addMesh(ITEMS[id].model) } : undefined;
+      }
+      const c = this.wearM[slot];
+      if (!c) continue;
+      a.attach(bone, off, rot, sc, c.m);
+      c.m.visible = P.visible && !(slot !== 'costas' && P.cam.k1 > 0.6);
+    }
+  }
+}
+const FL2 = { ...FX.flame, tile: 'flame1' }, RED = { ...FX.flame, col: [1, 0.25, 0.15], s0: 0.2, add: 7 }, FLARE = { ...FX.smoke, col: [0.8, 0.25, 0.2], s0: 0.15, s1: 1.2, a: 0.24, life: 2.4 };
+const _a = new Vector3(), _b = new Vector3(), _c = new Vector3();

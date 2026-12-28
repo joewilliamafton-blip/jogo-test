@@ -177,7 +177,7 @@ export class PhysicsWorld {
     v.treesNear(x, z, R, (t) => {
       if (v.tst[t] >= 2) return;
       add('T' + t + (v.tst[t] ? 's' : ''), () => {
-        const s = SPECIES[v.tk[t]], r = v.treeRadius(t) * (s.id === 'samauma' ? 1.35 : 1.08) + 0.02, h = v.tst[t] ? 0.55 * v.ts[t] : Math.min(7, s.h * v.ts[t] * 0.6);
+        const s = SPECIES[v.tk[t]], r = v.treeRadius(t) * (s.id === 'samauma' ? 1.35 : 1.08) + 0.02, h = v.tst[t] ? 0.72 : Math.min(7, s.h * v.ts[t] * 0.6);
         return this.collider(RAPIER.ColliderDesc.cylinder(h / 2 + 0.3, r).setTranslation(v.tx[t], v.ty[t] + h / 2 - 0.3, v.tz[t]).setFriction(0.7), { type: v.tst[t] ? 'stump' : 'tree', i: t });
       });
     });

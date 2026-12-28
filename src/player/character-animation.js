@@ -167,7 +167,7 @@ export class Animator {
   play(name, o = {}) {
     const c = BANK[name];
     if (this.clip) this.old = { c: this.clip.c, t: this.clip.t, w: this.cw, buf: Float32Array.from(this.buf) };
-    this.clip = { name, c, t: o.from || 0, sp: o.speed || 1, hit: o.hit, end: o.end, done: false, hold: 0, loop: o.loop ?? c.loop, item: o.item };
+    this.clip = { name, c, dy: o.aimY === undefined || !c.hy ? 0 : clamp(o.aimY - c.hy, -0.75, 0.75), t: o.from || 0, sp: o.speed || 1, hit: o.hit, end: o.end, done: false, hold: 0, loop: o.loop ?? c.loop, item: o.item };
     if (!this.old) this.cw = 0;
     this.xf = 0;
     return this.clip;
@@ -208,6 +208,7 @@ export class Animator {
         f.yaw = c.viewYaw + f.s * 8 * D;
         f.pitch = 0;
         f.sw = 0;
+        f.lift = 0;
       }
     }
   }
@@ -361,6 +362,9 @@ export class Animator {
       }
     }
     const cw = C ? smoothstep(0, 1, this.cw) : 0;
+    // Aproxima a ferramenta da altura real do alvo no instante do contato
+    const near = cl?.dy && C?.hit ? smoothstep(C.hit * 0.45, C.hit, cl.t) * (1 - smoothstep(C.hit + 0.08, C.T * 0.92, cl.t)) : 0;
+    this.dy = near ? cl.dy * near : 0;
 
     // ---- Pernas ----
     let moving = false;
@@ -386,7 +390,7 @@ export class Animator {
     this.sway += dt * 0.55;
     hx += Math.sin(this.sway) * 0.012 * idle + gk * (1 - run) * 0.020 * Math.cos(ph - 0.75);
     hy += Math.sin(this.breath) * 0.0022 * idle;
-    let hp = this.lean.x * 0.5 + gk * lerp(0.03, 0.10, run) + this.crouchK * 0.12, hyaw = gk * lerp(0.10, 0.17, run) * -Math.cos(ph - 0.15), hr = gk * lerp(0.055, 0.045, run) * Math.cos(ph - 0.9) - this.lean.y * 0.6;
+    let hp = this.lean.x * 0.5 + gk * lerp(0.03, 0.15, run) + this.crouchK * 0.12, hyaw = gk * lerp(0.10, 0.17, run) * -Math.cos(ph - 0.15), hr = gk * lerp(0.055, 0.045, run) * Math.cos(ph - 0.9) - this.lean.y * 0.6;
     // Deslocamento lateral ou para trás: quadril gira em direção ao passo
     if (moving && v > 0.4) {
       const mv = Math.atan2(c.vel.x, c.vel.z);
@@ -447,7 +451,7 @@ export class Animator {
 
     // ---- Coluna ----
     let sp = hp * lerp(0.5, 0.75, run) + this.crouchK * 0.42 + this.lean.x * 0.8 + Math.sin(this.breath) * 0.006, sw = -hyaw * 1.75, sr = -hr * 1.3 - clamp(this.turn * v * 0.012, -0.22, 0.22);
-    sp += gk * run * 0.10 + aim * -0.55;
+    sp += gk * run * 0.13 + aim * -0.55;
     if (c.sprint && run > 0.8) sp += 0.05;
     if (pk > 0 && PO) {
       sp = lerp(sp, PO.sp[0] * D + Math.sin(this.breath * 0.7) * 0.012, pk);
@@ -466,6 +470,10 @@ export class Animator {
       sp = lerp(sp, sp * 0.35, cw * calm) + buf[CH.SP] * D * cw * (1 - k1 * 0.75);
       sw = lerp(sw, sw * 0.35, cw * calm) + buf[CH.SP + 1] * D * cw * (1 - k1 * 0.45);
       sr += buf[CH.SP + 2] * D * cw * (1 - k1);
+    }
+    if (this.dy) {
+      sp -= this.dy * 0.62;
+      hy += Math.min(0, this.dy) * 0.42;
     }
     let hdx = cw ? buf[CH.HD] * D * cw : 0;
     if (this.add) {
@@ -716,7 +724,7 @@ export class Animator {
             _b.lerp(_c2, k1);
             _q2.slerp(_q3, k1);
           }
-          if (aim) _b.y += 0;
+          if (this.dy && Rr) _b.y += this.dy * (this.dy < 0 ? 0.30 : 0.62);
         }
         A.W.lerp(_b, w);
         if (hw < 0.01) A.Q.copy(_q2);
@@ -734,10 +742,15 @@ export class Animator {
       if (A.pole.lengthSq() < 1e-4) A.pole.set(0, 0, -1);
       rig.ik(A.u, A.f, A.h, A.W, A.pole, 1, _zb);
       // Mão: segue o antebraço ou a orientação imposta, com torção dividida no antebraço
-      _q2.copy(rig.gq[A.f]);
-      if (hw > 0.001) {
-        _q2.slerp(A.Q, hw);
-        const ax = _d.copy(rig.off[A.h]).normalize();
+      _f.copy(rig.off[A.h]).normalize();
+      const ax = _d.copy(_f);
+      _f.applyQuaternion(rig.gq[A.f]);
+      _u.set(1, 0, 0).applyQuaternion(_qa);
+      _g.crossVectors(_f, _u).addScaledVector(_u, -s * lerp(0.42, 0.12, run)).normalize();
+      _x.copy(_u).multiplyScalar(-s * 0.16).add(_f).normalize();
+      basis(_q2, _g, _x).multiply(A.rq);
+      {
+        if (hw > 0.001) _q2.slerp(A.Q, hw);
         _q3.copy(rig.gq[A.f]).conjugate().multiply(_q2);
         const tw = 2 * Math.atan2(_q3.x * ax.x + _q3.y * ax.y + _q3.z * ax.z, _q3.w), t2 = angDiff(0, tw) * 0.5;
         _q3.setFromAxisAngle(ax, clamp(t2, -1.1, 1.1));
@@ -780,6 +793,14 @@ export class Animator {
     rig.upload();
   }
 
+  // Prende um objeto rígido a um osso (posição e giro no espaço de repouso)
+  attach(bone, off, rot, sc, mesh) {
+    const i = this.B[bone], r = this.rig;
+    _a.set(...off).sub(r.rest[i]).applyQuaternion(r.gq[i]).add(r.gp[i]);
+    _q.copy(r.gq[i]).multiply(_q2.setFromEuler(_e.set(rot[0], rot[1], rot[2])));
+    mesh.matrix.compose(_a, _q, _b.set(sc, sc, sc)).premultiply(this.rootM);
+    mesh.matrixWorld.copy(mesh.matrix);
+  }
   // Posição mundial da cabeça (olhos)
   eyes(out) {
     return out.copy(this.head).applyMatrix4(this.rootM);

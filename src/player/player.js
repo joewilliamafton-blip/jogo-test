@@ -51,7 +51,7 @@ export class Player {
     }
     this.item = def;
     if (!def) return;
-    const m = (this.itemMesh = new Mesh(itemGeo(def.model), this.itemMat));
+    const m = (this.itemMesh = new Mesh(itemGeo(def.model), def.carry === 'rod' && this.g.rodMat ? this.g.rodMat : this.itemMat));
     m.matrixAutoUpdate = false;
     m.frustumCulled = false;
     cast(m, true, false);
@@ -80,7 +80,8 @@ export class Player {
     if (this.itemMesh) {
       this.itemMesh.visible = !!showItem && this.visible;
       this.itemMesh.matrix.copy(an.itemM);
-      this.itemMesh.matrixWorld.copy(an.itemM);
+      if (this.item.s) this.itemMesh.matrix.scale(_s.setScalar(this.item.s));
+      this.itemMesh.matrixWorld.copy(this.itemMesh.matrix);
     }
     an.eyes(this.eye);
     // Roupa molhada: sobe até a linha d'água e seca aos poucos
@@ -114,4 +115,5 @@ export class Player {
     return out.setFromMatrixPosition(this.anim.itemM);
   }
 }
+const _s = new Vector3();
 export { Matrix4, clamp };

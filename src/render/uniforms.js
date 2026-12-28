@@ -42,6 +42,8 @@ export const U = {
   uPrintsP: v4(0, 0, 1 / 40, 0),
   uWaterTex: tex(),
   uRes: { value: new Vector2(1, 1) },
+  uClr: { value: Array.from({ length: 16 }, () => new Vector4(0, 0, -1, 0)) }, // áreas sem grama: x, z, raio
+  uClrN: { value: 0 },
 };
 
 export const pick = (...names) => {

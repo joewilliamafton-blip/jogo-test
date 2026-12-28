@@ -107,8 +107,9 @@ uniform vec4 uPrintsP;
 uniform sampler2D uWaterTex;
 uniform sampler2D uRefl;
 uniform vec4 uReflP;
-uniform vec4 uTilled[16];
+uniform vec4 uTilled[24];
 uniform int uTilledN;
+uniform vec3 uTilledB;
 float rainRing(vec2 p, float t) {
   float r = 0.0;
   for (int k = 0; k < 2; k++) {
@@ -188,7 +189,7 @@ export const GROUND_FRAG = /* glsl */ `
   float wet = max(max(shore, bank), uWeather.x * (1.0 - snowW) * (0.55 + 0.45 * smoothstep(0.35, 0.9, up)));
   // Terra arada
   float till = 0.0, tw = 0.0;
-  for (int i = 0; i < uTilledN; i++) { vec4 T = uTilled[i]; vec2 q = xz - T.xy; float a = floor(T.w); float c = cos(a * 0.01), k = sin(a * 0.01); q = vec2(c * q.x + k * q.y, -k * q.x + c * q.y); vec2 e = abs(q) - T.z; float in_ = smoothstep(0.06, -0.06, max(e.x, e.y) + (nB.r - 0.5) * 0.12); if (in_ > till) { till = in_; tw = fract(T.w); float fu = sin(q.x * 12.566); alb = mix(alb, vec3(0.105, 0.062, 0.034) * (0.75 + 0.35 * fu + 0.5 * (hT - 0.4)), in_); nrm = normalize(nrm + vec3(c, 0.0, k) * cos(q.x * 12.566) * -0.55 * in_); } }
+  if (uTilledN > 0 && distance(xz, uTilledB.xy) < uTilledB.z) for (int i = 0; i < uTilledN; i++) { vec4 T = uTilled[i]; vec2 q = xz - T.xy; float a = floor(T.w); float c = cos(a * 0.01), k = sin(a * 0.01); q = vec2(c * q.x + k * q.y, -k * q.x + c * q.y); vec2 e = abs(q) - T.z; float in_ = smoothstep(0.06, -0.06, max(e.x, e.y) + (nB.r - 0.5) * 0.12); if (in_ > till) { till = in_; tw = fract(T.w); float fu = sin(q.x * 12.566); alb = mix(alb, vec3(0.105, 0.062, 0.034) * (0.75 + 0.35 * fu + 0.5 * (hT - 0.4)), in_); nrm = normalize(nrm + vec3(c, 0.0, k) * cos(q.x * 12.566) * -0.55 * in_); } }
   wet = max(wet, tw * 1.1 * till);
   // Pegadas e marcas no chão
   vec2 pu = (xz - uPrintsP.xy) * uPrintsP.z + 0.5; vec2 pe = abs(pu - 0.5); float pm = smoothstep(0.5, 0.46, max(pe.x, pe.y));
@@ -225,7 +226,7 @@ const GROUND_POST = /* glsl */ `
 export class Terrain {
   constructor(world, tex, ground, q) {
     this.world = world;
-    this.uniforms = { uTA: { value: ground.A }, uTB: { value: ground.B }, uMats: { value: tex.mats }, uPrints: U.uPrints, uPrintsP: U.uPrintsP, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uTilled: { value: new Float32Array(64) }, uTilledN: { value: 0 }, uMorph: { value: Array.from({ length: LEVELS }, () => new Vector2()) } };
+    this.uniforms = { uTA: { value: ground.A }, uTB: { value: ground.B }, uMats: { value: tex.mats }, uPrints: U.uPrints, uPrintsP: U.uPrintsP, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uTilled: { value: new Float32Array(96) }, uTilledN: { value: 0 }, uTilledB: { value: [0, 0, 0] }, uMorph: { value: Array.from({ length: LEVELS }, () => new Vector2()) } };
     // Malha base 33x33 com a mesma diagonal usada pela física
     const g = new InstancedBufferGeometry();
     const p = new Float32Array((GRID + 1) * (GRID + 1) * 3);
@@ -304,8 +305,15 @@ export class Terrain {
   setTilled(list) {
     const a = this.uniforms.uTilled.value;
     a.fill(0);
-    const n = Math.min(16, list.length);
-    for (let i = 0; i < n; i++) a.set(list[i], i * 4);
+    const n = Math.min(24, list.length);
+    let x = 0, z = 0, r = 0;
+    for (let i = 0; i < n; i++) {
+      a.set(list[i], i * 4);
+      x += list[i][0] / n;
+      z += list[i][1] / n;
+    }
+    for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(list[i][0] - x, list[i][1] - z) + 1.4);
+    this.uniforms.uTilledB.value = [x, z, r];
     this.uniforms.uTilledN.value = n;
   }
 
