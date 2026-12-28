@@ -1,8 +1,21 @@
 // Lista dos lugares: função que constrói, cobertura natural, semente e comportamento próprio.
 import { wreck } from './wreck.js';
+import { camp, station, post3, lookout, cabin } from './camps.js';
+import { castle, citadel, temple, spring, needles, altar } from './ruins.js';
 
 export const SITES = {
   queda: { f: wreck, cover: 'sal', age: 0.35, R: 34, o: { seed: 417 }, smoke: (g) => g.time.total < 8.4 + 40 && g.weather.rain < 0.5,
     // As luzes de emergência morrem quando a bateria sai
     update: (g, o) => (o.glow.userData.u.uPow.value = g.pois.opened.has('queda:bateria') ? 0.02 : 0.45 + 0.75 * (g.sky.night || 0)) },
+  acampamento: { f: camp, cover: 'mata', age: 0.7, R: 16, o: { seed: 79 } },
+  estacao: { f: station, cover: 'neve', age: 0.45, R: 16, o: { seed: 1140 }, update: (g, o, dt) => g.pois.turn(o, 'copo', 0, (o.a = ((o.a || 0) + dt * (0.6 + (g.weather.wind || 0) * 7)) % 6.2832), 0) },
+  posto: { f: post3, cover: 'cinza', age: 0.9, R: 14, o: { seed: 33 } },
+  mirante: { f: lookout, cover: 'mata', age: 0.7, R: 12, o: { seed: 64 } },
+  cabana: { f: cabin, cover: 'musgo', age: 0.6, R: 14, o: { seed: 91 } },
+  castelo: { f: castle, cover: 'musgo', age: 0.9, R: 72, o: { seed: 265 } },
+  cidadela: { f: citadel, cover: 'mata', age: 0.9, R: 26, o: { seed: 53 } },
+  templo: { f: temple, cover: 'areia', age: 0.5, stain: [0.55, 0.38, 0.3], R: 24, o: { seed: 88 } },
+  santuario: { f: spring, cover: 'musgo', age: 0.8, R: 16, o: { seed: 47 } },
+  agulhas: { f: needles, cover: 'musgo', age: 0.8, R: 17, o: { seed: 24 } },
+  altar: { f: altar, cover: 'violeta', age: 0.5, R: 24, o: { seed: 527 }, update: (g, o, dt) => g.story?.altar?.(o, dt) },
 };

@@ -42,7 +42,7 @@ export class Lights {
     }
     const put = (s, k = 1) => {
       const d = Math.hypot(s.x - p.x, s.y - p.y - 1, s.z - p.z), dc = Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z), m = Math.max(...s.c) * k;
-      if (dc > 85) return;
+      if (dc > 85 || !(m > 0.004)) return; // luz apagada: além de inútil, dividiria zero por zero
       all.push({ s, k, w: (m * s.r) / (6 + Math.min(d, dc) ** 2) });
     };
     for (const s of this.near) put(s, s.amb ? dayK : s.lava ? 0.85 + 0.15 * Math.sin(g.t * 1.7 + s.x) : 1);

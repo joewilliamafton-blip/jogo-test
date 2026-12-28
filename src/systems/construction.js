@@ -220,9 +220,15 @@ export class Construction {
     this.pose(b);
     this.collide(b);
     if (!g.player.ctrl.inCave && !o.cave) g.zones.add(b.id, x, z, k === 'cerca' ? 0.35 : k === 'poste' ? 0.3 : Math.max(d.half[0], d.half[2]) + 0.15);
+    for (const [id, n] of (b.inv && o.items) || []) b.inv.add(id, n);
+    if (b.fixed) b.s0 = this.state(b);
     this.list.push(b);
     this.stamp++;
     return b;
+  }
+  state(b) {
+    const r = (v) => +v.toFixed(3);
+    return { h: r(b.hp), f: r(b.fuel), l: b.lit ? 1 : 0, w: r(b.w), i: b.inv ? b.inv.save().s : undefined };
   }
   pose(b) {
     const s = b.grow < 1 ? 0.6 + 0.4 * b.grow + Math.sin(b.grow * Math.PI) * 0.08 : 1;
@@ -483,10 +489,9 @@ export class Construction {
 
   // ---- Persistência ----
   save() {
-    const r = (v) => +v.toFixed(3), S = (b) => ({ h: r(b.hp), f: r(b.fuel), l: b.lit ? 1 : 0, w: r(b.w), i: b.inv ? b.inv.save().s : undefined });
-    const fx = {};
-    for (const b of this.list) if (b.fixed) fx[b.id] = S(b);
-    return { l: this.list.filter((b) => !b.fixed).map((b) => ({ k: b.k, p: [r(b.x), r(b.y), r(b.z), r(b.yaw)], c: b.cave ? 1 : 0, ...S(b) })), fx };
+    const r = (v) => +v.toFixed(3), fx = {};
+    for (const b of this.list) if (b.fixed) fx[b.id] = this.state(b);
+    return { l: this.list.filter((b) => !b.fixed).map((b) => ({ k: b.k, p: [r(b.x), r(b.y), r(b.z), r(b.yaw)], c: b.cave ? 1 : 0, ...this.state(b) })), fx };
   }
   load(d) {
     for (const b of [...this.list]) if (!b.fixed) this.remove(b);
@@ -494,7 +499,7 @@ export class Construction {
       if (Number.isFinite(s.h)) b.hp = s.h;
       b.fuel = s.f || 0;
       b.w = s.w || 0;
-      if (b.inv && s.i) b.inv.load({ s: s.i });
+      if (b.inv) b.inv.load({ s: s.i || [] });
       if (b.lit) this.light(b, false);
       if (s.l && DEF[b.k].fire) this.light(b, true);
     };
@@ -503,7 +508,8 @@ export class Construction {
       b.cave = s.c;
       put(b, s);
     }
-    for (const b of this.list) if (b.fixed && d?.fx?.[b.id]) put(b, d.fx[b.id]);
+    // As estruturas da ilha voltam ao estado original quando não há registro delas
+    for (const b of this.list) if (b.fixed) put(b, d?.fx?.[b.id] || b.s0 || {});
   }
 }
 const flame = (s, tile) => ({ ...FX.flame, tile, s0: 0.44 * s, s1: 0.10 * s, life: 0.6 });

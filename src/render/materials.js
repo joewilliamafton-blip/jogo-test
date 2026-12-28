@@ -126,6 +126,8 @@ export const propSurface = /* glsl */ `
   s.emis = vCol.rgb * vMat.w * ta.rgb * 2.0;
   float wet = uWeather.x * smoothstep(-0.1, 0.7, ng.y) * smoothstep(0.35, 0.7, vCol.a);
   wet = max(wet, smoothstep(0.35, 0.0, vWP.y) * step(-0.5, vWP.y) * 0.8);
+  // Fração da camada marca vértices debaixo de telhado: ali não chove nem cresce musgo
+  float shel = clamp((vMat.x - lay) * 5.0, 0.0, 1.0); wet *= 1.0 - shel;
   s.alb *= mix(1.0, 0.62, wet * (1.0 - s.metal));
   s.rough = mix(s.rough, 0.22, wet * 0.85);
   s.N = normalize(mix(s.N, ng, wet * 0.45));

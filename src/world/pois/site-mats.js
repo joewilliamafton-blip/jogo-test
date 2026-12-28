@@ -16,12 +16,12 @@ export function siteMat(cover = 'limpo', o = {}) {
       // Manchas largas e escorridos verticais de chuva
       s.alb *= mix(1.0, 0.72 + 0.56 * n1, uAge.w);
       float run = texture2D(uNoise, vec2((vWP.x * ng.z - vWP.z * ng.x) * 0.42, vWP.y * 0.035)).g;
-      float st = smoothstep(0.50, 0.78, run) * (1.0 - smoothstep(0.35, 0.8, abs(ng.y))) * uAge.w;
+      float st = smoothstep(0.50, 0.78, run) * (1.0 - smoothstep(0.35, 0.8, abs(ng.y))) * uAge.w * (1.0 - shel * 0.7);
       s.alb = mix(s.alb, s.alb * uAge.rgb, st);
       s.rough = mix(s.rough, 0.92, st * 0.6);
       // O que cai do céu fica nas faces viradas para cima
       float up = smoothstep(0.42, 0.86, ng.y + (n2 - 0.5) * 0.55) * smoothstep(0.55, 0.92, vCol.a);
-      float cv = up * smoothstep(1.02 - uTop.w, 1.22 - uTop.w, n1 * 0.55 + n2 * 0.45 + 0.12);
+      float cv = up * (1.0 - shel) * smoothstep(1.02 - uTop.w, 1.22 - uTop.w, n1 * 0.55 + n2 * 0.45 + 0.12);
       s.alb = mix(s.alb, uTop.rgb * (0.62 + 0.76 * n2), cv);
       s.rough = mix(s.rough, 0.95, cv); s.metal *= 1.0 - cv; s.N = normalize(mix(s.N, ng, cv * 0.7));
       s.emis *= 1.0 - cv;`,
@@ -36,8 +36,8 @@ export function glassMat() {
     vert: 'vUv = uv; vCol = color; vMat = aMat; wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);',
     frag: /* glsl */ `
       float n = texture2D(uNoise, vWP.zy * 0.9 + vWP.x * 0.6).g, fr = pow(1.0 - abs(dot(ng, V)), 4.0);
-      s.alb = mix(vCol.rgb * 0.35, vec3(0.55, 0.50, 0.42), smoothstep(0.35, 0.9, n) * 0.7); s.rough = mix(0.08, 0.6, smoothstep(0.4, 0.9, n)); s.spec = 1.0;
-      s.alpha = clamp(vMat.w * (0.45 + 0.9 * n) + fr * 0.55, 0.0, 0.95);`,
+      s.alb = mix(vCol.rgb * 0.35, vec3(0.55, 0.50, 0.42), smoothstep(0.45, 0.95, n) * 0.55); s.rough = mix(0.08, 0.6, smoothstep(0.4, 0.9, n)); s.spec = 1.0;
+      s.alpha = clamp(vMat.w * (0.4 + 0.75 * n) + fr * 0.5, 0.0, 0.95);`,
   });
 }
 // Manchas no chão: acompanham o relevo e somem nas bordas com ruído
@@ -66,5 +66,41 @@ export function glowMat() {
   });
   m.userData.u = u;
   return m;
+}
+// Cristal violeta: refração falsa no ruído, veios e núcleo pulsante
+export function crystalMat() {
+  const u = { uPow: { value: 1 }, uHue: { value: new Vector3(1, 1, 1) } };
+  const m = makeMat({
+    name: 'cristal', uniforms: u, varyings: 'varying vec2 vUv;\nvarying vec4 vCol;\nvarying vec4 vMat;\n', vpars: 'attribute vec4 color; attribute vec4 aMat;', fpars: 'uniform float uPow; uniform vec3 uHue;',
+    vert: 'vUv = uv; vCol = color; vMat = aMat; wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);',
+    frag: /* glsl */ `
+      vec3 N = normalize(cross(dFdx(vWP), dFdy(vWP))); N *= sign(dot(N, V)); ng = N;
+      vec3 rd = refract(-V, N, 0.66);
+      vec4 n1 = texture(uNoise, (vWP.xz + rd.xz * 0.55 + vWP.y * 0.35) * 0.30), n2 = texture(uNoise, (vWP.xy + vWP.zz * 0.6 + rd.xy * 0.3) * 0.62 + 0.4);
+      float fr = pow(1.0 - saturate(dot(N, V)), 2.6), pu = 0.84 + 0.16 * sin(uTime * 0.8 + vUv.x * 5.0 + vWP.y * 0.35 + vWP.x * 0.3);
+      float vein = smoothstep(0.035, 0.0, abs(n1.r - 0.5)) + 0.6 * smoothstep(0.05, 0.0, abs(n2.g - 0.52));
+      vec3 c = vCol.rgb * uHue;
+      s.alb = c * 0.16; s.N = normalize(N + (n2.rgb - 0.5) * 0.12); s.rough = 0.10; s.spec = 2.2; s.ao = vCol.a; s.rim = 0.5; s.sss = 1.0; s.sssCol = c * 0.9;
+      s.emis = c * (0.28 + 0.7 * n1.g * n1.g + 0.55 * vein + 0.9 * fr) * pu * vMat.w * 0.62 * uPow;`,
+  });
+  m.userData.u = u;
+  return m;
+}
+// Água parada de piscinas e bacias: ondulação miúda, borda clara e reflexo do céu
+export function poolMat() {
+  return makeMat({
+    name: 'piscina', transparent: true, shadow: false,
+    varyings: 'varying vec2 vUv;\nvarying vec4 vCol;\nvarying vec4 vMat;\n', vpars: 'attribute vec4 color; attribute vec4 aMat;',
+    vert: 'vUv = uv; vCol = color; vMat = aMat; wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);',
+    frag: /* glsl */ `
+      vec2 p = vWP.xz; float t = uTime;
+      vec4 a = texture2D(uNoise, p * 0.31 + vec2(t * 0.021, t * 0.013)), b = texture2D(uNoise, p * 0.83 - vec2(t * 0.026, -t * 0.031));
+      vec2 g = (a.rg - 0.5) * 0.24 + (b.gb - 0.5) * 0.18;
+      float d = distance(vWP.xz, uPlayerPos.xz);
+      g += normalize(p - uPlayerPos.xz + 1e-3) * sin(d * 9.0 - t * 7.0) * exp(-d * 1.3) * 0.12 * step(abs(vWP.y - uPlayerPos.y), 1.6);
+      s.N = normalize(vec3(g.x, 1.0, g.y)); s.rough = 0.05; s.spec = 1.0;
+      float fr = pow(1.0 - saturate(dot(s.N, V)), 4.0), ed = smoothstep(0.86, 1.0, vUv.x + (b.r - 0.5) * 0.12);
+      s.alb = mix(vCol.rgb, vec3(0.62, 0.70, 0.66), ed * 0.55); s.alpha = clamp(vMat.w + fr * 0.5 + ed * 0.25, 0.0, 0.96);`,
+  });
 }
 export { U };

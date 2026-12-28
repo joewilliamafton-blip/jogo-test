@@ -6,13 +6,15 @@ import { LAYER as L } from '../../render/layers.js';
 import { dRect, dAspect } from './decals.js';
 
 const V = new Vector3(), Q = new Quaternion(), S1 = new Vector3();
+// Malhas de cada parte: g opaca, gl vidro, em acesa, dc decalque, gd mancha no chão, cr cristal, wa água parada
+export const CH = ['g', 'gl', 'em', 'dc', 'gd', 'cr', 'wa'];
 export const TAU = Math.PI * 2;
 
 export const C = {
   stone: srgb(0x98938a), stoneD: srgb(0x6f6c68), stoneL: srgb(0xb9b3a6), stoneW: srgb(0x8c8478), sand: srgb(0xc58a5c), sandD: srgb(0x9c6240), sandL: srgb(0xdcae7c), dark: srgb(0x46414f), darkL: srgb(0x655e72),
   conc: srgb(0xa9a69c), white: srgb(0xe4e2d8), whiteD: srgb(0xc2bfb2), teal: srgb(0x1f6f72), orange: srgb(0xe07b2a), red: srgb(0xb23a2c), yellow: srgb(0xe9b62e), olive: srgb(0x6f7048), khaki: srgb(0xb3a47c), navy: srgb(0x27384e),
   metal: srgb(0xa7abad), metalD: srgb(0x6c7073), rust: srgb(0x8d5a3c), iron: srgb(0x565656), brass: srgb(0xb08a45), black: srgb(0x26262a), rubber: srgb(0x2b2b2c),
-  wood: srgb(0x9a7850), woodG: srgb(0x8d8576), woodD: srgb(0x5f4630), leather: srgb(0x6d4429), paper: srgb(0xe6dcc0), cloth: srgb(0x8a8271), cream: srgb(0xd9d2bd), green: srgb(0x4f7038), moss: srgb(0x51622a), bone: srgb(0xd7ceb8),
+  wood: srgb(0x9a7850), woodG: srgb(0x80715a), woodD: srgb(0x5f4630), leather: srgb(0x6d4429), paper: srgb(0xe6dcc0), cloth: srgb(0x8a8271), cream: srgb(0xd9d2bd), green: srgb(0x4f7038), moss: srgb(0x51622a), bone: srgb(0xd7ceb8),
   violet: srgb(0x9a5be6), ice: srgb(0x9fd0ea), glow: srgb(0xffb25a),
 };
 
@@ -37,6 +39,8 @@ export class Site {
     this.smokes = [];
     this.roofs = [];
     this.zones = [];
+    this.dyns = [];
+    this.pools = [];
     this.r = new Rng(o.seed ?? 11);
     this.solid = !o.lite;
     this.mat = 'stone';
@@ -47,7 +51,7 @@ export class Site {
   // Uma pilha de transformações vale para todas as malhas da peça: opaca, vidro, brilho e decalque
   setM(m) {
     this.M = m;
-    if (this.g && this.g !== mute) this.g.M = this.gl.M = this.em.M = this.dc.M = this.gd.M = m;
+    if (this.g && this.g !== mute) for (const k of CH) this[k].M = m;
     if (this.f !== mute) this.f.M = m;
   }
   push(...a) {
@@ -62,16 +66,43 @@ export class Site {
   // Fecha a malha atual e começa outra: cada parte é recortada e enviada à placa de vídeo sozinha
   part() {
     if (this.lite) {
-      this.g = this.gl = this.em = this.dc = this.gd = mute;
+      for (const k of CH) this[k] = mute;
       return this;
     }
-    if (this.g?.count || this.gl?.count || this.gd?.count) this.parts.push({ g: this.g, gl: this.gl, em: this.em, dc: this.dc, gd: this.gd });
-    this.g = new Geo();
-    this.gl = new Geo();
-    this.em = new Geo();
-    this.dc = new Geo();
-    this.gd = new Geo();
+    if (this.g && CH.some((k) => this[k].count)) this.parts.push(this.chans());
+    for (const k of CH) this[k] = new Geo();
     this.setM(this.M);
+    return this;
+  }
+  // Marca os vértices abrigados somando uma fração ao número da camada
+  shelter() {
+    for (const c of [...this.parts, ...(this.g ? [this.chans()] : [])]) for (const r of this.roofs) {
+      const g = c.g, cs = Math.cos(r.yaw), sn = Math.sin(r.yaw), rx = r.x - this.x, ry = r.y - this.y, rz = r.z - this.z;
+      for (let i = 0; i < g.count; i++) {
+        const y = g.p[i * 3 + 1] - ry;
+        if (y < -0.25 || y > r.top) continue;
+        const x = g.p[i * 3] - rx, z = g.p[i * 3 + 2] - rz;
+        if (Math.abs(cs * x - sn * z) < r.hx + 0.04 && Math.abs(sn * x + cs * z) < r.hz + 0.04 && g.m[i * 4] % 1 < 0.1) g.m[i * 4] += 0.3;
+      }
+    }
+  }
+  chans() {
+    return Object.fromEntries(CH.map((k) => [k, this[k]]));
+  }
+  // Peça que se move ou acende sozinha: malhas próprias com origem na matriz atual
+  dyn(id, fn, o = {}) {
+    if (this.lite) return this;
+    const old = this.chans(), M = this.M, sk = this.stk, solid = this.solid;
+    for (const k of CH) this[k] = new Geo();
+    this.stk = [];
+    this.solid = false;
+    this.setM(new Matrix4());
+    fn(this);
+    this.dyns.push({ id, M: M.clone(), c: this.chans(), ...o });
+    Object.assign(this, old);
+    this.stk = sk;
+    this.solid = solid;
+    this.setM(M);
     return this;
   }
   set(col, layer, rough = 1, metal = 0, glow = 0) {
@@ -269,16 +300,22 @@ export class Site {
   }
   // Muro em arco. h: número ou função(ângulo); gap: [[a0, a1, y0, y1]]
   ring(cx, cz, R, a0, a1, h, th, o = {}) {
-    const n = Math.max(3, Math.round((Math.abs(a1 - a0) * R) / (o.step ?? 1.25))), hf = typeof h === 'function' ? h : () => h, ch = 0.42;
-    for (let i = 0; i < n; i++) {
-      const p = a0 + ((a1 - a0) * i) / n, q = a0 + ((a1 - a0) * (i + 1)) / n, m = (p + q) / 2;
+    const n = Math.max(3, Math.round((Math.abs(a1 - a0) * R) / (o.step ?? 1.25))), hf = typeof h === 'function' ? h : () => h, ch = 0.42, cut = new Set([a0, a1]), e = 0.3 / R;
+    for (let i = 1; i < n; i++) cut.add(a0 + ((a1 - a0) * i) / n);
+    for (const g of o.gaps || []) {
+      for (const c of [...cut]) if (c > a0 && c < a1 && (Math.abs(c - g[0]) < e || Math.abs(c - g[1]) < e)) cut.delete(c);
+      for (const q of [g[0], g[1]]) if (q > a0 && q < a1) cut.add(q);
+    }
+    const A = [...cut].sort((p, q) => p - q);
+    for (let i = 0; i < A.length - 1; i++) {
+      const p = A[i], q = A[i + 1], m = (p + q) / 2;
       let top = hf(m);
       if (o.rag) top = Math.round((top + (vnoise2(m * R * 0.6 + cx, cz + 3, 78) - 0.5) * 2 * o.rag) / ch) * ch;
       const poly = [[cx + Math.cos(p) * (R - th / 2), cz + Math.sin(p) * (R - th / 2)], [cx + Math.cos(q) * (R - th / 2), cz + Math.sin(q) * (R - th / 2)], [cx + Math.cos(q) * (R + th / 2), cz + Math.sin(q) * (R + th / 2)], [cx + Math.cos(p) * (R + th / 2), cz + Math.sin(p) * (R + th / 2)]];
       const lo = (o.y0 ?? Math.min(this.h(...poly[2]), this.h(...poly[3]), 0) - 0.7);
       let parts = [[lo, top]];
       for (const g of o.gaps || []) if (m > g[0] && m < g[1]) parts = parts.flatMap(([a, b]) => [[a, Math.min(b, g[2])], [Math.max(a, g[3]), b]]);
-      for (const [a, b] of parts) if (b - a > 0.12) this.prism(poly, a, b, { us: o.us ?? 0.3, u0: m * R, far: o.far, bottom: a > lo, thin: o.thin });
+      for (const [a, b] of parts) if (b - a > 0.12) this.prism(poly, a, b, { us: o.us ?? 0.3, u0: m * R, far: o.far, bottom: a > lo, thin: o.thin, mat: o.mat });
       if (o.merlon && i % 2 === 0 && this.r.next() > (o.lost ?? 0.2) && top > hf(m) - ch * 1.5) {
         const k = (t, r) => [cx + Math.cos(t) * r, cz + Math.sin(t) * r];
         this.prism([k(p, R - th * 0.1), k(q, R - th * 0.1), k(q, R + th / 2), k(p, R + th / 2)], top, top + 0.62, { us: o.us ?? 0.3, far: o.far });
@@ -608,9 +645,10 @@ export class Site {
     return this;
   }
   // Área coberta: protege da chuva e acalma o som. dark: quanto o interior escurece (0 a 1)
-  roof(x, y, z, hx, hz, h, yaw = 0, dark = 0) {
+  // top: altura até onde o interior fica livre de musgo, neve e chuva
+  roof(x, y, z, hx, hz, h, yaw = 0, dark = 0, top = h * 0.86) {
     const p = this.pt(x, y, z);
-    this.roofs.push({ x: this.x + p[0], y: this.y + p[1], z: this.z + p[2], hx, hz, h, yaw: this.yawAt(yaw), dark });
+    this.roofs.push({ x: this.x + p[0], y: this.y + p[1], z: this.z + p[2], hx, hz, h, yaw: this.yawAt(yaw), dark, top });
     return this;
   }
   // Piso sem grama nem plantas

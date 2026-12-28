@@ -3,8 +3,8 @@
 import { Group, Mesh, Vector3, Quaternion, Matrix4 } from 'three';
 import { RAPIER, GROUP } from '../physics/physics-world.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
-import { Site } from '../world/pois/kit.js';
-import { siteMat, glassMat, glowMat, stainMat } from '../world/pois/site-mats.js';
+import { Site } from '../world/pois/parts.js';
+import { siteMat, glassMat, glowMat, stainMat, crystalMat, poolMat } from '../world/pois/site-mats.js';
 import { decalMat } from '../world/pois/decals.js';
 import { SITES } from '../world/pois/index.js';
 import { LOOT, lootGeo, noteGeo } from './loot-models.js';
@@ -12,6 +12,7 @@ import { itemGeo } from './item-models.js';
 import { ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
 import { clamp, damp, rnd } from '../utils/math.js';
+import { xf } from '../utils/geo.js';
 
 const NEAR = [120, 165, 205], CELL = 22;
 const SURF = { metal: 'metal', wood: 'wood', stone: 'rock', cloth: 'leaves', sand: 'sand', rubber: 'dirt', dirt: 'dirt', ice: 'ice', gravel: 'gravel' };
@@ -31,6 +32,7 @@ export class Pois {
     this.busyK = 0;
     this.glass = glassMat();
     this.stain = stainMat();
+    this.water = poolMat();
     this.decal = null;
     for (const [id, d] of Object.entries(SITES)) {
       const s = g.world.meta.sites[id];
@@ -70,32 +72,54 @@ export class Pois {
     const g = this.g, S = new Site(g.world, o.id, o.s, o.d.o), M = [];
     for (const _ of o.d.f(S, g)) yield;
     S.part();
+    S.shelter();
     const G = (o.grp = new Group());
     G.position.set(o.s.x, o.s.y, o.s.z);
     G.updateMatrixWorld(true);
     G.visible = false;
     g.scene.add(G);
-    const put = (geo, mat, sh, order = 0) => {
+    const put = (geo, mat, sh, order = 0, par = G) => {
       const m = new Mesh(geo.build(), mat);
       m.matrixAutoUpdate = false;
-      m.matrixWorld.copy(G.matrixWorld);
-      m.matrixWorldAutoUpdate = false;
+      if (par === G) {
+        m.matrixWorld.copy(G.matrixWorld);
+        m.matrixWorldAutoUpdate = false;
+      }
       m.renderOrder = order;
       if (sh) cast(m, true, false);
-      G.add(m);
+      par.add(m);
       M.push(m);
       return m;
     };
-    o.glow = glowMat();
+    // Materiais acesos ficam guardados: descartá-los obrigaria a recompilar o shader na próxima visita
+    o.own ??= {};
+    [o.glow, o.crys] = o.own._ ??= [glowMat(), crystalMat()];
+    const all = (c, par, em, cr) => {
+      if (c.g.count) put(c.g, o.mat, true, 0, par);
+      if (c.cr.count) put(c.cr, cr, true, 0, par);
+      if (c.gd.count) put(c.gd, this.stain, false, -2, par);
+      if (c.wa.count) put(c.wa, this.water, false, 5, par);
+      if (c.gl.count) put(c.gl, this.glass, false, 6, par);
+      if (c.em.count) put(c.em, em, false, 0, par);
+      if (c.dc.count) put(c.dc, (this.decal ??= decalMat()), false, 1, par);
+    };
     for (const p of S.parts) {
-      if (p.g.count) put(p.g, o.mat, true);
-      yield;
-      if (p.gd.count) put(p.gd, this.stain, false, -2);
-      if (p.gl.count) put(p.gl, this.glass, false, 6);
-      if (p.em.count) put(p.em, o.glow, false);
-      if (p.dc.count) put(p.dc, (this.decal ??= decalMat()), false, 1);
+      all(p, G, o.glow, o.crys);
       yield;
     }
+    // Peças móveis: grupo próprio, com brilho independente quando pedido
+    o.dyn = {};
+    for (const d of S.dyns) {
+      const q = new Group(), own = d.own ? (o.own[d.id] ??= [glowMat(), crystalMat()]) : null;
+      q.matrixAutoUpdate = false;
+      q.matrix.copy(d.M);
+      q.matrixWorldNeedsUpdate = true;
+      G.add(q);
+      all(d.c, q, own ? own[0] : o.glow, own ? own[1] : o.crys);
+      o.dyn[d.id] = { q, M: d.M, M0: d.M.clone(), glow: own?.[0].userData.u, crys: own?.[1].userData.u };
+      yield;
+    }
+    o.pools = S.pools;
     o.mesh = M;
     this.collide(o, S.cols);
     yield;
@@ -105,7 +129,7 @@ export class Pois {
     g.lights.extra.push(...o.lamps);
     o.smokes = S.smokes.map((l) => ({ ...l, x: o.s.x + l.p[0], y: o.s.y + l.p[1], z: o.s.z + l.p[2], t: rnd(0.4) }));
     o.S = S;
-    S.parts = S.cols = null;
+    S.parts = S.cols = S.dyns = null;
     G.visible = true;
     o.far?.layers.disable(0);
     o.st = 2;
@@ -151,14 +175,13 @@ export class Pois {
       uncast(m);
       m.geometry.dispose();
     }
-    o.glow?.dispose();
     if (o.grp) g.scene.remove(o.grp);
     for (const id of o.cells || []) g.phys.removeStatic(id);
     for (const b of this.loot) if (b.o === o) this.dropLoot(b);
     this.loot = this.loot.filter((b) => b.o !== o);
     this.papers = this.papers.filter((b) => b.o !== o);
     if (o.lamps) g.lights.extra = g.lights.extra.filter((l) => !o.lamps.includes(l));
-    o.grp = o.mesh = o.cells = o.lamps = o.smokes = o.S = null;
+    o.grp = o.mesh = o.cells = o.lamps = o.smokes = o.S = o.dyn = o.pools = null;
     o.far?.layers.enable(0);
     o.st = 0;
   }
@@ -269,7 +292,7 @@ export class Pois {
       if (dx * dx + dz * dz > 6) continue;
       const loose = L.kind === 'solto', h = loose ? 0.05 : L.T.y, y = L.y + h, it = ITEMS[L.items[0][0]];
       const o = { x: L.x, y, z: L.z, r: 2.1, pr: 0.22, item: loose ? L.items[0][0] : undefined, clip: y - p.y > 0.55 ? 'reach' : 'pick', text: loose ? `Pegar ${it.name}${L.items[0][1] > 1 ? ' ×' + L.items[0][1] : ''}` : L.text || L.T.text, fn: () => this.take(L) };
-      if (L.lock && !g.inv.count(L.lock)) o.off = `Emperrada. Um ${ITEMS[L.lock].name.toLowerCase()} deve abrir.`;
+      if (L.lock && !g.inv.count(L.lock)) o.off = L.lockText || `Emperrada. Um ${ITEMS[L.lock].name.toLowerCase()} deve abrir.`;
       else if (L.lock) {
         o.clip = 'build';
         o.fn = () => {
@@ -333,6 +356,18 @@ export class Pois {
       }
     }
     void n;
+  }
+  // Gira ou desloca uma peça móvel em relação à posição original
+  turn(o, id, rx, ry, rz, x = 0, y = 0, z = 0) {
+    const d = o.dyn?.[id];
+    if (!d) return;
+    d.q.matrix.copy(d.M0).multiply(xf(x, y, z, rx, ry, rz));
+    d.q.matrixWorldNeedsUpdate = true;
+  }
+  // Piscina que contém o ponto
+  poolAt(x, y, z) {
+    for (const o of this.sites.values()) if (o.st === 2) for (const q of o.pools) if ((q.x - x) ** 2 + (q.z - z) ** 2 < q.r * q.r && y < q.y + 0.05 && y > q.y - 1.6) return q;
+    return null;
   }
   smokeOn(o) {
     return o.d.smoke ? o.d.smoke(this.g) : true;

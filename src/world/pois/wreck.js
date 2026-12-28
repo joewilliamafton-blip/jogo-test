@@ -203,7 +203,7 @@ function cabin(S, o) {
     S.push(s * 1.72, -1.1, zc, 0, 0, -s * 0.62).cb(0.07, 0.62, hz, m).pop();
   }
   S.push(0, 1.90, zc).cb(1.22, 0.07, hz, m).pop();
-  S.roof(0, FL, zc, 1.85, hz - 0.2, 2.6, 0, 0.8);
+  S.roof(0, FL, zc, 1.85, hz - 0.2, 2.6, 0, 0.8, 2.25);
   // Silhueta distante
   S.f.set(C.white, L.PAINT, 0.7, 0.1).tube([[0, 0, z0], [0, 0, z1]], R0, 10, { cap0: true, cap1: true, capMat: [C.black, L.PLASTIC] });
   return { z0, z1, len };
