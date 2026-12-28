@@ -135,7 +135,7 @@ function paint() {
     x.lineWidth = 9;
     x.lineCap = x.lineJoin = 'round';
     x.beginPath();
-    x.arc(0, 0, 66, 0, 7);
+    x.arc(0, 0, Math.min(w, h) / 2 - 9, 0, 7);
     x.lineWidth = 5;
     x.stroke();
     x.lineWidth = 9;

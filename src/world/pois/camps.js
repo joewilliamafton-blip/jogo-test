@@ -38,6 +38,8 @@ function stove(S, x, y, z) {
   S.g.set(C.metal, L.RUST, 0.5, 0.8).lathe([[0.001, 0.2], [0.11, 0.2], [0.125, 0.22], [0.125, 0.33], [0.118, 0.33], [0.115, 0.23], [0.001, 0.225]], 16).tube([[0.12, 0.31, 0], [0.24, 0.33, 0], [0.32, 0.33, 0]], 0.012, 6).pop();
 }
 
+export { post as signpost };
+
 export function* camp(S) {
   const R = S.r;
   S.push(0, 0, 0, 0, 0.25, 0);

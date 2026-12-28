@@ -3,7 +3,7 @@ import { Engine } from './engine.js';
 import { embedded, Pack } from './utils/pack.js';
 import { WorldData } from './world/world-data.js';
 import { Terrain, makeWorldTextures } from './world/terrain.js';
-import { genTerrainTextures, genPropTextures, genNoise, genNoise3 } from './render/textures.js';
+import { genTerrainTextures, genPropTextures, genNoise, genNoise3, genRock3 } from './render/textures.js';
 import { Sky } from './world/sky.js';
 import { Water } from './world/water.js';
 import { U } from './render/uniforms.js';
@@ -34,6 +34,7 @@ export async function boot(canvas, q, progress = () => {}) {
   });
   await step(0.22, 'Pintando rochas, areia e neve');
   U.uNoise.value = genNoise(eng.renderer);
+  U.uN3.value = genRock3(eng.renderer);
   const n3 = genNoise3(eng.renderer), ground = genTerrainTextures(eng.renderer, q ? 512 : 256, 4);
   await step(0.32, 'Tecendo madeira, couro e metal');
   const props = genPropTextures(eng.renderer, 256, 4);

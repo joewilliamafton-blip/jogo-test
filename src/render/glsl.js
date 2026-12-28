@@ -96,6 +96,8 @@ vec4 caveL(vec3 p, vec3 n) {
   vec4 t = textureLod(uCvT, (p + n * 0.8 - uCvO.xyz) * uCvS.xyz, 0.0);
   // Céu: curva mais branda que a física, para a penumbra ainda mostrar a rocha
   t = vec4(t.rgb * t.rgb * uCvS.w, pow(t.a, ${SKYP}));
+  // Na borda da boca a rocha ainda vê o céu: a passagem é mais longa onde a luz de fora chega
+  b = min(b, mix(b, smoothstep(0.3, 3.0, terrainH(p.xz) - p.y), smoothstep(0.04, 0.30, t.a)));
   return mix(vec4(0.0, 0.0, 0.0, 1.0), t, b);
 }
 // Sol que atravessa a abertura: elipse no plano do relevo (boca), depois a entrada do túnel; e o poço da claraboia
@@ -246,12 +248,14 @@ vec3 shade(Surf s, vec3 wp, vec3 V, vec3 ng) {
   vec4 cv = caveL(wp, ng * 0.5 + N * 0.8);
   float ak = uAmbK * cv.a;
   vec3 amb = ambient(N) * ak + cv.rgb;
+  // Vista acostumada ao escuro: um mínimo de claridade para a rocha não virar breu
+  if (cv.a < 0.5) amb += vec3(0.044, 0.052, 0.064) * (0.25 + 0.75 * nv) * (1.0 - cv.a * 2.0);
   col += dif * amb * s.ao;
   if (s.sss > 0.0) col += s.sssCol * s.sss * (ambient(-N) * ak + cv.rgb) * s.ao * 0.35;
   vec3 R = reflect(-V, N);
   vec2 ab = envBRDF(s.rough, nv);
   float so = saturate(s.ao * s.ao + (s.ao - 1.0) * 0.4 * (1.0 - s.rough)) * saturate(1.0 + 1.3 * dot(R, ng));
-  vec3 env = skyL(vec3(R.x, abs(R.y) * 0.9 + 0.02, R.z), s.rough * 5.5) * ak;
+  vec3 env = skyL(vec3(R.x, abs(R.y) * 0.9 + 0.02, R.z), s.rough * 5.5) * ak * (0.12 + 0.88 * cv.a);
   if (cv.a < 0.999) env += caveL(wp, R * 1.6).rgb * 1.15;
   col += env * (F0 * ab.x + ab.y * s.spec) * so;
   for (int i = 0; i < 4; i++) {

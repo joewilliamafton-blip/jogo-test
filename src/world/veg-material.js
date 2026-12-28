@@ -191,7 +191,7 @@ const ROCK_FRAG = /* glsl */ `
   if (vIn.z < 0.999 || vIn.w < 0.999) { float dz = ign(gl_FragCoord.xy); if (dz < 1.0 - vIn.z || dz >= vIn.w) discard; }
   float lay0 = floor(vMat.x + 0.5);
   if (lay0 == ${LAYER.ROCK}.0) {
-    float dist = distance(cameraPosition, vWP), rl = floor(vRk.x);
+    float dist = distance(cameraPosition, vWP), rl = floor(vRk.x + 0.5);
     if (vRk.y > 0.01) ng = normalize(mix(ng, normalize(cross(dFdx(vWP), dFdy(vWP))), vRk.y * 0.8));
     vec4 nA = texture(uNoise, vWP.xz * 0.0137), nB = texture(uNoise, (vWP.xz + vWP.y) * 0.071 + 0.37);
     vec3 p = vWP * 0.30;

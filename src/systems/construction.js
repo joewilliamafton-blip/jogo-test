@@ -92,8 +92,8 @@ export class Construction {
     }
     return b;
   }
-  matrix(k, x, y, z, yaw, out) {
-    const d = DEF[k], g = this.g, H = (a, b) => this.ground(x + a, z + b, y);
+  matrix(k, x, y, z, yaw, out, cave) {
+    const d = DEF[k], g = this.g, H = (a, b) => (cave ? g.caves.floorNear(x + a, z + b, y) ?? y : this.ground(x + a, z + b, y));
     if (d.shear) {
       const c = Math.cos(yaw), s = Math.sin(yaw), a = H(-c, s), b = H(c, -s), k2 = (b - a) / 2;
       return out.set(c, 0, s, x, k2, 1, 0, (a + b) / 2, -s, 0, c, z, 0, 0, 0, 1);
@@ -188,7 +188,7 @@ export class Construction {
       hit: () => {
         if (!g.inv.has(need)) return;
         for (const [id, n] of need) g.inv.take(id, n);
-        const b = this.spawn(k, x, y, z, yaw, { grow: 1 });
+        const b = this.spawn(k, x, y, z, yaw, { grow: 1, cave: g.player.ctrl.inCave });
         for (let i = 0; i < 4; i++) g.parts.dust(x + rnd(-1, 1) * DEF[k].half[0], y, z + rnd(-1, 1) * DEF[k].half[2], g.soil(x, z), 0.8);
         g.stats.built++;
         bus.emit('built', { b, x, y, z, k });
@@ -200,8 +200,8 @@ export class Construction {
 
   // ---- Objetos prontos ----
   spawn(k, x, y, z, yaw, o = {}) {
-    const d = DEF[k], g = this.g, b = { id: o.id || 'b' + ++this.uid, k, x, y, z, yaw, hp: BUILDS[k].hp, fuel: o.fuel ?? d.start ?? 0, lit: false, w: 0, m: [], M: new Matrix4(), t: 0, sm: 0, grow: o.grow ? 0 : 1, fixed: !!o.fixed, open: 0, seed: rnd(9), wetT: 0 };
-    this.matrix(k, x, y, z, yaw, b.M);
+    const d = DEF[k], g = this.g, b = { id: o.id || 'b' + ++this.uid, k, x, y, z, yaw, hp: BUILDS[k].hp, fuel: o.fuel ?? d.start ?? 0, lit: false, w: 0, m: [], M: new Matrix4(), t: 0, sm: 0, grow: o.grow ? 0 : 1, fixed: !!o.fixed, cave: o.cave ? 1 : 0, open: 0, seed: rnd(9), wetT: 0 };
+    this.matrix(k, x, y, z, yaw, b.M, o.cave);
     b.inv = d.slots ? new Inventory(d.slots, false) : null;
     for (const p of d.parts) {
       const m = new Mesh(buildGeo(p), d.leaf ? this.leafMat : g.itemMat);
@@ -505,7 +505,6 @@ export class Construction {
     };
     for (const s of d?.l || []) if (DEF[s.k] && s.p?.every(Number.isFinite)) {
       const b = this.spawn(s.k, ...s.p, { cave: s.c });
-      b.cave = s.c;
       put(b, s);
     }
     // As estruturas da ilha voltam ao estado original quando não há registro delas

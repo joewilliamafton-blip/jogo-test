@@ -35,12 +35,19 @@ export class Resources {
     g.stats.gathered++;
     bus.emit('harvest', { x: p.x, y: p.y, z: p.z, k: t.pick });
   }
-  // Água alcançável à frente do jogador: { y, sea, x, z, hab }
+  // Água alcançável à frente do jogador: { y, sea, x, z, pure }
   water(p, reach = 1.5) {
     const g = this.g, w = g.world, c = g.player.ctrl, y = c.yaw;
-    if (c.inCave) return null;
     for (const d of [0.1, 0.7, reach]) {
-      const x = p.x + Math.sin(y) * d, z = p.z + Math.cos(y) * d, l = w.waterLevel(x, z), h = w.heightAt(x, z);
+      const x = p.x + Math.sin(y) * d, z = p.z + Math.cos(y) * d;
+      if (c.inCave) {
+        const l = g.caves.waterAt(x, z, true);
+        if (l > p.y - 1.1 && l < p.y + 0.75) return { x, y: l, z, sea: !!g.caves.cur.d.water.sea, pure: true };
+        continue;
+      }
+      const q = g.pois?.poolOver(x, z);
+      if (q?.drink && q.y > p.y - 1.1 && q.y < p.y + 1.25) return { x, y: q.y, z, sea: false, pure: true };
+      const l = w.waterLevel(x, z), h = w.heightAt(x, z);
       if (l > h + 0.06 && l < p.y + 0.75 && l > p.y - 1.1) return { x, y: l, z, sea: w.isSea(x, z) || l < 0.35 };
     }
     return null;
@@ -63,14 +70,14 @@ export class Resources {
   }
   fill(s, it, w) {
     s.w = it.tool.cap;
-    s.q = w.sea ? 'sal' : 'crua';
+    s.q = w.sea ? 'sal' : w.pure ? undefined : 'crua';
     this.g.parts.splash(w.x, w.y, w.z, 0.12);
     this.g.inv.changed();
     bus.emit('fill', { x: w.x, y: w.y, z: w.z });
   }
   drink(w) {
     const g = this.g;
-    g.surv.drink(22, 0.07);
+    g.surv.drink(22, w.pure ? 0 : 0.07);
     g.parts.splash(w.x, w.y, w.z, 0.06);
     bus.emit('drink', {});
   }

@@ -1,6 +1,6 @@
 // Texturas procedurais geradas na GPU durante o carregamento: solos, rochas e materiais de objetos.
 // Cada camada vira um par: A = albedo (gama 2) + altura, B = normal.xy + rugosidade + oclusão.
-import { WebGLArrayRenderTarget, WebGL3DRenderTarget, RepeatWrapping, LinearMipmapLinearFilter, LinearFilter, UnsignedByteType, RGBAFormat, NearestFilter } from 'three';
+import { WebGLArrayRenderTarget, WebGL3DRenderTarget, RepeatWrapping, LinearMipmapLinearFilter, LinearFilter, UnsignedByteType, RGBAFormat, NearestFilter, HalfFloatType } from 'three';
 import { Pass, makeRT, genMips } from './gpu.js';
 
 const NOISE = /* glsl */ `
@@ -233,16 +233,21 @@ export function genNoise(renderer) {
   return rt.texture;
 }
 
+const NOISE3 = /* glsl */ `
+uniform float uZ;
+vec3 H3(ivec3 p, int n, float s) { ivec3 q = ((p % n) + n) % n; uvec3 v = pcg3(uvec3(q) + uvec3(uint(s), 17u, 91u)); return vec3(v) / 4294967295.0; }
+float w3(vec3 u, int n, float s) { vec3 p = u * float(n); ivec3 i = ivec3(floor(p)); vec3 f = fract(p); float a = 9.0; for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 r = vec3(x, y, z) + H3(i + ivec3(x, y, z), n, s) - f; a = min(a, dot(r, r)); } return 1.0 - clamp(sqrt(a), 0.0, 1.0); }
+float g3(vec3 u, int n, float s) { vec3 p = u * float(n); ivec3 i = ivec3(floor(p)); vec3 f = fract(p), w = f * f * (3.0 - 2.0 * f); float r = 0.0; for (int k = 0; k < 8; k++) { ivec3 o = ivec3(k & 1, (k >> 1) & 1, (k >> 2) & 1); vec3 c = vec3(o); vec3 q = mix(1.0 - w, w, c); r += q.x * q.y * q.z * dot(H3(i + o, n, s) * 2.0 - 1.0, f - c); } return r; }
+vec2 v3(vec3 u, int n, float s) { vec3 p = u * float(n); ivec3 i = ivec3(floor(p)); vec3 f = fract(p); vec2 a = vec2(9.0); for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 r = vec3(x, y, z) + H3(i + ivec3(x, y, z), n, s) - f; float d = dot(r, r); if (d < a.x) a = vec2(d, a.x); else a.y = min(a.y, d); } return sqrt(a); }
+`;
+
 // Ruído 3D 64³ para nuvens: r = perlin-worley, g/b = worley em oitavas
 export function genNoise3(renderer) {
   const n = 64;
   const rt = new WebGL3DRenderTarget(n, n, n, { type: UnsignedByteType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
   rt.texture.wrapS = rt.texture.wrapT = rt.texture.wrapR = RepeatWrapping;
   const uZ = { value: 0 };
-  const p = new Pass(NOISE + `uniform float uZ;
-    vec3 H3(ivec3 p, int n, float s) { ivec3 q = ((p % n) + n) % n; uvec3 v = pcg3(uvec3(q) + uvec3(uint(s), 17u, 91u)); return vec3(v) / 4294967295.0; }
-    float w3(vec3 u, int n, float s) { vec3 p = u * float(n); ivec3 i = ivec3(floor(p)); vec3 f = fract(p); float a = 9.0; for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 r = vec3(x, y, z) + H3(i + ivec3(x, y, z), n, s) - f; a = min(a, dot(r, r)); } return 1.0 - clamp(sqrt(a), 0.0, 1.0); }
-    float g3(vec3 u, int n, float s) { vec3 p = u * float(n); ivec3 i = ivec3(floor(p)); vec3 f = fract(p), w = f * f * (3.0 - 2.0 * f); float r = 0.0; for (int k = 0; k < 8; k++) { ivec3 o = ivec3(k & 1, (k >> 1) & 1, (k >> 2) & 1); vec3 c = vec3(o); vec3 q = mix(1.0 - w, w, c); r += q.x * q.y * q.z * dot(H3(i + o, n, s) * 2.0 - 1.0, f - c); } return r; }
+  const p = new Pass(NOISE + NOISE3 + `
     void main() { vec3 u = vec3(vUv, uZ); float per = 0.5 + (g3(u, 4, 1.0) + g3(u, 8, 2.0) * 0.5 + g3(u, 16, 3.0) * 0.25) * 0.75; float w1 = w3(u, 4, 4.0), w2 = w3(u, 8, 5.0), w4 = w3(u, 16, 6.0); float wf = w1 * 0.6 + w2 * 0.27 + w4 * 0.13; gl_FragColor = vec4(T(mix(wf, 1.0, 0.0) * 0.55 + per * 0.5), w2 * 0.65 + w4 * 0.35, w4, 1.0); }`, { uZ });
   for (let i = 0; i < n; i++) {
     uZ.value = (i + 0.5) / n;
@@ -251,4 +256,26 @@ export function genNoise3(renderer) {
   renderer.setRenderTarget(null);
   p.dispose();
   return rt.texture;
+}
+
+// Ruído 3D 64³ das cavernas, sem direção privilegiada: r/g = relevos suaves, b = bordas de célula, a = pontos
+export function genRock3(renderer) {
+  const n = 64;
+  const rt = new WebGL3DRenderTarget(n, n, n, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true });
+  const t = rt.texture;
+  t.wrapS = t.wrapT = t.wrapR = RepeatWrapping;
+  renderer.initRenderTarget(rt);
+  t.generateMipmaps = false;
+  const uZ = { value: 0 };
+  const p = new Pass(NOISE + NOISE3 + `void main() { vec3 u = vec3(vUv, uZ);
+    float r = g3(u, 3, 1.0) + g3(u, 6, 2.0) * 0.5 + g3(u, 12, 3.0) * 0.25, g = g3(u, 4, 7.0) + g3(u, 8, 8.0) * 0.5 + g3(u, 16, 9.0) * 0.25; vec2 c = v3(u, 5, 4.0);
+    gl_FragColor = vec4(0.5 + r * 0.85, 0.5 + g * 0.85, c.y - c.x, v3(u, 9, 5.0).x); }`, { uZ });
+  for (let i = 0; i < n; i++) {
+    uZ.value = (i + 0.5) / n;
+    p.render(renderer, rt, i);
+  }
+  genMips(renderer, t, renderer.getContext().TEXTURE_3D);
+  renderer.setRenderTarget(null);
+  p.dispose();
+  return t;
 }

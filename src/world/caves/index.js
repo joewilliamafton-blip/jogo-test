@@ -4,12 +4,13 @@ import { RAPIER } from '../../physics/physics-world.js';
 import { LAYER_REFL } from '../../render/shadows.js';
 import { U } from '../../render/uniforms.js';
 import { shellMat, mouthMat, shellU } from './shell.js';
+import { poolMesh, iceMesh, lavaMesh } from './fluids.js';
 import { HALF } from '../world-data.js';
 import { bus } from '../../utils/events.js';
 import { clamp, damp, lerp, smoothstep } from '../../utils/math.js';
 
 const RANGE = 430, FLOOR = { 0: 'sand', 6: 'snow', 8: 'ash', 11: 'gravel' };
-const TEMP = { c_mar: 20, c_violeta: 17, c_gelo: -3, c_fogo: 41 }, MIST = { c_mar: 0.016, c_violeta: 0.026, c_gelo: 0.018, c_fogo: 0.034 };
+const TEMP = { c_mar: 20, c_violeta: 17, c_gelo: -3, c_fogo: 41 }, MIST = { c_mar: 0.0055, c_violeta: 0.0065, c_gelo: 0.006, c_fogo: 0.009 };
 
 export class Caves {
   constructor(g) {
@@ -22,6 +23,8 @@ export class Caves {
     this.t = 0;
     this.k = 0; // câmera debaixo da terra 0..1
     this.eye = [0, 0, 0, 1]; // luz própria e parcela do céu onde está a câmera
+    this.lum = 1; // claridade média do que se vê: guia a pupila
+    this.own = 1; // força da luz própria: a da gruta da maré depende do dia
     this.sees = true;
     this.shell = shellMat(g.terrain);
     this.mouth = mouthMat(g.terrain);
@@ -37,7 +40,7 @@ export class Caves {
       const w = c.d.water, l = c.d.lava;
       if (w && !w.sea) {
         const [x, z] = [0, 2].map((i) => c.world(w.x, w.z)[i]);
-        c.pool = { x, z, y: c.d.y + w.y, r: w.r, ice: !!w.ice };
+        c.pool = { x, z, y: c.d.y + w.y, r: w.r, ice: !!w.ice, heal: w.heal || 0, warm: w.warm || 0 };
         if (w.ice) ph.addStatic(`G${c.id}gelo`, x, z, w.r, (p) => p.collider(RAPIER.ColliderDesc.cylinder(0.15, w.r).setTranslation(x, c.pool.y - 0.15, z).setFriction(0.05), { type: 'cave', id: c.id, floor: 'ice', surface: 'ice', mat: 'gelo' }));
       }
       if (l) c.lava = { y: c.d.y + l.y, r: l.r, pts: c.d.trench.pts.map(([a, b]) => [c.world(a, b)[0], c.world(a, b)[2]]) };
@@ -120,6 +123,9 @@ export class Caves {
     t.unpackAlignment = 1;
     t.needsUpdate = true;
     if (c.d.water?.sea) G.floor = this.floorTex(c);
+    const w = this.g.water;
+    if (c.pool) G.group.add(c.pool.ice ? iceMesh(c, w) : poolMesh(c, w));
+    if (c.lava) G.group.add(lavaMesh(c, w));
     return G;
   }
   // Piso da gruta da maré para a cor e a espuma do mar lá dentro: altura dilatada + dentro/fora
@@ -186,6 +192,25 @@ export class Caves {
   }
 
   // ---- Consultas ----
+  // Referência para montar o conteúdo: origem na boca e um mundo cujo relevo é o piso da caverna
+  site(id) {
+    const c = this.g.caveData[id], b = c.m.bb, w = this.g.world;
+    const floor = (x, z) => {
+      let f = c.floorAt(x, z);
+      // Encostado na parede vale o piso mais próximo
+      for (let r = 0.5; f === null && r < 3; r += 0.5) for (let i = 0; i < 8 && f === null; i++) f = c.floorAt(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r);
+      return f ?? w.heightAt(x, z);
+    };
+    return { x: c.d.x, y: c.d.y, z: c.d.z, r: 60, bb: b, w: { heightAt: floor } };
+  }
+  // Piso de qualquer caverna perto da altura pedida (mesmo sem ela estar ativa)
+  floorNear(x, z, y) {
+    for (const c of this.all) if (c.inBox(x, y, z, 1.5)) {
+      const f = c.floorAt(x, z);
+      if (f !== null && Math.abs(f - y) < 3) return f;
+    }
+    return null;
+  }
   // Caverna que contém o ponto (debaixo do relevo e dentro da malha)
   at(x, y, z, dep = 0.5) {
     const h = this.g.world.heightAt(x, z);
@@ -297,7 +322,9 @@ export class Caves {
     this.k = this.first ? want : damp(this.k, want, 5, dt);
     if (this.k < 0.002) this.k = 0;
     const L = c && want > 0 ? c.light(x, y, z, _l) : ((_l[0] = _l[1] = _l[2] = 0), (_l[3] = 1), _l);
-    for (let i = 0; i < 4; i++) this.eye[i] = this.first ? L[i] : damp(this.eye[i], L[i], 2.2, dt);
+    if (c) this.own = c.d.water?.sea ? lerp(0.10, 1, clamp(1 - (g.sky.night || 0))) : 1;
+    for (let i = 0; i < 4; i++) this.eye[i] = this.first ? L[i] : damp(this.eye[i], L[i] * (i < 3 ? this.own : 1), 2.2, dt);
+    if (want > 0) this.gaze(c, x, y, z, e, dt);
     this.first = false;
     K.x = this.k;
     if (!c) {
@@ -306,13 +333,28 @@ export class Caves {
       return;
     }
     // Lava respira: a claridade assada acompanha
-    if (c.lava) U.uCvS.value.w = c.m.vol.m * (0.93 + 0.05 * Math.sin(g.t * 1.1) + 0.03 * Math.sin(g.t * 2.7 + 1));
+    U.uCvS.value.w = c.m.vol.m * (c.lava ? 0.93 + 0.05 * Math.sin(g.t * 1.1) + 0.03 * Math.sin(g.t * 2.7 + 1) : this.own);
     T.openHoles(_v.set(x, y, z));
     const under = want > 0.5, sees = !under || c.sees(x, y, z);
     this.sees = sees;
     const show = under || T.anyOpen;
     c.gpu.group.visible = show;
     this.hide(show, under && !sees, !!c.d.water?.sea);
+  }
+  // Média (em escala logarítmica) da claridade ao longo do olhar, até a parede: túnel escuro abre a pupila, saída iluminada fecha
+  gaze(c, x, y, z, e, dt) {
+    const A = U.uAmb.value[2], sky = (A.x * 0.3 + A.y * 0.5 + A.z * 0.2) * 1.4;
+    let s = 0, n = 0;
+    for (const [d, w] of GAZE) {
+      const X = x - e[8] * d, Y = y - e[9] * d, Z = z - e[10] * d, f = c.floorAt(X, Z), out = Y > this.g.world.heightAt(X, Z);
+      if (d && !out && (f === null || Y < f - 0.6)) break;
+      const l = out ? null : c.light(X, Y, Z, _g);
+      s += Math.log((l ? (l[0] * 0.3 + l[1] * 0.5 + l[2] * 0.2) * this.own + l[3] * sky : sky) + 0.004) * w;
+      n += w;
+      if (out) break;
+    }
+    const v = Math.exp(s / n);
+    this.lum = this.first ? v : damp(this.lum, v, 2.6, dt);
   }
   // No fundo da caverna nada lá de fora aparece: relevo, céu, mata e mar saem da conta
   hide(deep, off, sea) {
@@ -329,4 +371,5 @@ export class Caves {
     if (g.volcano?.mesh) g.volcano.mesh.visible = !off;
   }
 }
-const _v = new Vector3(), _l = [0, 0, 0, 1];
+const _v = new Vector3(), _l = [0, 0, 0, 1], _g = [0, 0, 0, 1];
+const GAZE = [[0, 1], [3, 1], [6.5, 1], [11, 0.9], [17, 0.7], [25, 0.5]]; // distância e peso de cada amostra do olhar

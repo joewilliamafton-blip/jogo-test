@@ -21,6 +21,19 @@ vec3 gerst(vec2 p, float att, out vec3 nr) {
 }
 `;
 
+// Ondulação, anéis de chuva, reflexo (céu, caverna e espelho planar) e espuma: comum a mar, rios e poços
+export const LOOK = /* glsl */ `
+  uniform float uSea; uniform sampler2D uWaterTex; uniform sampler2D uRefl; uniform vec4 uReflP; uniform sampler2D uCvF; uniform vec4 uCvG;
+  vec2 rip(vec2 p, float t) { vec4 a = texture(uNoise, p * 0.043 + vec2(t * 0.0060, t * 0.0043)), b = texture(uNoise, p * 0.117 - vec2(t * 0.0101, -t * 0.0067)), c = texture(uNoise, p * 0.31 + vec2(-t * 0.021, t * 0.017)); return (a.rg - 0.5) * 0.85 + (b.gr - 0.5) * 0.62 + (c.rg - 0.5) * 0.34; }
+  float rings(vec2 p, float t) { float r = 0.0; for (int k = 0; k < 2; k++) { vec2 q = p * (1.4 + float(k) * 0.9) + float(k) * 5.1, c = floor(q), f = fract(q) - 0.5; float h = h12(c + float(k) * 31.0), a = fract(t * 1.1 + h), d = length(f - (h22(c) - 0.5) * 0.5); r += sin((d - a * 0.46) * 40.0) * smoothstep(0.11, 0.0, abs(d - a * 0.46)) * (1.0 - a); } return r; }
+  vec3 reflectW(vec3 V, vec3 N, float y, float rough) { vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.004; R = normalize(R); vec3 c = skyL(R, rough * 5.0 + 0.4); if (uCvO.w > 0.5) { vec4 e = caveL(vWP, R * 2.2); c = c * e.a + e.rgb * 0.55; }
+  #if QUALITY >= 1
+  if (uReflP.y > 0.0) { vec2 ru = vec2(gl_FragCoord.x * uReflP.z, 1.0 - gl_FragCoord.y * uReflP.w); ru += vec2(N.x, -N.z * 0.55 - abs(N.x) * 0.2) * 0.16; vec3 q = textureLod(uRefl, clamp(ru, vec2(0.002), vec2(0.998)), 0.0).rgb; c = mix(c, q, uReflP.y * smoothstep(1.4, 0.25, abs(y - uReflP.x))); }
+  #endif
+  return c; }
+  float foamTex(vec2 p, float t) { float a = texture(uNoise, p * 0.19 + vec2(t * 0.006, 0.0)).b, b = texture(uNoise, p * 0.47 - vec2(0.0, t * 0.009)).b, c = texture(uNoise, p * 1.1).r; return smoothstep(0.24, 0.62, 1.0 - a * 0.95 + (c - 0.5) * 0.35) * 0.7 + smoothstep(0.4, 0.75, 1.0 - b) * 0.5; }
+`;
+
 export class Water {
   constructor(world, scene, q) {
     this.world = world;
@@ -50,17 +63,6 @@ export class Water {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3));
     g.setIndex(idx);
-    const LOOK = /* glsl */ `
-      uniform float uSea; uniform sampler2D uWaterTex; uniform sampler2D uRefl; uniform vec4 uReflP; uniform sampler2D uCvF; uniform vec4 uCvG;
-      vec2 rip(vec2 p, float t) { vec4 a = texture(uNoise, p * 0.043 + vec2(t * 0.0060, t * 0.0043)), b = texture(uNoise, p * 0.117 - vec2(t * 0.0101, -t * 0.0067)), c = texture(uNoise, p * 0.31 + vec2(-t * 0.021, t * 0.017)); return (a.rg - 0.5) * 0.85 + (b.gr - 0.5) * 0.62 + (c.rg - 0.5) * 0.34; }
-      float rings(vec2 p, float t) { float r = 0.0; for (int k = 0; k < 2; k++) { vec2 q = p * (1.4 + float(k) * 0.9) + float(k) * 5.1, c = floor(q), f = fract(q) - 0.5; float h = h12(c + float(k) * 31.0), a = fract(t * 1.1 + h), d = length(f - (h22(c) - 0.5) * 0.5); r += sin((d - a * 0.46) * 40.0) * smoothstep(0.11, 0.0, abs(d - a * 0.46)) * (1.0 - a); } return r; }
-      vec3 reflectW(vec3 V, vec3 N, float y, float rough) { vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.004; R = normalize(R); vec3 c = skyL(R, rough * 5.0 + 0.4); if (uCvO.w > 0.5) { vec4 e = caveL(vWP, R * 2.2); c = c * e.a + e.rgb * 0.55; }
-        #if QUALITY >= 1
-        if (uReflP.y > 0.0) { vec2 ru = vec2(gl_FragCoord.x * uReflP.z, 1.0 - gl_FragCoord.y * uReflP.w); ru += vec2(N.x, -N.z * 0.55 - abs(N.x) * 0.2) * 0.16; vec3 q = textureLod(uRefl, clamp(ru, vec2(0.002), vec2(0.998)), 0.0).rgb; c = mix(c, q, uReflP.y * smoothstep(1.4, 0.25, abs(y - uReflP.x))); }
-        #endif
-        return c; }
-      float foamTex(vec2 p, float t) { float a = texture(uNoise, p * 0.19 + vec2(t * 0.006, 0.0)).b, b = texture(uNoise, p * 0.47 - vec2(0.0, t * 0.009)).b, c = texture(uNoise, p * 1.1).r; return smoothstep(0.24, 0.62, 1.0 - a * 0.95 + (c - 0.5) * 0.35) * 0.7 + smoothstep(0.4, 0.75, 1.0 - b) * 0.5; }
-    `;
     this.ocean = new Mesh(g, makeMat({
       name: 'oceano', noNormal: true, transparent: true, premultiplied: true, depthWrite: true, side: DoubleSide, noSea: true, shadow: false,
       uniforms: shared,
@@ -76,7 +78,7 @@ export class Water {
       frag: `
         vec2 muv = vBase / 2048.0 + 0.5; bool inMap = all(greaterThan(muv, vec2(0.001))) && all(lessThan(muv, vec2(0.999)));
         if (inMap) { vec2 wl = texture(uWaterTex, muv).rg; if (wl.y > 0.5 && wl.x > 0.12) discard; }
-        float th = inMap ? terrainH(vWP.xz) : -45.0;
+        float th = inMap ? terrainH(vWP.xz) : -45.0, d0 = vWP.y - th;
         // Mar que entra pela gruta: o fundo passa a ser o piso da caverna
         vec4 cl = vec4(0.0, 0.0, 0.0, 1.0); if (uCvG.w > 0.0) { vec2 cq = (vWP.xz - uCvG.xy) * uCvG.zw; if (all(greaterThan(cq, vec2(0.0))) && all(lessThan(cq, vec2(1.0)))) { vec2 cf = texture(uCvF, cq).rg; th = mix(th, min(th, cf.x), smoothstep(0.02, 0.4, cf.y)); cl = caveL(vWP + vec3(0.0, 0.5, 0.0), vec3(0.0, 1.0, 0.0)); } }
         float dep = vWP.y - th; if (dep < -0.6) discard; float dist = distance(cameraPosition, vWP);
@@ -94,7 +96,7 @@ export class Water {
           vec3 rf = reflectW(V, N, vWP.y, 0.05); vec3 H = normalize(uSunDir + V); float sp = min(ggx(saturate(dot(N, H)), saturate(dot(N, uSunDir)), max(nv, 0.05), 0.085 + 0.05 * smoothstep(50.0, 500.0, dist)), 90.0); vec3 spec = uSunCol * sv * sp * saturate(dot(N, uSunDir)) * (0.02 + 0.98 * pow(1.0 - saturate(dot(V, H)), 5.0));
           for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 pd; vec3 pl = pointLight(i, vWP, N, 0.2, pd); vec3 ph = normalize(pd + V); spec += pl * min(ggx(saturate(dot(N, ph)), saturate(dot(N, pd)), nv, 0.12), 30.0) * 0.06; }
           // Espuma: beira, arrebentação e cristas
-          float ft = foamTex(vWP.xz + vW.xy * 1.5, uTime); float sw = sin(uTime * 0.62 + texture(uNoise, vBase * 0.0021).r * 14.0); float edge = smoothstep(0.42 + 0.22 * sw, 0.02, dep) * step(-0.6, dep); float band = 0.0; { float q = dep * 1.35 + uTime * 0.17 + texture(uNoise, vWP.xz * 0.011).r * 3.0; float b = fract(q); band = cl.a * smoothstep(0.80, 0.97, b) * smoothstep(1.0, 0.97, b) * smoothstep(2.4, 0.5, dep) * smoothstep(0.05, 0.4, dep); }
+          float ft = foamTex(vWP.xz + vW.xy * 1.5, uTime); float sw = sin(uTime * 0.62 + texture(uNoise, vBase * 0.0021).r * 14.0); float edge = smoothstep(0.42 + 0.22 * sw, 0.02, dep) * step(-0.6, dep); float band = 0.0; { float q = d0 * 1.35 + uTime * 0.17 + texture(uNoise, vWP.xz * 0.011).r * 3.0; float b = fract(q); band = cl.a * smoothstep(0.80, 0.97, b) * smoothstep(1.0, 0.97, b) * smoothstep(2.4, 0.5, d0) * smoothstep(0.05, 0.4, d0); }
           float cap = smoothstep(0.30, 0.62, vW.z * 1.15 + (ft - 0.5) * 0.15) * smoothstep(1.0, 3.5, dep) * smoothstep(0.7, 1.5, uSea); float foam = saturate((edge * 0.95 + band * 0.85) * (0.35 + 0.9 * ft) + cap * ft); foam *= smoothstep(400.0, 60.0, dist) * 0.75 + 0.25;
           float soft = smoothstep(0.0, 0.10, dep + foam * 0.05); al = mix(1.0 - trn, 1.0, F); wc = body * (1.0 - F) + rf * F + spec; vec3 fc = vec3(0.86, 0.90, 0.90) * light * 1.05; wc = mix(wc, fc, foam * 0.92); al = mix(al, 1.0, foam * 0.9); s.emis = wc * soft; s.alpha = al * soft;
         }`,
@@ -147,8 +149,8 @@ export class Water {
       frag: `
         float t0 = fract(uTime * 0.07), t1 = fract(uTime * 0.07 + 0.5), k = abs(t0 * 2.0 - 1.0); vec2 fd = vF.xy * 5.0; vec2 p0 = vWP.xz - fd * t0, p1 = vWP.xz - fd * t1 + 7.0; vec4 a = mix(texture(uNoise, p0 * 0.052), texture(uNoise, p1 * 0.052), k), b = mix(texture(uNoise, p0 * 0.19), texture(uNoise, p1 * 0.19), k), c = mix(texture(uNoise, p0 * 0.62), texture(uNoise, p1 * 0.62), k);
         float crack = 1.0 - smoothstep(0.0, 0.34, a.b * 0.9 + (b.r - 0.5) * 0.35); float crust = smoothstep(0.20, 0.52, a.b * 0.62 + b.b * 0.42 + (c.r - 0.5) * 0.30); crust *= mix(1.0, 0.55, vF.z); float edge = smoothstep(0.75, 0.15, vF.w); crust = max(crust, edge * 0.92);
-        float heat = saturate(1.0 - crust + crack * 0.25) * (0.85 + 0.15 * sin(uTime * 0.7 + a.r * 9.0)); vec3 hot = mix(vec3(0.75, 0.035, 0.002), vec3(1.0, 0.27, 0.025), smoothstep(0.1, 0.55, heat)); hot = mix(hot, vec3(1.0, 0.72, 0.22), smoothstep(0.62, 1.0, heat)); float lum = pow(heat, 2.4) * 8.0 + 0.10 * heat;
-        s.alb = vec3(0.035, 0.028, 0.027) * (0.6 + c.g); s.N = normalize(vec3((b.r - 0.5) * 1.2 + (c.r - 0.5) * 0.6, 1.0, (b.g - 0.5) * 1.2 + (c.g - 0.5) * 0.6)); s.rough = 0.72; vec3 lit = shade(s, vWP, V, vec3(0.0, 1.0, 0.0)); s.emis = lit * crust + hot * lum * uPulse;`,
+        float heat = saturate(1.0 - crust + crack * 0.25) * (0.85 + 0.15 * sin(uTime * 0.7 + a.r * 9.0)); vec3 hot = mix(vec3(0.75, 0.035, 0.002), vec3(1.0, 0.27, 0.025), smoothstep(0.1, 0.55, heat)); hot = mix(hot, vec3(1.0, 0.72, 0.22), smoothstep(0.62, 1.0, heat)); float bu = buried(vWP), lum = pow(heat, 2.4 + bu * 0.6) * mix(8.0, 4.6, bu) + 0.10 * heat;
+        s.alb = vec3(0.035, 0.028, 0.027) * (0.6 + c.g); s.N = normalize(vec3((b.r - 0.5) * 1.2 + (c.r - 0.5) * 0.6, 1.0, (b.g - 0.5) * 1.2 + (c.g - 0.5) * 0.6)); s.rough = 0.72; vec3 lit = shade(s, vWP, V, vec3(0.0, 1.0, 0.0)); s.emis = lit * crust * (1.0 - bu * 0.80) + hot * lum * uPulse;`,
     });
     this.buildLava();
     this.buildFalls();

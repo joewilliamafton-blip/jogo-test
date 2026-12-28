@@ -62,6 +62,13 @@ export class Survival {
     this.water = clamp(this.water + n, 0, 100);
     if (Math.random() < risk) this.infect(45);
   }
+  // Água que cicatriza: vida aos poucos e o mal-estar passa mais depressa
+  soak(dt) {
+    this.hp = Math.min(100, this.hp + dt * 2.2);
+    if (this.sick > 0) this.sick = Math.max(0, this.sick - dt * 4);
+    if (!this.soaked && this.hp < 99) bus.emit('toast', { t: 'A água morna fecha os cortes aos poucos.' });
+    this.soaked = true;
+  }
   infect(t) {
     this.sick = Math.max(this.sick, t);
     bus.emit('toast', { t: 'Estômago embrulhado. Algo não caiu bem.', k: 'warn' });
@@ -158,7 +165,7 @@ export class Survival {
     if (this.shelter) t = Math.max(t, Math.min(17, t + 9));
     if (wear.pescoco) t += t < 17 ? ITEMS[wear.pescoco].cold : 1;
     if (wear.cabeca && t > 28) t = Math.max(28, t - ITEMS[wear.cabeca].heat);
-    t += g.lavaHeat || 0;
+    t += (g.lavaHeat || 0) + (g.bath?.warm || 0) * 24;
     this.feel = damp(this.feel ?? t, t, 0.7, dt);
     this.warm = Math.max(0, this.warm - dt);
     // Conforto entre 13 e 33 graus

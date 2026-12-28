@@ -19,7 +19,11 @@ export const CAVES = {
     // Buraco no teto: claraboia natural sobre a parte funda
     shafts: [{ x: -14, z: 32, r: 1.9, y0: 5, y1: 16 }],
     water: { sea: true, y: 0, x: -7, z: 18, r: 34 },
-    glow: [],
+    // Sol que entra pelo fundo do mar e acende a água por baixo (p = tamanho da mancha; y conta do leito)
+    glow: [
+      { x: -1.2, z: 5, s: 0, p: 2.2, y: 1.25, c: [0.048, 0.480, 0.504] }, { x: -2.4, z: 14, s: 0, p: 2.2, y: 1.5, c: [0.048, 0.480, 0.528] }, { x: -6.5, z: 23, s: 0, p: 2.8, y: 2.0, c: [0.043, 0.504, 0.576] },
+      { x: -11, z: 29.5, s: 0, p: 3.4, y: 3.0, c: [0.038, 0.528, 0.648] }, { x: -15.5, z: 35, s: 0, p: 3.2, y: 3.0, c: [0.034, 0.480, 0.648] },
+    ],
     ores: [['ferro', 4.6, 58.5, 0.9], ['pedra', -14.5, 45, 0.8], ['carvao', 11.8, 63.5, 0.9]],
     stele: { id: 'onda', n: 2, x: 9.6, z: 70.2, yaw: Math.PI },
   },
@@ -34,7 +38,7 @@ export const CAVES = {
       [[-9, 47, -4.1, 2.4, 3], [-14.5, 50, -3.7, 1.15, 1.5], [-19, 54, -3.2, 1.1, 1.42], [-23, 58, -2.9, 3.1, 3.8]],
     ],
     pits: [{ x: -4.5, z: 42.5, r: 5.2, d: 1.5 }],
-    water: { y: -4.62, x: -4.5, z: 42.5, r: 6.2, col: [0.10, 0.05, 0.22], a: 0.62 },
+    water: { y: -4.62, x: -4.5, z: 42.5, r: 6.2, heal: 1, warm: 0.5 },
     // Cristais: [x, z, tamanho, inclinação, direção] — claridade assada e geometria usam a mesma lista
     glow: [
       { x: 6.8, z: 41.5, s: 2.9, c: [0.50, 0.20, 1.15] }, { x: 4.4, z: 51.8, s: 2.2, c: [0.46, 0.22, 1.2] }, { x: -8.8, z: 51.5, s: 1.7, c: [0.62, 0.20, 1.0] }, { x: -7.6, z: 36.6, s: 1.3, c: [0.40, 0.26, 1.25] },
@@ -56,11 +60,11 @@ export const CAVES = {
     water: { ice: true, y: 0.36, x: 3.4, z: 42, r: 6.4 },
     glow: [{ x: 2.2, z: 48.6, s: 0, y: 6, c: [0.12, 0.34, 0.52] }, { x: 5.6, z: 75.6, s: 0, y: 3.4, c: [0.10, 0.30, 0.48] }],
     ores: [['ferro', 9.2, 37.4, 1], ['ferro', 10.4, 69.4, 0.9], ['cobre', -4.8, 44.5, 1], ['enxofre', 16.2, 63.6, 0.8]],
-    stele: { id: 'vento', n: 4, x: 6.4, z: 76, yaw: Math.PI },
+    stele: { id: 'vento', n: 4, x: 6.6, z: 75.3, yaw: Math.PI },
   },
   c_fogo: {
     x: 230, z: -430, yaw: Math.PI, y: 18.5,
-    look: { wall: 14, floor: 8, tint: [0.92, 0.86, 0.82], ftint: [0.86, 0.80, 0.78], wet: 0, kind: 3 },
+    look: { wall: 14, floor: 8, tint: [2.1, 1.86, 1.70], ftint: [1.75, 1.60, 1.52], alb: [0.24, 0.21, 0.19], wet: 0, kind: 3 },
     rough: 0.7, echo: 0.8,
     paths: [
       [[0.4, -5, 0, 2.6, 3.8], [0.4, 4, 0, 2.5, 3.7], [0.4, 12, -1.0, 2.3, 3.5], [3, 20, -2.4, 2.7, 4.2], [2, 28, -3.6, 3.4, 5], [0, 35, -4.2, 6, 7.6], [-1.5, 43, -4.3, 11, 11]],

@@ -402,11 +402,11 @@ async function bake(id) {
     }
     return [0, t];
   };
-  const NP = pr.length, dirL = new Float32Array(NP * 4), hit = new Int32Array(NP * RAYS).fill(-1), alb = [d.look.tint[0] * 0.36, d.look.tint[1] * 0.36, d.look.tint[2] * 0.36];
+  const NP = pr.length, dirL = new Float32Array(NP * 4), hit = new Int32Array(NP * RAYS).fill(-1), alb = d.look.alb ? d.look.alb.slice() : d.look.tint.map((t) => t * 0.36);
   if (kind === 2) alb.forEach((_, i) => (alb[i] *= 1.9));
   const lamps = (d.glow || []).map((c) => {
     const f = floorAt(c.x, c.z) ?? 0, [X, , Z] = toWorld(d, c.x, c.z);
-    return { X, Y: d.y + f + (c.y ?? c.s * 0.85 + 0.25), Z, c: c.c, s: c.s || 1.6 };
+    return { X, Y: d.y + f + (c.y ?? c.s * 0.85 + 0.25), Z, c: c.c, s: c.s || c.p || 1.6 };
   });
   for (let q = 0; q < NP; q++) {
     const o = pr[q];

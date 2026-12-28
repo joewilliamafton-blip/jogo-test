@@ -35,19 +35,20 @@ export class Pois {
     this.water = poolMat();
     this.decal = null;
     for (const [id, d] of Object.entries(SITES)) {
-      const s = g.world.meta.sites[id];
-      if (s) this.sites.set(id, { id, d, s, st: 0, grp: null, mat: siteMat(d.cover, d) });
+      const s = d.cave ? g.caves.site(id) : g.world.meta.sites[id];
+      // Dentro da caverna o chão é o piso dela, não o relevo lá em cima
+      if (s) this.sites.set(id, { id, d, s, st: 0, grp: null, mat: siteMat(d.cover, d), w: s.w || g.world });
     }
   }
   // Silhuetas, clareiras, telhados e estruturas fixas: tudo que existe mesmo longe
   *prepare() {
     const g = this.g;
     for (const o of this.sites.values()) {
-      const S = new Site(g.world, o.id, o.s, { ...o.d.o, lite: true });
+      const S = new Site(o.w, o.id, o.s, { ...o.d.o, lite: true });
       for (const _ of o.d.f(S, g));
       o.spots = S.spots;
       o.R = o.d.R || o.s.r;
-      if (S.f.count) {
+      if (S.f.count && !o.d.cave) {
         const m = (o.far = new Mesh(S.f.build(), o.mat));
         m.position.set(o.s.x, o.s.y, o.s.z);
         m.matrixAutoUpdate = false;
@@ -58,7 +59,7 @@ export class Pois {
         g.scene.add(m);
       }
       for (const r of S.roofs) g.build.roofs.push(r);
-      S.zones.forEach((z, i) => g.zones.add(`L${o.id}${i}`, z[0], z[1], z[2], false));
+      if (!o.d.cave) S.zones.forEach((z, i) => g.zones.add(`L${o.id}${i}`, z[0], z[1], z[2], false));
       for (const f of S.fixed) g.build.spawn(f.k, f.x, f.y, f.z, f.yaw, { fixed: true, ...f });
       yield o.id;
     }
@@ -69,7 +70,7 @@ export class Pois {
 
   // ---- Montagem gradual ----
   *make(o) {
-    const g = this.g, S = new Site(g.world, o.id, o.s, o.d.o), M = [];
+    const g = this.g, S = new Site(o.w, o.id, o.s, o.d.o), M = [], cave = !!o.d.cave;
     for (const _ of o.d.f(S, g)) yield;
     S.part();
     S.shelter();
@@ -86,7 +87,9 @@ export class Pois {
         m.matrixWorldAutoUpdate = false;
       }
       m.renderOrder = order;
-      if (sh) cast(m, true, false);
+      // Debaixo da terra não há sol para fazer sombra, mas a água e o gelo espelham tudo
+      if (cave) m.layers.enable(LAYER_REFL);
+      else if (sh) cast(m, true, false);
       par.add(m);
       M.push(m);
       return m;
@@ -130,7 +133,7 @@ export class Pois {
     o.smokes = S.smokes.map((l) => ({ ...l, x: o.s.x + l.p[0], y: o.s.y + l.p[1], z: o.s.z + l.p[2], t: rnd(0.4) }));
     o.S = S;
     S.parts = S.cols = S.dyns = null;
-    G.visible = true;
+    G.visible = !cave || this.inView(o);
     o.far?.layers.disable(0);
     o.st = 2;
     o.d.ready?.(g, o, S);
@@ -186,7 +189,14 @@ export class Pois {
     o.st = 0;
   }
   dist(o, x, z) {
+    const b = o.s.bb;
+    if (b) return Math.hypot(Math.max(b[0] - x, 0, x - b[3]), Math.max(b[2] - z, 0, z - b[5]));
     return Math.hypot(o.s.x - x, o.s.z - z) - o.R;
+  }
+  // Conteúdo de caverna só aparece quando a rocha dela está sendo desenhada
+  inView(o) {
+    const c = this.g.caves.cur;
+    return c?.id === o.id && !!c.gpu?.group.visible;
   }
   start(o) {
     o.st = 1;
@@ -292,7 +302,7 @@ export class Pois {
       if (dx * dx + dz * dz > 6) continue;
       const loose = L.kind === 'solto', h = loose ? 0.05 : L.T.y, y = L.y + h, it = ITEMS[L.items[0][0]];
       const o = { x: L.x, y, z: L.z, r: 2.1, pr: 0.22, item: loose ? L.items[0][0] : undefined, clip: y - p.y > 0.55 ? 'reach' : 'pick', text: loose ? `Pegar ${it.name}${L.items[0][1] > 1 ? ' ×' + L.items[0][1] : ''}` : L.text || L.T.text, fn: () => this.take(L) };
-      if (L.lock && !g.inv.count(L.lock)) o.off = L.lockText || `Emperrada. Um ${ITEMS[L.lock].name.toLowerCase()} deve abrir.`;
+      if (L.lock && !g.inv.count(L.lock) && !(ITEMS[L.lock + 'F'] && g.inv.count(L.lock + 'F'))) o.off = L.lockText || `Emperrada. Um ${ITEMS[L.lock].name.toLowerCase()} deve abrir.`;
       else if (L.lock) {
         o.clip = 'build';
         o.fn = () => {
@@ -343,6 +353,7 @@ export class Pois {
     const n = g.sky.night || 0;
     for (const o of this.sites.values()) {
       if (o.st !== 2) continue;
+      if (o.d.cave) o.grp.visible = this.inView(o);
       o.d.update?.(g, o, dt);
       for (const l of o.lamps) {
         const w = l.k * (l.on ? l.on(g) : 1) * (1 - l.fl * (0.5 + 0.5 * Math.sin(g.t * 11 + l.ph) * Math.sin(g.t * 7.3 + l.ph * 2)));
@@ -364,9 +375,9 @@ export class Pois {
     d.q.matrix.copy(d.M0).multiply(xf(x, y, z, rx, ry, rz));
     d.q.matrixWorldNeedsUpdate = true;
   }
-  // Piscina que contém o ponto
-  poolAt(x, y, z) {
-    for (const o of this.sites.values()) if (o.st === 2) for (const q of o.pools) if ((q.x - x) ** 2 + (q.z - z) ** 2 < q.r * q.r && y < q.y + 0.05 && y > q.y - 1.6) return q;
+  // Piscina cuja lâmina cobre o ponto
+  poolOver(x, z) {
+    for (const o of this.sites.values()) if (o.st === 2 && o.pools.length) for (const q of o.pools) if ((q.x - x) ** 2 + (q.z - z) ** 2 < q.r * q.r) return q;
     return null;
   }
   smokeOn(o) {

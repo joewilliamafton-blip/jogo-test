@@ -3,6 +3,8 @@ import { wreck } from './wreck.js';
 import { camp, station, post3, lookout, cabin } from './camps.js';
 import { castle, citadel, temple, spring, needles, altar } from './ruins.js';
 import { lighthouse, ship } from './sea.js';
+import { tide, violet, frost, chimes, forge, flames } from './caves.js';
+import { CAVES } from '../caves/defs.js';
 
 export const SITES = {
   queda: { f: wreck, cover: 'sal', age: 0.35, R: 34, o: { seed: 417 }, smoke: (g) => g.time.total < 8.4 + 40 && g.weather.rain < 0.5,
@@ -21,4 +23,9 @@ export const SITES = {
   altar: { f: altar, cover: 'violeta', age: 0.5, R: 24, o: { seed: 527 }, update: (g, o, dt) => g.story?.altar?.(o, dt) },
   farol: { f: lighthouse, cover: 'sal', age: 0.55, R: 12, o: { seed: 91 }, update: (g, o, dt) => g.story?.beacon?.(o, dt), provide: (g, o, p, add) => g.story?.beaconUse?.(o, p, add) },
   naufragio: { f: ship, cover: 'sal', age: 0.9, stain: [0.5, 0.3, 0.2], R: 34, o: { seed: 79 } },
+  // Dentro das cavernas (cave): origem na boca, giro da própria caverna
+  c_mar: { f: tide, cave: true, cover: 'limpo', age: 0.7, stain: [0.3, 0.34, 0.26], o: { seed: 524, yaw: CAVES.c_mar.yaw } },
+  c_violeta: { f: violet, cave: true, cover: 'limpo', age: 0.6, o: { seed: 750, yaw: CAVES.c_violeta.yaw } },
+  c_gelo: { f: frost, cave: true, cover: 'neve', age: 0.3, o: { seed: 676, yaw: CAVES.c_gelo.yaw }, update: chimes },
+  c_fogo: { f: forge, cave: true, cover: 'cinza', age: 0.7, o: { seed: 430, yaw: CAVES.c_fogo.yaw }, update: flames },
 };

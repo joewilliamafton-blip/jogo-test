@@ -150,7 +150,7 @@ export class Game {
 
   // ---- Mundo ----
   waterY(x, z) {
-    return this.caves?.waterAt(x, z, this.player.ctrl.inCave) ?? this.water.surface(x, z);
+    return this.caves?.waterAt(x, z, this.player.ctrl.inCave) ?? this.pois?.poolOver(x, z)?.y ?? this.water.surface(x, z);
   }
   // Chão sob o jogador e arredores: dentro da caverna é o piso dela, não o relevo lá em cima
   floorY(x, z) {
@@ -472,6 +472,10 @@ export class Game {
   }
 
   // ---- Perigos do terreno ----
+  hotLake(p) {
+    for (const l of this.world.meta.lakes) if (l.hot && Math.hypot(l.x - p.x, l.z - p.z) < l.r) return (l.pool ??= { x: l.x, z: l.z, y: l.level, r: l.r, warm: 1, heal: 0 });
+    return null;
+  }
   hazards(dt) {
     const c = this.player.ctrl, p = c.pos;
     this.hzT = (this.hzT || 0) - dt;
@@ -487,6 +491,10 @@ export class Game {
       this.build.refreshCover();
       this.indoorT = c.inCave ? 0 : this.build.roofAt(p.x, p.y + 0.8, p.z)?.dark || 0;
     }
+    // Poço violeta, águas do santuário e lagos termais: corpo dentro d'água aquece ou cicatriza
+    const q = c.inCave ? this.caves.cur?.pool : this.pois?.poolOver(p.x, p.z) || this.hotLake(p);
+    this.bath = q && !q.ice && Math.hypot(q.x - p.x, q.z - p.z) < q.r && p.y < q.y - 0.15 && p.y > q.y - 3 ? q : null;
+    if (this.bath?.heal && !this.dead) this.surv.soak(dt);
     const La = c.inCave ? this.caves.lavaAt(p.x, p.z) : null, lv = c.inCave ? (La && La.d < La.r + 0.4 ? La.y : -Infinity) : this.world.lavaLevel(p.x, p.z);
     if (lv > -900 && p.y < lv + 0.35 && !this.dead) {
       this.surv.tick('lava', dt, 0.35, () => {
@@ -513,13 +521,13 @@ export class Game {
     }
     if (this.quality >= 1) this.reflect(dt, x, y, z);
     // Cavernas: a luz assada já escurece a cena; a pupila abre conforme o que sobra dela
-    const ck = this.caves.k, ey = this.caves.eye, lum = ey[0] * 0.3 + ey[1] * 0.5 + ey[2] * 0.2 + ey[3] * (A.x * 0.3 + A.y * 0.5 + A.z * 0.2) * 1.4;
+    const ck = this.caves.k, lum = this.caves.lum;
     // Sob a copa fechada chega luz rebatida pelas folhas
     const cf = (this.canopy = damp(this.canopy || 0, c.inCave ? 0 : clamp(this.world.forestAt(c.pos.x, c.pos.z) * 1.25), 0.8, dt));
     // Dentro de construções a luz do céu quase não entra
     const ind = (this.indoor = damp(this.indoor || 0, this.indoorT || 0, 2.6, dt));
     U.uAmbK.value = lerp(1, 1.7, cf) * lerp(1, 0.42, ind);
-    const P = this.eng.post, want = lerp(this.sky.exposure, clamp(1.02 * (lum + 0.02) ** -0.36, 1, 3.4), ck) * lerp(1, 1.2, cf) * lerp(1, 1.35, ind) * (un ? 1.15 : 1);
+    const P = this.eng.post, want = lerp(this.sky.exposure, clamp(0.98 * (lum + 0.012) ** -0.36, 1, 3.8), ck) * lerp(1, 1.2, cf) * lerp(1, 1.35, ind) * (un ? 1.15 : 1);
     P.tint.set(1 + 0.03 * cf, 1 + 0.015 * cf, 1 - 0.10 * cf);
     P.exposure = damp(P.exposure || want, want, 1.6, dt);
     P.uFin.uNt.value = lerp(this.sky.night, 0.75 * smoothstep(0.16, 0.01, lum), ck);

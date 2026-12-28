@@ -12,6 +12,7 @@ export const U = {
   uCam: v3(),
   uPlayerPos: v4(0, 0, 0, 0),
   uNoise: tex(),
+  uN3: tex(), // relevo 3D das rochas de caverna
   uHeightTex: tex(),
   uNormTex: tex(),
   uSunDir: v3(0.4, 0.7, 0.3),
