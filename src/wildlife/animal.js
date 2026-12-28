@@ -189,9 +189,13 @@ export class Animal {
     if (this.dp < 38 && this.v > 0.2) {
       const h = this.g.phys.cast(this.x, this.yy + Math.max(0.15, this.cyc), this.z, Math.sin(best), 0, Math.cos(best), 0.8 + this.v * 0.35 + D.len * S, GROUP.Q_SOLID);
       if (h && h.info?.type !== 'terrain' && h.ny < 0.6) {
-        const n = Math.atan2(h.nx, h.nz), s = angDiff(n, best) > 0 ? 1 : -1;
-        best = n + s * 1.25;
-        if (this.st === 'charge' && h.d < 0.9 + D.len * S) this.crash({ x: h.x, z: h.z });
+        if (this.st === 'charge') {
+          // Cego de raiva não desvia: vai de cabeça no tronco ou na parede
+          if (h.d < 0.9 + D.len * S) this.crash({ x: h.x, z: h.z, tree: h.info?.type === 'tree' ? h.info.i : undefined });
+        } else {
+          const n = Math.atan2(h.nx, h.nz), s = angDiff(n, best) > 0 ? 1 : -1;
+          best = n + s * 1.25;
+        }
       }
     }
     this.hd = best;
@@ -214,10 +218,10 @@ export class Animal {
         const y = this.yy + this.D.h * this.scale * 0.9, ey = P.y + (P.low ? 0.7 : 1.3) - y, l = Math.hypot(dx, ey, dz) || 1;
         this.los = !this.g.phys.cast(this.x, y, this.z, dx / l, ey / l, dz / l, l - 0.5, GROUP.Q_SOLID);
       }
-      if (this.los) s += clamp(1.25 - d / range) * 1.4 * (this.graze > 0.5 ? 0.62 : this.lie > 0.5 ? 0.5 : 1) * (an > 1.6 ? 0.6 : 1) * 1.6;
+      if (this.los) s += clamp(1.25 - d / range) * 1.4 * (this.graze > 0.5 ? 0.62 : this.lie > 0.5 ? 0.5 : 1) * (an > 1.6 ? 0.6 : 1) * (P.low && D.mind !== 'onca' ? 0.7 : 1.6);
     }
     const nr = P.noise * D.hear;
-    if (d < nr) s += (1 - d / nr) * 1.5;
+    if (d < nr) s += (1 - d / nr) * 3;
     // Vento soprando do jogador para o animal leva o cheiro
     if (D.smell && P.wind > 0.12) {
       const R = 24 * D.smell * clamp(0.5 + P.wind * 0.6, 0.5, 1.2), c = -(P.wx * dx + P.wz * dz) / (d || 1);

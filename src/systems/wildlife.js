@@ -156,8 +156,8 @@ export class Wildlife {
     P.fz = -e[10] / n;
     P.hidden = !!(g.dead || g.cine || g.sleeping || c.inCave || this.blind);
     const lit = !!g.equip.lit, grass = c.low && g.world.surfaceAt(P.x, P.z) === 'grass';
-    P.vis = (c.low ? 0.5 : 1) * (P.v < 0.3 ? 0.8 : 1) * (grass ? 0.78 : 1) * (lit ? 1.25 : 1) * (g.weather.fog > 0.5 ? 0.8 : 1);
-    P.noise = (c.swim ? 10 : P.v > 5 ? 24 : P.v > 2.7 ? 13 : P.v > 0.4 ? (c.low ? 3 : 7.5) : 1.2) * (1 - 0.4 * g.weather.rain);
+    P.vis = (c.low ? 0.42 : 1) * (P.v < 0.3 ? 0.8 : 1) * (grass ? 0.78 : 1) * (lit ? 1.25 : 1) * (g.weather.fog > 0.5 ? 0.8 : 1);
+    P.noise = (c.swim ? 10 : P.v > 5 ? 34 : P.v > 2.7 ? 20 : P.v > 0.4 ? (c.low ? 2.6 : 9) : 1.2) * (1 - 0.4 * g.weather.rain);
     P.wx = W.x;
     P.wz = W.y;
     P.wind = W.z;

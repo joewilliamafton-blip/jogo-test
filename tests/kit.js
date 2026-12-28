@@ -127,6 +127,35 @@ export function kit() {
       g.phys.refresh();
       this.run(2);
     },
+    // Traz um animal da espécie (com o grupo) para perto do jogador e deixa só ele ativo
+    traz(sp, d, ang, o = {}) {
+      const W = g.wild, p = g.player.ctrl.pos;
+      for (const a of W.active) a.leave();
+      W.active.length = 0;
+      const todos = (this.todos ??= W.list), a = todos.find((q) => q.sp === sp && q.lead && q.deadAt === null && (!o.macho || q.male)), G = a.grp, x = p.x + Math.sin(ang) * d, z = p.z + Math.cos(ang) * d;
+      G.x = x;
+      G.z = z;
+      G.l.forEach((m, i) => {
+        m.x = x + (i ? Math.cos(i * 2.1) * 4 : 0);
+        m.z = z + (i ? Math.sin(i * 2.1) * 4 : 0);
+        m.hp = m.maxHp;
+        m.deadAt = null;
+        m.aw = 0;
+      });
+      W.list = o.sozinho ? [a] : G.l;
+      W.scan = 0;
+      this.run(1);
+      return a;
+    },
+    // Roda n quadros anotando as mudanças de estado de um animal
+    estados(a, n, fim) {
+      const L = [];
+      for (let i = 0; i < n && !fim?.(a); i++) {
+        this.run(1);
+        if (L.at(-1) !== a.st) L.push(a.st);
+      }
+      return L;
+    },
     alt() {
       const p = g.player.ctrl.pos;
       return p.y - g.world.heightAt(p.x, p.z);

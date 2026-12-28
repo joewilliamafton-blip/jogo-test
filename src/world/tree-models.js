@@ -90,7 +90,12 @@ function broad(o) {
       const el = o.up + r.range(-0.15, 0.25) + (i / nB) * 0.35, d = [Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)];
       const L = cr * r.range(0.72, 1.02) * (1 - (i / nB) * 0.18), b = bent(r, s, d, L, lod === 0 ? 5 : 3, o.grav ?? 0.05, 0.16), br = R0 * 0.42 * r.range(0.8, 1.1);
       wood(g, bark, o.layer, 0.25);
-      g.tube(b, (q) => br * (1 - q * 0.78), lod === 0 ? 6 : 3, { us: 1, vs: 0.6 });
+      if (lod === 0) {
+        // Colarinho: o galho sai de dentro do tronco subindo rente a ele e engrossa na base, como madeira de verdade
+        const rt = rad(t, a) * 0.92, V = [[s[0], s[1] - rt * 1.5, s[2]], [0, 1, 2].map((k) => s[k] + d[k] * rt * 0.55 - (k === 1 ? rt * 0.42 : 0)), [0, 1, 2].map((k) => s[k] + d[k] * rt * 1.35), ...b.slice(1)];
+        const R = [rt * 0.8, br * 1.42, br * 1.12, ...b.slice(1).map((_, k) => br * (1 - ((k + 1) / (b.length - 1)) * 0.78))];
+        g.tube(V, R, 7, { us: 1, vs: 0.6, ao: (q) => 0.55 + 0.45 * Math.min(1, q * 3.2) });
+      } else g.tube(b, (q) => br * (1 - q * 0.78), 3, { us: 1, vs: 0.6 });
       tips.push([b[b.length - 1], b.dir, 1]);
       const nS = lod === 0 ? 3 : 0;
       for (let j = 0; j < 3; j++) {

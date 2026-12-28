@@ -147,13 +147,79 @@ const PAINT = {
   small: (c, r) => cluster(c, r, { twigs: 9, n: 190, len: 0.10, wid: 0.30, h: 98, hv: 11, s: 44, l: 33, veins: 3, layers: 4, warm: 0.05 }),
   long: (c, r) => cluster(c, r, { twigs: 7, n: 84, len: 0.23, wid: 0.13, h: 112, hv: 8, s: 40, l: 28, veins: 5, layers: 4, warm: 0.06 }),
   umbrella: (c, r) => {
-    for (let k = 0; k < 15; k++) {
-      const a = (k / 15) * 6.283 + r.range(-0.2, 0.2), L = r.range(0.34, 0.45), lum = r.range(0.75, 1.15);
-      for (let i = 2; i < 12; i++) for (const s of [1, -1]) {
-        const t = i / 12, x = 0.5 + Math.cos(a) * L * t, y = 0.5 + Math.sin(a) * L * t;
-        leaf(c, x, y, a + s * 1.15, 0.075 * Math.sin(t * 2.9 + 0.2), 0.021, 88 + r.range(-8, 8), 46, 35 * lum, { veins: 0 });
+    // Folhas em guarda-chuva da embaúba: lobos largos e lisos saindo do centro, cada um com a nervura clara
+    const lobo = (R, w) => {
+      c.beginPath();
+      c.moveTo(0.05 * R, 0);
+      c.bezierCurveTo(0.3 * R, 0.03 * R, 0.4 * R, w, 0.7 * R, w);
+      c.bezierCurveTo(0.9 * R, w, R, w * 0.55, R, 0);
+      c.bezierCurveTo(R, -w * 0.55, 0.9 * R, -w, 0.7 * R, -w);
+      c.bezierCurveTo(0.4 * R, -w, 0.3 * R, -0.03 * R, 0.05 * R, 0);
+      c.closePath();
+    };
+    const folha = (x, y, R, l, h) => {
+      const n = 9 + Math.floor(r.next() * 2), a0 = r.next() * 6.283, W = [];
+      for (let i = 0; i < n; i++) W.push([a0 + (i / n) * 6.283 + r.range(-0.06, 0.06), R * r.range(0.86, 1.04), R * r.range(0.165, 0.19), l * r.range(0.9, 1.12)]);
+      // Sombra só por cima do que já foi pintado: separa a folha das de baixo sem sujar o contorno
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = 'rgba(6,20,8,0.42)';
+      for (const [a, L, w] of W) {
+        c.save();
+        c.translate(x + 0.006, y + 0.012);
+        c.rotate(a);
+        lobo(L * 1.05, w * 1.12);
+        c.fill();
+        c.restore();
       }
+      c.globalCompositeOperation = 'source-over';
+      for (const [a, L, w, q] of W) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(a);
+        lobo(L, w);
+        const g = c.createLinearGradient(0, 0, L, 0);
+        g.addColorStop(0, hsl(h - 6, 40, q * 0.7));
+        g.addColorStop(0.45, hsl(h, 46, q));
+        g.addColorStop(1, hsl(h - 8, 48, q * 1.16));
+        c.fillStyle = g;
+        c.fill();
+        c.save();
+        c.clip();
+        // Metade do lobo na sombra da dobra e nervuras laterais finas
+        c.fillStyle = hsl(h + 10, 48, q * 0.55, 0.3);
+        c.fillRect(0, 0, L, w * 1.2);
+        c.strokeStyle = hsl(h - 14, 40, q * 1.35, 0.3);
+        c.lineWidth = L * 0.008;
+        for (let k = 0; k < 8; k++) for (const s of [1, -1]) {
+          const u = L * (0.2 + k * 0.092);
+          c.beginPath();
+          c.moveTo(u, 0);
+          c.quadraticCurveTo(u + L * 0.05, s * w * 0.6, u + L * 0.12, s * w * 1.05);
+          c.stroke();
+        }
+        c.restore();
+        c.strokeStyle = hsl(h - 22, 40, q * 1.55, 0.85);
+        c.lineWidth = L * 0.02;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(L * 0.9, 0);
+        c.stroke();
+        c.restore();
+      }
+      c.fillStyle = hsl(h - 22, 36, l * 1.5);
+      c.beginPath();
+      c.arc(x, y, R * 0.055, 0, 6.283);
+      c.fill();
+    };
+    const P = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * 6.283 + r.range(-0.2, 0.2), d = r.range(0.235, 0.275);
+      P.push([0.5 + Math.cos(a) * d, 0.5 + Math.sin(a) * d, r.range(0.195, 0.215), r.range(25, 31), 100]);
     }
+    P.push([0.5 + r.range(-0.12, -0.05), 0.5 + r.range(-0.1, 0.1), 0.22, 34, 96], [0.5 + r.range(0.06, 0.13), 0.5 + r.range(-0.1, 0.1), 0.2, 37, 92]);
+    for (const [x, y] of P) twig(c, [[0.5, 0.5], [(x + 0.5) / 2 + r.range(-0.02, 0.02), (y + 0.5) / 2], [x, y]], 0.009, hsl(34, 28, 34));
+    for (const [x, y, R, l, h] of P) folha(x, y, R, l, h + r.range(-6, 6));
   },
   bush: (c, r) => cluster(c, r, { twigs: 10, n: 120, len: 0.14, wid: 0.36, h: 94, hv: 14, s: 42, l: 32, veins: 4, layers: 4, warm: 0.08 }),
   acacia: (c, r) => {
