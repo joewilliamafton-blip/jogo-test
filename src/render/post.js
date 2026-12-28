@@ -104,7 +104,7 @@ export class Post {
         c *= uEx * uGr.x * uTi; c *= 1.0 - uGr.w * smoothstep(0.08, 0.62, e2);
         c = aces(c * 1.12);
         // Cor de filme: sombras levemente frias, luzes quentes, saturação controlada
-        float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uGr.y); c += (vec3(-0.004, 0.001, 0.010) * (1.0 - l) + vec3(0.014, 0.006, -0.012) * l) * 1.2; c = mix(c, c * c * (3.0 - 2.0 * c), 0.14 + uGr.z);
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uGr.y); c += (vec3(-0.004, 0.001, 0.010) * (1.0 - l) + vec3(0.014, 0.006, -0.012) * l) * 1.2; c = mix(c, c * c * (3.0 - 2.0 * c), 0.10 + uGr.z); c += c * (1.0 - c) * (1.0 - c) * 0.30;
         // Efeitos de estado: dano, frio, fumaça
         if (uFx.x > 0.001) { float n = texture(uNoise, uv * 1.7).r; c = mix(c, vec3(0.32, 0.012, 0.01) * (0.4 + l), clamp(uFx.x * smoothstep(0.10, 0.55, e2 + (n - 0.5) * 0.18), 0.0, 0.85)); }
         if (uFx.y > 0.001) { float n = texture(uNoise, uv * 2.6).b; float f = smoothstep(0.16, 0.62, e2 + (0.5 - n) * 0.22) * uFx.y; c = mix(c, vec3(0.80, 0.90, 1.0) * (0.55 + 0.5 * n), f * 0.7); }

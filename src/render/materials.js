@@ -62,7 +62,7 @@ void main() {
 void main() {
   vec3 V = normalize(cameraPosition - vWP);
   vec3 ng = normalize(vN);
-  ${o.side === DoubleSide ? 'if (!gl_FrontFacing) ng = -ng;' : ''}
+  ${o.side === DoubleSide && !o.noFlip ? 'if (!gl_FrontFacing) ng = -ng;' : ''}
   Surf s = newSurf(); s.N = ng;
   ${o.frag || ''}
   vec3 col = ${o.unlit ? 's.emis' : 'shade(s, vWP, V, ng)'};

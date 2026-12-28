@@ -91,7 +91,7 @@ void main() {
     c += vec3(0.30, 0.36, 0.5) * exp(-(1.0 - m) * 900.0) * 0.05 * uStarK * uAtm.w;
   }
   float sd = dot(d, uS); vec3 sun = uSunDisc * (smoothstep(0.99990, 0.99996, sd) * 26.0 + pow(saturate(sd), 900.0) * 0.35 + pow(saturate(sd), 90.0) * 0.030); c += sun * smoothstep(-0.02, 0.01, d.y);
-  if (d.y > 0.0) { vec2 uv = domeUv(d); vec4 cl = vec4(0.0); vec2 px = 0.75 / vec2(textureSize(uPanA, 0)); for (int i = 0; i < 4; i++) { vec2 o = uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * px; cl += mix(texture(uPanA, o), texture(uPanB, o), uPanK) * 0.25; } float hz = smoothstep(0.0, 0.05, d.y); c = c * mix(1.0, cl.a, hz) + cl.rgb * hz; }
+  if (d.y > 0.0) { vec2 uv = domeUv(d); vec4 cl = vec4(0.0); vec2 px = 1.3 / vec2(textureSize(uPanA, 0)); for (int i = 0; i < 4; i++) { vec2 o = uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * px; cl += mix(texture(uPanA, o), texture(uPanB, o), uPanK) * 0.25; } float hz = smoothstep(0.0, 0.05, d.y); c = c * mix(1.0, cl.a, hz) + cl.rgb * hz; }
   // Funde o horizonte com a mesma névoa que cobre o relevo distante
   vec3 hzc = textureLod(uSkyLut, skyUvD(normalize(vec3(d.x, 0.035, d.z))), 1.0).rgb; hzc = mix(hzc, uFogTint.rgb * dot(hzc, vec3(0.33)), uFogTint.a); float fg = 1.0 - exp(-uFog.x * 9000.0 * exp(-max(d.y, 0.0) * 14.0)); c = mix(c, hzc, saturate(fg) * smoothstep(0.30, 0.0, d.y));
   if (uUnder.x > 0.5) { float up = saturate((uUnder.z - cameraPosition.y) * 0.06); c = uUnderCol * (0.55 + 0.45 * saturate(d.y * 0.7 + 0.5)) * exp(-up * 0.7); }
@@ -171,7 +171,7 @@ export class Sky {
     const skyUvD = /* glsl */ `vec2 skyUvD(vec3 d) { float e = asin(clamp(d.y, -1.0, 1.0)) / 1.5707963; return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, 0.5 + 0.5 * sign(e) * sqrt(abs(e))); }\n`;
     this.pClear = new Pass(PARS + ATMO + `void main() { gl_FragColor = vec4(skyClear(unSky(vUv)), 1.0); }`, this.u);
     this.pLut = new Pass(PARS + ATMO + `uniform sampler2D uClear; uniform sampler2D uPanA; uniform sampler2D uPanB; uniform float uPanK; uniform vec3 uSunDisc; void main() { vec3 d = unSky(vUv); vec3 c = texture(uClear, vUv).rgb; vec3 e = vec3(d.x, abs(d.y), d.z); vec2 uv = domeUv(e); vec4 cl = mix(textureLod(uPanA, uv, 0.0), textureLod(uPanB, uv, 0.0), uPanK); float hz = smoothstep(0.0, 0.05, e.y) * step(0.0, d.y + 0.2); c = c * mix(1.0, cl.a, hz) + cl.rgb * hz * (d.y < 0.0 ? 0.3 : 1.0); c += uSunDisc * pow(saturate(dot(d, uS)), 260.0) * 0.5 * cl.a; gl_FragColor = vec4(min(c, vec3(14.0)), 1.0); }`, this.u);
-    this.pCloud = new Pass(PARS + 'uniform vec3 uSunDir;\n' + ATMO + CLOUD + `void main() { vec2 p = (vUv - 0.5) / 0.49; float r = length(p); if (r > 1.02) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; } float y = max(1.0 - r * r, 0.012); vec3 d = vec3(p / max(r, 1e-4) * sqrt(max(1.0 - y * y, 0.0)), y).xzy; float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); gl_FragColor = clouds(normalize(d), 0.2 + 0.6 * ig); }`, this.u);
+    this.pCloud = new Pass(PARS + 'uniform vec3 uSunDir;\n' + ATMO + CLOUD + `void main() { vec2 p = (vUv - 0.5) / 0.49; float r = length(p); if (r > 1.02) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; } float y = max(1.0 - r * r, 0.012); vec3 d = vec3(p / max(r, 1e-4) * sqrt(max(1.0 - y * y, 0.0)), y).xzy; float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); gl_FragColor = clouds(normalize(d), 0.36 + 0.28 * ig); }`, this.u);
     this.pTsh = new Pass(PARS + `uniform vec3 uSunDir; void main() { vec2 xz = (vUv - 0.5) * 2048.0; vec2 d = uSunDir.xz; float l = max(length(d), 1e-3); d /= l; float te = max(uSunDir.y, 0.0) / l; float s = -60.0, t = 5.0; for (int i = 0; i < 44; i++) { vec2 q = xz + d * t; if (abs(q.x) > 1023.0 || abs(q.y) > 1023.0) break; s = max(s, terrainH(q) - t * te); t *= 1.135; } gl_FragColor = vec4(s, 0.0, 0.0, 1.0); }`, { uSunDir: U.uSunDir, uHeightTex: U.uHeightTex, uNormTex: U.uNormTex, uNoise: U.uNoise, uTime: U.uTime, uWind: U.uWind, uWeather: U.uWeather, uCam: U.uCam, uPlayerPos: U.uPlayerPos });
     this.mesh = new Mesh(new SphereGeometry(1, 32, 20), new ShaderMaterial({
       name: 'ceu', uniforms: this.u, side: BackSide, depthWrite: false, blending: NoBlending, toneMapped: false,
@@ -261,7 +261,7 @@ export class Sky {
     const gx = (S.x * sy * 0.10) / 3.14, gy = (S.y * sy * 0.10) / 3.14, gz = (S.z * sy * 0.065) / 3.14;
     for (let i = 0; i < 6; i++) {
       const k = i === 3 ? 0 : 1 / Math.max(sums[i], 1e-3), half = i === 2 ? 1 : 0.62;
-      A[i].multiplyScalar(k * half * 1.62);
+      A[i].multiplyScalar(k * half * 2.2);
       const l = (A[i].x + A[i].y + A[i].z) / 3;
       A[i].x = lerp(A[i].x, l * 1.12, cl);
       A[i].y = lerp(A[i].y, l * 1.08, cl);

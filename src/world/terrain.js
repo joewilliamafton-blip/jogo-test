@@ -160,7 +160,7 @@ export const GROUND_FRAG = /* glsl */ `
     if (nk > 0.0) { d0 = textureGrad(uTB, vec3(uvn, float(i0)), dx, dy) * max(b0, 1.0 - b1); if (b1 > 0.05) d0 += textureGrad(uTB, vec3(uvn, float(i1)), dx, dy) * b1; else d0 /= max(b0, 1.0 - b1); }
     vec2 q = (d0.xy * 2.0 - 1.0) * nk; nrm = normalize(vec3(Ng.x + q.x, Ng.y, Ng.z + q.y)); rough = d0.z; aoT = mix(1.0, d0.w, nk);
     // Variação ampla de cor evita repetição visível
-    float gw = m0.z + m0.w; alb *= mix(vec3(1.0), mix(vec3(0.74, 0.80, 0.60), vec3(1.26, 1.16, 1.02), nA.r), 0.85 * gw + 0.25);
+    float gw = m0.z + m0.w; alb *= mix(vec3(1.0), mix(vec3(0.62, 0.78, 0.50), vec3(1.10, 1.14, 0.84), nA.r), 0.85 * gw + 0.25);
     alb *= 0.80 + 0.40 * nB.g;
   }
   if (rockW > 0.005) {
@@ -195,7 +195,7 @@ export const GROUND_FRAG = /* glsl */ `
   if (pm > 0.0 && dist < 34.0) {
     vec2 pt = vec2(1.0 / float(textureSize(uPrints, 0).x)); vec4 pr = texture(uPrints, pu); float gx = texture(uPrints, pu + vec2(pt.x, 0.0)).r - texture(uPrints, pu - vec2(pt.x, 0.0)).r, gz = texture(uPrints, pu + vec2(0.0, pt.y)).r - texture(uPrints, pu - vec2(0.0, pt.y)).r;
     float soft = clamp(m0.x + m0.y + m1.y + m1.z * 1.1 + m2.x * 0.7 + m1.x * 0.5 + m0.w * 0.3 + till, 0.0, 1.0) * (1.0 - rockW) * pm;
-    nrm = normalize(nrm + vec3(gx, 0.0, gz) * 2.6 * soft); alb *= 1.0 - pr.r * 0.42 * soft * (1.0 - snowW * 0.45); s.ao *= 1.0 - pr.r * 0.35 * soft; wet = max(wet, pr.g * pm);
+    nrm = normalize(nrm + vec3(gx, 0.0, gz) * 1.25 * soft); alb *= 1.0 - pr.r * 0.22 * soft * (1.0 - snowW * 0.45); s.ao *= 1.0 - pr.r * 0.22 * soft; wet = max(wet, pr.g * pm);
   }
   float por = 1.0 - snowW * 0.8 - m1.w; alb *= mix(1.0, 0.52, wet * clamp(por, 0.0, 1.0)); rough = mix(rough, 0.30, wet * 0.72);
   // Poças: áreas planas acumulam água com chuva; superfície lisa com anéis e reflexo

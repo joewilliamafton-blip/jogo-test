@@ -9,6 +9,11 @@ import { Water } from './world/water.js';
 import { U } from './render/uniforms.js';
 import { propTex } from './render/materials.js';
 import { LAYER_REFL } from './render/shadows.js';
+import { makeFoliageAtlas } from './world/foliage-atlas.js';
+import { vegU } from './world/veg-material.js';
+import { Vegetation } from './world/vegetation.js';
+import { Grass } from './world/grass.js';
+import { Trample, Prints } from './world/ground-fx.js';
 
 const t0 = performance.now(), log = (m) => console.log(`${(performance.now() - t0).toFixed(0)}ms ${m}`);
 const q = +(new URLSearchParams(location.search).get('q') ?? 2);
@@ -33,11 +38,21 @@ sky.mesh.layers.enable(LAYER_REFL);
 eng.scene.add(sky.mesh);
 const water = new Water(world, eng.scene, q);
 log('agua ' + water.falls.length + ' quedas');
+const fa = makeFoliageAtlas(q ? 2048 : 1024, 4);
+vegU.uFA.value = fa;
+vegU.uFAs.value = fa.image.width;
+log('folhas');
+const veg = new Vegetation(world, eng.scene, eng.renderer, fa, ground, tex.mats, q);
+veg.warm = true;
+log(`vegetacao ${veg.nt} arvores ${veg.nr} rochas tris ${JSON.stringify(veg.tris)}`);
+const grass = new Grass(world, eng.scene, ground, tex.mats, q);
+const trample = new Trample(eng.renderer), prints = new Prints(eng.renderer, q);
+eng.shadows.hooks.push((c, l) => veg.shadow(c, l));
 eng.beforeMain.push((c) => terrain.select(c, U.uCam.value));
 eng.beforeRefl.push((c) => terrain.select(c, U.uCam.value));
 const focus = new Vector3();
 const st = { h: 10, day: 1, w: { cloud: 0.4, over: 0, haze: 0.2 } };
-window.__t = { eng, world, terrain, sky, water, U, st,
+window.__t = { eng, world, terrain, sky, water, U, st, veg, grass, trample, prints,
   view(x, y, z, yaw, pitch, rel = true) {
     const c = eng.camera;
     const g = Math.max(world.heightAt(x, z), rel === 'w' ? world.waterLevel(x, z) : -99);
@@ -51,6 +66,10 @@ window.__t = { eng, world, terrain, sky, water, U, st,
     for (let i = 0; i < n; i++) {
       U.uTime.value += dt;
       sky.update(dt, st.h, st.day, st.w);
+      veg.update(eng.camera, dt);
+      grass.update(eng.camera);
+      trample.update(dt, focus.x, focus.z);
+      prints.update(dt, focus.x, focus.z, 90);
       eng.post.exposure = sky.exposure;
       eng.render(dt, focus);
     }
