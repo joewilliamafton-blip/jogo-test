@@ -149,7 +149,7 @@ export function simplify(m, n, tris, err = 0.02, extra) {
   const [ix] = MeshoptSimplifier.simplifyWithAttributes(m.i, m.p, 3, at, st, w, null, tris * 3, err, ['Prune']);
   const [re, cnt] = MeshoptSimplifier.compactMesh(ix);
   const p = new Float32Array(cnt * 3), q = new Float32Array(cnt * 3);
-  for (let v = 0; v < nv; v++) if (re[v] !== 0xffffffff) {
+  for (let v = 0; v < nv; v++) if (re[v] < cnt) {
     p.set(m.p.subarray(v * 3, v * 3 + 3), re[v] * 3);
     q.set(n.subarray(v * 3, v * 3 + 3), re[v] * 3);
   }
