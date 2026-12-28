@@ -240,7 +240,7 @@ export class Controller {
           bus.emit('jump', { surface: this.surface });
         }
       }
-      if (this.grounded && v.y <= 0) v.y = -2.2;
+      if (this.grounded && v.y <= 0) v.y = -0.4;
       else v.y -= 9.81 * dt * (1 - wade * 0.35);
       if (this.depth > 0.5 && v.y < -3) v.y += 18 * dt * wade;
       v.y = Math.max(v.y, -46);
@@ -260,8 +260,11 @@ export class Controller {
     const fallV = v.y, was = this.grounded;
     if (was && v.y <= 0 && !this.swim) this.kcc.enableSnapToGround(0.36);
     else this.kcc.disableSnapToGround();
+    // No chão o passo acompanha o plano pisado: subir partindo do repouso não trava e descer não vira queda
+    let sy = 0;
+    if (was && v.y <= 0 && !this.swim && !this.slide) sy = clamp(-(this.normal.x * v.x + this.normal.z * v.z) / Math.max(0.55, this.normal.y), -9, 9);
     _d.x = v.x * dt;
-    _d.y = v.y * dt;
+    _d.y = (v.y + sy) * dt;
     _d.z = v.z * dt;
     this.kcc.computeColliderMovement(this.col, _d, undefined, GROUP.PLAYER, (c) => c.handle !== this.col.handle);
     const mv = this.kcc.computedMovement();

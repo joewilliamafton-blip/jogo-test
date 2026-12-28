@@ -26,6 +26,10 @@ export const DEF = {
   poste: { parts: ['poste'], cols: [cyl(0.78, 0.07, 0, 0.78, 0)], half: [0.15, 0.6, 0.15], fire: { max: 700, rate: 0.4, y: 1.56, r: 15, c: [5.6, 2.6, 0.85], heat: 0.12, s: 0.55 }, start: 260 },
   cerca: { parts: ['cerca'], cols: [box(1.06, 0.55, 0.07, 0, 0.5, 0)], shear: 1, half: [0.85, 0.4, 0.12] },
 };
+const inBox = (dx, dy, dz, yaw, hx, hz, h) => {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return Math.abs(c * dx - s * dz) < hx && Math.abs(s * dx + c * dz) < hz && dy > -0.6 && dy < h;
+};
 const FUEL = ['madeira', 'galho', 'galhoG', 'carvao', 'casca', 'tabua', 'folhas', 'resina'];
 
 export class Construction {
@@ -332,15 +336,16 @@ export class Construction {
   }
   // Ponto protegido da chuva por abrigo ou telhado de estrutura
   covered(x, y, z) {
-    const t = (cx, cy, cz, yaw, hx, hz, h) => {
-      const dx = x - cx, dz = z - cz, c = Math.cos(yaw), s = Math.sin(yaw);
-      return Math.abs(c * dx - s * dz) < hx && Math.abs(s * dx + c * dz) < hz && y > cy - 0.6 && y < cy + h;
-    };
+    const t = (cx, cy, cz, yaw, hx, hz, h) => inBox(x - cx, y - cy, z - cz, yaw, hx, hz, h);
     for (const b of this.list) {
       const r = DEF[b.k].roof;
       if (r && t(b.x, b.y, b.z, b.yaw, r[0], r[1], r[2])) return true;
     }
-    return this.roofs.some((r) => t(r.x, r.y, r.z, r.yaw, r.hx, r.hz, r.h));
+    return !!this.roofAt(x, y, z);
+  }
+  // Interior de um lugar da ilha que contém o ponto
+  roofAt(x, y, z) {
+    return this.roofs.find((r) => inBox(x - r.x, y - r.y, z - r.z, r.yaw, r.hx, r.hz, r.h));
   }
 
   // ---- Interação ----

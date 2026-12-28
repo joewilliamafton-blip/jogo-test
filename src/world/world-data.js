@@ -1,6 +1,7 @@
 // Dados do mundo: decodifica o pacote assado, refina o relevo para 1 m e responde consultas de altura, água, bioma e material.
 import { Pack, decode16, decode8 } from '../utils/pack.js';
 import { vnoise2, clamp, smoothstep } from '../utils/noise.js';
+import { applyScars } from './scars.js';
 
 export const SIZE = 2048, HALF = 1024;
 export const N = 2048; // grade fina, 1 m por amostra
@@ -74,6 +75,7 @@ export class WorldData {
         H[i] = h + (vnoise2(x * 0.23, y * 0.23, 7) - 0.5) * amp + (vnoise2(x * 0.61, y * 0.61, 8) - 0.5) * amp * 0.5;
       }
     }
+    applyScars(this);
     await tick(1);
     return this;
   }

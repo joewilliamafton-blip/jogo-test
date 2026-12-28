@@ -27,6 +27,7 @@ import { Farming } from './systems/farming.js';
 import { Construction } from './systems/construction.js';
 import { Explore } from './systems/explore.js';
 import { Wildlife } from './systems/wildlife.js';
+import { Pois } from './systems/pois.js';
 import { ITEMS } from './systems/items.js';
 import { itemGeo } from './systems/item-models.js';
 import { bus } from './utils/events.js';
@@ -98,6 +99,8 @@ export class Game {
     this.spawn = { x: w0.x + 3, z: w0.z - 9, yaw: 0 };
     this.bed = null;
     this.wild = new Wildlife(this);
+    this.pois = new Pois(this);
+    this.inter.register(this.pois);
     this.wire();
   }
   get held() {
@@ -261,6 +264,7 @@ export class Game {
     this.player.anim.plant(c, true);
     this.sky.first = true;
     this.weather.region = null;
+    this.pois?.sync(x, z);
   }
   passHours(n) {
     for (let i = 0; i < n * 4; i++) this.advance(0.25);
@@ -474,6 +478,7 @@ export class Game {
       this.lavaHeat = 34 * clamp(1 - Math.max(0, d) / 16) ** 1.5;
       this.surv.shelter = c.inCave || this.build.covered(p.x, p.y + 0.8, p.z);
       this.build.refreshCover();
+      this.indoorT = c.inCave ? 0 : this.build.roofAt(p.x, p.y + 0.8, p.z)?.dark || 0;
     }
     const lv = c.inCave ? -Infinity : this.world.lavaLevel(p.x, p.z);
     if (lv > -900 && p.y < lv + 0.35 && !this.dead) {
@@ -504,8 +509,10 @@ export class Game {
     const ck = this.caveK || 0;
     // Sob a copa fechada chega luz rebatida pelas folhas
     const cf = (this.canopy = damp(this.canopy || 0, c.inCave ? 0 : clamp(this.world.forestAt(c.pos.x, c.pos.z) * 1.25), 0.8, dt));
-    U.uAmbK.value = lerp(lerp(1, 1.7, cf), 0.035, ck);
-    const P = this.eng.post, want = this.sky.exposure * lerp(1, 2.0, ck) * lerp(1, 1.2, cf) * (un ? 1.15 : 1);
+    // Dentro de construções a luz do céu quase não entra
+    const ind = (this.indoor = damp(this.indoor || 0, this.indoorT || 0, 2.6, dt));
+    U.uAmbK.value = lerp(lerp(1, 1.7, cf) * lerp(1, 0.42, ind), 0.035, ck);
+    const P = this.eng.post, want = this.sky.exposure * lerp(1, 2.0, ck) * lerp(1, 1.2, cf) * lerp(1, 1.35, ind) * (un ? 1.15 : 1);
     P.tint.set(1 + 0.03 * cf, 1 + 0.015 * cf, 1 - 0.10 * cf);
     P.exposure = damp(P.exposure || want, want, 1.6, dt);
     P.uFin.uNt.value = Math.max(this.sky.night, ck * 0.8);

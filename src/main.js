@@ -31,6 +31,9 @@ async function start(hot) {
     bar(0.95, 'Arrumando a mochila');
     await rest();
     const g = new Game(ctx, new Controls(canvas));
+    for (const _ of g.pois.prepare()) await rest();
+    const w = g.pois.spot('queda', 'acordar');
+    if (w) g.spawn = { x: w.x, z: w.z, yaw: w.yaw };
     await si;
     const ui = new UI(g, cfg, saves);
     cfg.bind(g);
