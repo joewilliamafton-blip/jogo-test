@@ -1,4 +1,5 @@
 // Líquidos das cavernas: poço violeta, lago congelado e rio de lava, com o fundo medido na malha assada.
+import { ORDER } from '../../render/order.js';
 import { BufferGeometry, BufferAttribute, Mesh, DoubleSide } from 'three';
 import { makeMat } from '../../render/materials.js';
 import { LAYER_REFL } from '../../render/shadows.js';
@@ -60,7 +61,7 @@ export function poolMesh(c, water) {
         float soft = smoothstep(0.0, 0.05, dep); s.emis = wc * soft; s.alpha = mix(a, 1.0, max(F, rim * 0.3)) * soft;
       }`,
   });
-  return mesh(disc(c, c.pool, 8), m, 100);
+  return mesh(disc(c, c.pool, 8), m, ORDER.MAR);
 }
 // Gelo firme: rachaduras por dentro, neve soprada em cima e reflexo da rocha
 export function iceMesh(c, water) {

@@ -293,9 +293,11 @@ export class Geo {
     return this;
   }
   build(o = {}) {
-    const g = new BufferGeometry();
+    const g = new BufferGeometry(), n = new Float32Array(this.n);
+    // Triângulo degenerado deixa normal nula, e normal nula vira um ponto branco estourado na tela
+    for (let i = 0; i < n.length; i += 3) if (!(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2] > 1e-6)) n[i] = n[i + 2] = 0, n[i + 1] = 1;
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3));
-    g.setAttribute('normal', new BufferAttribute(new Float32Array(this.n), 3));
+    g.setAttribute('normal', new BufferAttribute(n, 3));
     g.setAttribute('uv', new BufferAttribute(new Float32Array(this.u), 2));
     g.setAttribute('color', new BufferAttribute(new Float32Array(this.c), 4));
     g.setAttribute('aMat', new BufferAttribute(new Float32Array(this.m), 4));

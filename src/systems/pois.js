@@ -1,5 +1,6 @@
 // Lugares da ilha: silhuetas distantes sempre presentes, versão detalhada montada aos poucos quando o jogador se aproxima,
 // colisores em blocos, recipientes que abrem, papéis que podem ser lidos, luzes, fumaça e áreas cobertas.
+import { ORDER } from '../render/order.js';
 import { Group, Mesh, Vector3, Quaternion, Matrix4 } from 'three';
 import { RAPIER, GROUP } from '../physics/physics-world.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
@@ -48,6 +49,7 @@ export class Pois {
       const S = new Site(o.w, o.id, o.s, { ...o.d.o, lite: true });
       for (const _ of o.d.f(S, g));
       o.spots = S.spots;
+      o.papel = S.notes.map((n) => n.id);
       o.R = o.d.R || o.s.r;
       if (S.f.count && !o.d.cave) {
         const m = (o.far = new Mesh(S.f.build(), o.mat));
@@ -103,7 +105,7 @@ export class Pois {
       if (c.cr.count) put(c.cr, cr, true, 0, par);
       if (c.gd.count) put(c.gd, this.stain, false, -2, par);
       if (c.wa.count) put(c.wa, this.water, false, 5, par);
-      if (c.gl.count) put(c.gl, this.glass, false, 6, par);
+      if (c.gl.count) put(c.gl, this.glass, false, ORDER.VIDRO, par);
       if (c.em.count) put(c.em, em, false, 0, par);
       if (c.dc.count) put(c.dc, (this.decal ??= decalMat()), false, 1, par);
     };

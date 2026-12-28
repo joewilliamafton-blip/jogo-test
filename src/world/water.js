@@ -1,4 +1,5 @@
 // Água: oceano com ondas de Gerstner, rios e lagos com correnteza, cachoeiras e lava. A mesma função de onda roda na CPU para flutuação.
+import { ORDER } from '../render/order.js';
 import { BufferGeometry, BufferAttribute, Mesh, DoubleSide, FrontSide, Group, Vector3 } from 'three';
 import { NC, HALF, Q } from './world-data.js';
 import { makeMat, U } from '../render/materials.js';
@@ -32,6 +33,8 @@ export const LOOK = /* glsl */ `
   #endif
   return c; }
   float foamTex(vec2 p, float t) { float a = texture(uNoise, p * 0.19 + vec2(t * 0.006, 0.0)).b, b = texture(uNoise, p * 0.47 - vec2(0.0, t * 0.009)).b, c = texture(uNoise, p * 1.1).r; return smoothstep(0.24, 0.62, 1.0 - a * 0.95 + (c - 0.5) * 0.35) * 0.7 + smoothstep(0.4, 0.75, 1.0 - b) * 0.5; }
+  // Renda de espuma: fios brancos em volta de bolhas; k de 0 (rala) a 1 (cheia)
+  float lace(vec2 p, float t, float k) { vec2 q = p + (texture(uNoise, p * 0.09 + vec2(t * 0.004, 0.0)).rg - 0.5) * 2.2; float a = texture(uNoise, q * 0.23).b, b = texture(uNoise, q * 0.61 + vec2(0.31, t * 0.006)).b; float e = mix(0.60, 0.20, k); return saturate(smoothstep(e, e + 0.16, a) + smoothstep(e + 0.14, e + 0.30, b) * 0.75); }
 `;
 
 export class Water {
@@ -96,9 +99,18 @@ export class Water {
           vec3 rf = reflectW(V, N, vWP.y, 0.05); vec3 H = normalize(uSunDir + V); float sp = min(ggx(saturate(dot(N, H)), saturate(dot(N, uSunDir)), max(nv, 0.05), 0.085 + 0.05 * smoothstep(50.0, 500.0, dist)), 90.0); vec3 spec = uSunCol * sv * sp * saturate(dot(N, uSunDir)) * (0.02 + 0.98 * pow(1.0 - saturate(dot(V, H)), 5.0));
           for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 pd; vec3 pl = pointLight(i, vWP, N, 0.2, pd); vec3 ph = normalize(pd + V); spec += pl * min(ggx(saturate(dot(N, ph)), saturate(dot(N, pd)), nv, 0.12), 30.0) * 0.06; }
           // Espuma: beira, arrebentação e cristas
-          float ft = foamTex(vWP.xz + vW.xy * 1.5, uTime); float sw = sin(uTime * 0.62 + texture(uNoise, vBase * 0.0021).r * 14.0); float edge = smoothstep(0.42 + 0.22 * sw, 0.02, dep) * step(-0.6, dep); float band = 0.0; { float q = d0 * 1.35 + uTime * 0.17 + texture(uNoise, vWP.xz * 0.011).r * 3.0; float b = fract(q); band = cl.a * smoothstep(0.80, 0.97, b) * smoothstep(1.0, 0.97, b) * smoothstep(2.4, 0.5, d0) * smoothstep(0.05, 0.4, d0); }
-          float cap = smoothstep(0.30, 0.62, vW.z * 1.15 + (ft - 0.5) * 0.15) * smoothstep(1.0, 3.5, dep) * smoothstep(0.7, 1.5, uSea); float foam = saturate((edge * 0.95 + band * 0.85) * (0.35 + 0.9 * ft) + cap * ft); foam *= smoothstep(400.0, 60.0, dist) * 0.75 + 0.25;
-          float soft = smoothstep(0.0, 0.10, dep + foam * 0.05); al = mix(1.0 - trn, 1.0, F); wc = body * (1.0 - F) + rf * F + spec; vec3 fc = vec3(0.86, 0.90, 0.90) * light * 1.05; wc = mix(wc, fc, foam * 0.92); al = mix(al, 1.0, foam * 0.9); s.emis = wc * soft; s.alpha = al * soft;
+          float ft = foamTex(vWP.xz + vW.xy * 1.5, uTime), edge = 0.0, band = 0.0;
+          if (dep < 3.2) {
+            // Distância horizontal até a beira: em praia quase plana a espuma continua sendo uma faixa, não um lençol
+            vec2 gr = vec2(terrainH(vWP.xz + vec2(3.0, 0.0)) - terrainH(vWP.xz - vec2(3.0, 0.0)), terrainH(vWP.xz + vec2(0.0, 3.0)) - terrainH(vWP.xz - vec2(0.0, 3.0))) / 6.0; float hd = max(dep, 0.0) / max(length(gr), 0.012);
+            float ph = uTime * 0.62 + texture(uNoise, vBase * 0.0021).r * 14.0, sw = sin(ph), run = 3.0 + 1.5 * sw, ed = saturate(1.0 - hd / run) * step(-0.6, dep) * smoothstep(1.5, 0.6, dep);
+            // A onda sobe com a beira cheia e deixa para trás uma renda que afina até sumir
+            float lip = smoothstep(0.76, 0.97, ed + (ft - 0.5) * 0.16) * (0.5 + 0.5 * saturate(0.7 - cos(ph) * 0.5)); edge = max(lip, lace(vWP.xz + vW.xy, uTime, ed * 0.75) * smoothstep(0.0, 0.3, ed));
+            // Linhas de arrebentação que andam para a praia
+            float b = fract(hd * 0.105 + uTime * 0.12 + texture(uNoise, vWP.xz * 0.011).r * 3.0); band = cl.a * smoothstep(0.62, 0.97, b) * smoothstep(1.0, 0.975, b) * smoothstep(26.0, 7.0, hd) * smoothstep(0.08, 0.4, dep) * smoothstep(3.0, 1.6, dep); band *= max(smoothstep(0.90, 0.97, b), lace(vWP.xz * 1.3, uTime, b * 0.8));
+          }
+          float cap = smoothstep(0.30, 0.62, vW.z * 1.15 + (ft - 0.5) * 0.15) * smoothstep(1.0, 3.5, dep) * smoothstep(0.7, 1.5, uSea); float foam = saturate(edge * 0.92 + band * 0.9 + cap * ft); foam *= smoothstep(400.0, 60.0, dist) * 0.75 + 0.25;
+          float soft = smoothstep(0.0, 0.10, dep + foam * 0.05); al = mix(1.0 - trn, 1.0, F); wc = body * (1.0 - F) + rf * F + spec; vec3 fc = vec3(0.80, 0.85, 0.86) * light * (0.82 + 0.18 * ft); wc = mix(wc, fc, foam * 0.92); al = mix(al, 1.0, foam * 0.9); s.emis = wc * soft; s.alpha = al * soft;
         }`,
       unlit: true,
       post: `float fa = s.alpha; vec3 fogged = applyFog(col / max(fa, 0.02), vWP) * fa; col = fogged;`,
@@ -106,7 +118,7 @@ export class Water {
     }));
     this.ocean.frustumCulled = false;
     this.ocean.matrixAutoUpdate = false;
-    this.ocean.renderOrder = 100;
+    this.ocean.renderOrder = ORDER.MAR;
     this.group.add(this.ocean);
 
     // ---- rios e lagos: malha única por blocos sobre o mapa de níveis
@@ -214,7 +226,7 @@ export class Water {
       for (const n of [k - 1, k + 1, k - NC, k + NC]) if (lv[n] > -900) drop = Math.max(drop, Math.abs(lv[n] - lv[k]));
       return [o.x, o.z, clamp((drop - 0.10) * 1.6), fz];
     }, this.fresh, 'agua-doce');
-    for (const m of this.freshMeshes) m.renderOrder = 101;
+    for (const m of this.freshMeshes) m.renderOrder = ORDER.RIO;
   }
 
   buildLava() {
@@ -292,7 +304,7 @@ export class Water {
       vert: `vUv = uv; vP = aPar; vec3 q = pos; q += normal * (texture(uNoise, vec2(uv.x * 0.11, uv.y * 0.04 - uTime * 0.22)).r - 0.5) * 0.9 * aPar.x; wp = q; wn = normal;`,
       frag: `float sp = 0.30; vec2 u = vec2(vUv.x * 0.16, vUv.y * 0.045 - uTime * sp); float a = texture(uNoise, u).r, b = texture(uNoise, u * vec2(2.7, 1.9) + 0.3).g, c = texture(uNoise, vec2(vUv.x * 0.9, vUv.y * 0.10 - uTime * 0.62)).r; float st = a * 0.5 + b * 0.35 + c * 0.35; float d = smoothstep(0.38, 0.86, st + vP.x * 0.16); s.alb = mix(vec3(0.36, 0.52, 0.54), vec3(0.90, 0.94, 0.95), d); s.rough = 0.35; s.wrap = 0.6; s.sss = 0.8; s.sssCol = vec3(0.5, 0.65, 0.65); s.N = normalize(ng + vec3((a - 0.5) * 0.8, (c - 0.5) * 0.5, (b - 0.5) * 0.8)); s.alpha = (0.42 + 0.58 * d) * smoothstep(0.0, 0.16, vP.y + (b - 0.5) * 0.2) * smoothstep(1.02, 0.86, vP.x) * smoothstep(0.0, 0.05, vP.x + 0.02);`,
     }));
-    this.fallMesh.renderOrder = 103;
+    this.fallMesh.renderOrder = ORDER.CACHOEIRA;
     this.fallMesh.matrixAutoUpdate = false;
     this.group.add(this.fallMesh);
   }

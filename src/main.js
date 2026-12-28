@@ -4,7 +4,7 @@ import { Game } from './game.js';
 import { Controls } from './player/controls.js';
 import { detectQuality } from './engine.js';
 import { Settings } from './settings.js';
-import { Saves, collect, restore } from './systems/save.js';
+import { Saves, collect, restore, valid } from './systems/save.js';
 import { makeIcons } from './ui/icons.js';
 import { makeChart } from './ui/map-ui.js';
 import { UI } from './ui/ui.js';
@@ -41,7 +41,7 @@ async function start(hot) {
     await rest();
     ui.chart = await makeChart(ctx.world, rest);
     g.ui = ui;
-    if (test) return testKit(g, ui, { U, bus, collect, restore });
+    if (test) return testKit(g, ui, { U, bus, collect, restore, valid });
     ui.title();
     if (hot?.save) {
       restore(g, hot.save);

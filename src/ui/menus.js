@@ -85,6 +85,19 @@ export class Menus {
     if (L) this.btn(m, 'Carregar salvamento', 'salvar', '', () => this.saves('carregar', () => this.over(cause)));
     this.btn(m, 'Sair para a capa', 'nao', '', () => ui.toTitle(true));
   }
+  ending() {
+    const ui = this.ui, g = ui.g, s = g.stats, X = g.explore, R = g.story.read.size, min = Math.floor((g.played || 0) / 60), row = (a, b) => `<li><span>${a}</span><b>${b}</b></li>`;
+    const p = this.page('final', `<div class="rola"><h1>Sessenta e três</h1><p>Davi saiu da ilha no dia ${g.time.day}, com a luz do farol ainda acesa nas costas. A primeira ligação foi para a mãe.</p><ul class="dados">${[
+      row('Tempo de jogo', min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`), row('Lugares encontrados', `${X.seen.size} de ${X.places.length}`), row('Mapa revelado', `${Math.round(X.pct * 100)}%`), row('Anotações lidas', R),
+      row('Distância a pé', `${(s.walked / 1000).toFixed(1).replace('.', ',')} km`), row('Estruturas erguidas', s.built), row('Peixes pescados', s.fish ?? 0), row('Desmaios', s.deaths ?? 0),
+    ].join('')}</ul></div><div class="menu"></div>`), m = $('.menu', p);
+    this.at = 'final';
+    this.btn(m, 'Continuar na ilha', 'tocar', 'forte', () => ui.stay());
+    this.btn(m, 'Voltar à capa', 'nao', '', () => {
+      ui.g.cine = null;
+      ui.toTitle();
+    });
+  }
   frame(id, title, back) {
     const p = this.page(id, `<div class="topo"><h2>${title}</h2><div class="fichas"></div></div><button class="fecha" aria-label="Voltar">${glyph('nao')}</button>`);
     $('.fecha', p).onclick = () => {
@@ -175,9 +188,12 @@ export class Menus {
     };
     draw();
   }
-  confirm(t, yes, f) {
+  confirm(t, yes, f, no) {
     const c = el('div', 'confirma', `<div role="alertdialog"><p>${esc(t)}</p><div class="acoes"></div></div>`, document.body), a = $('.acoes', c);
-    this.btn(a, 'Voltar', '', '', () => c.remove());
+    this.btn(a, 'Voltar', '', '', () => {
+      c.remove();
+      no?.();
+    });
     this.btn(a, yes, '', 'forte', () => {
       c.remove();
       f();

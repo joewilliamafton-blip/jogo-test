@@ -85,6 +85,18 @@ export class Shadows {
     this.farT = 0;
     this.skip = q === 0 ? 2 : 1;
     this.frame = 0;
+    this.near.center.x = this.far.center.x = 1e9;
+    this.blank();
+  }
+  // Mapa vazio (tudo iluminado). Sem isto, abrir o jogo entre o sol e a lua deixaria a textura sem existir
+  // e o WebGL recusaria desenhar qualquer coisa que receba sombra.
+  blank() {
+    const r = this.r, old = r.getRenderTarget();
+    for (const c of [this.near, this.far]) {
+      r.setRenderTarget(c.rt);
+      r.clear(true, true, false);
+    }
+    r.setRenderTarget(old);
   }
   draw(c) {
     const r = this.r, swapped = [];

@@ -231,14 +231,14 @@ export class Hud {
       txt(E.grau, `${Math.round(W.temp)}°C`);
     }
     // Bússola e marcadores
-    const hd = (((-cam.yaw * 180) / Math.PI) % 360 + 360) % 360;
+    const mag = g.story?.mag || 0, hd = ((((mag - cam.yaw) * 180) / Math.PI) % 360 + 360) % 360;
     sty(E.fita, 'transform', `translateX(calc(var(--u)*${(-hd * DEG).toFixed(1)}))`);
     const L = this.ui.markers(), seen = new Set();
     for (const m of L) {
       seen.add(m.id);
       let e = this.rumos.get(m.id);
       if (!e) this.rumos.set(m.id, (e = el('div', 'rumo ' + (m.c || ''), glyph(m.g || 'alfinete'), E.bus)));
-      const a = Math.atan2(m.x - c.pos.x, -(m.z - c.pos.z)), d = angDiff(cam.yaw * -1, a) * (180 / Math.PI);
+      const a = Math.atan2(m.x - c.pos.x, -(m.z - c.pos.z)), d = angDiff(mag - cam.yaw, a) * (180 / Math.PI);
       sty(e, 'transform', `translateX(calc(var(--u)*${(clamp(d, -56, 56) * DEG * 0.9).toFixed(1)}))`);
       sty(e, 'opacity', Math.abs(d) > 56 ? '.55' : '1');
     }

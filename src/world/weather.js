@@ -25,6 +25,7 @@ const NEXT = {
 };
 const KEYS = ['cloud', 'over', 'haze', 'wet', 'wind', 'fog', 'bolt'];
 
+const BOLT = [2.2, 2.4, 3.0]; // luz fria do raio
 export class Weather {
   constructor(world) {
     this.w = world;
@@ -36,6 +37,7 @@ export class Weather {
     this.fresh = 0;
     this.bolt = 4;
     this.flash = 0;
+    this.flashC = BOLT;
     this.ang = 0.55;
     this.gust = 0;
     this.sky = { cloud: 0.2, over: 0, haze: 0.1 };
@@ -130,6 +132,7 @@ export class Weather {
         this.bolt = rnd(5, 17);
         const d = rnd(180, 1500), a = rnd(6.28);
         this.flash = clamp(1.2 - d / 1800, 0.25, 1);
+        this.flashC = BOLT;
         this.double = 0.12;
         bus.emit('lightning', { d, x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, delay: d / 340 });
       }
@@ -145,12 +148,15 @@ export class Weather {
   }
   // Clarão somado à luz ambiente
   applyFlash() {
-    const v = this.flash;
-    if (v <= 0.01) return;
+    const v = this.flash, c = this.flashC;
+    if (v <= 0.01) {
+      this.flashC = BOLT;
+      return;
+    }
     for (const a of U.uAmb.value) {
-      a.x += v * 2.2;
-      a.y += v * 2.4;
-      a.z += v * 3.0;
+      a.x += v * c[0];
+      a.y += v * c[1];
+      a.z += v * c[2];
     }
   }
   save() {

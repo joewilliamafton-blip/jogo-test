@@ -58,6 +58,11 @@ export class UI {
     on('settings', () => this.style());
     on('slept', () => (this.auto = 1e3));
     on('legend', (e) => this.cfg.v.legendas && this.hud.legend(e.t, e.T));
+    on('cine', (e) => this.scene(e.on ? e.k : null, e.skip));
+    $('#pular').onclick = () => {
+      this.sfx('toque');
+      this.skip();
+    };
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden || this.state !== 'jogo') return;
       if (!this.g.dead) this.save('auto');
@@ -79,8 +84,54 @@ export class UI {
     r.setProperty('--op', v.opacidade / 100);
     this.g.eng.cap = v.fps;
   }
-  confirm(t, y, f) {
-    this.menus.confirm(t, y, f);
+  confirm(t, y, f, no) {
+    this.menus.confirm(t, y, f, no);
+  }
+  // Pergunta feita no meio do jogo: tudo espera a resposta
+  ask(t, y, f) {
+    if (this.state !== 'jogo' || this.paused || this.g.cine) return;
+    const end = (h) => () => {
+      this.paused = this.g.menu = false;
+      this.lockInput(false);
+      this.show(true);
+      h?.();
+    };
+    this.paused = this.g.menu = true;
+    this.frozen = 24;
+    this.lockInput(true);
+    this.show(false);
+    this.menus.confirm(t, y, end(f), end());
+  }
+  // Cena: some a interface, entram as tarjas e o botão de pular
+  scene(k, skip) {
+    this.cena = k;
+    document.body.classList.toggle('cena', !!k);
+    const b = $('#pular');
+    b.hidden = !k;
+    if (skip) b.textContent = skip;
+    if (k) this.close();
+    else this.hud.legend('', 0);
+  }
+  skip() {
+    if (this.cena && !this.sh.on) bus.emit('cineSkip', { k: this.cena });
+  }
+  // Depois do final: números da estada e a escolha de ficar ou sair
+  finale() {
+    this.paused = true;
+    this.g.menu = true;
+    this.lockInput(true);
+    this.show(false);
+    this.menus.ending();
+  }
+  stay() {
+    this.fade(async () => {
+      this.menus.clear();
+      this.g.cine = null;
+      this.g.menu = this.paused = false;
+      this.lockInput(false);
+      this.show(true);
+      bus.emit('scene', { k: 'jogo' });
+    });
   }
 
   // ---- Fluxo ----
@@ -157,6 +208,7 @@ export class UI {
     this.paused = false;
     g.cine = null;
     g.menu = false;
+    this.scene(null);
     this.auto = 0;
     this.show(true);
     this.lockInput(false);
@@ -300,6 +352,10 @@ export class UI {
       g.render(dt);
       I.end();
       return;
+    }
+    if (this.cena && !this.paused && (P.pause || P.interact || P.jump)) {
+      this.skip();
+      P.pause = P.interact = P.jump = false;
     }
     // Teclas de interface
     if (P.pause) {

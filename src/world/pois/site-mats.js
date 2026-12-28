@@ -1,6 +1,7 @@
 // Materiais dos lugares: cobertura natural por bioma, escorridos de chuva, vidro sujo e peças que acendem.
 import { DoubleSide, Vector4, Vector3 } from 'three';
 import { makeMat, propMat, propTex, U } from '../../render/materials.js';
+import { CRYSTAL } from '../../render/glsl.js';
 
 // cor da cobertura (linear) + quantidade 0..1
 export const COVER = {
@@ -71,17 +72,14 @@ export function glowMat() {
 export function crystalMat() {
   const u = { uPow: { value: 1 }, uHue: { value: new Vector3(1, 1, 1) } };
   const m = makeMat({
-    name: 'cristal', uniforms: u, varyings: 'varying vec2 vUv;\nvarying vec4 vCol;\nvarying vec4 vMat;\n', vpars: 'attribute vec4 color; attribute vec4 aMat;', fpars: 'uniform float uPow; uniform vec3 uHue;',
+    name: 'cristal', uniforms: u, varyings: 'varying vec2 vUv;\nvarying vec4 vCol;\nvarying vec4 vMat;\n', vpars: 'attribute vec4 color; attribute vec4 aMat;', fpars: 'uniform float uPow; uniform vec3 uHue;' + CRYSTAL,
     vert: 'vUv = uv; vCol = color; vMat = aMat; wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);',
     frag: /* glsl */ `
       vec3 N = normalize(cross(dFdx(vWP), dFdy(vWP))); N *= sign(dot(N, V)); ng = N;
-      vec3 rd = refract(-V, N, 0.66);
-      vec4 n1 = texture(uNoise, (vWP.xz + rd.xz * 0.55 + vWP.y * 0.35) * 0.30), n2 = texture(uNoise, (vWP.xy + vWP.zz * 0.6 + rd.xy * 0.3) * 0.62 + 0.4);
-      float fr = pow(1.0 - saturate(dot(N, V)), 2.6), pu = 0.84 + 0.16 * sin(uTime * 0.8 + vUv.x * 5.0 + vWP.y * 0.35 + vWP.x * 0.3);
-      float vein = smoothstep(0.035, 0.0, abs(n1.r - 0.5)) + 0.6 * smoothstep(0.05, 0.0, abs(n2.g - 0.52));
+      vec3 bp; float core = crystalGlow(N, V, vWP, 0.30, bp), pu = 0.84 + 0.16 * sin(uTime * 0.8 + vUv.x * 5.0 + vWP.y * 0.35 + vWP.x * 0.3);
       vec3 c = vCol.rgb * uHue;
-      s.alb = c * 0.16; s.N = normalize(N + (n2.rgb - 0.5) * 0.12); s.rough = 0.10; s.spec = 2.2; s.ao = vCol.a; s.rim = 0.5; s.sss = 1.0; s.sssCol = c * 0.9;
-      s.emis = c * (0.28 + 0.7 * n1.g * n1.g + 0.55 * vein + 0.9 * fr) * pu * vMat.w * 0.62 * uPow;`,
+      s.alb = c * 0.16; s.N = normalize(N + bp * 0.12); s.rough = 0.10; s.spec = 2.2; s.ao = vCol.a; s.rim = 0.5; s.sss = 1.0; s.sssCol = c * 0.9;
+      s.emis = c * core * pu * vMat.w * 0.62 * uPow * (1.0 + 4.0 * uVio);`,
   });
   m.userData.u = u;
   return m;

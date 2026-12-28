@@ -29,6 +29,52 @@ function gang(S, a, b, w, o = {}) {
 
 // ---------------------------------------------------------------- Farol do Cabo Só
 export const LAMP = { x: 3.2, z: 0.6, y: 18.62 }; // centro da lanterna, relativo ao lugar
+// Lance de escada de madeira entre dois pontos do penhasco: degraus vazados, longarinas, corrimão e estacas até o chão
+function flight(S, top, bot, w) {
+  const dx = top[0] - bot[0], dz = top[2] - bot[2], D = Math.hypot(dx, dz), H = top[1] - bot[1], n = Math.round(H / 0.19), run = D / n, rise = H / n, yaw = Math.atan2(-dx, -dz), R = S.r, W = srgb(0x8d8069), len = Math.hypot(D, H);
+  S.push(bot[0], bot[1], bot[2], 0, yaw, 0);
+  for (let i = 0; i < n; i++) S.g.set(W.map((v) => v * R.range(0.8, 1.12)), L.PLANK, 1).push(R.range(-0.02, 0.02), (i + 1) * rise - 0.022, -(i + 0.5) * run, 0, R.range(-0.02, 0.02), R.range(-0.008, 0.008)).box(w, 0.045, run * 1.16, { bevel: 0.008, us: 0.9, ou: i * 0.37 }).pop();
+  for (const e of [-1, 1]) {
+    const x = e * (w / 2 + 0.02);
+    S.beam([x, -0.08, 0.1], [x, H - 0.08, -D], 0.07, 0.24, { col: C.woodD, far: true });
+    S.beam([x, 0.98, 0], [x, H + 0.98, -D], 0.075, 0.06, { col: C.woodG });
+    const m = Math.round(len / 1.7);
+    for (let i = 0; i <= m; i++) {
+      const t = i / m;
+      S.beam([x + e * 0.05, H * t - 0.18, -D * t], [x + e * 0.05, H * t + 1.02, -D * t], 0.07, 0.07, { col: C.wood });
+      if (i) S.wire([x, H * (t - 1 / m) + 0.52, -D * (t - 1 / m)], [x, H * t + 0.52, -D * t], 0.03, 0.013, C.khaki);
+    }
+    S.push(x + e * 0.03, H / 2 + 0.5, -D / 2, Math.atan2(H, D), 0, 0).cb(0.04, 0.5, len / 2, { mat: 'wood', thin: true }).pop();
+  }
+  S.hull([[-w / 2, -0.5, 0.14], [w / 2, -0.5, 0.14], [-w / 2, 0.02, 0.14], [w / 2, 0.02, 0.14], [-w / 2, H, -D + run], [w / 2, H, -D + run], [-w / 2, H, -D - 0.05], [w / 2, H, -D - 0.05], [-w / 2, H - 0.5, -D - 0.05], [w / 2, H - 0.5, -D - 0.05]], { mat: 'wood' });
+  S.pop();
+  // Estacas cravadas na encosta
+  const k = Math.round(D / 2.8), px = Math.cos(yaw) * (w / 2 + 0.02), pz = -Math.sin(yaw) * (w / 2 + 0.02);
+  for (let i = 1; i < k; i++) for (const e of [-1, 1]) {
+    const t = i / k, x = bot[0] + dx * t + px * e, z = bot[2] + dz * t + pz * e, y = bot[1] + H * t - 0.15, g = S.h(x, z);
+    if (y - g > 0.25) S.beam([x, g - 0.5, z], [x, y, z], 0.13, 0.13, { col: C.woodD, far: true });
+  }
+  for (let i = 0; i <= 4; i++) S.zone(bot[0] + (dx * i) / 4, bot[2] + (dz * i) / 4, 1.7);
+}
+// Faixa da escada da praia: nada de árvore nem rocha nascendo no caminho (x, z do farol, raio)
+export const STAIR_CLEAR = [[3.4, 10.4, 0.6], [6.6, 12.4, 0.6], [9.6, 14.2, 0.6], [12.9, 16.8, 1.0], [10.4, 18.7, 0.8], [8.0, 20.5, 0.8], [5.8, 22.2, 0.8], [3.6, 23.8, 1.0]];
+function deck(S, x, y, z, w, d, rails) {
+  S.push(x, y, z);
+  S.planks(0, -0.025, 0, w, d, { bw: 0.2, th: 0.05, col: C.woodG, far: true });
+  for (const e of [-1, 1]) S.beam([e * (w / 2 - 0.05), -0.14, -d / 2], [e * (w / 2 - 0.05), -0.14, d / 2], 0.08, 0.18, { col: C.woodD });
+  for (const [a, b, c, e] of rails) {
+    const l = Math.hypot(c - a, e - b);
+    for (const h of [0.52, 0.98]) S.beam([a, h, b], [c, h, e], 0.07, 0.05, { col: C.woodG });
+    for (const [px, pz] of [[a, b], [c, e]]) S.beam([px, -0.1, pz], [px, 1.02, pz], 0.08, 0.08, { col: C.wood });
+    S.push((a + c) / 2, 0.5, (b + e) / 2, 0, Math.atan2(c - a, e - b), 0).cb(0.04, 0.5, l / 2, { mat: 'wood', thin: true }).pop();
+  }
+  S.pop();
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    const px = x + a * (w / 2 - 0.08), pz = z + b * (d / 2 - 0.08), g = S.h(px, pz);
+    if (y - g > 0.25) S.beam([px, g - 0.5, pz], [px, y - 0.08, pz], 0.15, 0.15, { col: C.woodD, far: true });
+  }
+}
+
 export function* lighthouse(S) {
   const H = 16.8, F = 0.35, RI = 2.1, ad = -HALF, WH = srgb(0xe2ddcf), RD = srgb(0xa63a2a), DK = srgb(0x2f4a4c);
   S.push(LAMP.x, 0, LAMP.z);
@@ -239,6 +285,16 @@ export function* lighthouse(S) {
   S.ground(1.0, -5.4, 2.4, 5.4, -0.1, srgb(0x8f8468), { k: 0.7, n: 14 });
   S.ground(-1.6, -2.0, 3.0, 1.0, 0.1, srgb(0x8f8468), { k: 0.65, n: 10 });
   S.cairn(6.8, 7.2, 5, 0.42);
+  yield;
+  // Escada de madeira do terreiro até a praia, em dois lances com patamar
+  deck(S, 3.1, -0.36, 10.0, 1.5, 2.1, [[-0.75, -1.0, -0.75, 1.05], [-0.75, 1.05, 0.05, 1.05]]);
+  flight(S, [3.95, -0.36, 10.55], [12.2, -7.8, 15.7], 1.15);
+  deck(S, 12.95, -7.8, 16.65, 2.1, 2.3, [[1.05, -1.15, 1.05, 1.15], [0.2, -1.15, 1.05, -1.15], [0.1, 1.15, 1.05, 1.15]]);
+  flight(S, [12.0, -7.8, 17.35], [4.0, S.h(4.0, 23.6) + 0.02, 23.6], 1.15);
+  S.on(5.0, 24.9, -0.45, () => {
+    S.beam([0, -0.5, 0], [0, 1.45, 0], 0.09, 0.09, { col: C.wood });
+    S.push(0.06, 1.18, 0.06, 0, 0, 0.05).planks(0, 0, 0, 0.92, 0.05, { along: 'x', th: 0.3, solid: false }).sign('farol', 0, 0, 0.035, 0.7).pop();
+  });
 }
 // Interior da casa do faroleiro
 function yieldless(S, y, hw, hd) {

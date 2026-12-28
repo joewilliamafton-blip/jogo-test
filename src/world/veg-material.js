@@ -2,6 +2,7 @@
 import { ShaderMaterial, DoubleSide, NoBlending, FrontSide } from 'three';
 import { makeMat, propTex, propSurface, U } from '../render/materials.js';
 import { LAYER } from '../render/textures.js';
+import { CRYSTAL } from '../render/glsl.js';
 
 export const vegU = { uFA: { value: null }, uFAs: { value: 2048 } };
 export const rockU = { uTA: { value: null }, uTB: { value: null } };
@@ -219,15 +220,11 @@ const ROCK_FRAG = /* glsl */ `
     s.ao *= mix(1.0, 0.5 + 0.5 * tn.z, open); s.rim = 0.16;
   } else if (lay0 == ${LAYER.CRYSTAL}.0) {
     vec3 N = normalize(cross(dFdx(vWP), dFdy(vWP))); N *= sign(dot(N, V)); ng = N;
-    vec3 rd = refract(-V, N, 0.66);
-    vec4 n1 = texture(uNoise, (vWP.xz + rd.xz * 0.55 + vWP.y * 0.35) * 0.42), n2 = texture(uNoise, (vWP.xy + rd.xy * 0.3) * 0.9 + 0.4);
-    float fr = pow(1.0 - saturate(dot(N, V)), 2.6), pu = 0.82 + 0.18 * sin(uTime * 0.9 + vIn.x * 30.0 + vWP.y * 0.6);
-    float vein = smoothstep(0.035, 0.0, abs(n1.r - 0.5)) + 0.6 * smoothstep(0.05, 0.0, abs(n2.g - 0.52));
+    vec3 bp; float core = crystalGlow(N, V, vWP, 0.42, bp), pu = 0.82 + 0.18 * sin(uTime * 0.9 + vIn.x * 30.0 + vWP.y * 0.6);
     vec3 c = vCol.rgb;
-    s.alb = c * 0.16; s.N = normalize(N + (n2.rgb - 0.5) * 0.12); s.rough = 0.10; s.spec = 2.2; s.ao = vCol.a; s.rim = 0.5;
+    s.alb = c * 0.16; s.N = normalize(N + bp * 0.12); s.rough = 0.10; s.spec = 2.2; s.ao = vCol.a; s.rim = 0.5;
     s.sss = 1.0; s.sssCol = c * 0.9;
-    float core = 0.30 + 0.75 * n1.g * n1.g + 1.1 * vein * 0.5 + 0.9 * fr;
-    s.emis = c * core * pu * vMat.w * (1.0 - vIn.y * 0.55) * 0.62 * uGlow;
+    s.emis = c * core * pu * vMat.w * (1.0 - vIn.y * 0.55) * 0.62 * uGlow * (1.0 + 5.0 * uVio);
   } else {
     ${propSurface}
     s.alb *= 0.8 + 0.4 * vIn.x;
@@ -240,7 +237,7 @@ export function rockMat(uniforms) {
     varyings: VARY + 'varying vec2 vRk;\n',
     vpars: `attribute vec4 color;\nattribute vec4 aMat;\nattribute vec4 aI0;\nattribute vec4 aI1;\nuniform vec4 uLod;\n`,
     vert: ROCK_VERT,
-    fpars: `uniform highp sampler2DArray uPA;\nuniform highp sampler2DArray uPB;\nuniform highp sampler2DArray uTA;\nuniform highp sampler2DArray uTB;\nuniform highp sampler2DArray uMats;\nuniform float uGlow;\n${DITHER}`,
+    fpars: `uniform highp sampler2DArray uPA;\nuniform highp sampler2DArray uPB;\nuniform highp sampler2DArray uTA;\nuniform highp sampler2DArray uTB;\nuniform highp sampler2DArray uMats;\nuniform float uGlow;\n${CRYSTAL}\n${DITHER}`,
     frag: ROCK_FRAG,
     uniforms: { ...propTex, ...rockU, uGlow: vegGlow, ...uniforms },
     side: FrontSide,

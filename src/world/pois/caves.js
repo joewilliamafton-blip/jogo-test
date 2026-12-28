@@ -23,6 +23,7 @@ function stele(S, id, col) {
     S.sign(q.id, 0, 1.86, 0.158, 0.66, { col, glow: 1.7 });
     S.sign('n' + q.n, 0, 1.06, 0.158, 0.44, { col, glow: 1.3 });
     S.lamp(0, 1.7, 0.95, 5, col.map((v) => v * 0.7), 0.6, { fl: 0.05 });
+    S.spot('stele', 0, 1.25, 0.35);
   });
 }
 const bench = (S, x, z, yaw, w = 1.7) => S.on(x, z, yaw, () => {

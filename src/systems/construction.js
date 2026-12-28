@@ -1,4 +1,5 @@
 // Construção: prévia no terreno, validação, encaixe de cercas, fogo com combustível, armazenamento, água da chuva e abrigo.
+import { ORDER } from '../render/order.js';
 import { Mesh, Matrix4, Matrix3, Vector2, Vector3, Vector4, Quaternion, DoubleSide } from 'three';
 import { RAPIER, GROUP } from '../physics/physics-world.js';
 import { makeMat, propMat } from '../render/materials.js';
@@ -64,7 +65,7 @@ export class Construction {
       const m = new Mesh(buildGeo(p), this.ghostMat);
       m.matrixAutoUpdate = false;
       m.frustumCulled = false;
-      m.renderOrder = 15;
+      m.renderOrder = ORDER.PREVIA;
       this.g.scene.add(m);
       this.mode.m.push(m);
     }

@@ -53,6 +53,7 @@ uniform int uPN;
 uniform vec4 uPL[4];
 uniform vec3 uPC[4];
 uniform float uAmbK;
+uniform float uVio;
 uniform highp sampler3D uCvT;
 uniform vec4 uCvO;
 uniform vec4 uCvS;
@@ -333,5 +334,14 @@ vec3 triN(highp sampler2DArray t, vec3 p, vec3 n, float l, float k, out vec2 ra)
   if (w.z > 0.05) { vec4 c = texture(t, vec3(p.xy, l)); vec2 q = (c.xy * 2.0 - 1.0) * k * w.z; r += vec3(q.x, q.y, 0.0); ra += c.zw * w.z; s += w.z; }
   ra /= max(s, 0.001);
   return normalize(r);
+}
+`;
+// Miolo do cristal: cada face com um brilho, nuvem funda que anda com o olhar, veios finos e borda acesa
+export const CRYSTAL = /* glsl */ `
+float crystalGlow(vec3 N, vec3 V, vec3 p, float sc, out vec3 bump) {
+  vec3 rd = refract(-V, N, 0.66); float fac = 0.22 + 1.05 * pow(saturate(dot(N, vec3(0.36, 0.42, 0.833)) * 0.5 + 0.5), 1.7);
+  vec4 a = texture(uNoise, (p.xz + rd.xz * 0.55 + p.y * 0.35) * sc), b = texture(uNoise, (p.xy + p.zz * 0.6 + rd.xy * 0.3) * sc * 2.0 + 0.4); float deep = texture(uNoise, (p.xz + rd.xz * 2.2 + p.y * 0.22) * sc * 0.45 + 0.7).r;
+  deep = smoothstep(0.34, 0.74, deep); float vein = smoothstep(0.020, 0.0, abs(a.r - 0.5)) + 0.35 * smoothstep(0.03, 0.0, abs(b.g - 0.52)); bump = b.rgb - 0.5;
+  return (0.10 + 0.34 * a.g * a.g + 0.62 * deep * deep) * fac + vein * (0.10 + 0.55 * deep) + 0.80 * pow(1.0 - saturate(dot(N, V)), 2.8);
 }
 `;

@@ -24,11 +24,13 @@ vec3 skyClear(vec3 d) {
   vec3 c = atmo(q, uS, 5.6);
   vec3 n = mix(vec3(0.0040, 0.0075, 0.0170), vec3(0.0020, 0.0040, 0.0115), saturate(q.y)) + atmo(q, uMn, 0.020 * uAtm.w);
   c += n * uAtm.z;
+  // Hora azul: com o sol logo abaixo do horizonte, o céu ainda espalha luz violeta e azul
+  c += exp(-pow((uS.y + 0.075) / 0.085, 2.0)) * mix(vec3(0.078, 0.052, 0.074), vec3(0.016, 0.032, 0.082), saturate(q.y * 1.5));
   float l = dot(c, vec3(0.3, 0.5, 0.2)); vec3 ov = mix(vec3(l), c, 0.22) * mix(vec3(1.02, 1.0, 0.98), vec3(0.72, 0.78, 0.86), saturate(q.y * 1.4)) * 0.62;
   c = mix(c, ov, uAtm.y);
   return d.y < 0.0 ? mix(c, c * vec3(0.32, 0.31, 0.28), smoothstep(0.0, -0.35, d.y)) : c;
 }
-vec2 domeUv(vec3 d) { float r = sqrt(max(1.0 - d.y, 0.0)); return 0.5 + 0.49 * d.xz / max(length(d.xz), 1e-4) * r; }
+vec2 domeUv(vec3 d) { float r = 1.0 - pow(asin(clamp(d.y, 0.0, 1.0)) / 1.5707963, 0.7); return 0.5 + 0.49 * d.xz / max(length(d.xz), 1e-4) * r; }
 `;
 
 const CLOUD = /* glsl */ `
@@ -38,26 +40,29 @@ float hOf(vec3 p) { return length(p) - Rc; }
 float dn(vec3 p, bool hi) {
   float h = (hOf(p) - B0) / (B1 - B0); if (h < 0.0 || h > 1.0) return 0.0;
   vec2 w = p.xz + uCo.xy; float cv = textureLod(uNoise, w / 11000.0, 0.0).r * 0.62 + textureLod(uNoise, w / 4300.0 + 0.4, 0.0).g * 0.38;
-  float cov = saturate(uCl.x * 1.35 + (cv - 0.5) * 1.5 * (1.0 - uCl.x * 0.6) - 0.16); cov *= smoothstep(0.10, 0.36, cov);
-  float top = mix(0.28, 1.0, saturate(cov * 1.1)); float prof = smoothstep(0.0, 0.09, h) * smoothstep(top, top * 0.38, h);
-  vec3 q = vec3(w.x, p.y - Rc, w.y) / 2300.0; float n = textureLod(uN3, q, 0.0).r; float d = saturate((n - (1.0 - cov * 0.9)) / max(cov * 0.9, 0.05)) * prof;
+  float th = 0.70 - uCl.x * 0.38, cov = smoothstep(th, th + 0.17, cv); if (cov < 0.05) return 0.0;
+  float top = mix(0.24, mix(0.52, 1.0, uCl.x), cov); float prof = smoothstep(0.0, 0.08, h) * smoothstep(top, top * 0.42, h); if (prof <= 0.0) return 0.0;
+  vec3 q = vec3(w.x, (p.y - Rc) * 1.3, w.y) / 2600.0; float n = textureLod(uN3, q, 0.0).r; float lo = mix(0.70, 0.20, cov), d = saturate((n - lo) / (1.0 - lo) * 1.35) * prof * smoothstep(0.05, 0.45, cov);
   if (d <= 0.0) return 0.0;
-  if (hi) { float e = textureLod(uN3, q * 4.3 + vec3(0.0, uCo.z, 0.0), 0.0).g; d = saturate(d - e * 0.34 * (1.0 - d) * (0.45 + 0.55 * h)); }
+  if (hi) { float e = textureLod(uN3, q * 3.3 + vec3(0.0, uCo.z, 0.0), 0.0).g; d = saturate(d - (0.25 + e) * 0.42 * (1.0 - d) * (0.35 + 0.65 * smoothstep(0.0, 0.3, h))); }
   return d * uCl.y;
 }
 vec4 clouds(vec3 d, float jit) {
-  vec3 o = vec3(0.0, Rc, 0.0); float t0 = exitS(o, d, Rc + B0), t1 = exitS(o, d, Rc + B1); t1 = min(t1, t0 + 7000.0); float n = float(uSteps), dt = (t1 - t0) / n; float t = t0 + dt * jit; vec3 L = vec3(0.0); float T = 1.0, tw = 0.0, w = 0.0;
+  // Passo largo no céu vazio; ao tocar numa nuvem, volta e segue em passos curtos até sair dela
+  vec3 o = vec3(0.0, Rc, 0.0); float t0 = exitS(o, d, Rc + B0), t1 = min(exitS(o, d, Rc + B1), t0 + 8000.0), big = (t1 - t0) / 20.0, fine = big * 0.30, t = t0 + big * jit; int in_ = 0; vec3 L = vec3(0.0); float T = 1.0, tw = 0.0, w = 0.0;
   float c = dot(d, uSunDir); float ph = mix(0.0796 * (1.0 - 0.0225) / pow(1.0225 + 0.30 * c, 1.5), 0.0796 * (1.0 - 0.4624) / pow(1.4624 - 1.36 * c, 1.5), 0.52) + 0.028;
-  for (int i = 0; i < 40; i++) {
-    if (i >= uSteps || T < 0.02) break;
-    vec3 p = o + d * t; float s = dn(p, true);
+  for (int i = 0; i < 80; i++) {
+    if (i >= uSteps || T < 0.02 || t > t1) break;
+    vec3 p = o + d * t;
+    if (in_ == 0) { if (dn(p, false) > 0.0) { t -= big * 0.85; in_ = 5; } else t += big; continue; }
+    float s = dn(p, true);
     if (s > 0.001) {
-      float od = 0.0, ls = 46.0, lt = 0.0; for (int k = 0; k < 5; k++) { lt += ls; od += dn(p + uSunDir * lt, false) * ls; ls *= 1.75; }
-      float a = exp(-od * 0.055) * 0.72 + exp(-od * 0.012) * 0.28; float pw = 1.0 - exp(-s * dt * 0.05 - od * 0.05); float h = saturate((hOf(p) - B0) / (B1 - B0));
+      in_ = 4; float od = 0.0, ls = 46.0, lt = 0.0; for (int k = 0; k < 5; k++) { lt += ls; od += dn(p + uSunDir * lt, false) * ls; ls *= 1.75; }
+      float a = exp(-od * 0.055) * 0.72 + exp(-od * 0.012) * 0.28; float pw = 1.0 - exp(-s * 110.0 * 0.05 - od * 0.05); float h = saturate((hOf(p) - B0) / (B1 - B0));
       vec3 S = uCSun * a * ph * 6.2 * mix(1.0, pw, 0.55) + mix(uCGnd, uCAmb, 0.25 + 0.75 * h) * (0.55 + 0.45 * h);
-      float st = exp(-s * dt * 0.042); L += T * (1.0 - st) * S; tw += T * (1.0 - st) * t; w += T * (1.0 - st); T *= st;
-    }
-    t += dt;
+      float st = exp(-s * fine * 0.042); L += T * (1.0 - st) * S; tw += T * (1.0 - st) * t; w += T * (1.0 - st); T *= st;
+    } else in_--;
+    t += fine;
   }
   float dist = w > 0.0 ? tw / w : 0.0; float hz = exp(-max(dist - 1500.0, 0.0) * 0.00006 * (1.0 + uAtm.y * 2.0)); vec3 sk = skyClear(d);
   L = mix(sk * (1.0 - T), L, hz);
@@ -94,7 +99,7 @@ void main() {
     c += vec3(0.30, 0.36, 0.5) * exp(-(1.0 - m) * 900.0) * 0.05 * uStarK * uAtm.w;
   }
   float sd = dot(d, uS); vec3 sun = uSunDisc * (smoothstep(0.99990, 0.99996, sd) * 26.0 + pow(saturate(sd), 900.0) * 0.35 + pow(saturate(sd), 90.0) * 0.030); c += sun * smoothstep(-0.02, 0.01, d.y);
-  if (d.y > 0.0) { vec2 uv = domeUv(d); vec4 cl = vec4(0.0); vec2 px = 1.3 / vec2(textureSize(uPanA, 0)); for (int i = 0; i < 4; i++) { vec2 o = uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * px; cl += mix(texture(uPanA, o), texture(uPanB, o), uPanK) * 0.25; } float hz = smoothstep(0.0, 0.05, d.y); c = c * mix(1.0, cl.a, hz) + cl.rgb * hz; }
+  if (d.y > 0.0) { vec2 uv = domeUv(d); vec4 cl = vec4(0.0); vec2 px = 0.667 / vec2(textureSize(uPanA, 0)); for (int i = 0; i < 4; i++) { vec2 o = uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * px; cl += mix(texture(uPanA, o), texture(uPanB, o), uPanK) * 0.25; } float hz = smoothstep(0.0, 0.05, d.y); c = c * mix(1.0, cl.a, hz) + cl.rgb * hz; }
   // Funde o horizonte com a mesma névoa que cobre o relevo distante
   vec3 hzc = textureLod(uSkyLut, skyUvD(normalize(vec3(d.x, 0.035, d.z))), 1.0).rgb; hzc = mix(hzc, uFogTint.rgb * dot(hzc, vec3(0.33)), uFogTint.a); float fg = 1.0 - exp(-uFog.x * 9000.0 * exp(-max(d.y, 0.0) * 14.0)); c = mix(c, hzc, saturate(fg) * smoothstep(0.30, 0.0, d.y));
   if (uUnder.x > 0.5) { float up = saturate((uUnder.z - cameraPosition.y) * 0.06); c = uUnderCol * (0.55 + 0.45 * saturate(d.y * 0.7 + 0.5)) * exp(-up * 0.7); }
@@ -174,7 +179,7 @@ export class Sky {
     const skyUvD = /* glsl */ `vec2 skyUvD(vec3 d) { float e = asin(clamp(d.y, -1.0, 1.0)) / 1.5707963; return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, 0.5 + 0.5 * sign(e) * sqrt(abs(e))); }\n`;
     this.pClear = new Pass(PARS + ATMO + `void main() { gl_FragColor = vec4(skyClear(unSky(vUv)), 1.0); }`, this.u);
     this.pLut = new Pass(PARS + ATMO + `uniform sampler2D uClear; uniform sampler2D uPanA; uniform sampler2D uPanB; uniform float uPanK; uniform vec3 uSunDisc; void main() { vec3 d = unSky(vUv); vec3 c = texture(uClear, vUv).rgb; vec3 e = vec3(d.x, abs(d.y), d.z); vec2 uv = domeUv(e); vec4 cl = mix(textureLod(uPanA, uv, 0.0), textureLod(uPanB, uv, 0.0), uPanK); float hz = smoothstep(0.0, 0.05, e.y) * step(0.0, d.y + 0.2); c = c * mix(1.0, cl.a, hz) + cl.rgb * hz * (d.y < 0.0 ? 0.3 : 1.0); c += uSunDisc * pow(saturate(dot(d, uS)), 260.0) * 0.5 * cl.a; gl_FragColor = vec4(min(c, vec3(14.0)), 1.0); }`, this.u);
-    this.pCloud = new Pass(PARS + 'uniform vec3 uSunDir;\n' + ATMO + CLOUD + `void main() { vec2 p = (vUv - 0.5) / 0.49; float r = length(p); if (r > 1.02) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; } float y = max(1.0 - r * r, 0.012); vec3 d = vec3(p / max(r, 1e-4) * sqrt(max(1.0 - y * y, 0.0)), y).xzy; float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); gl_FragColor = clouds(normalize(d), 0.36 + 0.28 * ig); }`, this.u);
+    this.pCloud = new Pass(PARS + 'uniform vec3 uSunDir;\n' + ATMO + CLOUD + `void main() { vec2 p = (vUv - 0.5) / 0.49; float r = length(p); if (r > 1.02) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; } float y = max(sin(pow(max(1.0 - r, 0.0), 1.0 / 0.7) * 1.5707963), 0.012); vec3 d = vec3(p / max(r, 1e-4) * sqrt(max(1.0 - y * y, 0.0)), y).xzy; float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); gl_FragColor = clouds(normalize(d), fract(ig + uCo.w)); }`, this.u);
     this.pTsh = new Pass(PARS + `uniform vec3 uSunDir; void main() { vec2 xz = (vUv - 0.5) * 2048.0; vec2 d = uSunDir.xz; float l = max(length(d), 1e-3); d /= l; float te = max(uSunDir.y, 0.0) / l; float s = -60.0, t = 5.0; for (int i = 0; i < 44; i++) { vec2 q = xz + d * t; if (abs(q.x) > 1023.0 || abs(q.y) > 1023.0) break; s = max(s, terrainH(q) - t * te); t *= 1.135; } gl_FragColor = vec4(s, 0.0, 0.0, 1.0); }`, { uSunDir: U.uSunDir, uHeightTex: U.uHeightTex, uNormTex: U.uNormTex, uNoise: U.uNoise, uTime: U.uTime, uWind: U.uWind, uWeather: U.uWeather, uCam: U.uCam, uPlayerPos: U.uPlayerPos });
     this.mesh = new Mesh(new SphereGeometry(1, 32, 20), new ShaderMaterial({
       name: 'ceu', uniforms: this.u, side: BackSide, depthWrite: false, blending: NoBlending, toneMapped: false,
@@ -193,10 +198,10 @@ export class Sky {
   setQuality(q) {
     this.q = q;
     for (const t of [...(this.pans || []), this.tsh]) t?.dispose();
-    const s = [512, 768, 1024][q];
+    const s = [640, 1024, 1280][q];
     this.pans = [makeRT(s, s), makeRT(s, s), makeRT(s, s)];
-    this.tiles = 8;
-    this.u.uSteps.value = [20, 30, 40][q];
+    this.tiles = 10; // pedaços menores, mesma conta por quadro e o dobro de nitidez
+    this.u.uSteps.value = [30, 46, 60][q];
     this.tsh = makeRT([512, 1024, 1024][q], [512, 1024, 1024][q], { format: RedFormat });
     U.uTerrSh.value = this.tsh.texture;
     this.shSun.set(9, 9, 9);
@@ -243,11 +248,11 @@ export class Sky {
   ambient() {
     const w = this.w, at = this.u.uAtm.value, A = U.uAmb.value, c = [0, 0, 0], m = [0, 0, 0];
     for (const v of A) v.set(0, 0, 0);
-    const over = at.y, sums = new Float32Array(6);
+    const over = at.y, sums = new Float32Array(6), tw = Math.exp(-(((this.sun.y + 0.075) / 0.085) ** 2));
     for (const d of DIRS) {
       atmoJS(d[0], d[1], d[2], this.sun, at.x, 5.6, c);
       atmoJS(d[0], d[1], d[2], this.moon, at.x, 0.02 * at.w, m);
-      for (let k = 0; k < 3; k++) c[k] += ([0.008, 0.013, 0.024][k] * (1 - d[1]) + [0.005, 0.009, 0.019][k] * d[1] + m[k]) * at.z;
+      for (let k = 0; k < 3; k++) c[k] += ([0.012, 0.020, 0.035][k] * (1 - d[1]) + [0.008, 0.014, 0.028][k] * d[1] + m[k]) * at.z + lerp([0.078, 0.052, 0.074][k], [0.016, 0.032, 0.082][k], Math.min(1, d[1] * 1.5)) * tw;
       const l = c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2;
       for (let k = 0; k < 3; k++) c[k] = lerp(c[k], (l * 0.78 + c[k] * 0.22) * 0.62, over);
       for (let i = 0; i < 6; i++) {
@@ -293,9 +298,10 @@ export class Sky {
     }
     const W = U.uWind.value, cl = this.u.uCl.value, n = this.tiles, tot = n * n;
     const draw = (rt, all) => {
-      const s = rt.width / n;
+      // Bordas inteiras: com largura quebrada sobrariam fios sem desenhar entre um bloco e outro
+      const e = (i) => Math.floor((rt.width * i) / n), i = this.tile % n, j = Math.floor(this.tile / n);
       rt.scissorTest = !all;
-      if (!all) rt.scissor.set((this.tile % n) * s, Math.floor(this.tile / n) * s, s, s);
+      if (!all) rt.scissor.set(e(i), e(j), e(i + 1) - e(i), e(j + 1) - e(j));
       this.pCloud.render(r, rt);
       rt.scissorTest = false;
     };
@@ -304,6 +310,7 @@ export class Sky {
       co.x = -W.x * W.w * 1.6;
       co.y = -W.y * W.w * 1.6;
       co.z = U.uTime.value * 0.002;
+      co.w = (co.w + 0.618) % 1; // sorteio diferente a cada panorama: a fusão dos dois cancela o ruído
       cl.x = w.cloud;
       cl.y = lerp(0.75, 1.25, w.over);
       cl.z = 0.75 * (1 - w.over);

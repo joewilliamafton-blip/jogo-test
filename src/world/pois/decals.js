@@ -2,10 +2,10 @@
 import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter } from 'three';
 import { makeMat, U } from '../../render/materials.js';
 
-const W = 1024, H = 1024;
+const W = 1024, H = 1152;
 // nome: [x, y, largura, altura] em pixels
 const R = {
-  rotasul: [0, 0, 1024, 170], matricula: [0, 176, 420, 110], saida: [430, 176, 200, 90], logo: [640, 176, 256, 256], voo: [430, 276, 200, 70],
+  rotasul: [0, 0, 1024, 170], estrela: [0, 1030, 700, 110], tug: [710, 1030, 300, 110], matricula: [0, 176, 420, 110], saida: [430, 176, 200, 90], logo: [640, 176, 256, 256], voo: [430, 276, 200, 70],
   albatroz: [0, 300, 420, 96], exp: [0, 404, 420, 120], fragil: [430, 356, 200, 110], est: [0, 532, 420, 110], perigo: [430, 476, 200, 200], farol: [0, 650, 420, 90],
   mapa: [640, 440, 384, 288], onda: [0, 750, 150, 150], vento: [154, 750, 150, 150], chama: [308, 750, 150, 150], lua: [462, 750, 150, 150],
   seta: [620, 750, 150, 90], risco: [780, 740, 240, 160], quadro: [0, 906, 400, 116], n1: [410, 906, 100, 100], n2: [512, 906, 100, 100], n3: [614, 906, 100, 100], n4: [716, 906, 100, 100], sol: [820, 906, 116, 116],
@@ -50,6 +50,8 @@ function paint() {
   };
   text('rotasul', 'ROTASUL', 176, '#1f6f72');
   text('matricula', 'PR-RSL', 96, '#27384e');
+  text('estrela', 'ESTRELA DO SUL', 104, '#fbf6e6');
+  text('tug', 'RESGATE', 92, '#c2461c');
   text('voo', 'VOO 417', 52, '#27384e');
   plate('saida', '#b9452f');
   text('saida', 'SAÍDA', 64, '#fff3df', B, { w: 'bold' });

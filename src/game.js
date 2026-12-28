@@ -27,6 +27,7 @@ import { Farming } from './systems/farming.js';
 import { Construction } from './systems/construction.js';
 import { Explore } from './systems/explore.js';
 import { Wildlife } from './systems/wildlife.js';
+import { Story } from './systems/story.js';
 import { Pois } from './systems/pois.js';
 import { Caves } from './world/caves/index.js';
 import { ITEMS } from './systems/items.js';
@@ -103,6 +104,7 @@ export class Game {
     this.wild = new Wildlife(this);
     this.pois = new Pois(this);
     this.inter.register(this.pois);
+    this.story = new Story(this);
     this.wire();
   }
   get held() {
@@ -674,7 +676,7 @@ export class Game {
     this.optics(dt);
   }
   render(dt) {
-    this.eng.render(dt, this.player.ctrl.view);
+    this.eng.render(dt, this.focus || this.player.ctrl.view);
   }
 }
 export { angDiff, Vector3 };

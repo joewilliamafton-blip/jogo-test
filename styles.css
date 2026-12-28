@@ -131,8 +131,18 @@ body.canhoto .pil { right: auto; left: calc(var(--sl) + var(--u) * 24); justify-
 .faixa { position: absolute; left: 0; right: 0; top: 27%; text-align: center; opacity: 0; transition: opacity .9s; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
 .faixa h2 { font: 400 calc(var(--u) * 34)/1.050 Fuselagem, Impact, sans-serif; }
 .faixa p { font-size: calc(var(--u) * 13); margin-top: calc(var(--u) * 6); }
-.legenda { position: absolute; left: 50%; bottom: calc(var(--sb) + var(--u) * 78); transform: translateX(-50%); max-width: 62vw; text-align: center; font-size: calc(var(--u) * 14.500); line-height: 1.450; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, .8); opacity: 0; transition: opacity .4s; }
+.legenda { position: absolute; left: 50%; bottom: calc(var(--sb) + var(--u) * 78); transform: translateX(-50%); width: max-content; max-width: 62vw; text-align: center; text-wrap: balance; font-size: calc(var(--u) * 14.500); line-height: 1.450; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, .8); opacity: 0; transition: opacity .4s; }
 .fps { position: absolute; left: calc(var(--sl) + var(--u) * 210); top: calc(var(--st) + var(--u) * 12); font-size: calc(var(--u) * 10); opacity: .8; text-shadow: 0 1px 2px #000; white-space: pre; }
+/* ---- Cenas: tarjas de cinema, só a legenda e o botão de pular ---- */
+body::before, body::after { content: ''; position: fixed; left: 0; right: 0; height: 0; background: #000; pointer-events: none; transition: height .9s cubic-bezier(.3, 0, .2, 1); }
+body::before { top: 0; }
+body::after { bottom: 0; }
+body.cena::before, body.cena::after { height: 9.500vh; }
+body.cena #toque, body.cena #hud > :not(.legenda) { visibility: hidden !important; }
+body.cena #hud, body.cena #hud .legenda { visibility: visible !important; opacity: 1; }
+body.cena .legenda { bottom: calc(9.500vh + var(--u) * 14); }
+#pular { position: fixed; z-index: 40; right: calc(var(--sr) + var(--u) * 14); bottom: calc(var(--sb) + var(--u) * 4); min-width: calc(var(--u) * 76); min-height: 44px; padding: 0 calc(var(--u) * 14); font-size: calc(var(--u) * 13); color: var(--sal); text-shadow: 0 1px 3px #000; border-radius: calc(var(--u) * 8); }
+#pular:active { background: rgba(242, 244, 232, .16); }
 #sombra { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .8s; display: grid; place-items: center; font-size: calc(var(--u) * 15); }
 
 /* ---- Painel do caderno ---- */
@@ -239,6 +249,11 @@ body.canhoto .pil { right: auto; left: calc(var(--sl) + var(--u) * 24); justify-
 #pausa, #fim, #cfg, #saves { background: rgba(8, 28, 33, .84); }
 #pausa h2, #fim h2, #cfg h2, #saves h2 { font-size: calc(var(--u) * 23); font-weight: 700; margin-bottom: calc(var(--u) * 12); }
 #fim { background: linear-gradient(90deg, rgba(38, 8, 6, .86), rgba(8, 20, 24, .6)); }
+#final { background: linear-gradient(90deg, rgba(6, 26, 31, .90), rgba(6, 26, 31, .62) 58%, rgba(6, 26, 31, .20)); grid-template-rows: minmax(0, auto) auto; gap: calc(var(--u) * 14); }
+#final h1 { font: 400 calc(var(--u) * 42)/1 Fuselagem, Impact, sans-serif; color: var(--colete); }
+#final p { max-width: 36em; margin: calc(var(--u) * 8) 0 calc(var(--u) * 14); font-size: calc(var(--u) * 13.500); line-height: 1.500; }
+#final .dados { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 4) calc(var(--u) * 26); max-width: calc(var(--u) * 470); }
+#final .menu { grid-template-columns: repeat(2, max-content); }
 #fim p { max-width: 34em; margin-bottom: calc(var(--u) * 16); line-height: 1.500; }
 #cfg, #saves { align-content: stretch; grid-template-rows: auto minmax(0, 1fr); padding-top: calc(var(--st) + var(--u) * 14); padding-bottom: calc(var(--sb) + var(--u) * 10); }
 #cfg h2, #saves h2 { margin: 0; }

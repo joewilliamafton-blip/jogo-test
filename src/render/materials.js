@@ -3,7 +3,7 @@ import { ShaderMaterial, FrontSide, DoubleSide, BackSide, NormalBlending, NoBlen
 import { U } from './uniforms.js';
 import { PARS, VERT, FRAG, SUBMERGE, TRIPLANAR } from './glsl.js';
 
-const GLOBALS = ['uTime', 'uWind', 'uWeather', 'uCam', 'uPlayerPos', 'uNoise', 'uHeightTex', 'uNormTex', 'uSunDir', 'uSunCol', 'uAmb', 'uFog', 'uFogTint', 'uUnder', 'uUnderCol', 'uSkyLut', 'uTerrSh', 'uShN', 'uShF', 'uShNM', 'uShFM', 'uShNP', 'uShFP', 'uCloudSh', 'uPN', 'uPL', 'uPC', 'uAmbK', 'uCvT', 'uCvO', 'uCvS', 'uCvK', 'uCvW'];
+const GLOBALS = ['uTime', 'uVio', 'uWind', 'uWeather', 'uCam', 'uPlayerPos', 'uNoise', 'uHeightTex', 'uNormTex', 'uSunDir', 'uSunCol', 'uAmb', 'uFog', 'uFogTint', 'uUnder', 'uUnderCol', 'uSkyLut', 'uTerrSh', 'uShN', 'uShF', 'uShNM', 'uShFM', 'uShNP', 'uShFP', 'uCloudSh', 'uPN', 'uPL', 'uPC', 'uAmbK', 'uCvT', 'uCvO', 'uCvS', 'uCvK', 'uCvW'];
 
 export const defines = { SHADOW_Q: 2, FAR_SHADOW: 1, QUALITY: 2 };
 const registry = new Set();

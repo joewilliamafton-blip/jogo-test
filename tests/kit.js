@@ -99,6 +99,39 @@ export function kit() {
       }
       return end({ ok: true, passos: n });
     },
+    // Muda a hora do dia sem pular os sistemas que dependem dela
+    hora(h) {
+      g.time.total = Math.floor(g.time.total / 24) * 24 + h;
+      g.advance(0);
+      g.sky.first = true;
+    },
+    // Primeiro objetivo em aberto, recalculado na hora
+    meta() {
+      g.story.gT = 0;
+      return g.story.goals().find((q) => !q.done);
+    },
+    // Procura um lugar firme ao redor de um ponto, vai até lá e devolve a ação oferecida naquele ponto
+    ir(s, d = [0.9, 1.3], a0 = 0) {
+      const c = g.player.ctrl.pos;
+      for (const r of d) for (let a = a0; a < a0 + 6.28; a += 0.4) {
+        const x = s.x + Math.sin(a) * r, z = s.z + Math.cos(a) * r, f = g.phys.floor(x, s.y + 0.9, z, 3.5);
+        if (!f || s.y - f.y > 2.4 || f.y - s.y > 0.6) continue;
+        this.at(x, z, 0, f.y);
+        if (Math.hypot(c.x - x, c.z - z) > 0.4 || Math.abs(c.y - f.y) > 0.5) continue;
+        this.face(s.x, s.z);
+        this.run(12);
+        const t = [g.inter.cur, g.inter.alt].find((b) => b && Math.hypot(b.x - s.x, b.z - s.z) < 0.06 && Math.abs(b.y - s.y) < 1);
+        if (t) return t;
+      }
+      return null;
+    },
+    faz(t, max = 300) {
+      if (!t) return null;
+      this.tap(t === g.inter.cur ? 'interact' : 'use');
+      this.until(() => !g.busy, max);
+      this.run(6);
+      return t.text;
+    },
     // Aciona a interação cujo texto combina com re; devolve o alvo ou null
     use(re, max = 240) {
       this.run(12);

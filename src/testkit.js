@@ -1,3 +1,4 @@
+import { NOTES } from './systems/story-texts.js';
 import { itemGeo } from './systems/item-models.js';
 import { Mesh } from 'three';
 import { Geo, xf } from './utils/geo.js';
@@ -17,7 +18,7 @@ export function testKit(g, ui, x) {
   // ?res=0.4 desenha o mundo em baixa resolução para testes de lógica e interface
   if (Q.has('res')) g.eng.setResolution(+Q.get('res'), false, 2000);
   g.goto(-82, 318, 0);
-  Object.assign(window, { __RAPIER: RAPIER, __KIT: { Geo, xf, itemGeo, Mesh, propMat, LAYER }, __game: g, __ui: ui, __FA: FAUNA, __rig: { Rig, unpackModel, charMat, cast }, __U: x.U, __bus: x.bus, __save: x, __SP: (k) => SPECIES[k], __RK: (k) => ROCKS[k], __PL: (k) => PLANTS[k], __RC: RECIPES, __I: ITEMS, __B: BUILDS, __IT: Object.keys(ITEMS) });
+  Object.assign(window, { __RAPIER: RAPIER, __KIT: { Geo, xf, itemGeo, Mesh, propMat, LAYER }, __game: g, __ui: ui, __FA: FAUNA, __rig: { Rig, unpackModel, charMat, cast }, __U: x.U, __bus: x.bus, __save: x, __SP: (k) => SPECIES[k], __RK: (k) => ROCKS[k], __PL: (k) => PLANTS[k], __RC: RECIPES, __I: ITEMS, __B: BUILDS, __IT: Object.keys(ITEMS), __NOTES: NOTES });
   // Avança n quadros; desenha só o último
   window.__run = (n = 1, dt = 1 / 60, draw = true) => {
     g.lite = !draw;

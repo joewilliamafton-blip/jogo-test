@@ -35,6 +35,7 @@ export const U = {
   uPL: { value: Array.from({ length: 4 }, () => new Vector4()) },
   uPC: { value: Array.from({ length: 4 }, () => new Vector3()) },
   uAmbK: { value: 1 },
+  uVio: { value: 0 }, // clarão do altar: todo cristal da ilha acende junto
   uCvT: tex(), // caverna: volume de luz assada (rgb luz própria, a céu que entra)
   uCvO: v4(0, 0, 0, 0), // canto do volume, ligado
   uCvS: v4(1, 1, 1, 1), // 1/tamanho, brilho máximo

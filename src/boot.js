@@ -3,6 +3,7 @@ import { Engine } from './engine.js';
 import { embedded, Pack } from './utils/pack.js';
 import { WorldData } from './world/world-data.js';
 import { Terrain, makeWorldTextures } from './world/terrain.js';
+import { STAIR_CLEAR } from './world/pois/sea.js';
 import { genTerrainTextures, genPropTextures, genNoise, genNoise3, genRock3 } from './render/textures.js';
 import { Sky } from './world/sky.js';
 import { Water } from './world/water.js';
@@ -57,7 +58,7 @@ export async function boot(canvas, q, progress = () => {}) {
   vegU.uFAs.value = fa.image.width;
   await step(0.68, 'Plantando a floresta');
   const caveData = readCaves(new Pack(embedded('caves')));
-  const veg = new Vegetation(world, eng.scene, eng.renderer, fa, ground, tex.mats, q, mouthZones(caveData), Object.values(caveData).flatMap((c) => c.m.ores));
+  const veg = new Vegetation(world, eng.scene, eng.renderer, fa, ground, tex.mats, q, [...mouthZones(caveData), ...STAIR_CLEAR.map(([x, z, r]) => ({ x: world.meta.sites.farol.x + x, z: world.meta.sites.farol.z + z, r }))], Object.values(caveData).flatMap((c) => c.m.ores));
   await step(0.82, 'Espalhando a grama');
   const grass = new Grass(world, eng.scene, ground, tex.mats, q);
   const trample = new Trample(eng.renderer), prints = new Prints(eng.renderer, q);

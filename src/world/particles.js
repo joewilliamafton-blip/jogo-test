@@ -1,4 +1,5 @@
 // Partículas calculadas na GPU: cada partícula é lançada uma vez e o movimento é resolvido no vertex shader.
+import { ORDER } from '../render/order.js';
 import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferAttribute, Mesh, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, AddEquation, DoubleSide, DynamicDrawUsage } from 'three';
 import { makeMat } from '../render/materials.js';
 import { U } from '../render/uniforms.js';
@@ -89,7 +90,7 @@ export class Particles {
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
-    this.mesh.renderOrder = 20;
+    this.mesh.renderOrder = ORDER.PARTICULA;
     scene.add(this.mesh);
     this.i = 0;
     this.lo = this.hi = -1;
@@ -225,7 +226,7 @@ export class Precipitation {
       const me = new Mesh(g, m);
       me.frustumCulled = false;
       me.matrixAutoUpdate = false;
-      me.renderOrder = 21;
+      me.renderOrder = ORDER.CHUVA;
       me.visible = false;
       scene.add(me);
       return me;
@@ -297,7 +298,7 @@ export class VolcanoSmoke {
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
-    this.mesh.renderOrder = 4;
+    this.mesh.renderOrder = ORDER.PLUMA;
     scene.add(this.mesh);
     this.u = m.uniforms;
   }
