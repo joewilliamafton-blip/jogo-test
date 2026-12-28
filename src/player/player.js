@@ -1,0 +1,117 @@
+// Protagonista: une controlador físico, animação, câmera, modelo e item na mão.
+import { Vector3, Vector4, Mesh, Matrix4 } from 'three';
+import { Rig, unpackModel, charMat } from '../render/rig.js';
+import { propMat } from '../render/materials.js';
+import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
+import { Controller } from './character-controller.js';
+import { Animator } from './character-animation.js';
+import { CameraRig } from './camera.js';
+import { itemGeo } from '../systems/item-models.js';
+import { U } from '../render/uniforms.js';
+import { damp, clamp } from '../utils/math.js';
+
+export class Player {
+  constructor(g) {
+    this.g = g;
+    const lo = g.quality === 0 ? 1 : 0, a = unpackModel(g.models, 'davi' + lo), b = lo ? a : unpackModel(g.models, 'davi1');
+    this.rig = new Rig(a.meta);
+    this.wet = new Vector4(0, 0, 0, 0);
+    this.tint = new Vector4(0, 0, 0, 0);
+    this.mat = charMat({ wet: this.wet, tint: this.tint });
+    this.mesh = this.rig.mesh(a.geo, this.mat);
+    this.mesh.name = 'jogador';
+    // Malha leve só para sombra e reflexo (mantém a cabeça na 1ª pessoa)
+    this.shade = this.rig.mesh(lo ? a.geo.clone() : b.geo, this.mat);
+    cast(this.shade, true, false, true);
+    this.shade.layers.enable(LAYER_REFL);
+    g.scene.add(this.mesh, this.shade);
+    this.ctrl = new Controller(g.phys, g.world);
+    this.anim = new Animator(this.rig, g.world, g.phys);
+    this.cam = new CameraRig(g.camera, g.phys, g.world);
+    this.itemMat = g.itemMat ??= propMat();
+    this.item = null;
+    this.itemMesh = null;
+    this.eye = new Vector3();
+    this.visible = true;
+    this.wade = 0;
+    this.effort = 0;
+    this.lookAt = null;
+  }
+
+  // def: { model, carry, two } ou null
+  equip(def) {
+    if (this.item?.model === def?.model) {
+      this.item = def;
+      return;
+    }
+    if (this.itemMesh) {
+      uncast(this.itemMesh);
+      this.g.scene.remove(this.itemMesh);
+      this.itemMesh = null;
+    }
+    this.item = def;
+    if (!def) return;
+    const m = (this.itemMesh = new Mesh(itemGeo(def.model), this.itemMat));
+    m.matrixAutoUpdate = false;
+    m.frustumCulled = false;
+    cast(m, true, false);
+    m.layers.enable(LAYER_REFL);
+    this.g.scene.add(m);
+  }
+
+  fixed(dt) {
+    this.ctrl.fixed(dt);
+  }
+
+  frame(dt, alpha, o = {}) {
+    const c = this.ctrl, cam = this.cam, an = this.anim;
+    c.frame(alpha);
+    const showItem = this.item && !this.hideItem && !(an.clip && (an.clip.c.tool === 'hide')) && !c.climb && !(an.poseK > 0.5);
+    an.update(dt, c, { k1: cam.k1, lookYaw: o.lookYaw ?? cam.yaw + Math.PI, lookPitch: cam.pitch, held: showItem ? this.item : null, aimPitch: cam.pitch, aimK: o.aimK || 0, effort: this.effort, lid: o.lid || 0, gripAny: !!this.item });
+    const m = this.mesh;
+    m.matrix.copy(an.rootM);
+    m.matrixWorld.copy(an.rootM);
+    this.shade.matrix.copy(an.rootM);
+    this.shade.matrixWorld.copy(an.rootM);
+    const g = m.geometry, fp = cam.k1 > 0.82;
+    g.setDrawRange(0, fp ? g.userData.body : g.userData.total);
+    m.visible = this.visible;
+    this.shade.visible = this.visible;
+    if (this.itemMesh) {
+      this.itemMesh.visible = !!showItem && this.visible;
+      this.itemMesh.matrix.copy(an.itemM);
+      this.itemMesh.matrixWorld.copy(an.itemM);
+    }
+    an.eyes(this.eye);
+    // Roupa molhada: sobe até a linha d'água e seca aos poucos
+    const deep = c.depth > 0.05 ? (c.swim ? 2.2 : c.depth + 0.12) : 0, W = this.wet, rain = o.rain || 0;
+    if (deep > 0) {
+      W.x = Math.max(W.x, deep);
+      W.y = damp(W.y, 1, 4, dt);
+    } else if (rain > 0.1) {
+      W.x = 2.2;
+      W.y = damp(W.y, 0.85 * rain, 0.12, dt);
+    } else {
+      W.y = Math.max(0, W.y - dt * (o.dry || 0.011));
+      if (W.y <= 0) W.x = 0;
+    }
+    const wp = U.uPlayerPos.value;
+    wp.x = c.view.x;
+    wp.y = c.view.y;
+    wp.z = c.view.z;
+  }
+
+  camera(dt, o = {}) {
+    const c = this.ctrl;
+    this.cam.update(dt, c, { head: this.eye, speed: c.speed, low: c.low, swim: c.swim, under: c.under, cave: c.inCave, ...o });
+  }
+  // Direção do olhar no plano
+  dir(out) {
+    const y = this.cam.yaw + Math.PI;
+    return out.set(Math.sin(y), 0, Math.cos(y));
+  }
+  hand(out) {
+    return out.setFromMatrixPosition(this.anim.itemM);
+  }
+}
+export { Matrix4, clamp };
