@@ -1,0 +1,21 @@
+{
+  "name": "island-survival-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Island Survival 3D — jogo de sobrevivência 3D em mundo aberto para navegador, com prioridade para celular.",
+  "scripts": {
+    "bake": "node tools/bake-world.mjs && node tools/bake-models.mjs",
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --serve",
+    "test": "node tests/run.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "fflate": "0.8.4",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
