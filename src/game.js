@@ -494,8 +494,11 @@ export class Game {
     if (this.quality >= 1) this.reflect(dt, x, y, z);
     // Cavernas: ambiente cai e a pupila abre devagar
     const ck = this.caveK || 0;
-    U.uAmbK.value = lerp(1, 0.035, ck);
-    const P = this.eng.post, want = this.sky.exposure * lerp(1, 2.0, ck) * (un ? 1.15 : 1);
+    // Sob a copa fechada chega luz rebatida pelas folhas
+    const cf = (this.canopy = damp(this.canopy || 0, c.inCave ? 0 : clamp(this.world.forestAt(c.pos.x, c.pos.z) * 1.25), 0.8, dt));
+    U.uAmbK.value = lerp(lerp(1, 1.7, cf), 0.035, ck);
+    const P = this.eng.post, want = this.sky.exposure * lerp(1, 2.0, ck) * lerp(1, 1.2, cf) * (un ? 1.15 : 1);
+    P.tint.set(1 + 0.03 * cf, 1 + 0.015 * cf, 1 - 0.10 * cf);
     P.exposure = damp(P.exposure || want, want, 1.6, dt);
     const s = this.surv, fx = P.fx;
     this.hurtFx = Math.max(0, (this.hurtFx || 0) - dt * 1.8);
@@ -587,7 +590,7 @@ export class Game {
     P.effort = damp(P.effort, clamp((c.speed - 3) / 3.2) * 0.8 + (this.busy === 'work' ? 0.5 : 0) + clamp(1 - s.st / 45) * 0.55, 0.9, dt);
     P.frame(dt, this.phys.alpha, { rain: s.shelter ? 0 : W.rain, dry: 0.008 + this.build.heatAt(c.pos) * 0.05 + (this.sky.day || 0) * 0.006 * clamp((W.temp - 12) / 18) });
     if (this.dead) this.dead.t += dt;
-    P.camera(dt, { aim: this.combat.charging || this.combat.blocking });
+    P.camera(dt, { aim: this.combat.charging || this.combat.blocking, build: !!this.build.mode });
 
     // Sistemas
     this.equip.update(dt);
@@ -611,16 +614,18 @@ export class Game {
   // Tudo que é visual e independe da simulação do jogador
   ambient(dt) {
     const c = this.player.ctrl, W = this.weather, T = this.time, cam = this.camera, e = cam.matrixWorld.elements;
-    if (W.flash > 0.01) this.sky.ambT = 0;
-    this.sky.update(dt, T.h, T.day, W.sky);
-    W.applyFlash();
-    this.zones.update(c.pos.x, c.pos.z);
-    this.veg.update(cam, dt);
-    this.grass.update(cam);
-    if (c.grounded && !c.inCave) this.trample.press(c.view.x, c.view.z, 0.46, 1, c.vel.x, c.vel.z);
-    this.trample.update(dt, c.view.x, c.view.z);
-    // Vento, chuva e neve apagam pegadas em ritmos diferentes
-    this.prints.update(dt, c.view.x, c.view.z, 150 / (0.6 + W.wind * 1.5 + W.rain * 3 + W.snow * 3));
+    if (!this.lite) {
+      if (W.flash > 0.01) this.sky.ambT = 0;
+      this.sky.update(dt, T.h, T.day, W.sky);
+      W.applyFlash();
+      this.zones.update(c.pos.x, c.pos.z);
+      this.veg.update(cam, dt);
+      this.grass.update(cam);
+      if (c.grounded && !c.inCave) this.trample.press(c.view.x, c.view.z, 0.46, 1, c.vel.x, c.vel.z);
+      this.trample.update(dt, c.view.x, c.view.z);
+      // Vento, chuva e neve apagam pegadas em ritmos diferentes
+      this.prints.update(dt, c.view.x, c.view.z, 150 / (0.6 + W.wind * 1.5 + W.rain * 3 + W.snow * 3));
+    } else this.sky.setTime(T.h, T.day, W.sky);
     for (let i = this.flashes.length - 1; i >= 0; i--) if ((this.flashes[i].t -= dt) <= 0) this.flashes.splice(i, 1);
     this.amb.update(dt);
     const dry = c.inCave ? 60 : this.surv.shelter ? 2.6 : 0;

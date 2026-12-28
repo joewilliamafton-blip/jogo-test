@@ -15,6 +15,7 @@ window.__U = U;
 window.__bus = bus;
 // Avança n quadros; desenha só o último
 window.__run = (n = 1, dt = 1 / 60, draw = true) => {
+  g.lite = !draw;
   for (let i = 0; i < n; i++) {
     g.update(dt);
     g.input.end();
@@ -26,3 +27,12 @@ window.__run = (n = 1, dt = 1 / 60, draw = true) => {
 };
 window.__ready = true;
 console.log('pronto');
+import { SPECIES, ROCKS, PLANTS } from './world/tree-models.js';
+import { RECIPES, ITEMS, BUILDS } from './systems/items.js';
+window.__SP = (k) => SPECIES[k];
+window.__RK = (k) => ROCKS[k];
+window.__PL = (k) => PLANTS[k];
+window.__RC = RECIPES;
+window.__I = ITEMS;
+window.__B = BUILDS;
+window.__IT = Object.keys(ITEMS);

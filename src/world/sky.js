@@ -62,7 +62,8 @@ vec4 clouds(vec3 d, float jit) {
   float dist = w > 0.0 ? tw / w : 0.0; float hz = exp(-max(dist - 1500.0, 0.0) * 0.00006 * (1.0 + uAtm.y * 2.0)); vec3 sk = skyClear(d);
   L = mix(sk * (1.0 - T), L, hz);
   // Cirros finos e altos
-  vec2 cu = (d.xz / max(d.y, 0.06)) * 0.19 + uCo.xy / 52000.0; float ci = textureLod(uNoise, cu * vec2(0.5, 1.9), 0.0).r * 0.6 + textureLod(uNoise, cu * vec2(1.7, 4.3) + 0.2, 0.0).g * 0.4; ci = smoothstep(0.52, 0.86, ci) * uCl.z * smoothstep(0.03, 0.25, d.y) * 0.5;
+  vec2 cu = (d.xz / max(d.y, 0.09)) * 0.055 + uCo.xy / 90000.0; cu = mat2(0.82, 0.57, -0.57, 0.82) * cu; float wr = textureLod(uNoise, cu * 0.9 + 0.31, 0.0).g;
+  float ci = textureLod(uNoise, cu * vec2(0.45, 1.7) + wr * 0.16, 0.0).r * 0.55 + textureLod(uNoise, cu * vec2(1.3, 5.2) + wr * 0.24 + 0.2, 0.0).g * 0.45; ci = smoothstep(0.40, 0.92, ci); ci *= ci * uCl.z * smoothstep(0.05, 0.34, d.y) * 0.55;
   L += T * ci * (uCSun * (ph * 1.5 + 0.02) + uCAmb * 0.6); T *= 1.0 - ci;
   return vec4(L, T);
 }

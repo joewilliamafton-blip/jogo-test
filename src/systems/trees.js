@@ -141,7 +141,7 @@ export class Trees {
     const geo = clipTree(v.geo[k][0], c, 1e4), m = this.add(geo, this.mat(), true);
     m.scale.setScalar(sc);
     m.material.uniforms.uHero.value.set(seed, snow, 0, 0);
-    const top = this.profile(k).at(-1).y, desc = this.trunkCols(k, sc, c, top);
+    const top = this.profile(k).at(-1).y, desc = this.trunkCols(k, sc, c + s.r * 1.35, top);
     const cr = s.crown * sc;
     desc.push(RAPIER.ColliderDesc.ball(cr * 0.24).setTranslation(this.profile(k).at(-1).x * sc, top * sc, this.profile(k).at(-1).z * sc).setDensity(24).setFriction(1).setRestitution(0.02));
     const q = [0, Math.sin(ya / 2), 0, Math.cos(ya / 2)];
@@ -168,7 +168,7 @@ export class Trees {
     _v.set(0, 1, 0).applyQuaternion(_q);
     const ang = Math.acos(clamp(_v.y, -1, 1)), av = rb.angvel(), sp = av.x * f.w.x + av.z * f.w.z;
     // Empurrão inicial: a gravidade assume quando a árvore se inclina
-    if (f.j && ang < 0.35 && f.t < 5) {
+    if (f.j && ang < 0.35 && f.t < 7) {
       const w = 0.10 + f.t * 0.16;
       if (sp < w) rb.setAngvel({ x: f.w.x * w, y: 0, z: f.w.z * w }, true);
     }
@@ -198,7 +198,14 @@ export class Trees {
       bus.emit('treeImpact', { x: p.x + _v.x * top * 0.6, y: p.y, z: p.z + _v.z * top * 0.6, e: E, big: s.r > 0.35 });
     }
     f.sp = sp;
-    if (f.j && (ang > 1.22 || f.t > 7)) {
+    // Presa em outra árvore: depois de um instante escorrega e segue caindo
+    if (!L.slip && ang > 0.12 && ang < 1.25 && f.t > 1.2 && Math.abs(sp) < 0.12 && (f.stuck = (f.stuck || 0) + dt) > 0.8) {
+      L.slip = true;
+      f.hit = false;
+      for (const k of L.body.cols) k.setCollisionGroups(GROUP.FALL);
+      rb.wakeUp();
+    }
+    if (f.j && (ang > 1.22 || f.t > 9)) {
       g.phys.rw.removeImpulseJoint(f.j, true);
       f.j = null;
     }
@@ -223,7 +230,7 @@ export class Trees {
       const e = this.profile(L.k).at(-1);
       desc.push(RAPIER.ColliderDesc.ball(SPECIES[L.k].crown * L.sc * 0.24).setTranslation(e.x * L.sc, e.y * L.sc, e.z * L.sc).setDensity(24));
     }
-    L.body = g.phys.addBody({ mesh: L.m, desc, pos: [p.x, p.y, p.z], rot: [q.x, q.y, q.z, q.w], kind: 'log', adamp: 0.5, damp: 0.1, float: { pts: [0.15, 0.4, 0.65, 0.9].map((f) => [0, (L.y0 + (L.y1 - L.y0) * f) * L.sc, 0]), r: SPECIES[L.k].r * L.sc, reach: L.y1 * L.sc + 2, dens: 0.6 } });
+    L.body = g.phys.addBody({ mesh: L.m, desc, pos: [p.x, p.y, p.z], rot: [q.x, q.y, q.z, q.w], kind: 'log', group: L.slip ? GROUP.FALL : undefined, adamp: 0.5, damp: 0.1, float: { pts: [0.15, 0.4, 0.65, 0.9].map((f) => [0, (L.y0 + (L.y1 - L.y0) * f) * L.sc, 0]), r: SPECIES[L.k].r * L.sc, reach: L.y1 * L.sc + 2, dens: 0.6 } });
     L.body.log = L;
   }
   at(L, y, out) {

@@ -138,7 +138,7 @@ export class Construction {
     const m = this.mode, g = this.g, c = g.player.ctrl, P = g.player.cam, b = BUILDS[m.k];
     if (g.dead || c.swim) return this.cancel();
     const y = P.yaw + Math.PI;
-    let r = b.r + 1.0;
+    let r = b.r + 1.35;
     if (P.k1 > 0.5) r = clamp(1.6 / Math.max(0.12, Math.tan(clamp(-P.pitch + 0.02, 0.05, 1.4))), b.r + 0.55, 4.2);
     let x = c.pos.x + Math.sin(y) * r, z = c.pos.z + Math.cos(y) * r, yaw = y + Math.PI + m.rot;
     if (m.k === 'cerca') {

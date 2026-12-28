@@ -69,7 +69,8 @@ export class CameraRig {
     _r.set(1, 0, 0).applyQuaternion(_q);
 
     // Terceira pessoa: deslocamento de ombro e recuo limitado por colisão
-    const side = lerp(0.34, 0.52, this.aim), want = lerp(this.zoom, Math.min(this.zoom, 2.1), this.aim) * (o.cave ? 0.72 : 1) * (this.pitch > 0.3 ? lerp(1, 0.62, smoothstep(0.3, 1.1, this.pitch)) : 1);
+    this.bk = damp(this.bk || 0, o.build ? 1 : 0, 6, dt);
+    const side = lerp(lerp(0.34, 0.52, this.aim), 1.05, this.bk), want = lerp(lerp(this.zoom, Math.min(this.zoom, 2.1), this.aim), Math.max(this.zoom, 4.2), this.bk) * (o.cave ? 0.72 : 1) * (this.pitch > 0.3 ? lerp(1, 0.62, smoothstep(0.3, 1.1, this.pitch)) : 1);
     _b.copy(this.pivot);
     const sd = this.ph.sphere(_b.x, _b.y, _b.z, _r.x, _r.y, _r.z, 0.16, side + 0.05);
     const s2 = sd === null ? side : Math.max(0, sd - 0.05);

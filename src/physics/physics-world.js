@@ -4,19 +4,21 @@ import { inflateRaw, embedded } from '../utils/pack.js';
 import { N, HALF } from '../world/world-data.js';
 import { SPECIES, PLANTS, ROCKS } from '../world/tree-models.js';
 
-export const G = { STATIC: 1, PLAYER: 2, DYN: 4, ANIMAL: 8, DEBRIS: 16, NOCAM: 32, WATER: 64 };
+export const G = { STATIC: 1, PLAYER: 2, DYN: 4, ANIMAL: 8, DEBRIS: 16, NOCAM: 32, WATER: 64, TREE: 128 };
 const grp = (m, f) => ((m << 16) | f) >>> 0;
 export const GROUP = {
   STATIC: grp(G.STATIC, 0xffff),
+  TREE: grp(G.TREE, 0xffff),
   THIN: grp(G.NOCAM, 0xffff),
-  PLAYER: grp(G.PLAYER, G.STATIC | G.DYN | G.ANIMAL | G.NOCAM),
-  DYN: grp(G.DYN, G.STATIC | G.DYN | G.PLAYER | G.ANIMAL | G.NOCAM),
+  PLAYER: grp(G.PLAYER, G.STATIC | G.TREE | G.DYN | G.ANIMAL | G.NOCAM),
+  DYN: grp(G.DYN, G.STATIC | G.TREE | G.DYN | G.PLAYER | G.ANIMAL | G.NOCAM),
+  FALL: grp(G.DYN, G.STATIC | G.DYN | G.PLAYER | G.ANIMAL), // tronco que escorrega entre as árvores vizinhas
   DEBRIS: grp(G.DEBRIS, G.STATIC),
-  ANIMAL: grp(G.ANIMAL, G.STATIC | G.DYN | G.PLAYER),
-  Q_SOLID: grp(0xffff, G.STATIC | G.NOCAM),
-  Q_CAM: grp(0xffff, G.STATIC),
-  Q_ALL: grp(0xffff, G.STATIC | G.NOCAM | G.DYN | G.ANIMAL),
-  Q_HIT: grp(0xffff, G.STATIC | G.NOCAM | G.DYN | G.ANIMAL),
+  ANIMAL: grp(G.ANIMAL, G.STATIC | G.TREE | G.DYN | G.PLAYER),
+  Q_SOLID: grp(0xffff, G.STATIC | G.TREE | G.NOCAM),
+  Q_CAM: grp(0xffff, G.STATIC | G.TREE),
+  Q_ALL: grp(0xffff, G.STATIC | G.TREE | G.NOCAM | G.DYN | G.ANIMAL),
+  Q_HIT: grp(0xffff, G.STATIC | G.TREE | G.NOCAM | G.DYN | G.ANIMAL),
 };
 const TILE = 64, STEP = 1 / 60;
 export { RAPIER };
@@ -178,7 +180,7 @@ export class PhysicsWorld {
       if (v.tst[t] >= 2) return;
       add('T' + t + (v.tst[t] ? 's' : ''), () => {
         const s = SPECIES[v.tk[t]], r = v.treeRadius(t) * (s.id === 'samauma' ? 1.35 : 1.08) + 0.02, h = v.tst[t] ? 0.72 : Math.min(7, s.h * v.ts[t] * 0.6);
-        return this.collider(RAPIER.ColliderDesc.cylinder(h / 2 + 0.3, r).setTranslation(v.tx[t], v.ty[t] + h / 2 - 0.3, v.tz[t]).setFriction(0.7), { type: v.tst[t] ? 'stump' : 'tree', i: t });
+        return this.collider(RAPIER.ColliderDesc.cylinder(h / 2 + 0.3, r).setTranslation(v.tx[t], v.ty[t] + h / 2 - 0.3, v.tz[t]).setFriction(0.7), { type: v.tst[t] ? 'stump' : 'tree', i: t }, GROUP.TREE);
       });
     });
     v.rocksNear(x, z, R + 6, (k) => {

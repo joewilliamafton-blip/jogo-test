@@ -47,7 +47,7 @@ export class Post {
           acc += uSunCol * v * ph * den * T * dt; T *= exp(-den * dt);
         }
         if (uUnder.x > 0.5) acc *= uUnderCol * 5.0;
-        for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 q = uPL[i].xyz - uCP; float t0 = dot(q, rd), h = sqrt(max(dot(q, q) - t0 * t0, 0.02)); float k = 1.75; float hh = sqrt(h * h + k); float I = (atan((L - t0) / hh) - atan(-t0 / hh)) / hh; I *= smoothstep(uPL[i].w, uPL[i].w * 0.25, h); acc += uPC[i] * I * (0.011 + uVolK * 0.0085); }
+        for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 q = uPL[i].xyz - uCP; float t0 = dot(q, rd), h = sqrt(max(dot(q, q) - t0 * t0, 0.02)); float k = 1.75; float hh = sqrt(h * h + k); float I = (atan((L - t0) / hh) - atan(-t0 / hh)) / hh; I *= smoothstep(uPL[i].w, uPL[i].w * 0.25, h); acc += uPC[i] * I * (0.0010 + uVolK * 0.0009 + uFog.x * 0.8); }
         gl_FragColor = vec4(min(acc, vec3(8.0)), 1.0);
       }`, this.uVol, { defines: { VSTEPS: 16, FAR_SHADOW: 1, SHADOW_Q: 1 } });
     this.uAO = { ...D, uTx: { value: new Vector2() }, uPS: { value: 1 }, uFrame: this.uVol.uFrame };
@@ -104,7 +104,7 @@ export class Post {
         c *= uEx * uGr.x * uTi; c *= 1.0 - uGr.w * smoothstep(0.08, 0.62, e2);
         c = aces(c * 1.12);
         // Cor de filme: sombras levemente frias, luzes quentes, saturação controlada
-        float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uGr.y); c += (vec3(-0.004, 0.001, 0.010) * (1.0 - l) + vec3(0.014, 0.006, -0.012) * l) * 1.2; c = mix(c, c * c * (3.0 - 2.0 * c), 0.10 + uGr.z); c += c * (1.0 - c) * (1.0 - c) * 0.30;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uGr.y); c += vec3(-0.0010, 0.0002, 0.0022) * (1.0 - l) + vec3(0.016, 0.007, -0.014) * l; c = mix(c, c * c * (3.0 - 2.0 * c), 0.10 + uGr.z); c += c * (1.0 - c) * (1.0 - c) * 0.30;
         // Efeitos de estado: dano, frio, fumaça
         if (uFx.x > 0.001) { float n = texture(uNoise, uv * 1.7).r; c = mix(c, vec3(0.32, 0.012, 0.01) * (0.4 + l), clamp(uFx.x * smoothstep(0.10, 0.55, e2 + (n - 0.5) * 0.18), 0.0, 0.85)); }
         if (uFx.y > 0.001) { float n = texture(uNoise, uv * 2.6).b; float f = smoothstep(0.16, 0.62, e2 + (0.5 - n) * 0.22) * uFx.y; c = mix(c, vec3(0.80, 0.90, 1.0) * (0.55 + 0.5 * n), f * 0.7); }
