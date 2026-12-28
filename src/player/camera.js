@@ -97,12 +97,20 @@ export class CameraRig {
         break;
       }
     }
+    // Mergulhado, a câmera entra na água junto; na tona, fica fora dela
+    const wl0 = o.under ? this.waterAt(_b.x, _b.z) : 0;
+    if (o.under && Number.isFinite(wl0) && _f.y < -0.05) d = Math.min(d, Math.max(0.9, (wl0 - 0.2 - _b.y) / -_f.y));
     this.dist = d < this.dist ? damp(this.dist, d, 28, dt) : damp(this.dist, d, 3.6, dt);
     if (this.dist > d + 0.25) this.dist = d + 0.25;
     _c.copy(_b).addScaledVector(_f, -this.dist);
     // Evita cortar a linha da água
     const wl = this.waterAt(_c.x, _c.z);
-    if (Number.isFinite(wl) && Math.abs(_c.y - wl) < 0.16) _c.y = o.under ? wl - 0.17 : wl + 0.17;
+    if (Number.isFinite(wl) && (o.under ? _c.y > wl - 0.17 : _c.y < wl + 0.17)) {
+      const y = o.under ? wl - 0.17 : wl + 0.17;
+      // Acomoda sem saltos quando a cabeça cruza a superfície
+      this.wy = damp(this.wy ?? _c.y - wl, y - wl, 14, dt);
+      _c.y = wl + (Math.abs(this.wy) < 0.1 ? Math.sign(y - wl) * 0.1 : this.wy);
+    } else this.wy = _c.y - wl;
 
     // Primeira pessoa: olhos do personagem com balanço suavizado
     if (o.head) {

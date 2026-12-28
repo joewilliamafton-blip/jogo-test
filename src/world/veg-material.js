@@ -133,7 +133,7 @@ const FRAG = /* glsl */ `
     s.ao = vCol.a; s.rough = mix(0.62, 0.34, uWeather.x); s.spec = 0.45;
     s.sss = vMat.w * 0.95; s.sssCol = s.alb * vec3(1.55, 1.75, 0.62); s.wrap = 0.32;
     s.rim = 0.12;
-    float sn = vIn.y * smoothstep(-0.05, 0.55, ng.y + (lt.g - 0.35) * 0.9);
+    float sn = max(vIn.y, 0.0) * smoothstep(-0.05, 0.55, ng.y + (lt.g - 0.35) * 0.9);
     s.alb = mix(s.alb, vec3(0.78, 0.84, 0.92), sn); s.sss *= 1.0 - sn * 0.7;
     s.alb = mix(s.alb, vec3(0.09, 0.085, 0.08), uWeather.w * 0.5 * smoothstep(0.0, 0.7, ng.y));
     s.alb *= 1.0 - 0.18 * uWeather.x;
@@ -142,7 +142,16 @@ const FRAG = /* glsl */ `
     if (!gl_FrontFacing) ng = -ng;
     ${propSurface}
     s.alb *= 0.78 + 0.44 * vIn.x;
-    float sn = vIn.y * smoothstep(0.25, 0.7, s.N.y + (ta.a - 0.5) * 0.3);
+    // Casca viva: musgo que sobe da raiz, manchas de líquen e riscos escuros de chuva. O clima vem negativo onde é úmido
+    float mo = max(-vIn.y, 0.0);
+    if (mo > 0.02 && vMat.z < 0.6) {
+      vec2 bq = vec2(atan(ng.x, ng.z) * 0.31831, vWP.y * 0.17 + vIn.x * 5.0); vec4 b1 = textureLod(uNoise, bq * vec2(1.0, 1.0), 1.5), b2 = textureLod(uNoise, bq * vec2(4.0, 0.22) + 0.37, 1.0);
+      float base = saturate(2.0 - vCol.a * 2.0), up = saturate(ng.y * 1.2);
+      s.alb *= mix(1.0, 0.56, smoothstep(0.50, 0.68, b2.r) * (0.35 + 0.65 * mo));
+      float li = smoothstep(0.57, 0.76, b1.g + (ta.a - 0.5) * 0.12) * mo * 0.55 * (1.0 - up); s.alb = mix(s.alb, vec3(0.30, 0.34, 0.19) * (0.6 + 0.7 * ta.a), li);
+      float mg = smoothstep(0.60, 0.80, b1.r + base * 0.34 + up * 0.5 + (0.5 - ta.a) * 0.22) * mo; s.alb = mix(s.alb, mix(vec3(0.045, 0.075, 0.016), vec3(0.115, 0.155, 0.035), b2.g), mg * 0.92); s.rough = mix(s.rough, 0.95, mg); s.spec *= 1.0 - 0.6 * mg;
+    }
+    float sn = max(vIn.y, 0.0) * smoothstep(0.25, 0.7, s.N.y + (ta.a - 0.5) * 0.3);
     s.alb = mix(s.alb, vec3(0.78, 0.84, 0.92), sn);
     s.rim = 0.1;
     ${HERO_NOTCH}

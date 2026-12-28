@@ -4,8 +4,9 @@ import { ITEMS } from '../systems/items.js';
 import { SPECIES, ROCKS } from '../world/tree-models.js';
 import { CUT } from '../systems/trees.js';
 import { bus } from '../utils/events.js';
-import { angDiff, clamp } from '../utils/math.js';
+import { angDiff, clamp, damp } from '../utils/math.js';
 import { FX } from '../world/particles.js';
+import { FIRE, FLARE } from '../world/flames.js';
 
 export class Equipment {
   constructor(g) {
@@ -16,6 +17,7 @@ export class Equipment {
     this.tt = 0;
     this.sel = -1;
     this.wearM = {};
+    this.lean = [0, 0, 0]; // inclinação da chama da tocha
   }
   // Melhor alvo para a ferramenta atual dentro do alcance
   target(kind) {
@@ -85,6 +87,13 @@ export class Equipment {
     if (it && !it.tool && (it.food || it.use)) return this.consume(g.inv.sel);
     g.combat.begin();
   }
+  // Botão segurado enquanto outra ação terminava: começa a trabalhar assim que as mãos ficam livres
+  keep() {
+    const g = this.g, c = g.player.ctrl, k = g.held?.tool?.kind;
+    if (g.busy || g.combat.holding !== null || c.swim || c.climb || (k !== 'axe' && k !== 'pick')) return;
+    const t = this.target(k);
+    if (t) this.work(k, t);
+  }
   // Golpe de trabalho em árvore, tronco ou rocha
   work(kind, t) {
     const g = this.g, c = g.player.ctrl, tool = g.held.tool;
@@ -133,7 +142,7 @@ export class Equipment {
     if (spot.err) return bus.emit('toast', { t: spot.err, k: 'warn' });
     if (!g.surv.spend(g.held.tool.stam, 4)) return;
     const i = g.inv.sel;
-    g.act('hoe', { tag: 'work', faceYaw: Math.atan2(spot.x - c.pos.x, spot.z - c.pos.z), hit: () => {
+    g.act('hoe', { tag: 'work', faceYaw: Math.atan2(spot.x - c.pos.x, spot.z - c.pos.z), aimY: g.world.heightAt(spot.x, spot.z) - c.pos.y + 0.12, hit: () => {
       g.farm.till(spot);
       g.inv.use(i, 1);
       return 0.05;
@@ -229,13 +238,23 @@ export class Equipment {
       s.d -= dt;
       _a.set(0, fl ? 0.12 : 0.42, 0).applyMatrix4(g.player.anim.itemM);
       const f = 0.86 + 0.14 * Math.sin(g.t * 17) * Math.sin(g.t * 23.7);
-      this.light = fl ? { x: _a.x, y: _a.y, z: _a.z, r: 26, c: [9 * f, 1.1 * f, 0.7 * f] } : { x: _a.x, y: _a.y + 0.05, z: _a.z, r: 15, c: [5.4 * f, 2.5 * f, 0.85 * f] };
+      this.light = fl ? { x: _a.x, y: _a.y, z: _a.z, r: 26, c: [9 * f, 1.1 * f, 0.7 * f] } : { x: _a.x, y: _a.y + 0.05, z: _a.z, r: 16, c: [9.5 * f, 3.9 * f, 1.1 * f] };
+      // A chama fica para trás de quem corre; o rastro acompanha com atraso
+      const vv = c.vel, L = this.lean;
+      for (const [i, q] of [[0, vv.x], [1, vv.y * 0.6], [2, vv.z]]) L[i] = damp(L[i], clamp(-q * 0.075, -0.4, 0.4), 6, dt);
+      const fo = { kind: fl ? FLARE : FIRE, seed: 0.41, lx: L[0], ly: L[1], lz: L[2], wind: 0.35 };
+      if (fl) g.flames.put(_a.x, _a.y - 0.02, _a.z, 0.16, 0.30, { ...fo, k: 1.6 });
+      else {
+        // Uma língua alta por trás da estopa e outra baixa e translúcida pela frente: o fogo envolve a cabeça da tocha
+        const e = g.camera.position, ex = e.x - _a.x, ey = e.y - _a.y, ez = e.z - _a.z, el = 0.07 / (Math.hypot(ex, ey, ez) || 1);
+        g.flames.put(_a.x, _a.y - 0.13, _a.z, 0.30, 0.56, fo);
+        g.flames.put(_a.x + ex * el, _a.y + ey * el - 0.15, _a.z + ez * el, 0.24, 0.36, { ...fo, seed: 0.77, k: 0.42 });
+      }
       this.flT -= dt;
       if (this.flT <= 0) {
         this.flT = 0.055;
         const v = c.vel;
-        if (fl) g.parts.spawn(_a.x, _a.y, _a.z, v.x * 0.4, 0.8, v.z * 0.4, FLARE);
-        g.parts.spawn(_a.x, _a.y, _a.z, v.x * 0.55 + (Math.random() - 0.5) * 0.2, 0.75, v.z * 0.55 + (Math.random() - 0.5) * 0.2, fl ? RED : Math.random() < 0.5 ? FX.flame : FL2);
+        if (fl) g.parts.spawn(_a.x, _a.y, _a.z, v.x * 0.4, 0.8, v.z * 0.4, TRAIL);
         if (Math.random() < 0.18) g.parts.spawn(_a.x, _a.y, _a.z, v.x * 0.4, 1.2, v.z * 0.4, FX.ember);
       }
       if (s.d <= 0) {
@@ -264,5 +283,5 @@ export class Equipment {
     }
   }
 }
-const FL2 = { ...FX.flame, tile: 'flame1' }, RED = { ...FX.flame, col: [1, 0.25, 0.15], s0: 0.2, add: 7 }, FLARE = { ...FX.smoke, col: [0.8, 0.25, 0.2], s0: 0.15, s1: 1.2, a: 0.24, life: 2.4 };
+const TRAIL = { ...FX.smoke, col: [0.8, 0.25, 0.2], s0: 0.15, s1: 1.2, a: 0.24, life: 2.4 };
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3();

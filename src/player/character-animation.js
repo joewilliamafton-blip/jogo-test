@@ -413,7 +413,7 @@ export class Animator {
     // ---- Quadril ----
     const ph = this.phase * TAU, run = this.run || 0, gk = clamp(v / 1.2) * (free ? 0 : 1), sinp = Math.sin(ph), cosp = Math.cos(ph);
     const aim = (o.aimPitch || 0) * (o.aimK || 0);
-    let hx = 0, hz = 0, hy = -(0.010 + gk * lerp(0.020, 0.052, run)) - this.crouchK * 0.30 + this.sq;
+    let hx = 0, hz = 0, hy = -(0.010 + gk * lerp(0.020, 0.052, run)) - this.crouchK * 0.43 + this.sq;
     hy += gk * (run > 0.5 ? 1 : 0.6) * lerp(0.014, -0.034, run) * -Math.cos(ph * 2 - lerp(0.9, 0.9, run));
     const idle = 1 - gk;
     this.sway += dt * 0.55;
@@ -489,7 +489,7 @@ export class Animator {
     }
 
     // ---- Coluna ----
-    let sp = hp * lerp(0.5, 0.75, run) + this.crouchK * 0.42 + this.lean.x * 0.8 + Math.sin(this.breath) * 0.006, sw = -hyaw * 1.75, sr = -hr * 1.3 - clamp(this.turn * v * 0.012, -0.22, 0.22);
+    let sp = hp * lerp(0.5, 0.75, run) + this.crouchK * 0.50 + this.lean.x * 0.8 + Math.sin(this.breath) * 0.006, sw = -hyaw * 1.75, sr = -hr * 1.3 - clamp(this.turn * v * 0.012, -0.22, 0.22);
     sp += gk * run * 0.13 + aim * -0.55;
     if (c.sprint && run > 0.8) sp += 0.05;
     if (pk > 0 && PO) {

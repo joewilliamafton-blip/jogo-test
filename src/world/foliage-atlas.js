@@ -162,20 +162,44 @@ const PAINT = {
   },
   gloom: (c, r) => cluster(c, r, { twigs: 8, n: 110, len: 0.15, wid: 0.22, h: 132, hv: 14, s: 30, l: 23, veins: 4, layers: 4, warm: 0.07 }),
   ipe: (c, r) => {
-    cluster(c, r, { twigs: 9, n: 26, len: 0.11, wid: 0.3, h: 90, hv: 8, s: 40, l: 34, veins: 3 });
-    for (let i = 0; i < 88; i++) {
-      const a = r.next() * 6.283, d = Math.sqrt(r.next()) * 0.41, x = 0.5 + Math.cos(a) * d, y = 0.5 + Math.sin(a) * d, q = r.range(0.032, 0.052), l = 40 + 22 * (i / 88);
-      for (let p = 0; p < 5; p++) {
-        const b = (p / 5) * 6.283 + a;
-        c.fillStyle = hsl(46 + r.range(-5, 5), 96, l + r.range(-4, 6));
+    // Cachos redondos de flores na ponta dos ramos: sombra dourada embaixo, amarelo vivo em cima, sem vãos dentro do cacho
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * 6.283 + r.range(-0.2, 0.2);
+      twig(c, [[0.5, 0.5], [0.5 + Math.cos(a) * 0.2 + r.range(-0.03, 0.03), 0.5 + Math.sin(a) * 0.2], [0.5 + Math.cos(a) * 0.42, 0.5 + Math.sin(a) * 0.42]], 0.012, hsl(28, 26, 24));
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = r.next() * 6.283, d = r.range(0.2, 0.4);
+      leaf(c, 0.5 + Math.cos(a) * d, 0.5 + Math.sin(a) * d, a + r.range(-0.6, 0.6), 0.09, 0.03, 84 + r.range(-8, 8), 38, 32, { veins: 3 });
+    }
+    const P = [];
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.39996 + r.range(-0.2, 0.2), d = Math.sqrt((i + 0.4) / 26) * 0.375;
+      P.push([0.5 + Math.cos(a) * d, 0.5 + Math.sin(a) * d, r.range(0.075, 0.105)]);
+    }
+    P.sort(() => r.next() - 0.5);
+    for (const [x, y, q] of P) {
+      const g = c.createRadialGradient(x, y - q * 0.3, 0, x, y, q);
+      g.addColorStop(0, hsl(43, 92, 46));
+      g.addColorStop(0.75, hsl(39, 88, 35));
+      g.addColorStop(1, hsl(36, 82, 27));
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(x, y, q * 0.9, 0, 6.283);
+      c.fill();
+      for (let k = 0; k < 24; k++) {
+        const b = r.next() * 6.283, e = Math.sqrt(r.next()) * q * 0.86, u = x + Math.cos(b) * e, v = y + Math.sin(b) * e, up = (y - v) / q, z = q * r.range(0.26, 0.36), h = 45 + r.range(-3, 4), l = 48 + up * 13 + r.range(-4, 4);
+        for (let p = 0; p < 5; p++) {
+          const w = (p / 5) * 6.283 + b;
+          c.fillStyle = hsl(h, 94, l + (p % 2 ? 3 : -2));
+          c.beginPath();
+          c.ellipse(u + Math.cos(w) * z * 0.5, v + Math.sin(w) * z * 0.5, z * 0.56, z * 0.42, w, 0, 6.283);
+          c.fill();
+        }
+        c.fillStyle = hsl(32, 90, l - 14);
         c.beginPath();
-        c.ellipse(x + Math.cos(b) * q * 0.55, y + Math.sin(b) * q * 0.55, q * 0.6, q * 0.44, b, 0, 6.283);
+        c.arc(u, v, z * 0.2, 0, 6.283);
         c.fill();
       }
-      c.fillStyle = hsl(28, 90, 36);
-      c.beginPath();
-      c.arc(x, y, q * 0.24, 0, 6.283);
-      c.fill();
     }
   },
   coco: (c, r) => frond(c, r, { n: 48, w: 0.47, a0: 1.02, a1: 0.42, lw: 0.075, h: 86, s: 48, l: 34, curl: 0.16, stem: 0.034 }),

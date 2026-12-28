@@ -6,6 +6,7 @@ import { cast, uncast, LAYER_REFL } from './render/shadows.js';
 import { Lights } from './render/lights.js';
 import { Particles, Precipitation, VolcanoSmoke, FX } from './world/particles.js';
 import { Eruption } from './world/eruption.js';
+import { Flames } from './world/flames.js';
 import { Weather } from './world/weather.js';
 import { Ambience } from './world/ambience.js';
 import { ClearZones } from './world/clear-zones.js';
@@ -69,6 +70,7 @@ export class Game {
     const s = this.scene, q = this.quality;
     this.itemMat = propMat();
     this.parts = new Particles(s, q);
+    this.flames = new Flames(this, s);
     this.precip = new Precipitation(s, q);
     this.weather = new Weather(this.world);
     this.zones = new ClearZones(this.veg);
@@ -451,6 +453,7 @@ export class Game {
     if (P.use) this.inter.alt ? this.inter.press('alt') : this.equip.use();
     if (P.drop) this.dropHeld();
     if (P.attack && !this.sitting) this.equip.attack();
+    else if (H.attack && !this.sitting) this.equip.keep();
     this.equip.holdAtk = !!H.attack;
     if (P.block && this.fish.state) this.fish.stop();
     else if (!!H.block !== this.combat.blocking) this.combat.block(!!H.block);
@@ -536,7 +539,9 @@ export class Game {
     U.uAmbK.value = lerp(1, 1.7, cf) * lerp(1, 0.42, ind);
     const P = this.eng.post, want = lerp(this.sky.exposure, clamp(0.98 * (lum + 0.012) ** -0.36, 1, 3.8), ck) * lerp(1, 1.2, cf) * lerp(1, 1.35, ind) * (un ? 1.15 : 1);
     P.tint.set(1 + 0.03 * cf, 1 + 0.015 * cf, 1 - 0.10 * cf);
-    P.exposure = damp(P.exposure || want, want, 1.6, dt);
+    // Perto do fogo a pupila fecha: a chama ilumina em volta e o resto da noite escurece
+    const see = want / (1 + Math.min(10, this.lights.at(x, y, z)) * 0.024 * want);
+    P.exposure = damp(P.exposure || see, see, 1.6, dt);
     P.uFin.uNt.value = lerp(this.sky.night, 0.75 * smoothstep(0.16, 0.01, lum), ck);
     const s = this.surv, fx = P.fx;
     this.hurtFx = Math.max(0, (this.hurtFx || 0) - dt * 1.8);
@@ -677,7 +682,8 @@ export class Game {
     const dry = c.inCave ? (this.caves.sees ? 0 : 60) : this.surv.shelter ? 2.6 : 0;
     this.precip.update(dt, W, dry, this.parts, c.pos, this.world);
     this.eruption?.update(dt);
-    this.parts.update();
+    this.parts.update(this.eng.post.exposure);
+    this.flames.flush();
     this.lights.update(dt, { x: e[12], y: e[13], z: e[14] });
     this.optics(dt);
   }

@@ -21,7 +21,7 @@ function card(g, r, c, dir, size, tile, ctr, rad, o = {}) {
   const U = X.map((v, i) => v * ca + Y[i] * sa), W = X.map((v, i) => -v * sa + Y[i] * ca);
   const s = size / 2, n = o.seg ?? 1, bow = (o.bow ?? 0.16) * size;
   const depth = Math.min(1, Math.hypot(c[0] - ctr[0], (c[1] - ctr[1]) * 1.15, c[2] - ctr[2]) / rad);
-  const ao = 0.34 + 0.66 * depth * depth, hv = r.range(0.84, 1.14);
+  const a0 = o.ao0 ?? 0.34, ao = a0 + (1 - a0) * depth * depth, hv = r.range(0.84, 1.14);
   leafy(g, [hv * r.range(0.93, 1.08), hv, hv * r.range(0.9, 1.05)].map((v, i) => v * (o.tint?.[i] ?? 1)), r.next(), o.flex ?? 1, o.sss ?? 1);
   g.sheet(n, n, (u, v) => {
     const p = u * 2 - 1, q = v * 2 - 1, k = -(p * p + q * q) * bow * 0.5;
@@ -108,13 +108,13 @@ function broad(o) {
     let k = 0;
     for (const [p, d, s] of tips) for (let j = 0; j < 3; j++) {
       const q = [p[0] + r.gauss() * o.card * 0.42, p[1] + r.gauss() * o.card * 0.32, p[2] + r.gauss() * o.card * 0.42], dir = norm([d[0] + r.range(-0.7, 0.7), d[1] + r.range(-0.2, 0.9), d[2] + r.range(-0.7, 0.7)]), z = sz * s * r.range(0.82, 1.15);
-      if (k++ % step === 0) card(g, r, q, dir, z, o.tile, ctr, cr, { seg: lod ? 1 : 2, tint: o.tint, sss: o.sss });
+      if (k++ % step === 0) card(g, r, q, dir, z, o.tile, ctr, cr, { seg: lod ? 1 : 2, tint: o.tint, sss: o.sss, ao0: o.ao0 });
     }
     for (let i = 0; i < N; i++) {
       const y = 1 - (i + 0.5) / N * (o.open ?? 1.25), q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + r.range(-0.2, 0.2), k2 = r.range(0.72, 1.0);
       const p = [ctr[0] + Math.cos(a) * q * cr * k2, ctr[1] + y * cr * (o.squash ?? 0.75) * k2, ctr[2] + Math.sin(a) * q * cr * k2], dir = norm([Math.cos(a) * q + r.range(-0.4, 0.4), y + r.range(-0.1, 0.6), Math.sin(a) * q + r.range(-0.4, 0.4)]);
       const z = sz * r.range(0.8, 1.15);
-      if (i % step === 0) card(g, r, p, dir, z, o.tile2 && i % 3 === 0 ? o.tile2 : o.tile, ctr, cr, { seg: lod ? 1 : 2, tint: o.tint, sss: o.sss });
+      if (i % step === 0) card(g, r, p, dir, z, o.tile2 && i % 3 === 0 ? o.tile2 : o.tile, ctr, cr, { seg: lod ? 1 : 2, tint: o.tint, sss: o.sss, ao0: o.ao0 });
     }
     if (o.hang && lod < 2) for (let i = 0; i < o.hang; i++) {
       const a = i * 2.4, q = cr * r.range(0.35, 0.9);
@@ -249,7 +249,7 @@ export const SPECIES = [
   { id: 'figueira', name: 'Figueira-sombria', h: 11, r: 0.46, hp: 17, logs: 4, crown: 4.8, wood: 4, mass: 1.1, make: broad({ seed: 101, h: 11, r: 0.46, fork: 0.4, crown: 4.9, squash: 0.66, branches: 8, up: 0.42, cards: 50, card: 2.6, tile: 'gloom', bark: srgb(0x4d463c), layer: LAYER.BARK, wob: 0.14, hang: 14, hangTile: 'moss', roots: 8 }) },
   { id: 'carbonizada', name: 'Tronco queimado', h: 6, r: 0.24, hp: 6, logs: 2, crown: 1.6, wood: 1, mass: 0.6, make: snag({ seed: 113, h: 6, r: 0.24, branches: 7, bark: srgb(0x231f1e), layer: LAYER.BARK }) },
   { id: 'lumina', name: 'Lumina', h: 5, r: 0.17, hp: 7, logs: 1, crown: 2.3, wood: 1, mass: 0.7, make: crystalTree({ seed: 127, h: 5, r: 0.17 }) },
-  { id: 'ipe', name: 'Ipê-amarelo', h: 9.5, r: 0.3, hp: 14, logs: 3, crown: 3.7, wood: 4, mass: 1.25, make: broad({ seed: 131, h: 9.5, r: 0.3, fork: 0.48, crown: 3.8, squash: 0.72, branches: 7, up: 0.55, cards: 50, card: 1.95, tile: 'ipe', bark: srgb(0x776655), layer: LAYER.BARK, tint: [1.05, 1.0, 0.9] }) },
+  { id: 'ipe', name: 'Ipê-amarelo', h: 9.5, r: 0.3, hp: 14, logs: 3, crown: 3.7, wood: 4, mass: 1.25, make: broad({ seed: 131, h: 9.5, r: 0.3, fork: 0.48, crown: 3.8, squash: 0.72, branches: 7, up: 0.55, cards: 50, card: 1.95, tile: 'ipe', bark: srgb(0x776655), layer: LAYER.BARK, ao0: 0.56 }) },
 ];
 
 // ---- Vegetação rasteira e objetos naturais pequenos ----
@@ -269,7 +269,7 @@ const plantCards = (tile, n, S, o = {}) => (lod) => {
   }
   for (let i = 0; i < N; i++) {
     const a = i * 2.39996, y = 1 - ((i + 0.5) / N) * 0.95, q = Math.sqrt(1 - y * y), p = [Math.cos(a) * q * S * 0.42, ctr[1] + y * S * (o.sq ?? 0.34), Math.sin(a) * q * S * 0.42];
-    card(g, r, p, norm([Math.cos(a) * q, y + 0.35, Math.sin(a) * q]), S * (o.k ?? 0.72) * (lod ? 1.35 : 1) * r.range(0.85, 1.15), tile, [0, ctr[1] - S * 0.2, 0], S * 0.75, { seg: 1, tint: o.tint, sss: o.sss });
+    card(g, r, p, norm([Math.cos(a) * q, y + 0.35, Math.sin(a) * q]), S * (o.k ?? 0.72) * (lod ? 1.35 : 1) * r.range(0.85, 1.15), tile, [0, ctr[1] - S * 0.2, 0], S * 0.75, { seg: 1, tint: o.tint, sss: o.sss, ao0: o.ao0 });
   }
   return g;
 };

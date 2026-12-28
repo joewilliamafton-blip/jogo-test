@@ -105,6 +105,32 @@ export function kit() {
       g.advance(0);
       g.sky.first = true;
     },
+    // Acha perto de (x0, z0) um terreno seco, plano e sem nada em volta num raio r
+    plano(x0 = -600, z0 = 215, r = 7, max = 260) {
+      const w = g.world, v = g.veg, h = (x, z) => w.heightAt(x, z), sites = Object.values(w.meta.sites);
+      for (let d = 0; d < max; d += 5) for (let a = 0; a < 6.28; a += d ? 5 / d : 7) {
+        const x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d, y = h(x, z);
+        if (y < 2 || w.waterLevel(x, z) > y - 1 || sites.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + r + 4)) continue;
+        let ok = true;
+        for (let b = 0; b < 6.28 && ok; b += 0.5) for (const q of [0.35, 0.7, 1]) if (Math.abs(h(x + Math.cos(b) * r * q, z + Math.sin(b) * r * q) - y) > 0.075 * r * q + 0.05) ok = false;
+        if (!ok) continue;
+        v.treesNear(x, z, r + 2, () => (ok = false));
+        v.rocksNear(x, z, r + 2, () => (ok = false));
+        v.plantsNear(x, z, r, (p) => __PL(p.k).r && !p.gone && (ok = false));
+        if (ok) return { x, z, y };
+      }
+      return null;
+    },
+    // Caixa sólida de teste: centro da base, meias medidas e inclinação em torno do eixo x
+    bloco(id, x, y, z, hx, hy, hz, rx = 0) {
+      g.phys.addStatic(id, x, z, Math.hypot(hx, hz) + 1, (ph) => ph.collider(__RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y + hy, z).setRotation({ x: Math.sin(rx / 2), y: 0, z: 0, w: Math.cos(rx / 2) }), { type: 'teste', surface: 'rock' }));
+      g.phys.refresh();
+      this.run(2);
+    },
+    alt() {
+      const p = g.player.ctrl.pos;
+      return p.y - g.world.heightAt(p.x, p.z);
+    },
     // Primeiro objetivo em aberto, recalculado na hora
     meta() {
       g.story.gT = 0;

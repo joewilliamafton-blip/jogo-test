@@ -128,7 +128,7 @@ export class Vegetation {
         return r < 0.10 ? S.samauma : r < 0.46 ? S.jatoba : r < 0.60 ? S.embauba : r < 0.77 ? S.acai : r < 0.805 ? S.ipe : r < 0.91 ? S.bananeira : S.figueira;
       }
       case BIOME.MEADOW:
-        return m > 0.68 ? (r < 0.42 ? S.ipe : r < 0.85 ? S.jatoba : S.samauma) : r < 0.50 ? S.jatoba : r < 0.57 ? S.ipe : r < 0.76 ? S.embauba : r < 0.88 ? S.figueira : S.samauma;
+        return m > 0.72 ? (r < 0.34 ? S.ipe : r < 0.85 ? S.jatoba : S.samauma) : r < 0.52 ? S.jatoba : r < 0.55 ? S.ipe : r < 0.76 ? S.embauba : r < 0.88 ? S.figueira : S.samauma;
       case BIOME.DARK:
         return r < 0.62 ? S.figueira : r < 0.8 ? S.jatoba : r < 0.9 ? S.samauma : S.carbonizada;
       case BIOME.CRYSTAL:
@@ -143,6 +143,12 @@ export class Vegetation {
     return r < 0.5 ? S.jatoba : S.coqueiro;
   }
 
+  // Clima do tronco: positivo = neve acumulada; negativo = umidade, que cria musgo e líquen
+  climate(b, x, z) {
+    const sn = clamp(this.w.matAt(MAT.SNOW, x, z) * 1.25);
+    if (sn > 0.02) return sn;
+    return -({ [BIOME.JUNGLE]: 1, [BIOME.DARK]: 1, [BIOME.MEADOW]: 0.62, [BIOME.CRYSTAL]: 0.3, [BIOME.BEACH]: 0.18, [BIOME.WATER]: 0.8 }[b] || 0) * (0.72 + 0.28 * vnoise2(x / 23, z / 23, 311));
+  }
   placeTrees() {
     const w = this.w, L = [];
     for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) {
@@ -156,7 +162,7 @@ export class Vegetation {
       const b = w.biomeAt(x, z), k = this.species(b, x, z, y, rand2(i, j, 102));
       const r1 = rand2(i, j, 103), young = r1 > 0.87;
       const s = young ? 0.42 + rand2(i, j, 104) * 0.3 : 0.86 + r1 * 0.55;
-      L.push([x, y - 0.04 - w.slopeAt(x, z) * SPECIES[k].r * s * 0.7, z, s, rand2(i, j, 105) * 6.283, k, rand2(i, j, 106), clamp(w.matAt(MAT.SNOW, x, z) * 1.25), j * TN + i]);
+      L.push([x, y - 0.04 - w.slopeAt(x, z) * SPECIES[k].r * s * 0.7, z, s, rand2(i, j, 105) * 6.283, k, rand2(i, j, 106), this.climate(b, x, z), j * TN + i]);
     }
     const key = (t) => (((t[2] + HALF) / CH) | 0) * CN + (((t[0] + HALF) / CH) | 0);
     L.sort((a, b) => key(a) - key(b) || a[8] - b[8]);
@@ -386,7 +392,7 @@ export class Vegetation {
           q[u] = Math.round((this.ts[t] / 4) * 255);
           q[u + 1] = Math.round((this.ta[t] / 6.2831853) * 255) & 255;
           q[u + 2] = this.te[t] * 255;
-          q[u + 3] = this.tw[t] * 255;
+          q[u + 3] = Math.max(0, this.tw[t]) * 255;
         }
         const a = k * 4;
         ix.set([a, a + 1, a + 3, a, a + 3, a + 2], k * 6);

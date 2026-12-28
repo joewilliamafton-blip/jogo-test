@@ -46,9 +46,10 @@ export class Ambience {
     }
     // Vaga-lumes nas noites secas
     const green = b === BIOME.JUNGLE || b === BIOME.MEADOW || b === BIOME.DARK;
-    if (green && night > 0.5 && W.rain < 0.1) this.every('fly', 3.2 * k * night, dt, () => {
+    if (green && night > 0.5 && W.rain < 0.1) this.every('fly', 9 * k * night, dt, () => {
       const a = rnd(TAU), d = rnd(3, 17), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, h = w.heightAt(x, z);
-      if (w.waterLevel(x, z) > h + 0.6) return;
+      const e = g.camera.position;
+      if (w.waterLevel(x, z) > h + 0.6 || Math.hypot(x - e.x, z - e.z) < 4) return;
       P.spawn(x, h + rnd(0.4, 2.4), z, rnd(-0.35, 0.35), rnd(-0.08, 0.12), rnd(-0.35, 0.35), FX.firefly);
     });
     if (b === BIOME.CRYSTAL) this.every('mote', 5 * k, dt, () => {

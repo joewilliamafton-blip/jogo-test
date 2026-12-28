@@ -4,6 +4,7 @@ import { C, L, TAU, srgb } from './parts.js';
 import { signpost } from './camps.js';
 import { CAVES } from '../caves/defs.js';
 import { FX } from '../particles.js';
+import { GAS } from '../flames.js';
 import { rnd } from '../../utils/math.js';
 
 const HALF = Math.PI / 2, WORN = srgb(0x7b776f);
@@ -338,7 +339,6 @@ export function* forge(S) {
   S.box('urna', 7.4, h(7.4, 76.3), 76.3, Math.PI, [['enxofre', 3], ['lingote', 1]], { id: 'u2' });
   bench(S, 3.6, 70.3, 0.7, 1.5);
 }
-const FL = [1, 0.9].flatMap((s) => ['flame0', 'flame1'].map((tile) => ({ ...FX.flame, tile, s0: 0.42 * s, s1: 0.1, life: 0.62 }))), GAS = { ...FX.flame, s0: 0.2, s1: 0.05, life: 0.45, col: [0.75, 0.62, 0.5] };
 // Chamas eternas: gás que sobe pelas rachaduras
 export function flames(g, o, dt) {
   const p = g.player.ctrl.pos;
@@ -346,12 +346,12 @@ export function flames(g, o, dt) {
   for (const [i, id] of ['b0', 'b1', 'g0', 'g1'].entries()) {
     const q = o.spots[id], d = Math.hypot(q.x - p.x, q.z - p.z), big = i < 2;
     if (d > 45) continue;
+    if (big) g.flames.fire(q.x, q.y - 0.04, q.z, 1.1, 1, d, { seed: i * 0.23, wind: 0 });
+    else for (let j = 0; j < 3; j++) g.flames.put(q.x + Math.cos(j * 2.1) * 0.13, q.y, q.z + Math.sin(j * 2.1) * 0.13, 0.3, 0.42 + j * 0.07, { kind: GAS, seed: i * 0.23 + j * 0.31, wind: 0 });
     const T = (o.ft ??= [0, 0, 0, 0]);
-    if ((T[i] -= dt) <= 0) {
-      T[i] = (d < 20 ? 0.045 : 0.1) / g.parts.k * (big ? 1 : 1.7);
-      const a = rnd(TAU), r = Math.sqrt(Math.random()) * (big ? 0.24 : 0.12);
-      g.parts.spawn(q.x + Math.cos(a) * r, q.y, q.z + Math.sin(a) * r, -Math.cos(a) * r, big ? rnd(1, 1.7) : rnd(0.5, 0.9), -Math.sin(a) * r, big ? FL[(Math.random() * 4) | 0] : GAS);
-      if (big && Math.random() < 0.05) g.parts.spawn(q.x, q.y + 0.3, q.z, rnd(-0.3, 0.3), rnd(0.8, 1.6), rnd(-0.3, 0.3), FX.ember);
+    if (big && (T[i] -= dt) <= 0) {
+      T[i] = rnd(0.4, 1.4) / g.parts.k;
+      g.parts.spawn(q.x, q.y + 0.3, q.z, rnd(-0.3, 0.3), rnd(0.8, 1.6), rnd(-0.3, 0.3), FX.ember);
     }
     if (!big && d < 0.4 && Math.abs(p.y - q.y) < 0.6 && !g.dead) g.surv.tick('burn', dt, 0.6, () => g.surv.damage(3, 'fogo'));
   }

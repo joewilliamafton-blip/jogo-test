@@ -73,19 +73,19 @@ export class Particles {
         wn = vec3(0.0, 1.0, 0.0);
         vUv = i4.xy + (pos.xy + 0.5) * i4.z; vC = i3; vC.a *= smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.55, 1.0, u));
         vK = vec2(i4.w, ty);`,
-      fpars: 'uniform sampler2D uFA;\n' + LIT,
+      fpars: 'uniform sampler2D uFA; uniform float uInt;\n' + LIT,
       frag: /* glsl */ `
         vec4 tx = texture2D(uFA, vUv); float add = vK.x;
         float al = tx.a * vC.a; if (al < 0.004) discard;
         ${softFog}
         vec3 c0 = tx.rgb * tx.rgb * vC.rgb;
         float back = pow(saturate(dot(normalize(rd), uSunDir)), 3.0);
-        c0 = add > 1.5 ? c0 * (add - 1.0) : mix(c0 * pLight(vWP, back), c0 * 3.0, step(0.5, add));
+        c0 = add > 1.5 ? c0 * (add - 1.0) * uInt : mix(c0 * pLight(vWP, back), c0 * 3.0, step(0.5, add));
         s.alpha = al * (add > 0.5 ? 0.0 : 1.0); s.emis = c0 * al;`,
       unlit: true,
       post: 'vec3 fc = skyL(normalize(vec3(rd.x, abs(rd.y) * 0.5 + 0.04, rd.z)), 1.5); col = col * fk + fc * s.alpha * (1.0 - fk);',
       noFog: true,
-      uniforms: { uFA: vegU.uFA },
+      uniforms: { uFA: vegU.uFA, uInt: (this.uInt = { value: 1 }) },
     }));
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;
@@ -133,7 +133,9 @@ export class Particles {
       this.spawn(x + Math.cos(a) * q * r, y + rnd(-0.3, 0.3) * r, z + Math.sin(a) * q * r, Math.cos(a) * s, rnd(0.4, 1) * up, Math.sin(a) * s, o);
     }
   }
-  update() {
+  // Com a pupila aberta no escuro, brasas e vaga-lumes brilham menos para guardar a cor em vez de virar bolas brancas
+  update(exposure = 1) {
+    this.uInt.value = Math.pow(1 / Math.max(1, exposure), 0.8);
     this.mesh.visible = U.uTime.value < this.last;
     if (this.hi < 0) return;
     this.ib.clearUpdateRanges();
@@ -178,7 +180,7 @@ export const FX = {
   ember: { tile: 'spark', s0: 0.03, s1: 0.012, life: 1.9, drag: 0.6, add: 7, g: -0.9, wind: 3, col: [1, 0.55, 0.2] },
   bubble: { tile: 'bubble', s0: 0.035, s1: 0.07, life: 1.8, drag: 0.9, g: -1.6, a: 0.7, col: [0.8, 0.95, 1] },
   breath: { tile: 'smoke0', s0: 0.05, s1: 0.32, life: 1.3, drag: 1.6, a: 0.20, wind: 2, col: [0.95, 0.97, 1] },
-  firefly: { tile: 'glow', s0: 0.07, s1: 0.07, life: 5, drag: 0.2, add: 4, col: [0.75, 1, 0.35], wind: 0 },
+  firefly: { tile: 'glow', s0: 0.055, s1: 0.055, life: 1.5, drag: 0.2, add: 4, col: [0.75, 1, 0.35], wind: 0 },
   mote: { tile: 'glow', s0: 0.05, s1: 0.03, life: 5, drag: 0.1, add: 3, col: [0.72, 0.42, 1], g: -0.05 },
   petal: { tile: 'petal', s0: 0.07, life: 7, g: 1.1, drag: 1.7, wind: 4, spin: 3, a: 1, col: [1, 0.82, 0.12] },
   feather: { tile: 'feather', s0: 0.14, life: 3.4, g: 2.4, drag: 2.6, wind: 2, spin: 3, a: 1, col: [0.9, 0.88, 0.82] },

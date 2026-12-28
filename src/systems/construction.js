@@ -17,14 +17,14 @@ const cyl = (h, r, x, y, z) => ({ t: 'cyl', h, r, x, y, z });
 const POSTS = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => cyl(0.7, 0.05, x * 0.64, 0.7, z * 0.64));
 // align: acompanha a inclinação do chão. half: caixa de teste de espaço livre
 export const DEF = {
-  fogueira: { parts: ['fogueira', 'lenha'], cols: [cyl(0.07, 0.5, 0, 0.05, 0)], thin: 1, align: 1, half: [0.5, 0.35, 0.5], fire: { max: 900, rate: 1, y: 0.26, r: 17, c: [7.2, 3.0, 0.9], heat: 1, s: 1 }, start: 200 },
+  fogueira: { parts: ['fogueira', 'lenha'], cols: [cyl(0.07, 0.5, 0, 0.05, 0)], thin: 1, align: 1, half: [0.5, 0.35, 0.5], fire: { max: 900, rate: 1, y: 0.26, r: 20, c: [17, 6.3, 1.6], heat: 1, s: 1 }, start: 200 },
   cama: { parts: ['cama'], leaf: 1, cols: [box(0.5, 0.06, 1.0, 0, 0.07, 0)], thin: 1, align: 1, half: [0.5, 0.35, 1.0] },
   abrigo: { parts: ['abrigo'], leaf: 1, cols: [box(0.05, 1.08, 1.36, -0.63, 0.90, 0, -0.60), box(0.05, 1.08, 1.36, 0.63, 0.90, 0, 0.60), box(0.62, 0.55, 0.05, 0, 0.55, -1.3)], half: [1.0, 0.7, 1.25], roof: [1.05, 1.35, 1.8] },
   caixa: { parts: ['caixa', 'tampa'], cols: [box(0.46, 0.25, 0.28, 0, 0.25, 0)], align: 1, half: [0.46, 0.25, 0.3], slots: 20 },
   bancada: { parts: ['bancada'], cols: [box(0.80, 0.44, 0.33, 0, 0.44, 0)], half: [0.8, 0.4, 0.36] },
-  forno: { parts: ['forno'], cols: [cyl(0.5, 0.66, 0, 0.45, 0), cyl(0.25, 0.2, 0, 1.18, 0)], half: [0.62, 0.55, 0.7], fire: { max: 900, rate: 0.8, y: 0.30, z: 0.10, r: 9, c: [5.2, 1.9, 0.5], heat: 0.5, s: 0.62, vent: 1.45, inner: 1 }, start: 150 },
+  forno: { parts: ['forno'], cols: [cyl(0.5, 0.66, 0, 0.45, 0), cyl(0.25, 0.2, 0, 1.18, 0)], half: [0.62, 0.55, 0.7], fire: { max: 900, rate: 0.8, y: 0.30, z: 0.10, r: 11, c: [9.5, 3.3, 0.75], heat: 0.5, s: 0.62, vent: 1.45, inner: 1 }, start: 150 },
   coletor: { parts: ['coletor'], cols: [cyl(0.21, 0.28, 0, 0.21, 0), ...POSTS], half: [0.68, 0.6, 0.68], tank: 20 },
-  poste: { parts: ['poste'], cols: [cyl(0.78, 0.07, 0, 0.78, 0)], half: [0.15, 0.6, 0.15], fire: { max: 700, rate: 0.4, y: 1.56, r: 15, c: [5.6, 2.6, 0.85], heat: 0.12, s: 0.55 }, start: 260 },
+  poste: { parts: ['poste'], cols: [cyl(0.78, 0.07, 0, 0.78, 0)], half: [0.15, 0.6, 0.15], fire: { max: 700, rate: 0.4, y: 1.56, r: 16, c: [9.5, 3.9, 1.1], heat: 0.12, s: 0.55 }, start: 260 },
   cerca: { parts: ['cerca'], cols: [box(1.06, 0.55, 0.07, 0, 0.5, 0)], shear: 1, half: [0.85, 0.4, 0.12] },
 };
 const inBox = (dx, dy, dz, yaw, hx, hz, h) => {
@@ -33,6 +33,7 @@ const inBox = (dx, dy, dz, yaw, hx, hz, h) => {
 };
 const FUEL = ['madeira', 'galho', 'galhoG', 'carvao', 'casca', 'tabua', 'folhas', 'resina'];
 
+const FUMES = { ...FX.smoke, s0: 0.13, s1: 1.25, a: 0.13, life: 4.2, col: [0.22, 0.21, 0.21] }, STEAMY = { ...FX.smoke, s0: 0.2, s1: 1.7, a: 0.24, life: 4.2, col: [0.62, 0.62, 0.64] };
 export class Construction {
   constructor(g) {
     this.g = g;
@@ -457,7 +458,7 @@ export class Construction {
       const f = d.fire;
       if (!f || !b.lit) continue;
       b.fuel -= secs * f.rate;
-      if (W.rain > 0.3 && !f.inner && (b.cov ??= this.covered(b.x, b.y, b.z) || b.cave) === false) b.wetT += secs * W.rain;
+      if (W.rain > 0.3 && !f.inner && !(b.cov ??= this.covered(b.x, b.y, b.z) || !!b.cave)) b.wetT += secs * W.rain;
       else b.wetT = Math.max(0, b.wetT - secs);
       if (b.fuel <= 0 || b.wetT > (b.k === 'poste' ? 70 : 32)) {
         const wet = b.fuel > 0;
@@ -470,15 +471,16 @@ export class Construction {
       }
       const k = clamp(b.fuel / 90, 0.35, 1) * (1 - clamp(b.wetT / 40) * 0.6), n = 0.82 + 0.10 * Math.sin(g.t * 11 + b.seed * 9) + 0.08 * Math.sin(g.t * 23.3 + b.seed * 5), sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), fz = f.z || 0;
       const fx = b.x + sy * (f.inner ? 0.75 : 0), fzz = b.z + cy * (f.inner ? 0.75 : 0);
-      if (D < 90) this.lights.push({ x: fx + Math.sin(g.t * 9 + b.seed) * 0.03, y: b.y + f.y + (f.inner ? 0.15 : 0.35 * f.s), z: fzz + Math.cos(g.t * 7.3) * 0.03, r: f.r, c: [f.c[0] * k * n, f.c[1] * k * n, f.c[2] * k * n], d: D });
+      if (D < 90) this.lights.push({ x: fx + Math.sin(g.t * 9 + b.seed) * 0.03, y: b.y + f.y + (f.inner ? 0.15 : 0.8 * f.s), z: fzz + Math.cos(g.t * 7.3) * 0.03, r: f.r, c: [f.c[0] * k * n, f.c[1] * k * n, f.c[2] * k * n], d: D });
       if (D > 75) continue;
+      // Chama: na fogueira nasce no meio da lenha; no forno, dentro da boca
+      g.flames.fire(b.x + sy * fz, b.y + f.y - (f.inner ? 0.05 : 0.2 * f.s), b.z + cy * fz, f.s * (f.inner ? 0.8 : 1), k, D, { seed: b.seed, wind: f.inner ? 0 : 1 });
       b.t -= dt;
       if (b.t <= 0) {
         b.t = (D < 25 ? 0.05 : 0.11) / parts.k;
-        const x = b.x + sy * fz, z = b.z + cy * fz, a = rnd(6.28), q = Math.sqrt(Math.random()) * 0.17 * f.s;
-        parts.spawn(x + Math.cos(a) * q, b.y + f.y - 0.10 * f.s, z + Math.sin(a) * q, -Math.cos(a) * q * 0.9, rnd(0.9, 1.5) * f.s, -Math.sin(a) * q * 0.9, Math.random() < 0.5 ? (b.F0 ??= flame(f.s * k, 'flame0')) : (b.F1 ??= flame(f.s * k, 'flame1')));
-        if (Math.random() < 0.12 && D < 40) parts.spawn(x, b.y + f.y + 0.15, z, rnd(-0.3, 0.3), rnd(1, 2), rnd(-0.3, 0.3), FX.ember);
-        if (Math.random() < 0.16) parts.smoke(b.x, b.y + (f.vent || f.y + 0.55 * f.s), b.z, f.s, W.rain > 0.2 ? [0.62, 0.62, 0.64] : [0.34, 0.33, 0.33]);
+        if (Math.random() < 0.14 && D < 40) parts.spawn(b.x + sy * fz, b.y + f.y + 0.15, b.z + cy * fz, rnd(-0.3, 0.3), rnd(1, 2), rnd(-0.3, 0.3), FX.ember);
+        // Coluna de fumaça: muitos fiapos finos que se abrem ao subir, mais grossa com lenha molhada
+        if (Math.random() < 0.34) parts.spawn(b.x + rnd(-0.08, 0.08), b.y + (f.vent || f.y + 0.95 * f.s), b.z + rnd(-0.08, 0.08), rnd(-0.12, 0.12), rnd(0.8, 1.3), rnd(-0.12, 0.12), W.rain > 0.2 || b.wetT > 4 ? STEAMY : FUMES);
       }
       // Encostar no fogo queima
       if (!f.inner && b.k === 'fogueira' && D < 0.42 && Math.abs(p.y - b.y) < 0.6 && !g.dead) g.surv.tick('burn', dt, 0.6, () => g.surv.damage(4, 'fogo'));
@@ -512,6 +514,5 @@ export class Construction {
     for (const b of this.list) if (b.fixed) put(b, d?.fx?.[b.id] || b.s0 || {});
   }
 }
-const flame = (s, tile) => ({ ...FX.flame, tile, s0: 0.44 * s, s1: 0.10 * s, life: 0.6 });
 const LID0 = new Matrix4().makeTranslation(0, 0.485, -0.30);
 const _v = new Vector3(), _s = new Vector3(), _n = new Vector3(), _q = new Quaternion(), _q2 = new Quaternion(), _y = new Vector3(0, 1, 0), _zx = new Vector3(0, 0, 1), _one = new Vector3(1, 1, 1), _m = new Matrix4();

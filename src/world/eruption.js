@@ -19,22 +19,22 @@ export class Eruption {
     geo.instanceCount = n;
     const c = g.crater, m = makeMat({
       name: 'brasas-vulcao', transparent: true, blending: CustomBlending, side: DoubleSide, noFlip: true, noNormal: true, noSea: true, shadow: false, unlit: true, noFog: true,
-      uniforms: { uO: { value: [c.x, c.y + 6, c.z] }, uQ: { value: [99, 1, 0] } },
+      uniforms: { uO: { value: [c.x, c.y + 6, c.z] }, uQ: { value: [99, 1, 0, 1] } },
       varyings: 'varying vec2 vQ; varying vec2 vK;',
-      vpars: 'uniform vec3 uO, uQ;',
+      vpars: 'uniform vec3 uO; uniform vec4 uQ;', fpars: 'uniform vec4 uQ;',
       // Cada brasa segue uma parábola própria; de longe ela nunca fica menor que um ponto visível
       vert: /* glsl */ `
         float id = float(gl_InstanceID) + uQ.z * 91.0, h1 = h11(id * 3.17 + 0.7), h2 = h11(id * 1.93 + 4.1), h3 = h11(id * 5.71 + 2.2);
         float t = uQ.x - h3 * 1.3, a = h1 * 6.2832, up = mix(24.0, 58.0, h2) * mix(0.75, 1.1, uQ.y), sd = mix(4.0, 26.0, h11(id * 7.3 + 1.1)) * uQ.y;
         vec3 v = vec3(cos(a) * sd, up, sin(a) * sd), c = uO + v * t; c.y -= 4.9 * t * t; v.y -= 9.8 * t;
-        float L = distance(c, uCam), s = max(mix(0.5, 1.5, h1), L * 0.0027), len = s * (1.0 + length(v) * 0.05);
+        float L = distance(c, uCam), s = max(mix(1.0, 2.8, h1 * h1), L * 0.0042), len = s * (1.0 + length(v) * 0.045);
         vec3 ax = normalize(v + vec3(0.0, 1e-3, 0.0)), sdv = normalize(cross(ax, c - uCam));
         wp = t > 0.0 && t < 13.0 ? c + sdv * pos.x * s + ax * pos.y * len : vec3(0.0, -9999.0, 0.0); wn = vec3(0.0, 1.0, 0.0);
         vQ = pos.xy * 2.0; vK = vec2(smoothstep(0.0, 0.15, t), exp(-max(t, 0.0) * mix(0.16, 0.34, h3)) * smoothstep(uO.y - 130.0, uO.y - 60.0, c.y));`,
       frag: /* glsl */ `
-        float d = saturate(1.0 - dot(vQ, vQ)), al = d * d * vK.x * vK.y; if (al < 0.004) discard;
+        float d = saturate(1.0 - length(vQ)), al = d * d * d * vK.x * vK.y; if (al < 0.0004) discard;
         vec3 rd = vWP - cameraPosition; float L = length(rd);
-        s.emis = mix(vec3(0.9, 0.09, 0.01), vec3(5.2, 2.0, 0.5), vK.y * d) * al * 2.4 * exp(-L * uFog.w * 0.9 - uFog.x * L * 0.22); s.alpha = 0.0;`,
+        s.emis = mix(vec3(1.0, 0.10, 0.01), vec3(5.2, 2.1, 0.55), vK.y * d) * al * 7.0 * uQ.w * exp(-L * uFog.w * 0.9 - uFog.x * L * 0.22); s.alpha = 0.0;`,
     });
     m.blendEquation = AddEquation;
     m.blendSrc = OneFactor;
@@ -52,7 +52,7 @@ export class Eruption {
     const g = this.g, c = g.crater, p = g.cine ? g.camera.position : g.player.ctrl.pos, d = Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z);
     this.k = v;
     this.age = 0;
-    this.u.uQ.value = [0, 0.7 + v * 0.3, Math.floor(rnd(1, 400))];
+    this.u.uQ.value = [0, 0.7 + v * 0.3, Math.floor(rnd(1, 400)), 1];
     this.mesh.visible = true;
     this.wave = { t: d / 900, k: v * clamp(1 - d / 850) };
     g.weather.ashStorm = Math.max(g.weather.ashStorm, v);
@@ -70,6 +70,8 @@ export class Eruption {
     if (this.mesh.visible) {
       this.age += dt;
       this.u.uQ.value[0] = this.age;
+      // À noite a exposição sobe: sem compensar, cada brasa vira uma mancha branca
+      this.u.uQ.value[3] = Math.pow(1 / Math.max(1, g.sky.exposure), 0.75);
       if (this.age > 14 || inC) this.mesh.visible = false;
       // Clarão alaranjado sobre a encosta
       const c = g.crater, p = g.player.ctrl.pos, near = clamp(1 - Math.hypot(c.x - p.x, c.z - p.z) / 620), f = this.k * near * 0.3 * Math.max(0, 1 - this.age / 5) * (0.8 + 0.2 * Math.sin(g.t * 23));

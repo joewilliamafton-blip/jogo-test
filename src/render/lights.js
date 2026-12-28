@@ -35,6 +35,15 @@ export class Lights {
     }
     for (const e of this.extra) if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 < 70 * 70) l.push(e);
   }
+  // Claridade das luzes ativas num ponto (a pupila se ajusta a ela)
+  at(x, y, z) {
+    let e = 0;
+    for (let i = 0; i < U.uPN.value; i++) {
+      const L = U.uPL.value[i], c = U.uPC.value[i], l2 = (L.x - x) ** 2 + (L.y - y) ** 2 + (L.z - z) ** 2, w = clamp(1 - l2 / (L.w * L.w));
+      e += ((c.x * 0.3 + c.y * 0.6 + c.z * 0.1) * w * w) / (1 + l2 * 0.35);
+    }
+    return e;
+  }
   update(dt, cam) {
     const g = this.g, p = g.player.ctrl.pos, all = [], dayK = 1 - g.sky.day * 0.75;
     if (this.film) {

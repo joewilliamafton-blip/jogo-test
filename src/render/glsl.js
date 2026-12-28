@@ -238,7 +238,8 @@ vec3 pointLight(int i, vec3 wp, vec3 N, float wrap, out vec3 dir) {
   float r = uPL[i].w, l2 = dot(d, d);
   dir = d * inversesqrt(l2 + 1e-5);
   float w = saturate(1.0 - l2 / (r * r));
-  return uPC[i] * w * w / (1.0 + l2 * 0.35) * saturate((dot(N, dir) + wrap) / (1.0 + wrap));
+  // Colada na chama a luz não cresce sem limite: a mão que segura a tocha não estoura em branco
+  return uPC[i] * w * w / (1.0 + l2 * 0.35) * (l2 / (l2 + 0.15)) * saturate((dot(N, dir) + wrap) / (1.0 + wrap));
 }
 
 vec3 shade(Surf s, vec3 wp, vec3 V, vec3 ng) {

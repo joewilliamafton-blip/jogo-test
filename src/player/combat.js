@@ -43,6 +43,8 @@ export class Combat {
   begin() {
     if (this.g.busy === 'light') this.queue = true;
     if (this.g.busy || this.cool > 0) return;
+    // Sem golpe carregado (mãos, tocha) não há o que esperar: bate na hora
+    if (!this.set().h) return this.light();
     this.holding = 0;
   }
   // Botão ainda pressionado: prepara golpe pesado

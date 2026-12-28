@@ -75,7 +75,7 @@ export class Controller {
     this.rb.setTranslation({ x, y: y + this.h / 2, z }, true);
     this.ph.refresh();
     this.ph.stream(x, z);
-    this.ph.rw.updateSceneQueries?.();
+    this.ph.rw.propagateModifiedBodyPositionsToColliders();
   }
 
   setHeight(h) {
@@ -83,6 +83,8 @@ export class Controller {
     this.h = h;
     this.col.setHalfHeight(h / 2 - RAD);
     this.rb.setTranslation({ x: this.pos.x, y: this.pos.y + h / 2, z: this.pos.z }, true);
+    // Sem isto a forma nova ficaria um passo inteiro na posição antiga, enterrando os pés
+    this.ph.rw.propagateModifiedBodyPositionsToColliders();
   }
   headroom(h) {
     return !this.ph.cast(this.pos.x, this.pos.y + 0.5, this.pos.z, 0, 1, 0, h - 0.5 + 0.06);
