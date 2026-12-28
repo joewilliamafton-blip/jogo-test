@@ -147,7 +147,7 @@ void layer(vec2 uv, out vec3 c, out float h) {
   } else if (uLayer == 13) {
     float s = fb2(uv, ivec2(22, 2), 4, 131.0); vec4 v = vo(uv + 0.1 * fb(uv, 3, 3, 132.0), ivec2(4, 3), 133.0, 1.0); float cr = S(0.03, 0.0, v.y - v.x); h = 0.5 + 0.25 * s + 0.1 * v.z; c = vec3(0.72 + 0.3 * v.z + s * 0.6 + cr * 0.7);
   } else if (uLayer == 14) {
-    float g = fb(uv, 40, 2, 141.0), w = fb(uv, 4, 5, 142.0); h = 0.5 + 0.12 * g; c = vec3(0.97 + 0.08 * g + 0.16 * w - S(0.6, 0.85, rg(uv, ivec2(4, 9), 4, 143.0)) * 0.14);
+    float g = fb(uv, 40, 2, 141.0), w = fb(uv, 4, 5, 142.0); h = 0.5 + 0.12 * g; c = vec3(0.98 + 0.07 * g + 0.10 * w - S(0.6, 0.85, rg(uv, ivec2(4, 9), 4, 143.0)) * 0.05);
   } else if (uLayer == 15) {
     float t = fract(uv.x * 4.0 + uv.y * 8.0); float a = sin(t * 3.1416); float g = fb2(uv, ivec2(30, 30), 3, 151.0); h = 0.1 + 0.75 * a + 0.2 * g; c = vec3(0.5 + 0.5 * a + 0.5 * g);
   } else if (uLayer == 16) {

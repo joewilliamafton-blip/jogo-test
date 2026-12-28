@@ -41,8 +41,8 @@ float dn(vec3 p, bool hi) {
   float h = (hOf(p) - B0) / (B1 - B0); if (h < 0.0 || h > 1.0) return 0.0;
   vec2 w = p.xz + uCo.xy; float cv = textureLod(uNoise, w / 11000.0, 0.0).r * 0.62 + textureLod(uNoise, w / 4300.0 + 0.4, 0.0).g * 0.38;
   float th = 0.70 - uCl.x * 0.38, cov = smoothstep(th, th + 0.17, cv); if (cov < 0.05) return 0.0;
-  float top = mix(0.24, mix(0.52, 1.0, uCl.x), cov); float prof = smoothstep(0.0, 0.08, h) * smoothstep(top, top * 0.42, h); if (prof <= 0.0) return 0.0;
-  vec3 q = vec3(w.x, (p.y - Rc) * 1.3, w.y) / 2600.0; float n = textureLod(uN3, q, 0.0).r; float lo = mix(0.70, 0.20, cov), d = saturate((n - lo) / (1.0 - lo) * 1.35) * prof * smoothstep(0.05, 0.45, cov);
+  float fat = smoothstep(0.30, 0.95, uCl.x), top = mix(0.13, mix(0.25, 1.0, fat), cov); /* tempo bom: cúmulos baixos e largos */ float prof = smoothstep(0.0, 0.08, h) * smoothstep(top, top * 0.42, h); if (prof <= 0.0) return 0.0;
+  vec3 q = vec3(w.x, (p.y - Rc) * mix(2.1, 1.3, fat), w.y) / 2600.0; float n = textureLod(uN3, q, 0.0).r; float lo = mix(0.70, 0.20, cov), d = saturate((n - lo) / (1.0 - lo) * 1.35) * prof * smoothstep(0.05, 0.45, cov);
   if (d <= 0.0) return 0.0;
   if (hi) { float e = textureLod(uN3, q * 3.3 + vec3(0.0, uCo.z, 0.0), 0.0).g; d = saturate(d - (0.25 + e) * 0.42 * (1.0 - d) * (0.35 + 0.65 * smoothstep(0.0, 0.3, h))); }
   return d * uCl.y;
@@ -81,8 +81,8 @@ vec3 stars(vec3 d) {
   vec3 col = vec3(0.0);
   for (int k = 0; k < 2; k++) {
     float n = k == 0 ? 46.0 : 92.0; vec3 a = abs(d); vec3 q; float f; if (a.x > a.y && a.x > a.z) { q = vec3(d.yz / a.x, 0.0); f = d.x > 0.0 ? 0.0 : 1.0; } else if (a.y > a.z) { q = vec3(d.xz / a.y, 0.0); f = d.y > 0.0 ? 2.0 : 3.0; } else { q = vec3(d.xy / a.z, 0.0); f = d.z > 0.0 ? 4.0 : 5.0; }
-    vec2 g = q.xy * n, c = floor(g); vec3 h = h32(c + f * 137.0 + float(k) * 911.0); vec2 r = fract(g) - 0.5 - (h.xy - 0.5) * 0.8; float m = pow(h.z, k == 0 ? 14.0 : 9.0); float sz = 0.034 + 0.05 * m; float tw = 0.72 + 0.28 * sin(uTime * (2.0 + h.x * 5.0) + h.y * 40.0);
-    col += smoothstep(sz, 0.0, length(r)) * m * tw * mix(vec3(0.65, 0.78, 1.0), vec3(1.0, 0.82, 0.62), h.x) * (k == 0 ? 2.4 : 1.1);
+    vec2 g = q.xy * n, c = floor(g); vec3 h = h32(c + f * 137.0 + float(k) * 911.0); vec2 r = fract(g) - 0.5 - (h.xy - 0.5) * 0.8; float m = pow(h.z, k == 0 ? 22.0 : 11.0); float px = min(max(fwidth(g.x), fwidth(g.y)), 0.09) * 1.15, s0 = (k == 0 ? 0.022 : 0.034) + 0.042 * m, sz = max(s0, px); m *= min(1.0, (s0 * s0) / (sz * sz) * 1.9); float tw = 0.72 + 0.28 * sin(uTime * (2.0 + h.x * 5.0) + h.y * 40.0);
+    col += smoothstep(sz, 0.0, length(r)) * m * tw * mix(vec3(0.65, 0.78, 1.0), vec3(1.0, 0.82, 0.62), h.x) * (k == 0 ? 3.6 : 1.5);
   }
   vec3 gN = normalize(vec3(0.42, 0.55, -0.72)), gX = normalize(cross(gN, vec3(0.0, 1.0, 0.0))), gY = cross(gN, gX); float ac = dot(d, gN);
   float band = exp(-pow(ac * 3.1, 2.0)); vec2 mu = vec2(atan(dot(d, gY), dot(d, gX)) * 0.42, ac * 0.62); float mw = textureLod(uNoise, mu, 0.0).r * 0.5 + textureLod(uNoise, mu * 2.7 + 0.3, 0.0).g * 0.32 + textureLod(uNoise, mu * 6.1 + 0.6, 0.0).r * 0.18;

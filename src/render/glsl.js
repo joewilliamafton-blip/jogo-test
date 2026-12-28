@@ -1,7 +1,21 @@
 // Biblioteca GLSL compartilhada: uniforms globais, ruído, céu, sombras, névoa e iluminação.
 import { SKYP } from './cave-sky.js';
 
-export const PARS = /* glsl */ `
+// smoothstep com as bordas em ordem decrescente é indefinido na especificação, e há placa de celular que devolve lixo.
+// Esta versão dá o mesmo resultado em qualquer ordem.
+export const SAFE = /* glsl */ `
+#ifndef SAFE_STEP
+#define SAFE_STEP
+float sstp(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec2 sstp(float a, float b, vec2 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec3 sstp(float a, float b, vec3 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec4 sstp(float a, float b, vec4 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec2 sstp(vec2 a, vec2 b, vec2 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec3 sstp(vec3 a, vec3 b, vec3 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+#define smoothstep sstp
+#endif
+`;
+export const PARS = SAFE + /* glsl */ `
 #define saturate(x) clamp(x, 0.0, 1.0)
 const float PI = 3.14159265;
 uniform float uTime;

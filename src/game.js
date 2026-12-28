@@ -27,6 +27,7 @@ import { Farming } from './systems/farming.js';
 import { Construction } from './systems/construction.js';
 import { Explore } from './systems/explore.js';
 import { Wildlife } from './systems/wildlife.js';
+import { Intro } from './systems/intro.js';
 import { Story } from './systems/story.js';
 import { Pois } from './systems/pois.js';
 import { Caves } from './world/caves/index.js';
@@ -105,6 +106,7 @@ export class Game {
     this.pois = new Pois(this);
     this.inter.register(this.pois);
     this.story = new Story(this);
+    this.intro = new Intro(this);
     this.wire();
   }
   get held() {
@@ -547,8 +549,9 @@ export class Game {
       D.x = damp(D.x, this.quality ? t : this.menu ? 1 : 0, 5, dt);
       D.y = damp(D.y, this.menu ? 1.6 : Math.max(2.5, this.player.cam.dist + 1.5), 5, dt);
       D.z = damp(D.z, this.menu ? 3 : 70, 5, dt);
-      D.w = this.menu ? 0 : 0;
+      D.w = 0;
     }
+    this.lens?.(P, dt); // cena com lente própria
   }
   reflect(dt, x, y, z) {
     this.rfT = (this.rfT || 0) - dt;
@@ -560,7 +563,7 @@ export class Game {
         for (const d of [1, 4, 9, 18, 34, 60, 110]) {
           for (const s of [0, -0.45, 0.45]) {
             const X = x + (fx / n) * d - (fz / n) * d * s, Z = z + (fz / n) * d + (fx / n) * d * s, l = this.world.waterLevel(X, Z);
-            if (l > -900 && l > this.world.heightAt(X, Z) && y > l + 0.06) {
+            if (l > -900 && l > this.world.heightAt(X, Z) && y > l + 0.06 && y < l + 90) {
               g = { y: l, k: 1 };
               break;
             }

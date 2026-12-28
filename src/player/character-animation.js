@@ -126,6 +126,9 @@ export class Animator {
     this.airK = 0;
     this.swimK = 0;
     this.poseK = 0;
+    this.mix = 1; // passagem de uma postura para outra
+    this.prev = null;
+    this.mute = false; // figurante: não deixa pegada nem som de passo
     this.pose = null;
     this.sq = 0;
     this.sqv = 0;
@@ -182,11 +185,34 @@ export class Animator {
   hurt(k = 1, yaw = 0) {
     this.add = { c: BANK.hurt, t: 0, k, yaw };
   }
-  setPose(name) {
-    this.pose = name ? POSES[name] : null;
+  // De uma postura para outra os alvos deslizam em T segundos, em vez de saltar
+  setPose(name, T = 0.9) {
+    const P = name ? POSES[name] : null;
+    if (P && this.pose && P !== this.pose && this.poseK > 0.5) {
+      this.prev = this.pose;
+      this.mix = 0;
+      this.mixT = T;
+    } else if (P !== this.pose) this.mix = 1;
+    this.pose = P;
     this.poseName = name;
     if (this.pose) this.lastPose = this.pose;
     else for (const f of this.foot) f.sw = 0;
+  }
+  // Pé numa postura: tornozelo, orientação e direção do joelho, no referencial da raiz
+  poseLeg(P, s, L, at, q, knee, root, sy, cy) {
+    const rig = this.rig, h = rig.gq[this.B.hips];
+    if (P.free) {
+      const bend = s > 0 ? 0.20 : 0.05;
+      at.set(s * 0.12, -0.79 + bend * 0.45, P.hip[2] > 0 ? -bend * 0.3 : bend).applyQuaternion(h).add(rig.gp[L.t]);
+      q.copy(h).multiply(_q3.setFromEuler(_e.set(P.hip[2] > 0 ? 1.2 : 0.55, s * 0.4, 0)));
+      knee.set(s * 0.25, 0, 1).applyQuaternion(h);
+    } else {
+      const K = s > 0 ? P.legs.L : P.legs.R;
+      at.set(K[0], 0, K[1]);
+      if (P.chao) at.y = this.gnd(root.x + K[0] * cy + K[1] * sy, root.z - K[0] * sy + K[1] * cy, root.y) - root.y;
+      ankle(at, K[2] * D, K[3] * D, s, null, 0, q);
+      knee.set(s * P.knee[0], P.knee[1], P.knee[2]);
+    }
   }
   land(v) {
     this.sqv -= clamp((v - 2) * 0.32, 0, 4.2);
@@ -269,7 +295,7 @@ export class Animator {
           f.p.set(tx, this.gnd(tx, tz, c.view.y, f.n), tz);
           f.yaw = ty;
           f.lift = 0;
-          bus.emit('step', { x: f.p.x, y: f.p.y, z: f.p.z, yaw: f.yaw, side: f.s, v, surface: c.surface, low: this.crouchK > 0.5, depth: c.depth, idle: !moving });
+          if (!this.mute) bus.emit('step', { x: f.p.x, y: f.p.y, z: f.p.z, yaw: f.yaw, side: f.s, v, surface: c.surface, low: this.crouchK > 0.5, depth: c.depth, idle: !moving });
         } else {
           const s = f.sw, e = lerp(s, s * s * (3 - 2 * s), 0.55);
           f.p.lerpVectors(f.from, f.to, e);
@@ -303,6 +329,9 @@ export class Animator {
     this.swimK = damp(this.swimK, c.swim && !c.climb ? 1 : 0, 6, dt);
     this.poseK = clamp(this.poseK + (this.pose ? dt : -dt) / (this.pose?.free ? 0.7 : 0.55));
     const pk = smoothstep(0, 1, this.poseK), PO = this.pose || this.lastPose;
+    if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / this.mixT);
+    const mk = smoothstep(0, 1, this.mix), PA = mk < 1 ? this.prev : null, mx = (k, i) => (PA ? lerp(PA[k][i], PO[k][i], mk) : PO[k][i]);
+    const rest = (P) => (P.free && !P.olha ? 1 : 0), lying = this.pose ? (PA ? lerp(rest(PA), rest(PO), mk) : rest(PO)) : 0; // 1: a cabeça descansa com o corpo
     // Aceleração local para inclinação do corpo
     const ax = (c.vel.x - this.lv.x) / Math.max(dt, 1e-3), az = (c.vel.z - this.lv.z) / Math.max(dt, 1e-3);
     this.lv.copy(c.vel);
@@ -411,10 +440,20 @@ export class Animator {
 
     // Postura (sentado, deitado, ajoelhado)
     let bodyPitch = 0;
+    const first = this.poseK < 0.05 || (this.pose && this.dec === undefined);
     if (pk > 0 && PO) {
-      hy = lerp(hy, PO.hip[0] - HIPY + Math.sin(this.breath * 0.7) * 0.002, pk);
-      hz = lerp(hz, PO.hip[1], pk);
-      bodyPitch = PO.hip[2] * D * pk;
+      hy = lerp(hy, mx('hip', 0) - HIPY + Math.sin(this.breath * 0.7) * 0.002, pk);
+      hz = lerp(hz, mx('hip', 1), pk);
+      bodyPitch = mx('hip', 2) * D * pk;
+      const ck = (PA ? lerp(PA.chao || 0, PO.chao || 0, mk) : PO.chao || 0) * pk;
+      if (ck > 0) {
+        // Rente ao chão: o corpo acompanha o declive, dos pés à cabeça
+        const a = this.gnd(root.x + sy * 0.7, root.z + cy * 0.7, root.y), b = this.gnd(root.x - sy * 0.7, root.z - cy * 0.7, root.y), m = this.gnd(root.x, root.z, root.y);
+        this.dec = damp(this.dec || 0, Math.atan2(b - a, 1.4), first ? 1e3 : 10, dt);
+        this.dey = damp(this.dey || 0, Math.max(m, (a + b) / 2) - root.y, first ? 1e3 : 10, dt);
+        bodyPitch += this.dec * ck;
+        hy += this.dey * ck;
+      }
       hp *= 1 - pk;
       hr *= 1 - pk;
       hyaw *= 1 - pk;
@@ -454,9 +493,9 @@ export class Animator {
     sp += gk * run * 0.13 + aim * -0.55;
     if (c.sprint && run > 0.8) sp += 0.05;
     if (pk > 0 && PO) {
-      sp = lerp(sp, PO.sp[0] * D + Math.sin(this.breath * 0.7) * 0.012, pk);
-      sw = lerp(sw, PO.sp[1] * D, pk);
-      sr = lerp(sr, PO.sp[2] * D, pk);
+      sp = lerp(sp, mx('sp', 0) * D + Math.sin(this.breath * 0.7) * 0.012, pk);
+      sw = lerp(sw, mx('sp', 1) * D, pk);
+      sr = lerp(sr, mx('sp', 2) * D, pk);
     }
     if (this.swimK > 0.01) {
       const k = this.swimK, s = Math.sin(this.swp * TAU);
@@ -514,7 +553,7 @@ export class Animator {
     // ---- Cabeça e olhar ----
     const bodyYaw = hyaw + sw, bodyP = hp + bodyPitch + sp;
     let ly = 0, lp = 0;
-    if (!this.pose?.free) {
+    if (lying < 1) {
       if (this.interest) {
         _a.copy(this.interest).sub(root);
         ly = angDiff(yaw, Math.atan2(_a.x, _a.z));
@@ -530,7 +569,7 @@ export class Animator {
       ly = bodyYaw;
       lp = bodyP;
     }
-    const kl = this.pose?.free ? 0 : 1;
+    const kl = 1 - lying;
     this.hYaw = damp(this.hYaw, clamp(ly - bodyYaw * kl, -1.2, 1.2), 7, dt);
     this.hPitch = damp(this.hPitch, clamp(lp - bodyP * kl, -1.25, 0.8), 8, dt);
     const hY = this.hYaw * kl, hP = this.hPitch * kl + hdx;
@@ -595,16 +634,13 @@ export class Animator {
         _p.lerp(_c, k);
       }
       if (pk > 0 && PO) {
-        if (PO.free) {
-          const bend = s > 0 ? 0.20 : 0.05;
-          _b.set(s * 0.12, -0.79 + bend * 0.45, PO.hip[2] > 0 ? -bend * 0.3 : bend).applyQuaternion(rig.gq[B.hips]).add(rig.gp[L.t]);
-          _q2.copy(rig.gq[B.hips]).multiply(_q3.setFromEuler(_e.set(PO.hip[2] > 0 ? 1.2 : 0.55, s * 0.4, 0)));
-          _c.set(s * 0.25, 0, 1).applyQuaternion(rig.gq[B.hips]);
-        } else {
-          const K = s > 0 ? PO.legs.L : PO.legs.R;
-          _b.set(K[0], 0, K[1]);
-          ankle(_b, K[2] * D, K[3] * D, s, null, 0, _q2);
-          _c.set(s * PO.knee[0], PO.knee[1], PO.knee[2]);
+        this.poseLeg(PO, s, L, _b, _q2, _c, root, sy, cy);
+        if (PA) {
+          this.poseLeg(PA, s, L, _b2, _q4, _c3, root, sy, cy);
+          const far = Math.hypot(_b.x - _b2.x, _b.z - _b2.z), low = Math.min(PA.hip[0], PO.hip[0]) < 0.3 ? 0.12 : 1; // de bruços, o pé se arrasta
+          _b.lerpVectors(_b2, _b, mk).y += Math.min(0.16, far * 0.3) * low * Math.sin(Math.PI * mk); // o pé sai do chão para trocar de lugar
+          _q2.copy(_q4.slerp(_q2, mk));
+          _c.lerpVectors(_c3, _c, mk);
         }
         _a.lerp(_b, pk);
         _q.slerp(_q2, pk);
@@ -670,12 +706,17 @@ export class Animator {
         A.pole.lerp(_g.set(s * 0.9, 0.1, -0.5).applyQuaternion(_qc), k);
       }
       if (pk > 0 && PO?.hands) {
-        const H = s > 0 ? PO.hands.L : PO.hands.R;
-        target(H, A, _qc, _o, _b, _q2);
+        target(s > 0 ? PO.hands.L : PO.hands.R, A, _qc, _o, _b, _q2);
+        if (PA?.hands) {
+          target(s > 0 ? PA.hands.L : PA.hands.R, A, _qc, _o, _b2, _q4);
+          _b.lerpVectors(_b2, _b, mk);
+          _q2.copy(_q4.slerp(_q2, mk));
+        }
         A.W.lerp(_b, pk);
         A.Q.slerp(_q2, 1);
         hw = pk;
-        A.pole.lerp(_g.set(s * 0.8, -0.4, -0.5).applyQuaternion(_qc), pk);
+        const e = PO.elbow;
+        A.pole.lerp((e ? _g.set(s * e[0], e[1], e[2]) : _g.set(s * 0.8, -0.4, -0.5)).applyQuaternion(_qc), pk);
       }
       if (c.climb) {
         const t = c.climb.t, wall = c.climb.to, X = wall.x - root.x, Z = wall.z - root.z, lz = X * sy + Z * cy, ty = wall.y - root.y, r = smoothstep(0, 0.16, t) * (1 - smoothstep(0.72, 0.95, t));
@@ -835,5 +876,5 @@ function ankle(p, yaw, pitch, s, n, wyaw, q) {
 }
 
 const _tmp = new Float32Array(32), _tg = new Float32Array(9), _e = new Euler(), _one = new Vector3(1, 1, 1), _yU = new Vector3(0, 1, 0), _zf = new Vector3(0, 0, 1), _zb = new Vector3(0, 0, -1);
-const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _c2 = new Vector3(), _d = new Vector3(), _f = new Vector3(), _g = new Vector3(), _u = new Vector3(), _p = new Vector3(), _o = new Vector3(), _x = new Vector3(), _y = new Vector3();
-const _q = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _qa = new Quaternion(), _qc = new Quaternion(), _qf = new Quaternion(), _qt = new Quaternion();
+const _a = new Vector3(), _b = new Vector3(), _b2 = new Vector3(), _c = new Vector3(), _c2 = new Vector3(), _c3 = new Vector3(), _d = new Vector3(), _f = new Vector3(), _g = new Vector3(), _u = new Vector3(), _p = new Vector3(), _o = new Vector3(), _x = new Vector3(), _y = new Vector3();
+const _q = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _q4 = new Quaternion(), _qa = new Quaternion(), _qc = new Quaternion(), _qf = new Quaternion(), _qt = new Quaternion();

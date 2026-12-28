@@ -119,7 +119,7 @@ export class Survival {
 
   update(dt, gameHours) {
     const g = this.g, c = g.player.ctrl, w = g.weather, v = c.speed;
-    if (g.dead) return;
+    if (g.dead || g.cine) return; // durante as cenas, o corpo também espera
     const sprint = c.sprint && v > 4.4 && !c.swim, busy = !!g.busy, sleeping = g.sleeping;
     // Fome, sede e cansaço acompanham o relógio do jogo
     const h = gameHours * (this.pace || 1), work = 1 + (sprint ? 0.9 : 0) + (busy ? 0.35 : 0) + (c.swim ? 0.5 : 0), slow = sleeping ? 0.45 : 1;

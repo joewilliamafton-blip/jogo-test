@@ -117,9 +117,25 @@ export function makeDavi() {
     m = smax(m, -(z + 0.022), 0.008);
     return m;
   };
+  const hairline = (x, y, z) => {
+    const f = 0.062 - ss(0.0, 0.062, x) * 0.010; // testa
+    const front = y - f + (z < 0.02 ? (0.02 - z) * 1.05 : 0);
+    let m = -(front);
+    m = smax(m, -(y + 0.055 + (z + 0.09) * 0.0), 0.004);
+    m = smax(m, z - 0.082 + ss(0.045, 0.07, x) * 0.028, 0.006);
+    m = smin(m, smax(ell(x, y, z, [0.0745, 0.002, 0.030], [0.02, 0.036, 0.0095]), -(y + 0.03), 0.004), 0.004); // costeleta
+    return m;
+  };
+  // Barba, costeleta e lateral raspada são a mesma pele, recortada na linha do pelo; a orelha fica de fora
+  const pelo = (X, Y, Z) => {
+    const [x, y, z] = hx(X, Y, Z), ez = z + 0.012;
+    const m = smin(beardMask(x, y, z), hairline(x, y, z), 0.004) + gnoise3(X * 210, Y * 130, Z * 210) * 0.0009;
+    return smax(m, -ell(x, y + 0.002, ez, [0.0835 - ez * 0.30, 0, 0], [0.0145, 0.0345, 0.0215]), 0.0025);
+  };
+  const lift = (r) => 0.0004 + 0.0027 * ss(0, -0.010, r);
   M.sdf({
-    f: face, bb: [-0.10, 1.41, -0.12, 0.10, 1.80, 0.135], h: 0.0027, tris: [3800, 1300], bones: ['head', 'neck', 'chest'], head: true, uv: 11, keepColor: true, err: 0.03,
-    paint: (p, n) => {
+    f: face, bb: [-0.10, 1.41, -0.12, 0.10, 1.80, 0.135], h: 0.0027, tris: [5200, 1500], bones: ['head', 'neck', 'chest'], head: true, uv: 11, keepColor: true, err: 0.03, cut: { r: pelo, lift, uv: 7 },
+    paint: (p, n, cut) => {
       const [x, y, z] = hx(...p);
       let c = SK;
       const r = ss(0.026, 0.0, sph(x, y, z, [0.045, -0.018, 0.072], 0.004)) * 0.5 + ss(0.016, 0.002, sph(x, y, z, [0, -0.028, 0.104], 0.004)) * 0.55 + ss(0.02, 0, sph(x, y, z, [0.085, 0.004, -0.012], 0.010)) * 0.6;
@@ -131,32 +147,12 @@ export function makeDavi() {
       const sc = cap(p[0], y, z, [0.040, 0.046, 0.078], [0.046, 0.014, 0.072], 0.0012);
       c = mc(c, srgb(0xd9a184), ss(0.003, 0.0006, sc) * 0.8);
       c = mc(c, srgb(0x6a4630), dirt(p[0] * 2, p[1] * 2, p[2] * 2, 0.35) * ss(-0.02, 0.05, abs(x) - 0.01));
-      return [mul(c, 1 + gnoise3(p[0] * 40, p[1] * 40, p[2] * 40) * 0.05), L.SKIN, 1.3];
+      c = mul(c, 1 + gnoise3(p[0] * 40, p[1] * 40, p[2] * 40) * 0.05);
+      // Pelo mais ralo perto da borda
+      if (cut !== undefined) return [mul(mc(HR, SK, 0.08 + 0.26 * ss(-0.0075, 0, cut)), 1.1 + gnoise3(p[0] * 60, p[1] * 60, p[2] * 60) * 0.35), L.HAIR, 1.7];
+      return [mc(c, mc(HR, SK, 0.5), ss(0.0035, 0, pelo(...p)) * 0.42), L.SKIN, 1.3];
     },
   });
-  const beard = (X, Y, Z) => {
-    const [x, y, z] = hx(X, Y, Z);
-    const m = beardMask(x, y, z), th = 0.0030 * ss(0.002, -0.012, m) + 0.0008;
-    const s = abs(gnoise3(X * 95, Y * 42, Z * 95)) * 0.0018;
-    return smax(face(X, Y, Z) - th + s, m, 0.002);
-  };
-  M.sdf({ f: beard, bb: [-0.085, 1.48, -0.045, 0.085, 1.632, 0.125], h: 0.0027, tris: [1500, 420], bones: ['head'], head: true, soft: true, bury: 0.007, uv: 7, paint: (p) => [mul(mc(HR, SK, 0.10), 1.25 + gnoise3(p[0] * 60, p[1] * 60, p[2] * 60) * 0.5), L.HAIR, 1.7] });
-  // Cabelo: laterais raspadas + cachos volumosos no topo
-  const hairline = (x, y, z) => {
-    const f = 0.062 - ss(0.0, 0.062, x) * 0.010; // testa
-    const front = y - f + (z < 0.02 ? (0.02 - z) * 1.05 : 0);
-    let m = -(front);
-    m = smax(m, -(y + 0.055 + (z + 0.09) * 0.0), 0.004);
-    m = smax(m, z - 0.082 + ss(0.045, 0.07, x) * 0.028, 0.006);
-    m = smin(m, smax(ell(x, y, z, [0.0745, 0.002, 0.030], [0.02, 0.036, 0.0095]), -(y + 0.03), 0.004), 0.004); // costeleta
-    m = smax(m, -ell(x, y, z, [0.082, 0, -0.010], [0.016, 0.034, 0.0205]), 0.003);
-    return m;
-  };
-  const shave = (X, Y, Z) => {
-    const [x, y, z] = hx(X, Y, Z);
-    return smax(mn(face(X, Y, Z), skull(x, y, z) + 0.004) - 0.0030 + abs(gnoise3(X * 120, Y * 60, Z * 120)) * 0.0012, hairline(x, y, z), 0.002);
-  };
-  M.sdf({ f: shave, bb: [-0.095, 1.57, -0.115, 0.095, 1.79, 0.11], h: 0.003, tris: [1100, 340], bones: ['head'], head: true, soft: true, bury: 0.008, uv: 7, paint: (p) => [mul(mc(HR, SK, 0.13), 0.95 + gnoise3(p[0] * 50, p[1] * 50, p[2] * 50) * 0.3), L.HAIR, 1.7] });
   const curls = [];
   let seed = 7;
   const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

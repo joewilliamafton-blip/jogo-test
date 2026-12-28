@@ -1,6 +1,7 @@
 // Corpo animado de um animal: marcha calculada pela velocidade, patas presas ao chão por IK, pescoço, cauda, poses e queda.
 import { Euler, Matrix4, Quaternion, Vector3, Vector4 } from 'three';
 import { Rig, unpackModel, charMat } from '../render/rig.js';
+import { dropMat } from '../render/materials.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { angDiff, clamp, damp, lerp, smoothstep, TAU, rnd } from '../utils/math.js';
 
@@ -94,7 +95,8 @@ export class Body {
   dispose() {
     uncast(this.shade);
     this.show(false);
-    this.mat.dispose();
+    this.near.skeleton.dispose(); // textura dos ossos, a mesma para as três malhas
+    dropMat(this.mat);
   }
   place() {
     for (const m of this.meshes()) {

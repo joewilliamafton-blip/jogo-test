@@ -8,6 +8,12 @@ const GLOBALS = ['uTime', 'uVio', 'uWind', 'uWeather', 'uCam', 'uPlayerPos', 'uN
 export const defines = { SHADOW_Q: 2, FAR_SHADOW: 1, QUALITY: 2 };
 const registry = new Set();
 
+// Material de uso passageiro (cenas): solta o programa e sai da lista de qualidade
+export function dropMat(m) {
+  registry.delete(m);
+  m.userData.depth?.dispose();
+  m.dispose();
+}
 export function setQualityDefines(d) {
   Object.assign(defines, d);
   for (const m of registry) {

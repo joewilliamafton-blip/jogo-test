@@ -25,6 +25,7 @@ export class CameraRig {
     this.kick = 0;
     this.roll = 0;
     this.cut = null; // cena controlada: função (cam, dt)
+    this.from = null; // último quadro da cena, enquanto a câmera volta ao jogador
     this.waterAt = () => -Infinity;
     this.sens = 1;
     this.shakeK = 1;
@@ -36,6 +37,12 @@ export class CameraRig {
   }
   shake(v) {
     this.shakeV = Math.min(1.2, Math.max(this.shakeV, v));
+  }
+  // Fim de cena: a câmera desliza do último quadro até o lugar dela atrás do jogador
+  release(T = 1.2) {
+    const c = this.cam;
+    this.cut = null;
+    this.from = T ? { p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, t: 0, T } : null;
   }
   snap(c, head) {
     this.pivot.set(c.view.x, c.view.y + 1.5, c.view.z);
@@ -127,6 +134,16 @@ export class CameraRig {
     cam.quaternion.setFromEuler(_e);
     cam.position.copy(this.pos);
     if (s > 0) cam.position.y += s * 0.05 * Math.sin(t * 1.4);
+    const F = this.from;
+    if (F) {
+      const u = Math.min(1, (F.t += dt) / F.T), e = smoothstep(0, 1, u);
+      cam.position.lerpVectors(F.p, this.pos, e);
+      cam.quaternion.slerp(F.q, 1 - e);
+      cam.fov = lerp(F.fov, this.fov, e);
+      cam.near = 0.12;
+      cam.updateProjectionMatrix();
+      if (u >= 1) this.from = null;
+    }
     cam.matrixWorld.compose(cam.position, cam.quaternion, _one);
   }
 }

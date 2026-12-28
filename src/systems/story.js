@@ -159,8 +159,9 @@ export class Story {
     const o = this.goals().find((q) => !q.done);
     return o?.to || null;
   }
-  begin() {
-    this.say('Areia. Sal na boca. Estou vivo.', 4, 1.2);
+  // told: a abertura já mostrou o despertar
+  begin(told) {
+    if (!told) this.say('Areia. Sal na boca. Estou vivo.', 4, 1.2);
     this.say('Preciso achar os outros.', 3.4, 0.6);
   }
 
@@ -250,6 +251,12 @@ export class Story {
     this.say('Silêncio. Pela primeira vez, a ilha está quieta.', 5, 1.6);
   }
   // Clarão que derruba instrumentos: coluna de luz, cristais acesos e bússola girando
+  // Só a luz: coluna acesa, cristais e bússola. A abertura usa enquanto o avião passa
+  flare(k) {
+    if (k <= this.pk) return;
+    this.pk = k;
+    this.magT = 0;
+  }
   pulse() {
     const g = this.g, A = this.at.altar, p = g.player.ctrl.pos, d = Math.hypot(A.x - p.x, A.z - p.z);
     this.pk = 1;

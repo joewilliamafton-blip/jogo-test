@@ -9,6 +9,7 @@ export class Lights {
     this.near = [];
     this.t = 0;
     this.extra = []; // luzes fixas de cavernas e pontos de interesse
+    this.film = null; // cena dentro do avião: só estas luzes valem
   }
   // Fontes fixas do cenário ao redor (refeitas duas vezes por segundo)
   scan(p) {
@@ -36,6 +37,15 @@ export class Lights {
   }
   update(dt, cam) {
     const g = this.g, p = g.player.ctrl.pos, all = [], dayK = 1 - g.sky.day * 0.75;
+    if (this.film) {
+      const L = this.film.filter((s) => Math.max(...s.c) > 0.004).slice(0, 4);
+      L.forEach((s, i) => {
+        U.uPL.value[i].set(s.x, s.y, s.z, s.r);
+        U.uPC.value[i].set(...s.c);
+      });
+      U.uPN.value = L.length;
+      return;
+    }
     this.t -= dt;
     if (this.t <= 0) {
       this.t = 0.5;

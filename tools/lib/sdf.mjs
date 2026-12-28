@@ -156,6 +156,50 @@ export function simplify(m, n, tris, err = 0.02, extra) {
   return { p, n: q, i: ix };
 }
 
+// Corta a malha exatamente onde `r` troca de sinal: borda limpa entre pele e pelo. t marca os triângulos de dentro
+function split(s, f, r, h) {
+  const P = Array.from(s.p), N = Array.from(s.n), V = [], I = [], T = [], em = new Map(), e = h * 0.45;
+  for (let v = 0; v < P.length; v += 3) V.push(r(P[v], P[v + 1], P[v + 2]));
+  const at = (a, b) => {
+    const k = a < b ? a * 1048576 + b : b * 1048576 + a;
+    let q = em.get(k);
+    if (q !== undefined) return q;
+    const A = P.slice(a * 3, a * 3 + 3), B = P.slice(b * 3, b * 3 + 3), neg = V[a] < 0;
+    let lo = 0, hi = 1, p;
+    for (let i = 0; i < 16; i++) {
+      const m = (lo + hi) / 2;
+      p = lp(A, B, m);
+      if (r(...p) < 0 === neg) lo = m;
+      else hi = m;
+    }
+    for (let i = 0; i < 3; i++) {
+      const g = grad(f, ...p, e), l = dot(g, g) / (4 * e * e);
+      if (l > 0.05) p = add(p, g, -f(...p) / l / (2 * e));
+    }
+    q = P.length / 3;
+    em.set(k, q);
+    P.push(...p);
+    N.push(...norm(grad(f, ...p, e)));
+    V.push(0);
+    return q;
+  };
+  const len = (a, b) => (P[a * 3] - P[b * 3]) ** 2 + (P[a * 3 + 1] - P[b * 3 + 1]) ** 2 + (P[a * 3 + 2] - P[b * 3 + 2]) ** 2;
+  for (let t = 0; t < s.i.length; t += 3) {
+    const q = [s.i[t], s.i[t + 1], s.i[t + 2]], g = q.map((v) => V[v] < 0), c = g[0] + g[1] + g[2];
+    if (c === 0 || c === 3) {
+      I.push(...q);
+      T.push(c ? 1 : 0);
+      continue;
+    }
+    const k = g.findIndex((x) => x === (c === 1)), a = q[k], b = q[(k + 1) % 3], d = q[(k + 2) % 3], u = at(a, b), w = at(a, d), i = g[k] ? 1 : 0;
+    I.push(a, u, w);
+    if (len(u, d) < len(b, w)) I.push(u, b, d, u, d, w);
+    else I.push(u, b, w, b, d, w);
+    T.push(i, 1 - i, 1 - i);
+  }
+  return { p: new Float32Array(P), n: new Float32Array(N), i: I, t: T, r: V };
+}
+
 // Modelo completo: partes com função, pintura e ossos
 export class Model {
   constructor(bones) {
@@ -163,7 +207,8 @@ export class Model {
     this.id = Object.fromEntries(bones.map((b, i) => [b.n, i]));
     this.parts = [];
   }
-  // o: { f, bb, h, tris:[lod0,lod1], paint(p,n)->[cor, camada, rug, metal, brilho], bones:[nomes]|fn, head, uv }
+  // o: { f, bb, h, tris:[lod0,lod1], paint(p,n,r)->[cor, camada, rug, metal, brilho], bones:[nomes]|fn, head, uv }
+  // o.cut { r(x,y,z), lift(r), uv }: região recortada na mesma malha (barba, cabelo raspado) e quanto ela salta
   sdf(o) {
     this.parts.push(o);
     return this;
@@ -206,7 +251,8 @@ export class Model {
           ex = new Float32Array(o.raw.p.length);
           for (let v = 0; v < ex.length; v += 3) ex.set(o.paint([o.raw.p[v], o.raw.p[v + 1], o.raw.p[v + 2]], [o.rn[v], o.rn[v + 1], o.rn[v + 2]])[0].map((c) => sq(c)), v);
         }
-        const s = simplify(o.raw, o.rn, o.tris[lod] ?? o.tris[0], o.err ?? 0.03, ex);
+        let s = simplify(o.raw, o.rn, o.tris[lod] ?? o.tris[0], o.err ?? 0.03, ex);
+        if (o.cut) s = split(s, o.f, o.cut.r, o.h);
         // Remove o que fica enterrado em outras partes
         const dead = new Uint8Array(s.p.length / 3), bury = o.bury ?? 0.014;
         for (let v = 0; v < dead.length; v++) {
@@ -215,24 +261,28 @@ export class Model {
             break;
           }
         }
-        const keep = [];
-        for (let t = 0; t < s.i.length; t += 3) if (!(dead[s.i[t]] && dead[s.i[t + 1]] && dead[s.i[t + 2]])) keep.push(s.i[t], s.i[t + 1], s.i[t + 2]);
+        const keep = [], tag = [], R = [];
+        for (let t = 0; t < s.i.length; t += 3) if (!(dead[s.i[t]] && dead[s.i[t + 1]] && dead[s.i[t + 2]])) {
+          keep.push(s.i[t], s.i[t + 1], s.i[t + 2]);
+          tag.push(s.t ? s.t[t / 3] : 0);
+        }
         // UV por projeção no referencial do osso dominante, duplicando vértices nas emendas
-        const V = s.p.length / 3, dom = new Int16Array(V), us = o.uv ?? 3, map = new Map(), P = [], N = [], UU = [], I = [];
+        const V = s.p.length / 3, dom = new Int16Array(V), map = new Map(), P = [], N = [], UU = [], I = [];
         for (let v = 0; v < V; v++) dom[v] = o.uvBone ? this.id[o.uvBone] : this.weights(s.p[v * 3], s.p[v * 3 + 1], s.p[v * 3 + 2], typeof o.bones === 'function' ? o.bones([s.p[v * 3], s.p[v * 3 + 1], s.p[v * 3 + 2]]) : o.bones)[0][0];
         for (let t = 0; t < keep.length; t += 3) {
-          const F = this.frame(dom[keep[t]]), nn = [0, 0, 0];
+          const F = this.frame(dom[keep[t]]), nn = [0, 0, 0], g = tag[t / 3], us = (g && o.cut.uv) || (o.uv ?? 3);
           for (let c = 0; c < 3; c++) for (let a = 0; a < 3; a++) nn[a] += s.n[keep[t + c] * 3 + a];
           const ax = Math.abs(dot(nn, F[0])), az = Math.abs(dot(nn, F[2])), ay = Math.abs(dot(nn, F[1])) * 0.8, pj = ay > ax && ay > az ? 1 : ax > az ? 0 : 2;
           for (let c = 0; c < 3; c++) {
-            const v = keep[t + c], key = v * 192 + dom[keep[t]] * 3 + pj;
+            const v = keep[t + c], key = (v * 192 + dom[keep[t]] * 3 + pj) * 2 + g;
             let q = map.get(key);
             if (q === undefined) {
               q = P.length / 3;
               map.set(key, q);
-              const w = [s.p[v * 3], s.p[v * 3 + 1], s.p[v * 3 + 2]], l = [dot(w, F[0]), dot(w, F[1]), dot(w, F[2])];
+              const up = g ? o.cut.lift(s.r[v]) : 0, w = [0, 1, 2].map((a) => s.p[v * 3 + a] + s.n[v * 3 + a] * up), l = [dot(w, F[0]), dot(w, F[1]), dot(w, F[2])];
               P.push(...w);
               N.push(s.n[v * 3], s.n[v * 3 + 1], s.n[v * 3 + 2]);
+              R.push(g ? s.r[v] : undefined);
               UU.push((pj === 0 ? l[2] : l[0]) * us, (pj === 1 ? l[2] : l[1]) * us);
             }
             I.push(q);
@@ -241,7 +291,7 @@ export class Model {
         const nV = P.length / 3;
         m = { p: new Float32Array(P), n: new Float32Array(N), i: new Uint32Array(I), u: new Float32Array(UU), c: new Float32Array(nV * 4), m: new Float32Array(nV * 4) };
         for (let v = 0; v < nV; v++) {
-          const q = o.paint([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]]);
+          const q = o.paint([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]], R[v]);
           m.c.set([...q[0], 1], v * 4);
           m.m.set([q[1], q[2] ?? 1, q[3] ?? 0, q[4] ?? 0], v * 4);
         }

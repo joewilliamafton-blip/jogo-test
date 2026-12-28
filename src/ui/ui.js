@@ -181,7 +181,7 @@ export class UI {
       restore(this.g, null);
       this.enter();
       this.busy = false;
-      this.g.intro ? this.g.intro.start() : this.g.story?.begin?.();
+      await this.g.intro?.start();
     });
   }
   async load(s) {
@@ -341,14 +341,6 @@ export class UI {
     const g = this.g, I = g.input, P = I.press;
     if (this.state === 'capa') {
       this.fly(dt);
-      g.render(dt);
-      I.end();
-      return;
-    }
-    if (g.intro?.on) {
-      g.intro.update(dt);
-      if (P.pause || P.interact) g.intro.skipAsk?.();
-      this.hud.update(dt);
       g.render(dt);
       I.end();
       return;

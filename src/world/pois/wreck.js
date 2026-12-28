@@ -3,11 +3,13 @@ import { C, L, TAU, srgb, vnoise2 } from './kit.js';
 import { dRect } from './decals.js';
 import { gnoise2 } from '../../utils/noise.js';
 
-const D = Math.PI / 180, R0 = 1.95, FL = -0.62, PITCH = 0.86;
+const D = Math.PI / 180;
+export const R0 = 1.95, FL = -0.62, PITCH = 0.86; // raio da fuselagem, altura do piso e passo entre poltronas
 const A = [-90, -72, -54, -38, -24, -10, 4.5, 16, 30, 45, 60, 75, 90, 105, 120, 135, 150, 164, 175.5, 190, 204, 218, 234, 252, 270].map((d) => d * D);
 const NA = A.length - 1, isWin = (i) => i === 6 || i === 17;
-const PRIMER = srgb(0x848f4c), PANEL = srgb(0xcfcabb), CARPET = srgb(0x27404a), SEAT = srgb(0x2c4a5c), SEAT2 = srgb(0x24596a), VINYL = srgb(0x3a3d40);
-const skinCol = (i) => (i === 5 || i === 18 ? C.orange : i === 4 || i === 19 || i === 3 || i === 20 ? C.teal : i < 3 || i > 20 ? C.metal : C.white);
+export const PRIMER = srgb(0x848f4c), PANEL = srgb(0xcfcabb), VINYL = srgb(0x3a3d40);
+const CARPET = srgb(0x27404a), SEAT = srgb(0x2c4a5c), SEAT2 = srgb(0x24596a);
+export const skinCol = (i) => (i === 5 || i === 18 ? C.orange : i === 4 || i === 19 || i === 3 || i === 20 ? C.teal : i < 3 || i > 20 ? C.metal : C.white);
 
 // Quadrilátero com a ordem dos vértices corrigida pela normal
 export function face(g, a, b, c, d) {
@@ -34,7 +36,7 @@ export function extrude(g, poly, z0, z1, us = 0.5, caps = true) {
 }
 
 // Casca da fuselagem em tiras longitudinais. rad(z, ang) -> [raio, centroY]; dir 1 = para fora, −1 = para dentro
-function shell(S, o) {
+export function shell(S, o) {
   const g = o.g || S.g, { Z, rad, dir = 1, i0 = 0, i1 = NA } = o, us = o.us ?? 0.5;
   const P = (a, j) => {
     const z = Z[j] + (j === 0 && o.j0 ? o.j0(a) : j === Z.length - 1 && o.j1 ? o.j1(a) : 0), [r, cy] = rad(z, a);
@@ -58,7 +60,7 @@ const cyl = (r) => () => [r, 0];
 // Borda rasgada determinística
 const jag = (seed, k = 0.42) => (a) => (gnoise2(Math.cos(a) * 2.2 + seed, Math.sin(a) * 2.2, seed) * 1.5 + gnoise2(Math.cos(a) * 6 + seed, Math.sin(a) * 6, seed + 4) * 0.7) * k;
 
-function seat(S, x, z, o = {}) {
+export function seat(S, x, z, o = {}) {
   S.push(x, FL + (o.dy || 0), z, o.rx || 0, o.ry || 0, o.rz || 0);
   const g = S.g, col = o.col || SEAT;
   for (const s of [-0.245, 0.245]) {
@@ -74,12 +76,12 @@ function seat(S, x, z, o = {}) {
   S.push(0, 0.78, -0.30, -0.16, 0, 0).cb(0.5, 0.46, 0.08, { mat: 'cloth', thin: true }).pop();
   S.pop();
 }
-function mask(S, x, y, z, len) {
+export function mask(S, x, y, z, len) {
   const g = S.g, k = S.r.range(-0.05, 0.05);
   g.set(C.cream, L.PLASTIC, 0.6).tube([[x, y, z], [x + k * 0.4, y - len * 0.5, z + 0.01], [x + k, y - len, z]], 0.005, 4);
   g.set(C.yellow, L.PLASTIC, 0.6).push(x + k, y - len - 0.09, z, S.r.range(-0.3, 0.3), 0, S.r.range(-0.3, 0.3)).lathe([[0.012, 0.09], [0.034, 0.075], [0.046, 0.0], [0.042, 0.0], [0.028, 0.068]], 9).pop();
 }
-function bin(S, s, z0, z1, open) {
+export function bin(S, s, z0, z1, open) {
   const g = S.g, P = [[0.90, 0.98], [1.58, 0.90], [1.52, 1.06], [1.28, 1.34], [0.86, 1.40]].map(([x, y]) => [x * s, y]);
   g.set(PANEL, L.PLASTIC, 0.8);
   if (!open) {
@@ -103,16 +105,16 @@ export function suitcase(g, w, h, d, col, o = {}) {
   g.set(C.black, L.PLASTIC, 0.6).tube([[-0.09, h * 0.5, d / 2], [-0.08, h * 0.5, d / 2 + 0.04], [0.08, h * 0.5, d / 2 + 0.04], [0.09, h * 0.5, d / 2]], 0.011, 6);
 }
 
-// Seção cilíndrica. o: { n: fileiras, torn0, torn1, inner:[a,b], seats, wins, bins, seed }
-function cabin(S, o) {
+// Seção cilíndrica. o: { n: fileiras, torn0, torn1, seats, noWin, noBin, seed, whole: intacta, como antes do acidente }
+export function cabin(S, o) {
   const len = o.n * PITCH, z0 = -len / 2, z1 = len / 2, Z = [z0], R = S.r, g = S.g;
   for (let i = 0; i < o.n; i++) Z.push(z0 + i * PITCH + 0.305, z0 + i * PITCH + 0.555, z0 + (i + 1) * PITCH);
   const wz = (j) => j % 3 === 1, noWin = o.noWin || [], j0 = o.torn0 ? jag(o.seed, 0.5) : null, j1 = o.torn1 ? jag(o.seed + 7, 0.5) : null;
   const door = o.door, hole = (i, j) => (isWin(i) && wz(j) && !noWin.includes((j / 3) | 0)) || (door && j >= door[1] * 3 && j < door[1] * 3 + 3 && (door[0] > 0 ? i >= 4 && i <= 9 : i >= 14 && i <= 19)) || o.gone?.(i, j);
-  shell(S, { Z, rad: cyl(R0), col: skinCol, skip: hole, j0, j1, soot: o.soot ?? 0.75 });
+  shell(S, { Z, rad: cyl(R0), col: skinCol, skip: hole, j0, j1, soot: o.whole ? 0 : o.soot ?? 0.75 });
   // Forro interno: termina antes do rasgo e deixa cavernas à mostra
   const a = o.torn0 ? 0.55 : 0, b = o.torn1 ? 0.55 : 0, Zi = Z.filter((z) => z >= z0 + a && z <= z1 - b), off = Z.indexOf(Zi[0]);
-  shell(S, { Z: Zi, rad: cyl(1.82), dir: -1, i0: 4, i1: 20, col: (i) => (i >= 9 && i <= 14 ? C.white : PANEL), layer: L.PAINT, rough: 0.95, metal: 0, us: 0.62, skip: (i, j) => hole(i, j + off), soot: 0.55 });
+  shell(S, { Z: Zi, rad: cyl(1.82), dir: -1, i0: 4, i1: 20, col: (i) => (i >= 9 && i <= 14 ? C.white : PANEL), layer: o.whole ? L.PLASTIC : L.PAINT, rough: 0.95, metal: 0, us: o.whole ? 1.3 : 0.62, skip: (i, j) => hole(i, j + off), soot: o.whole ? 0 : 0.55 });
   shell(S, { Z: [z0, ...Z.filter((z) => z > z0 && z < z1), z1], rad: cyl(1.925), dir: -1, col: () => PRIMER, layer: L.PAINT, rough: 0.9, metal: 0.1, skip: (i, j) => hole(i, j) || (Z[j] > z0 + a + 0.9 && Z[j] < z1 - b - 0.9), j0, j1 });
   // Molduras e vidros das janelas
   for (let r = 0; r < o.n; r++) if (!noWin.includes(r)) for (const s of [1, -1]) {
@@ -126,9 +128,9 @@ function cabin(S, o) {
     }
     void i;
     g.set(C.white, L.PLASTIC, 0.7).tube([...c, c[0]].map(([y, z]) => [X(1.795, y), y * 1.795, zc + z * 1.12]), 0.018, 5);
-    if (R.next() > (o.broken ?? 0.35)) {
+    if (o.whole || R.next() > (o.broken ?? 0.35)) {
       const G = S.gl;
-      G.set(srgb(0xb9cdd0), 0, 0.06, 0, 0.32);
+      G.set(srgb(0xb9cdd0), 0, 0.06, 0, o.whole ? 0.05 : 0.32);
       for (const q of [1, -1]) face(G, ...c.map(([y, z], k) => G.v(X(1.9, y), y * 1.9, zc + z, s * q, 0.1, 0, k > 1 ? 1 : 0, k % 3 ? 1 : 0)));
     }
   }
@@ -173,17 +175,17 @@ function cabin(S, o) {
   g.set(CARPET.map((v) => v * 1.45), L.CLOTH, 1).push(0, FL + 0.003, (f0 + f1) / 2).box(1.02, 0.008, f1 - f0 - 0.2, { bevel: 0.002, us: 3 }).pop();
   g.set(PRIMER, L.PAINT, 0.8, 0.3);
   for (let z = f0 + 0.2; z < f1; z += 1.1) g.push(0, FL - 0.13, z).box(3.4, 0.14, 0.05, { bevel: 0.008 }).pop();
-  for (const s of [-0.56, 0.56]) S.em.set(srgb(0x9fe8b4), 0, 1, 0, 1).push(s, FL + 0.012, (f0 + f1) / 2).box(0.02, 0.01, f1 - f0 - 0.6, { bevel: 0 }).pop();
+  if (!o.whole) for (const s of [-0.56, 0.56]) S.em.set(srgb(0x9fe8b4), 0, 1, 0, 1).push(s, FL + 0.012, (f0 + f1) / 2).box(0.02, 0.01, f1 - f0 - 0.6, { bevel: 0 }).pop();
   // Bagageiros, luz de teto e máscaras
   for (let r = 0; r + 1 < o.n; r += 2) for (const s of [1, -1]) {
     const q = z0 + r * PITCH;
     if ((o.torn0 && r === 0 && s > 0) || o.noBin?.(r, s)) continue;
-    const op = R.next() < (o.binOpen ?? 0.35);
+    const op = !o.whole && R.next() < (o.binOpen ?? 0.35);
     bin(S, s, q + (r === 0 && o.torn0 ? 0.4 : 0), Math.min(z1 - b, q + PITCH * 2), op);
-    for (let m = 0; m < 2; m++) if (R.next() < 0.75) mask(S, s * R.range(0.95, 1.4), 0.97, q + 0.4 + m * PITCH, R.range(0.25, 0.6));
+    if (!o.whole) for (let m = 0; m < 2; m++) if (R.next() < 0.75) mask(S, s * R.range(0.95, 1.4), 0.97, q + 0.4 + m * PITCH, R.range(0.25, 0.6));
   }
   for (let r = 0; r < o.n; r += 2) {
-    const hang = R.next() < 0.3 ? R.range(0.15, 0.5) : 0;
+    const hang = !o.whole && R.next() < 0.3 ? R.range(0.15, 0.5) : 0;
     g.set(C.white, L.PLASTIC, 0.7).push(0, 1.76 - hang * 0.4, z0 + (r + 1) * PITCH, hang, 0, hang * 0.5).box(0.34, 0.05, PITCH * 1.5, { bevel: 0.015 }).pop();
   }
   // Poltronas
@@ -209,7 +211,7 @@ function cabin(S, o) {
   return { z0, z1, len };
 }
 // Pintura curva sobre a casca: a0..a1 em graus, z0..z1
-function hullDecal(S, name, a0, a1, z0, z1, r = R0 + 0.006) {
+export function hullDecal(S, name, a0, a1, z0, z1, r = R0 + 0.006) {
   const [u0, v0, u1, v1] = dRect(name), n = 8;
   S.dc.set([1, 1, 1], 0).sheet(2, n, (u, v) => {
     const a = (a0 + (a1 - a0) * v) * D;
@@ -221,7 +223,7 @@ function hullDecal(S, name, a0, a1, z0, z1, r = R0 + 0.006) {
 }
 
 // Aerofólio em lâminas: secções [x, y, z, corda, espessura, giro]
-function foil(S, secs, o = {}) {
+export function foil(S, secs, o = {}) {
   const N = 9, prof = [];
   for (let i = 0; i <= N; i++) {
     const t = i / N, x = 1 - Math.cos((t * Math.PI) / 2) ** 1;
@@ -264,7 +266,7 @@ function foil(S, secs, o = {}) {
   }
 }
 // Turbofan: nacele com lábio metálico, ventoinha e cone de escape. Eixo z, entrada em +z
-function engine(S, o = {}) {
+export function engine(S, o = {}) {
   const g = S.g, k = o.k ?? 1;
   g.push(0, 0, 0, Math.PI / 2, 0, 0).push(0, 0, 0, 0, 0, 0, k);
   g.set(C.white, L.PAINT, 0.55, 0.15).lathe([[0.50, -1.75, 0.6], [0.66, -1.25, 0.9], [0.86, -0.5], [0.96, 0.25], [0.97, 0.75], [0.93, 1.0]], 26, { us: 3, vs: 0.6 });
@@ -283,47 +285,50 @@ function engine(S, o = {}) {
   S.hull(pts, { mat: 'metal' });
 }
 
-function nose(S) {
+// o.whole: bico intacto, com todos os vidros
+export function nose(S, o = {}) {
   // z cresce para o bico; a seção começa em 0
   const LN = 4.5, g = S.g, R = S.r, Z = [];
   for (let i = 0; i <= 12; i++) Z.push(LN * (i / 12) ** 0.92);
   const rad = (z, a) => {
-    const t = Math.max(0, Math.min(1, z / LN)), r = R0 * Math.sqrt(Math.max(0.0004, 1 - t ** 2.25)), cr = t * t * 0.24 * (1 + gnoise2(Math.cos(a) * 2 + 3, Math.sin(a) * 2 + t * 5, 5) * 1.3);
+    const t = Math.max(0, Math.min(1, z / LN)), r = R0 * Math.sqrt(Math.max(0.0004, 1 - t ** 2.25)), cr = o.whole ? 0 : t * t * 0.24 * (1 + gnoise2(Math.cos(a) * 2 + 3, Math.sin(a) * 2 + t * 5, 5) * 1.3);
     return [r * (1 - Math.max(0, cr)), -0.52 * t * t];
   };
-  const wind = (i, j) => j >= 4 && j <= 6 && i >= 9 && i <= 14, sideW = (i, j) => j >= 4 && j <= 5 && (i === 8 || i === 15);
-  shell(S, { Z, rad, col: (i) => skinCol(i), skip: (i, j) => wind(i, j) || sideW(i, j), soot: 0.35 });
+  // Inteiro, o para-brisa desce até a linha de visão de quem pilota; nos destroços o bico está amassado e fechado
+  const W = o.whole, wind = (i, j) => (W ? j >= 5 && j <= 10 : j >= 4 && j <= 6) && i >= 9 && i <= 14, sideW = (i, j) => (W ? j >= 4 && j <= 7 && (i === 7 || i === 8 || i === 15 || i === 16) : j >= 4 && j <= 5 && (i === 8 || i === 15)), dp = W ? -0.10 : 0, ov = W ? 0.24 : 0;
+  shell(S, { Z, rad, col: (i) => skinCol(i), skip: (i, j) => wind(i, j) || sideW(i, j), soot: o.whole ? 0 : 0.35 });
   shell(S, { Z: Z.slice(0, 11), rad: (z, a) => { const [r, c] = rad(z, a); return [r - 0.09, c]; }, dir: -1, col: () => srgb(0x5d675f), layer: L.PLASTIC, rough: 1, metal: 0, us: 0.5, skip: (i, j) => wind(i, j) || sideW(i, j) || i < 4 || i > 19 });
   // Montantes do para-brisa e cacos
-  for (const i of [8, 9, 11, 12, 13, 15, 16]) {
-    const e = i === 8 || i === 16 ? 6 : 7;
-    g.set(C.metalD, L.PAINT, 0.7, 0.4).tube(Z.slice(4, e + 1).map((z) => { const [r, c] = rad(z, A[i]); return [Math.cos(A[i]) * (r - 0.03), c + Math.sin(A[i]) * (r - 0.03), z]; }), 0.045, 6);
+  for (const i of W ? [7, 9, 11, 13, 15, 17] : [8, 9, 11, 12, 13, 15, 16]) {
+    const e = W ? (i === 7 || i === 17 ? 8 : 11) : i === 8 || i === 16 ? 6 : 7;
+    g.set(W ? C.black : C.metalD, L.PAINT, 0.7, 0.4).tube(Z.slice(4, e + 1).map((z) => { const [r, c] = rad(z, A[i]); return [Math.cos(A[i]) * (r - 0.03), c + Math.sin(A[i]) * (r - 0.03), z]; }), 0.045, 6);
   }
-  for (const [i, j0, j1] of [[8, 4, 6], [9, 4, 7], [10, 4, 7], [13, 4, 7], [15, 4, 6]]) for (let j = j0; j < j1; j++) {
-    if (R.next() < 0.45) continue;
+  for (const [i, j0, j1] of W ? [7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map((i) => (i < 9 || i > 14 ? [i, 4, 8] : [i, 5, 11])) : [[8, 4, 6], [9, 4, 7], [10, 4, 7], [13, 4, 7], [15, 4, 6]]) for (let j = j0; j < j1; j++) {
+    if (!o.whole && R.next() < 0.45) continue;
     const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([p, q]) => { const [r, y] = rad(Z[q], A[p]); return [Math.cos(A[p]) * (r - 0.03), y + Math.sin(A[p]) * (r - 0.03), Z[q]]; }), m = (A[i] + A[i + 1]) / 2;
-    S.gl.set(srgb(0xb9cdd0), 0, 0.05, 0, 0.36);
+    S.gl.set(srgb(0xb9cdd0), 0, 0.05, 0, o.whole ? 0.02 : 0.36);
     for (const q of [1, -1]) face(S.gl, ...c.map((p, k) => S.gl.v(...p, Math.cos(m) * q, Math.sin(m) * q, 0.3 * q, k > 1 ? 1 : 0, k % 3 ? 1 : 0)));
   }
   // Painel, manetes, poltronas e comandos
   S.bx(0, FL, 2.72, 2.5, 0.78, 0.36, { bevel: 0.04, us: 0.6, solid: false });
-  g.set(VINYL, L.PLASTIC, 0.8).push(0, FL + 0.98, 2.60, -0.24, 0, 0).box(2.35, 0.46, 0.14, { bevel: 0.03 }).pop().push(0, FL + 1.26, 2.72, 0.1, 0, 0).box(2.45, 0.05, 0.5, { bevel: 0.02 }).pop();
-  g.push(0, FL + 0.98, 2.527, -0.24, 0, 0);
+  g.set(VINYL, L.PLASTIC, 0.8).push(0, FL + 0.98 + dp, 2.60, -0.24, 0, 0).box(2.35, 0.46, 0.14, { bevel: 0.03 }).pop().push(0, FL + 1.26 + dp, 2.72, 0.1, 0, 0).box(2.45, 0.05, 0.5, { bevel: 0.02 }).pop();
+  g.push(0, FL + 0.98 + dp, 2.527, -0.24, 0, 0);
   for (const x of [-0.92, -0.62, -0.18, 0.18, 0.62, 0.92]) g.set(C.black, L.PLASTIC, 0.16).push(x, 0.02, 0).box(0.25, 0.27, 0.02, { bevel: 0.008 }).pop();
   for (let i = 0; i < 9; i++) g.set(C.cream, L.PLASTIC, 0.5).push(-0.42 + (i % 3) * 0.055 + (i > 4 ? 0.72 : 0), -0.05 + ((i / 3) | 0) * 0.075, 0, -Math.PI / 2, 0, 0).cyl(0.02, 0.02, 0.015, 9).pop();
   g.pop();
   S.set(VINYL, L.PLASTIC, 0.8).bx(0, FL, 2.02, 0.42, 0.62, 1.0, { bevel: 0.03 });
   for (const s of [-0.08, 0, 0.08]) g.set(C.metal, L.RUST, 0.4, 0.8).tube([[s, FL + 0.62, 2.0], [s, FL + 0.82, 1.92 + Math.abs(s)]], 0.012, 5).set(C.black, L.PLASTIC, 0.5).push(s, FL + 0.84, 1.91 + Math.abs(s)).ball(0.032, 0.03, 0.045, 8, 5).pop();
   for (const s of [-1, 1]) {
-    S.push(s * 0.72, FL, 1.62, 0, s > 0 ? 0.25 : 0, 0);
+    S.push(s * 0.72, FL, 1.62, 0, s > 0 && !W ? 0.25 : 0, 0);
     g.set(C.metalD, L.RUST, 0.6, 0.6).push(0, 0.18, 0).box(0.42, 0.36, 0.4, { bevel: 0.03 }).pop();
     g.set(srgb(0x3c3a36), L.LEATHER, 1).push(0, 0.42, 0.02).box(0.5, 0.13, 0.5, { bevel: 0.05 }).pop().push(0, 0.85, -0.26, -0.12, 0, 0).box(0.5, 0.82, 0.13, { bevel: 0.05 }).pop().push(0, 1.32, -0.32).box(0.28, 0.18, 0.1, { bevel: 0.04 }).pop();
     S.push(0, 0.45, -0.05).cb(0.26, 0.45, 0.3, { mat: 'cloth' }).pop();
-    g.set(C.black, L.PLASTIC, 0.7).tube([[0, 0.3, 0.72], [0, 0.72, 0.62]], 0.022, 6).tube([[-0.16, 0.86, 0.58], [-0.15, 0.73, 0.6], [0, 0.71, 0.62], [0.15, 0.73, 0.6], [0.16, 0.86, 0.58]], 0.018, 6);
+    const zy = W ? -0.20 : 0; // manche ao alcance de quem pilota
+    g.set(C.black, L.PLASTIC, 0.7).tube([[0, 0.3, 0.72 + zy * 0.6], [0, 0.72, 0.62 + zy]], 0.022, 6).tube([[-0.16, 0.86, 0.58 + zy], [-0.15, 0.73, 0.6 + zy], [0, 0.71, 0.62 + zy], [0.15, 0.73, 0.6 + zy], [0.16, 0.86, 0.58 + zy]], 0.018, 6);
     S.pop();
   }
-  g.set(VINYL, L.PLASTIC, 0.8).push(0, 1.02, 1.75, 0.35, 0, 0).box(0.62, 0.06, 0.75, { bevel: 0.02 }).pop();
-  g.push(0, 0.98, 1.74, 0.35, 0, 0);
+  g.set(VINYL, L.PLASTIC, 0.8).push(0, 1.02 + ov, 1.75, 0.35, 0, 0).box(0.62, 0.06, 0.75, { bevel: 0.02 }).pop();
+  g.push(0, 0.98 + ov, 1.74, 0.35, 0, 0);
   for (let i = 0; i < 24; i++) g.set(i % 5 ? C.metalD : C.yellow, L.RUST, 0.5, 0.5).push(-0.25 + (i % 8) * 0.07, 0, -0.26 + ((i / 8) | 0) * 0.24).box(0.022, 0.03, 0.05, { bevel: 0.004 }).pop();
   g.pop();
   // Piso, antepara com vão e colisão do bico
@@ -378,7 +383,7 @@ export function* wreck(S) {
   }, 1.0, 0.05);
   S.part();
   yield;
-  // ---- Meio: raiz das asas, onde estava o 14A ----
+  // ---- Meio: raiz das asas, onde estava o 14C ----
   S.lay(3, 7, Math.PI - 0.16, 9, () => {
     const c = cabin(S, { n: 9, torn0: true, torn1: true, seed: 8, seats: seatsFrom(9, ['0d', '2e', '5e', '6d', '8e', '4d']), broken: 0.5, binOpen: 0.5, gone: (i, j) => i >= 12 && i <= 16 && j >= 14 && j <= 20 && !(i === 12 && j < 16) && !(i === 16 && j > 18), noBin: (r, s) => r === 4 && s < 0, soot: 0.9 });
     seat(S, 1.12, c.z0 + 5.5 * PITCH, { ry: 1.25, rx: -0.42, dy: 0.08 });
@@ -386,7 +391,7 @@ export function* wreck(S) {
     hullDecal(S, 'rotasul', 122, 156, c.z1 - 0.9, c.z0 + 0.7);
     S.box('mala', -1.05, FL + 0.01, c.z0 + 4.4 * PITCH, -0.3, [['barra', 2], ['agua', 1]], { id: 'm2', col: 1 });
     S.box('mochila', 0.2, FL + 0.01, c.z1 - 1.1, 0.9, [['corda', 1], ['linha', 2], ['tecido', 1]], { id: 'm3' });
-    S.note('assento', 1.62, 0.1, c.z0 + 3.4 * PITCH, -1.2, 'bilhete');
+    S.note('assento', -1.62, 0.1, c.z0 + 3.4 * PITCH, 1.2, 'bilhete');
     // Cotos das asas
     for (const q of [1, -1]) {
       S.push(q * 1.75, -0.95, 0.4, 0, 0, q * 0.05);
@@ -488,7 +493,9 @@ export function* wreck(S) {
     const a = R.range(0, TAU), d = 5 + Math.sqrt(R.next()) * 22, x = Math.cos(a) * d * 0.85 - 2, z = Math.sin(a) * d + 6;
     S.lie(x, z, R.range(0, 6), () => {
       const W = R.range(0.3, 1.5), Dd = R.range(0.3, 1.1), cu = R.range(-0.4, 0.5), k = R.pick([C.white, C.white, C.teal, C.orange, C.metal]);
-      S.g.set(k, L.PAINT, 0.65, 0.2).push(0, 0.05, 0, R.range(-0.3, 0.3), 0, R.range(-0.35, 0.35)).sheet(4, 3, (u, v) => {
+      // Meio enterrada: a areia cobre o canto mais baixo
+      const rx = R.range(-0.3, 0.3) * 0.5, rz = R.range(-0.35, 0.35) * 0.5;
+      S.g.set(k, L.PAINT, 0.65, 0.2).push(0, Math.min(-0.045, Math.sin(Math.abs(rx)) * Dd * 0.5 + Math.sin(Math.abs(rz)) * W * 0.5 - 0.115), 0, rx, 0, rz).sheet(4, 3, (u, v) => {
         const X = (u - 0.5) * W + gnoise2(v * 4 + i, u, 3) * 0.12, Z = (v - 0.5) * Dd + gnoise2(u * 4, v + i, 4) * 0.12;
         return [X, 0.06 + cu * (u - 0.5) ** 2 * W * 1.4 + Math.sin(v * 3 + i) * 0.03, Z];
       }, { two: true, rect: [0, 0, W * 0.5, Dd * 0.5], tint: () => 0.85 }).pop();
