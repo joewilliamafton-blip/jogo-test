@@ -50,7 +50,7 @@ export async function make() {
     bundle: true,
     write: false,
     format: 'esm',
-    target: ['es2021'],
+    target: ['es2022'],
     minify: !dev,
     legalComments: 'none',
     sourcemap: dev ? 'inline' : false,
@@ -62,7 +62,7 @@ export async function make() {
   let html = readFileSync(root + 'index.html', 'utf8');
   const css = await build({ entryPoints: [root + 'styles.css'], bundle: true, write: false, minify: !dev, loader: { '.woff2': 'dataurl' } });
   const pack = (id, buf) => `<script type="application/octet-stream" id="pk-${id}">${buf.toString('base64')}</script>`;
-  const packs = [pack('rapier', wasm)];
+  const packs = wasm ? [pack('rapier', wasm)] : [];
   for (const id of ['world', 'models']) if (existsSync(`${root}assets/${id}.pack`)) packs.push(pack(id, readFileSync(`${root}assets/${id}.pack`)));
   const sub = (tag, text) => {
     const i = html.indexOf(tag);

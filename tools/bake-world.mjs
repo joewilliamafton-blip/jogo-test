@@ -187,16 +187,16 @@ const addPeak = ([px, py, ph, pr, kind], n) => {
         h = ph * smoothstep(0, 1, t) * (0.85 + 0.3 * fbm2(x / 40, z / 40, 3, seed));
       } else if (kind === 'volcano') {
         const rr = Math.hypot(x - cx + wx * 0.22, z - cz + wz * 0.22);
-        const rim = 40 + 5 * gnoise2(Math.atan2(dz, dx) * 1.6, 3, seed);
+        const aa = Math.atan2(dz, dx), rim = 45 + 5 * gnoise2(Math.cos(aa) * 1.7 + 5, Math.sin(aa) * 1.7, seed);
         if (rr < rim) {
           const q = rr / rim;
-          h = ph - 5 - 34 * (1 - smoothstep(0.42, 1, q));
+          h = ph - 2 - 36 * (1 - smoothstep(0.38, 1, q)) + 5 * gnoise2(Math.cos(aa) * 2.6, Math.sin(aa) * 2.6 + 9, seed + 1) * q;
         } else {
           const q = clamp((rr - rim) / (pr - rim));
-          const prof = (Math.exp(-2.05 * q) - Math.exp(-2.05)) / (1 - Math.exp(-2.05));
+          const prof = lerp(1 - q, (Math.exp(-2.3 * q) - Math.exp(-2.3)) / (1 - Math.exp(-2.3)), 0.52);
           const ang = Math.atan2(dz, dx);
           const gul = ridged2(Math.cos(ang) * 3.4 + q * 0.7, Math.sin(ang) * 3.4 + q * 0.7, 4, seed + 9);
-          h = ph * prof * (1 - 0.13 * (1 - gul) * smoothstep(0, 0.16, q)) + (ridged2(x / 40, z / 40, 4, seed + 2) - 0.5) * 9 * smoothstep(0, 0.2, q) * (1 - q);
+          h = (ph + 5 * gnoise2(Math.cos(aa) * 2.6, Math.sin(aa) * 2.6 + 9, seed + 1) * (1 - smoothstep(0, 0.3, q))) * prof * (1 - 0.11 * (1 - gul) * smoothstep(0.02, 0.3, q)) + (ridged2(x / 40, z / 40, 4, seed + 2) - 0.5) * 9 * smoothstep(0.05, 0.3, q) * (1 - q);
         }
         const [bx, bz] = toWorld([1100, 118]);
         h -= 7 * smoothstep(20, 6, Math.hypot(x - bx, z - bz));
@@ -385,7 +385,7 @@ for (const rv of RIVERS) {
   for (let i = 0; i < n - 1; i++) {
     const a = pts[i], b = pts[i + 1], t = i / (n - 1);
     const hw = lerp(rv.w[0], rv.w[1], t) * 0.5 * (1 + 0.16 * gnoise2(i / 7, 2, 410));
-    if (i % 3 === 0) out.push([+a[0].toFixed(1), +a[1].toFixed(1), +lv[i].toFixed(2), +hw.toFixed(2)]);
+    if (i % 3 === 0 || i === n - 2) out.push([+a[0].toFixed(1), +a[1].toFixed(1), +lv[i].toFixed(2), +hw.toFixed(2)]);
     const reach = hw + 46;
     const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach + HALF) / CELL)), i1 = Math.min(N - 1, Math.ceil((Math.max(a[0], b[0]) + reach + HALF) / CELL));
     const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach + HALF) / CELL)), j1 = Math.min(N - 1, Math.ceil((Math.max(a[1], b[1]) + reach + HALF) / CELL));
@@ -395,7 +395,8 @@ for (const rv of RIVERS) {
     for (let j = j0; j <= j1; j++) {
       for (let q = i0; q <= i1; q++) {
         const x = W(q), z = W(j);
-        const s = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / el);
+        const su = ((x - a[0]) * ex + (z - a[1]) * ez) / el, s = clamp(su);
+        if (rv.fall && i === n - 2 && su > 1) continue; // termina na beira do paredão
         const d = Math.hypot(x - a[0] - ex * s, z - a[1] - ez * s) - hw;
         const k = j * N + q;
         if (d < riverD[k]) {
@@ -443,6 +444,9 @@ const lavaD = new Float32Array(NN).fill(999);
   for (const lv of LAVA) {
     let pts = catmull(lv.pts.map(toWorld), 3);
     pts = pts.map(([x, z]) => [x + gnoise2(x / 26, z / 26, 430) * 5, z + gnoise2(x / 26, z / 26, 431) * 5]);
+    // As correntes brotam logo abaixo da borda, por fora da cratera
+    const [cvx, cvz] = toWorld([1100, 164]);
+    pts = pts.filter(([x, z]) => Math.hypot(x - cvx, z - cvz) > 68);
     const n = pts.length, hs = new Float32Array(n);
     let cur = 1e9;
     for (let i = 0; i < n; i++) {
@@ -477,7 +481,7 @@ const lavaD = new Float32Array(NN).fill(999);
     }
     const r = Math.hypot(x - vx, z - vz);
     if (r < 40) {
-      const lvl = 232 + 20 - 26;
+      const lvl = 212 + 18 - 27;
       if (H[k] < lvl + 0.4 && r < 33) {
         lavaLv[k] = lvl;
         lavaD[k] = -5;

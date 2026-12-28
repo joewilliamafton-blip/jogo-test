@@ -129,6 +129,12 @@ export class WorldData {
     return this.heightAt(x, z) < 0.35 ? 0 : -Infinity;
   }
 
+  // Nível bruto da célula de água, sem interpolar
+  waterCell(x, z) {
+    const i = ((x + HALF) / 2) | 0, j = ((z + HALF) / 2) | 0;
+    return i < 0 || j < 0 || i >= NC || j >= NC ? -999 : this.water[j * NC + i];
+  }
+
   isSea(x, z) {
     const i = ((x + HALF) / 2) | 0, j = ((z + HALF) / 2) | 0;
     if (i < 0 || j < 0 || i >= NC || j >= NC) return true;
