@@ -88,7 +88,9 @@ export class Weather {
     this.rain = wet * (1 - this.cold) * (1 - this.vol * 0.7);
     // Montanha: neve leve quase sempre, nevasca com tempo ruim
     this.snow = this.cold * clamp(0.16 + wet * 1.1 + s.wind * 0.1);
-    this.ash = this.vol * clamp(0.28 + s.wind * 0.25);
+    // Depois de uma explosão a cinza cai mais grossa por alguns minutos
+    this.ashStorm = Math.max(0, this.ashStorm - dt / 110);
+    this.ash = this.vol * clamp(0.28 + s.wind * 0.25 + this.ashStorm * 0.5);
     // Solo molha com chuva e seca com sol
     const dry = (0.012 + 0.03 * clamp(U.uSunDir.value.y) * (1 - s.over)) * dt;
     this.wetness = clamp(this.wetness + this.rain * dt * 0.09 - (this.rain < 0.05 ? dry : 0));

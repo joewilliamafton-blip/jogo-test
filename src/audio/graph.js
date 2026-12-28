@@ -48,10 +48,11 @@ export function graph(ctx) {
   lim.ratio.value = 14;
   lim.attack.value = 0.002;
   lim.release.value = 0.16;
-  // O compressor do navegador soma ganho sozinho; aqui ele é descontado
-  lim.connect(G(0.5 * 0.62, clip));
+  // O compressor do navegador soma cerca de 10 dB sozinho. Medido com estes valores:
+  // som fraco sobe 10,5 dB e o mais forte para em −1,2 dBFS
+  lim.connect(G(0.536, clip));
   N.lim = lim;
-  N.out = G(2.5, lim);
+  N.out = G(1.98, lim);
   N.fade = G(1, N.out);
   N.muf = ctx.createBiquadFilter();
   N.muf.type = 'lowpass';
@@ -67,6 +68,18 @@ export function graph(ctx) {
   N.musF.Q.value = 0.3;
   N.musF.connect(N.fade);
   N.mus = G(1, N.musF);
+  // Largura da música: duas reflexões curtas, uma de cada lado
+  for (const [T, p, v] of [[0.029, -0.9, 0.34], [0.043, 0.9, 0.34]]) {
+    const d = ctx.createDelay(0.1), q = ctx.createStereoPanner(), f = ctx.createBiquadFilter();
+    d.delayTime.value = T;
+    q.pan.value = p;
+    f.type = 'highpass';
+    f.frequency.value = 180;
+    N.mus.connect(d);
+    d.connect(f);
+    f.connect(q);
+    q.connect(G(v, N.musF));
+  }
   N.ui = G(1, N.out);
   // Eco: só gasta processamento quando ligado
   N.rev = ctx.createConvolver();

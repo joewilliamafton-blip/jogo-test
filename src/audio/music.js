@@ -8,7 +8,8 @@ import { clamp, damp, lerp, rnd } from '../utils/math.js';
 const AHEAD = 0.75; // segundos agendados adiante: folga para um quadro longo
 // Como cada timbre começa e termina: ataque, soltura e ganho relativo
 const TONE = {
-  violao: [0, 0.5, 1, 1.4], kalimba: [0, 0.6, 0.85, 1.6], flauta: [0.03, 0.16, 0.62, 0], cello: [0.05, 0.3, 0.7, 0], cordas: [1.4, 1.8, 0.62, 0], vidro: [1.2, 2.2, 0.7, 0], bordao: [2.5, 3, 0.8, 0],
+  violao: [0, 0.5, 0.68, 1.4], kalimba: [0, 0.6, 0.72, 1.6], flauta: [0.03, 0.16, 1.2, 0], cello: [0.05, 0.3, 0.72, 0], cordas: [1.4, 1.8, 1, 0], vidro: [1.2, 2.2, 1.3, 0], bordao: [2.5, 3, 0.6, 0],
+  caxixi: [0, 0, 2.2, 9], udu: [0, 0, 1.4, 9], pele: [0, 0, 1.7, 9], surdo: [0, 0, 0.95, 9], berimbau: [0, 0, 1.45, 9], prato: [0, 0, 1.6, 9], arco: [0, 0, 1.8, 9],
 };
 const REGION = [[B.BEACH, 'praia'], [B.JUNGLE, 'selva'], [B.MEADOW, 'campina'], [B.DARK, 'escura'], [B.CRYSTAL, 'cristal'], [B.SNOW, 'neve'], [B.ICE, 'neve'], [B.VOLCANO, 'vulcao'], [B.DESERT, 'deserto'], [B.RED, 'deserto']];
 // Compassos de perigo em oito colcheias, do sussurro ao ataque
@@ -84,7 +85,7 @@ export class Music {
   note(C, to, e, t) {
     const [i, rate] = this.sample(e), b = this.A.bank.get('m_' + e.inst, i, C);
     if (!b.buf) return false;
-    const [at, rel, gain, ring] = TONE[e.inst] || [0, 0.4, 1, 9], s = C.createBufferSource(), a = C.createGain(), loop = this.A.bank.sons['m_' + e.inst].loop, v = b.g * e.v * gain, N = [s, a], len = b.dur / rate;
+    const [at, rel, gain, ring] = TONE[e.inst], s = C.createBufferSource(), a = C.createGain(), loop = this.A.bank.sons['m_' + e.inst].loop, v = b.g * e.v * gain, N = [s, a], len = b.dur / rate;
     s.buffer = b.buf;
     s.playbackRate.value = rate;
     let end = t + len;
@@ -94,6 +95,8 @@ export class Music {
       s.loopEnd = b.m + b.dur;
       end = t + e.d + rel * 1.2;
       const up = Math.min(at, e.d * 0.5);
+      // O valor inicial vale até o primeiro evento: sem ele a primeira amostra sai com volume 1 e estala
+      a.gain.value = 0;
       a.gain.setValueAtTime(0, t);
       a.gain.linearRampToValueAtTime(v, t + up);
       a.gain.setTargetAtTime(0, t + Math.max(up, e.d - rel * 0.15), rel / 2.6);
@@ -101,10 +104,11 @@ export class Music {
     else {
       // Sopro e arco param com a nota; cordas dedilhadas soam até se apagar
       const hold = e.d + (ring || 0);
+      a.gain.value = at ? v * 0.25 : v;
       if (at) {
         a.gain.setValueAtTime(v * 0.25, t);
         a.gain.linearRampToValueAtTime(v, t + at);
-      } else a.gain.setValueAtTime(v, t);
+      }
       if (hold < len) {
         a.gain.setTargetAtTime(0, t + hold - rel * 0.2, rel / 3);
         end = t + hold + rel * 1.4;
@@ -236,7 +240,7 @@ export class Music {
       for (const [i, n] of [['surdo', 2], ['pele', 3], ['udu', 3], ['caxixi', 3]]) for (let j = 0; j < n; j++) need.push(A.bank.get('m_' + i, j, A.ctx).wait);
       for (const n of new Set(CORDA.flat())) if (n) need.push(A.bank.get('m_cello', this.pick('cello', n)[0], A.ctx).wait);
       const d = (this.dg = { t: null, G: A.ctx.createGain(), low: 0 });
-      d.G.gain.value = 1;
+      d.G.gain.value = 0.2;
       d.G.connect(A.N.mus);
       Promise.all(need).then(() => (d.t = A.ctx.currentTime + 0.12));
       for (const p of this.run) this.fade(p, 1.6);

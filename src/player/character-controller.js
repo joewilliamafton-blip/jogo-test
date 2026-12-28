@@ -270,7 +270,11 @@ export class Controller {
       let want;
       if (this.crouch) want = -1.7;
       else if (this.jumpHeld) want = 1.9;
-      else if (this.under) want = W.y * 1.9 * m + 0.42;
+      else if (this.under) {
+        // Só mergulha pela direção do olhar se ele aponta mesmo para baixo; perto da tona o ar dos pulmões puxa mais
+        const u = W.y < 0 ? Math.min(0, W.y + 0.3) / 0.7 : W.y;
+        want = u * 1.9 * m + 0.42 + 0.55 * clamp(1 - (wl - p.y - 1.56) / 2.6);
+      }
       else want = clamp((wl - FLOAT - p.y) * 5, -2, 2);
       if (!this.crouch && p.y > wl - FLOAT && !this.under) want = Math.min(want, (wl - FLOAT - p.y) * 5);
       v.y += clamp(want - v.y, -9 * dt, 9 * dt) * (Math.abs(v.y) > 3 ? 1.6 : 1);

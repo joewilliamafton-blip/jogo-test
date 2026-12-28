@@ -134,14 +134,14 @@ export default {
   m_cello: multi(CEL, cello, { lu: -20 }),
   m_cordas: multi(COR, strings, { lu: -20, loop: 4.4 }),
   m_vidro: multi(VID, glassPad, { lu: -20, loop: 5 }),
-  // Bordão muito grave, com harmônicos que o celular alcança
-  m_bordao: { n: 1, hz: [hz(26)], loop: 6, lu: -20, f(r) {
-    const T = 6, o = buf(T), f = hz(26);
+  // Bordão grave, com harmônicos que o celular alcança
+  m_bordao: { n: 1, hz: [hz(38)], loop: 6, lu: -20, f(r) {
+    const T = 6, o = buf(T), f = hz(38);
     for (const [k, a, q] of [[1, 1, 1], [2, 0.8, 2], [3, 0.55, 1], [4, 0.42, 3], [5, 0.3, 2], [6, 0.24, 4], [8, 0.18, 3], [10, 0.1, 5], [12, 0.07, 2]]) {
       const c = Math.round(f * k * T) / T, s = r.n() * TAU, u = r.n() * TAU;
       for (let i = 0; i < o.length; i++) o[i] += a * Math.sin((TAU * c * i) / SR + s) * (0.6 + 0.4 * Math.sin((TAU * q * i) / o.length + u));
     }
-    return mix(unit(o), unit(loopify(band(pink(N(T + 0.9), r), 60, 420), T, 0.8)), 0, 0.16);
+    return mix(unit(o), unit(loopify(band(pink(N(T + 0.9), r), 90, 640), T, 0.8)), 0, 0.16);
   } },
   // ---- Percussão ----
   m_surdo: { n: 2, lu: -23, f(r) {

@@ -5,6 +5,7 @@ import { propMat } from './render/materials.js';
 import { cast, uncast, LAYER_REFL } from './render/shadows.js';
 import { Lights } from './render/lights.js';
 import { Particles, Precipitation, VolcanoSmoke, FX } from './world/particles.js';
+import { Eruption } from './world/eruption.js';
 import { Weather } from './world/weather.js';
 import { Ambience } from './world/ambience.js';
 import { ClearZones } from './world/clear-zones.js';
@@ -98,6 +99,8 @@ export class Game {
     for (const p of this.water.lavaPts) if (!c || p.y > c.y) c = p;
     this.crater = c ? c.clone() : null;
     if (c) this.volcano = new VolcanoSmoke(s, c.x, c.y + 4, c.z, q);
+    if (c) this.eruption = new Eruption(this, s, q);
+    this.camUnder = false;
     const w0 = this.world.meta.sites.queda;
     this.spawn = { x: w0.x + 3, z: w0.z - 9, yaw: 0 };
     this.bed = null;
@@ -673,7 +676,7 @@ export class Game {
     this.amb.update(dt);
     const dry = c.inCave ? (this.caves.sees ? 0 : 60) : this.surv.shelter ? 2.6 : 0;
     this.precip.update(dt, W, dry, this.parts, c.pos, this.world);
-    if (this.volcano) this.volcano.u.uPow.value = 0.6 + 0.12 * Math.sin(this.t * 0.4) + 0.08 * Math.sin(this.t * 1.7);
+    this.eruption?.update(dt);
     this.parts.update();
     this.lights.update(dt, { x: e[12], y: e[13], z: e[14] });
     this.optics(dt);

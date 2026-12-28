@@ -26,7 +26,7 @@ const oit = (s, k) => s.replace(/([A-G][#b]?)(\d)/g, (_, n, o) => n + (+o + k));
 export const SCORES = {
   // Tela de título: o mar balança em três
   tema: {
-    bpm: 78, m: 3, v: 1,
+    bpm: 78, m: 3, v: 0.433,
     sec: [
       ['Dm7 Dm7 G/B G/B', { violao: ['arp', '0 1 2 3 2 1', 0.62], vidro: ['gotas', 0.12, 0.34, 1] }],
       [CA, { violao: ['arp', '0 1 2 3 2 1', 0.6], flauta: [TEMA_A, 0.62] }],
@@ -38,18 +38,18 @@ export const SCORES = {
   },
   // Praias e ilhas: dedilhado leve, sol e brisa
   praia: {
-    bpm: 88, m: 4, v: 0.95,
+    bpm: 88, m: 4, v: 0.277,
     sec: [
       ['Fmaj7 Fmaj7 G6 G6', { violao: ['arp', '0 3 2 3 1 3 2 3', 0.55], caxixi: ['bat', 'x.x.x.x.', 0.28] }],
-      ['Fmaj7 Fmaj7 G6 G6 Em7 Am7 Dm7 Dm7', { violao: ['arp', '0 3 2 3 1 3 2 3', 0.52], kalimba: ['- A4/.5 C5/.5 D5 C5/.5 A4/.5 | -/.5 G4/.5 A4/3 | - B4/.5 D5/.5 E5 D5/.5 B4/.5 | G4/1.5 A4/2.5 | - G4/.5 B4/.5 D5 B4/.5 G4/.5 | -/.5 E4/.5 G4 A4/2 | F4/1.5 A4/.5 D5/2 | C5/1.5 A4/2.5', 0.62], caxixi: ['bat', 'x.x.x.x.', 0.3], udu: ['bat', 'x--x--o-', 0.34] }],
+      ['Fmaj7 Fmaj7 G6 G6 Em7 Am7 Dm7 Dm7', { violao: ['arp', '0 3 2 3 1 3 2 3', 0.52], kalimba: ['- A4/.5 C5/.5 D5 C5/.5 A4/.5 | -/.5 G4/.5 A4/3 | - B4/.5 D5/.5 E5 D5/.5 B4/.5 | G4/1.5 A4/2.5 | - G4/.5 B4/.5 D5 B4/.5 G4/.5 | -/.5 E4/.5 G4 A4/2 | F4/1.5 A4/.5 D5/2 | C5/1.5 A4/2.5', 0.74], caxixi: ['bat', 'x.x.x.x.', 0.3], udu: ['bat', 'x--x--o-', 0.34] }],
       ['Fmaj7 C9 Dm7 Am7 Fmaj7 G6 Dm9 Dm9', { violao: ['arp', '0 2 3 1 3 2 3 1', 0.5], flauta: ['A4/3 C5 | G4/3 E4 | F4/2 A4/2 | E4/4 | A4/3 C5 | B4/2 D5/2 | D5/1.5 C5/.5 A4/2 | D4/4', 0.55], cello: ['baixo', 0.4], caxixi: ['bat', 'x.x.x.x.', 0.26] }],
-      ['Fmaj7 Fmaj7 G6 G6 Em7 Am7 Dm7 Dm7', { violao: ['arp', '0 3 2 3 1 3 2 3', 0.5], kalimba: ['C5/1.5 A4/.5 G4/2 | -/.5 A4/.5 C5/3 | D5/1.5 B4/.5 G4/2 | -/.5 B4/.5 D5/3 | E5/1.5 D5/.5 B4 G4 | A4/4 | F4 A4 C5 D5 | A4/4', 0.56], flauta: ['-/4 | -/2 A4 G4 | B4/4 | -/4 | -/4 | -/2 C5 B4 | A4/4 | -/4', 0.36], udu: ['bat', 'x--x--o-', 0.34], caxixi: ['bat', 'x.x.x.x.', 0.3] }],
+      ['Fmaj7 Fmaj7 G6 G6 Em7 Am7 Dm7 Dm7', { violao: ['arp', '0 3 2 3 1 3 2 3', 0.5], kalimba: ['C5/1.5 A4/.5 G4/2 | -/.5 A4/.5 C5/3 | D5/1.5 B4/.5 G4/2 | -/.5 B4/.5 D5/3 | E5/1.5 D5/.5 B4 G4 | A4/4 | F4 A4 C5 D5 | A4/4', 0.7], flauta: ['-/4 | -/2 A4 G4 | B4/4 | -/4 | -/4 | -/2 C5 B4 | A4/4 | -/4', 0.36], udu: ['bat', 'x--x--o-', 0.34], caxixi: ['bat', 'x.x.x.x.', 0.3] }],
       ['Fmaj7 G6 Dm9 Dm9', { violao: ['arp', '0 3 2 3 1 - - -', 0.45], kalimba: ['A4/2 C5/2 | B4/4 | A4/4 | -/4', 0.42] }],
     ],
   },
   // Selva: kalimba em ciclo, barro e sopro que imita ave
   selva: {
-    bpm: 98, m: 3, v: 0.95,
+    bpm: 98, m: 3, v: 0.214,
     sec: [
       ['Dm9 Dm9 G6 G6', { kalimba: ['arp', '4 6 7 5 7 6', 0.5], udu: ['bat', 'x--.--', 0.36] }],
       ['Dm9 Dm9 G6 G6 Dm9 Am7 Fmaj7 Fmaj7', { kalimba: ['arp', '4 6 7 5 7 6', 0.46], udu: ['bat', 'x--o-.', 0.42], flauta: ['A4/3 | C5/1.5 A4/.5 G4 | A4/3 | -/3 | D5/2 C5 | A4/1.5 G4/.5 E4 | F4/3 | -/3', 0.55] }],
@@ -60,7 +60,7 @@ export const SCORES = {
   },
   // Campos altos: valsa de caminhada
   campina: {
-    bpm: 102, m: 3, v: 0.95,
+    bpm: 102, m: 3, v: 0.223,
     sec: [
       ['G F C G', { violao: ['arp', '0 2 3 1 3 2', 0.56] }],
       ['G F C G G F Dm G', { violao: ['arp', '0 2 3 1 3 2', 0.54], flauta: ['D5 B4 G4 | A4/2 C5 | E5 D5 C5 | B4/3 | D5 B4 G4 | A4/2 F4 | A4 G4 F4 | G4/3', 0.58] }],
@@ -71,7 +71,7 @@ export const SCORES = {
   },
   // Mata fechada: quase nada se move, e o que se move não explica
   escura: {
-    bpm: 54, m: 4, v: 1.05,
+    bpm: 54, m: 4, v: 0.254,
     sec: [
       ['Dm Eb Dm Gm', { cello: ['D3/1.5 F3/.5 E3/2 | Eb3/4 | D3/1.5 F3/.5 A3/2 | G3/2 D3/2', 0.62], vidro: ['pad', [3], 0.24], bordao: ['pedal', 'D2', 0.34], arco: ['bat', '----x---', 0.2] }],
       ['Dm Bb Eb Dm', { cello: ['A3/2 F3/2 | D3/3 F3 | Eb3/2 G3/2 | D3/4', 0.58], kalimba: ['-/3 A5 | -/2 F5/2 | -/3 G5 | -/2 E5 D5', 0.34], vidro: ['pad', [2, 3], 0.2], bordao: ['pedal', 'D2', 0.34], pele: ['bat', 'x-------', 0.24] }],
@@ -80,7 +80,7 @@ export const SCORES = {
   },
   // Noite: o céu cabe entre uma nota e outra
   noite: {
-    bpm: 60, m: 4, v: 0.95,
+    bpm: 60, m: 4, v: 0.302,
     sec: [
       ['Dm9 Am9 Fmaj7 Em7', { violao: ['arp', '0 - 2 - 3 - 1 -', 0.5], vidro: ['pad', [2, 3], 0.2] }],
       ['Dm9 Am9 F Em7 Dm7 G6 Fmaj7 Am9', { violao: ['arp', '0 - 2 - 3 - 1 -', 0.48], vidro: ['pad', [3], 0.2], flauta: ['A4/3 G4 | E4/4 | -/2 F4 A4 | G4/3 E4 | F4/3 E4 | D4/4 | - C5/2 A4 | B4/2 A4/2', 0.44] }],
@@ -90,7 +90,7 @@ export const SCORES = {
   },
   // Bosque de cristal: cinco tempos e o motivo dos pilares em notas longas
   cristal: {
-    bpm: 72, m: 5, v: 0.95,
+    bpm: 72, m: 5, v: 0.263,
     sec: [
       ['Dm9 Dm9 Fmaj7 Fmaj7', { vidro: ['pad', [2, 3], 0.24], kalimba: ['arp', '4 6 7 5 6 - 7 - 6 -', 0.38] }],
       ['Dm9 F Am7 C9', { vidro: ['pad', [1, 3], 0.2], kalimba: ['arp', '4 6 7 5 6 7 5 6 4 -', 0.36], cordas: ['D4/5 | F4/5 | A4/5 | C5/5', 0.34] }],
@@ -100,7 +100,7 @@ export const SCORES = {
   },
   // Neve: violoncelo sozinho num espaço grande
   neve: {
-    bpm: 56, m: 3, v: 1,
+    bpm: 56, m: 3, v: 0.311,
     sec: [
       ['D5 E5 C9 G', { vidro: ['pad', [1, 3], 0.24] }],
       ['D5 Em7 C9 G Dm Am7 C D5', { vidro: ['pad', [1, 3], 0.2], cello: ['A3/2 D3 | E3/3 | G3/2 C4 | B3/3 | A3/2 F3 | E3/2 D3 | C3/2 E3 | D3/3', 0.68] }],
@@ -110,7 +110,7 @@ export const SCORES = {
   },
   // Deserto: berimbau e pele, sopro sobre a poeira
   deserto: {
-    bpm: 82, m: 4, v: 1,
+    bpm: 82, m: 4, v: 0.228,
     sec: [
       ['Dm Dm Dm Dm', { berimbau: ['bat', '..x-o-x-', 0.5], pele: ['bat', 'x--.x-.-', 0.34], bordao: ['pedal', 'D2', 0.26] }],
       ['Dm Dm Gm Dm Dm C Eb Dm', { berimbau: ['bat', '..x-o-x-', 0.44], pele: ['bat', 'x--.x-.-', 0.36], bordao: ['pedal', 'D2', 0.26], flauta: ['D5/2 C5/.5 A4/1.5 | A4/4 | Bb4 A4 G4/.5 A4/.5 F4 | D4/4 | D5/1.5 E5/.5 F5 E5 | C5/3 G4 | Bb4 G4 Eb5 D5 | D5/4', 0.52] }],
@@ -120,7 +120,7 @@ export const SCORES = {
   },
   // Vulcão: o chão respira por baixo
   vulcao: {
-    bpm: 70, m: 4, v: 1.05,
+    bpm: 70, m: 4, v: 0.233,
     sec: [
       ['Dm Dm Eb Dm', { bordao: ['pedal', 'D2', 0.46], surdo: ['bat', 'x-----x-', 0.44], arco: ['bat', '----x---', 0.24] }],
       ['Dm Dm Eb Dm Gm Dm Eb Dm', { bordao: ['pedal', 'D2', 0.44], surdo: ['bat', 'x--x--x-', 0.46], pele: ['bat', '--.-o-..', 0.36], cello: ['D2/1.5 D2/.5 F2 E2 | D2/4 | Eb2/1.5 Eb2/.5 G2 F2 | D2/4 | G2/1.5 G2/.5 Bb2 A2 | D2/2 F2/2 | Eb2/2 G2 F2 | D2/4', 0.66], cordas: ['pad', [2, 3], 0.18] }],
@@ -129,17 +129,17 @@ export const SCORES = {
   },
   // Cavernas: ecos soltos, sem pulso
   gruta: {
-    bpm: 50, m: 4, v: 1,
+    bpm: 50, m: 4, v: 0.341,
     sec: [['Dm9 Dm9 Fmaj7 Fmaj7 Am9 Am9 Dm9 Dm9', { bordao: ['pedal', 'D2', 0.24], vidro: ['pad', [3], 0.22], kalimba: ['gotas', 0.17, 0.42, 1], cello: ['-/4 | -/4 | A2/4 | -/4 | -/4 | E3/3 D3 | -/4 | D3/4', 0.4], arco: ['bat', '--------------------------------x-------------------------------', 0.18] }]],
   },
   // Despertar na praia
   acordar: {
-    bpm: 58, m: 3, v: 0.95,
+    bpm: 58, m: 3, v: 0.407,
     sec: [[CA, { flauta: [TEMA_A, 0.5], vidro: ['pad', [1, 2], 0.2], violao: ['arp', '- - 1 2 3 -', 0.34] }], ['Dm9 D5', { vidro: ['pad', [1, 2, 3], 0.18] }]],
   },
   // Travessia final: o tema inteiro, terminando em ré maior com o sol
   final: {
-    bpm: 80, m: 3, v: 1.1,
+    bpm: 80, m: 3, v: 0.397,
     sec: [
       ['Dm7 Dm7 G/B G/B', { violao: ['arp', '0 1 2 3 2 1', 0.56], vidro: ['pad', [2, 3], 0.16] }],
       ['Dm7 G/B F C', { violao: ['arp', '0 1 2 3 2 1', 0.56], flauta: [A1, 0.58], cello: ['baixo', 0.44], cordas: ['pad', [1, 2, 3], 0.2] }],
@@ -149,12 +149,12 @@ export const SCORES = {
     ],
   },
   // ---- Frases curtas ----
-  achado: { bpm: 92, m: 4, v: 1, curta: 1, sec: [['Dm9 Dm9', { kalimba: ['D5/.5 F5/.5 A5/.5 C6/2.5 | -/4', 0.56], vidro: ['pad', [2, 3], 0.26], cello: ['D3/4 | -/4', 0.42] }]] },
-  achado2: { bpm: 92, m: 4, v: 1, curta: 1, sec: [['Fmaj7 Dm9', { kalimba: ['A4/.5 C5/.5 E5/.5 G5/2.5 | A5/4', 0.54], vidro: ['pad', [2, 3], 0.26], cello: ['F3/4 | D3/4', 0.4] }]] },
-  segredo: { bpm: 66, m: 4, v: 1, curta: 1, sec: [['Dm9 G6', { cello: ['D3/2 F3 A3 | B3/4', 0.56], vidro: ['pad', [2, 3], 0.26], arco: ['bat', 'x---------------', 0.16] }]] },
-  manha: { bpm: 80, m: 3, v: 1, curta: 1, sec: [['F C Dm9 Dm9', { violao: ['arp', '0 1 2 3 2 1', 0.54], flauta: ['A4 C5 D5 | E5/2 D5 | A4/3 | -/3', 0.44] }]] },
-  morte: { bpm: 52, m: 4, v: 1.1, curta: 1, sec: [['Dm C Bb Am', { cello: ['D3/3 F3 | C3/4 | Bb2/4 | A2/4', 0.62], bordao: ['pedal', 'D2', 0.3], vidro: ['pad', [3], 0.16] }]] },
-  luz: { bpm: 84, m: 3, v: 1.15, curta: 1, sec: [['Dm7 G/B F C', { violao: ['arp', '0 1 2 3 2 1', 0.6], flauta: [A1, 0.62], cello: ['baixo', 0.5], cordas: ['pad', [1, 2, 3], 0.3], prato: ['bat', 'x-----------------------', 0.26] }], ['D D', { cordas: ['pad', [1, 2, 3], 0.3], violao: ['D3+A3+D4+F#4/3 | -/3', 0.6], kalimba: ['D5 F#5 A5 | D6/3', 0.44] }]] },
+  achado: { bpm: 92, m: 4, v: 0.46, curta: 1, sec: [['Dm9 Dm9', { kalimba: ['D5/.5 F5/.5 A5/.5 C6/2.5 | -/4', 0.56], vidro: ['pad', [2, 3], 0.26], cello: ['D3/4 | -/4', 0.42] }]] },
+  achado2: { bpm: 92, m: 4, v: 0.471, curta: 1, sec: [['Fmaj7 Dm9', { kalimba: ['A4/.5 C5/.5 E5/.5 G5/2.5 | A5/4', 0.54], vidro: ['pad', [2, 3], 0.26], cello: ['F3/4 | D3/4', 0.4] }]] },
+  segredo: { bpm: 66, m: 4, v: 0.401, curta: 1, sec: [['Dm9 G6', { cello: ['D3/2 F3 A3 | B3/4', 0.56], vidro: ['pad', [2, 3], 0.26], arco: ['bat', 'x---------------', 0.16] }]] },
+  manha: { bpm: 80, m: 3, v: 0.388, curta: 1, sec: [['F C Dm9 Dm9', { violao: ['arp', '0 1 2 3 2 1', 0.54], flauta: ['A4 C5 D5 | E5/2 D5 | A4/3 | -/3', 0.44] }]] },
+  morte: { bpm: 52, m: 4, v: 0.44, curta: 1, sec: [['Dm C Bb Am', { cello: ['D3/3 F3 | C3/4 | Bb2/4 | A2/4', 0.62], bordao: ['pedal', 'D2', 0.3], vidro: ['pad', [3], 0.16] }]] },
+  luz: { bpm: 84, m: 3, v: 0.379, curta: 1, sec: [['Dm7 G/B F C', { violao: ['arp', '0 1 2 3 2 1', 0.6], flauta: [A1, 0.62], cello: ['baixo', 0.5], cordas: ['pad', [1, 2, 3], 0.3], prato: ['bat', 'x-----------------------', 0.26] }], ['D D', { cordas: ['pad', [1, 2, 3], 0.3], violao: ['D3+A3+D4+F#4/3 | -/3', 0.6], kalimba: ['D5 F#5 A5 | D6/3', 0.44] }]] },
 };
 
 const rand = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -177,7 +177,7 @@ export function read(s, m) {
   o.bars = bar;
   return o;
 }
-const PAN = { violao: -0.22, kalimba: 0.3, flauta: 0.12, cello: -0.1, cordas: 0, vidro: 0.05, bordao: 0, surdo: 0, udu: -0.3, caxixi: 0.42, pele: 0.18, berimbau: -0.26, prato: 0.2, arco: -0.4 };
+const PAN = { violao: -0.3, kalimba: 0.42, flauta: 0.14, cello: -0.12, cordas: 0, vidro: 0.05, bordao: 0, surdo: 0, udu: -0.3, caxixi: 0.42, pele: 0.18, berimbau: -0.26, prato: 0.2, arco: -0.4 };
 
 // Partitura → notas em segundos, já com respiração humana
 export function compile(id, seed = 1) {
@@ -203,7 +203,7 @@ export function compile(id, seed = 1) {
         for (let i = 0; i < n; ) {
           let j = i + 1;
           while (j < n && L[j] === L[i] && (j - i) * m * spb < 9) j++;
-          for (const d of a) add(i * m, inst, inst === 'vidro' ? up(L[i], d) + (up(L[i], d) < 60 ? 12 : 0) : up(L[i], d), (j - i) * m, v, { pad: 1, p: (d - 2) * 0.3 });
+          for (const d of a) add(i * m, inst, inst === 'vidro' ? up(L[i], d) + (up(L[i], d) < 60 ? 12 : 0) : up(L[i], d), (j - i) * m, v, { pad: 1, p: (d - 2) * 0.62 });
           i = j;
         }
       } else if (k === 'pedal') add(0, inst, midi(a), n * m, v, { pad: 1 });

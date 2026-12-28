@@ -178,11 +178,11 @@ export class Ambient {
 
     // ---- Vento e folhas ----
     const strong = smoothstep(0.1, 0.85, wind), high = smoothstep(40, 190, up), snow = w[B.SNOW] + w[B.ICE], des = w[B.DESERT] + w[B.RED];
-    this.set('vento', air * clamp(0.20 + strong * 1.5 + high * 0.55 + snow * 0.25) * (1 - can * 0.45), muf);
+    this.set('vento', air * clamp(0.34 + strong * 1.4 + high * 0.5 + snow * 0.2) * (1 - can * 0.45), muf);
     this.set('uivo', air * clamp(strong * 1.1 * Math.max(high, snow, des * 0.5, ind) + high * snow * 0.35) + (cave > 0.4 && g.caves.cur?.id === 'c_gelo' ? 0.5 * cave : 0), muf);
-    this.set('folhas', air * Math.max(e.leaf, e.pine * 0.75) * clamp(0.16 + strong * 1.5), { ...muf, rate: e.pine > e.leaf ? 0.86 : 1 });
-    this.set('palmas', air * e.palm * clamp(0.18 + strong * 1.4), muf);
-    this.set('capim', air * (w[B.MEADOW] + w[B.DARK] * 0.3) * (1 - can * 0.5) * clamp(0.14 + strong * 1.3), muf);
+    this.set('folhas', air * Math.max(e.leaf, e.pine * 0.75) * clamp(0.34 + strong * 1.3), { ...muf, rate: e.pine > e.leaf ? 0.86 : 1 });
+    this.set('palmas', air * e.palm * clamp(0.34 + strong * 1.3), muf);
+    this.set('capim', air * (w[B.MEADOW] + w[B.DARK] * 0.3) * (1 - can * 0.5) * clamp(0.5 + strong * 1.1), muf);
     this.set('areiaVento', air * (des + w[B.VOLCANO] * 0.4) * smoothstep(0.24, 0.7, wind) * (1 - W.wetness), muf);
 
     // ---- Água ----
@@ -190,12 +190,12 @@ export class Ambient {
     const sd = e.sea, sk = sd > 400 ? 0 : Math.pow(1 - clamp(sd / 330), 2.2) * lerp(1, 0.6, can) * (1 + strong * 0.5), L = A.L, side = clamp((e.sx * L.rx + e.sz * L.rz) * 0.8 * e.dir * smoothstep(3, 30, sd), -0.8, 0.8);
     this.set('mar', air * sk, { pan: side, lp: lerp(16000, 900, clamp(sd / 200)) * (muf ? 0.4 : 1) });
     const still = e.lake < 900 && e.lake < 24 ? 1 - e.lake / 24 : 0;
-    const rx = { x: e.fx, y: e.fy, z: e.fz }, rv = clamp(0.35 + e.fw / 14);
-    this.near('riacho', e.fresh < 60 ? rx : null, 2 + e.fw * 0.5, 52, out * (1 - wet) * hush * lerp(1, 0.55, clamp(e.fw / 13 - e.fast)) * clamp(0.5 + e.fast));
+    const rx = { x: e.fx, y: e.fy, z: e.fz }, rv = clamp(0.3 + e.fw / 24, 0, 0.8);
+    this.near('riacho', e.fresh < 60 ? rx : null, 2 + e.fw * 0.5, 52, out * (1 - wet) * hush * lerp(0.9, 0.45, clamp(e.fw / 13 - e.fast)) * clamp(0.5 + e.fast));
     this.near('rio', e.fresh < 95 ? rx : null, 3 + e.fw * 0.6, 88, out * (1 - wet) * hush * rv * smoothstep(3, 11, e.fw));
     this.near('lago', still ? { x: e.lx, y: e.ly, z: e.lz } : null, 4, 28, out * (1 - wet) * (0.55 + strong * 0.6));
     const F = e.fall?.fall;
-    this.near('cachoeira', F && e.fall.d < 250 ? { x: F.x, y: clamp(p.y, F.bot, F.top), z: F.z } : null, 6 + F?.hw * 1.2, 240, out * (1 - wet) * hush * clamp(0.55 + (F?.top - F?.bot) / 40));
+    this.near('cachoeira', F && e.fall.d < 250 ? { x: F.x, y: clamp(p.y, F.bot, F.top), z: F.z } : null, 6 + F?.hw * 1.2, 240, out * (1 - wet) * hush * clamp(0.36 + (F?.top - F?.bot) / 90));
     this.set('submerso', wet, null, { wide: 0.6, k: 0.18 });
     this.waves(dt, p, air, can);
 
@@ -203,7 +203,7 @@ export class Ambient {
     const rk = rain * out * (1 - wet), rl = smoothstep(0.02, 0.6, rain);
     this.set('chuvaChao', rk * rl * lerp(1, 0.45, can) * (roof ? 0.45 : 1), muf);
     this.set('chuvaFolha', rk * rl * Math.max(can, e.pine * 0.5) * (roof ? 0.5 : 1), muf);
-    this.set('chuvaForte', rk * smoothstep(0.45, 1, rain) * (roof ? 0.4 : 1), muf);
+    this.set('chuvaForte', rk * smoothstep(0.45, 1, rain) * (roof ? 0.32 : 0.7), muf);
     this.set('chuvaTeto', rk * rl * roof);
 
     // ---- Insetos ----
@@ -211,7 +211,7 @@ export class Ambient {
     const dusk = smoothstep(17.4, 18.3, T) * (1 - smoothstep(19, 19.8, T)), day = smoothstep(8.8, 11, T) * (1 - smoothstep(16.4, 17.8, T));
     this.set('grilos', air * clamp(green + des * 0.35) * smoothstep(0.35, 0.95, night) * dry * lerp(0.4, 1, warm), muf);
     this.set('cigarras', air * (w[B.JUNGLE] + w[B.MEADOW] * 0.55) * Math.max(day * 0.55, dusk) * dry * warm * lerp(0.35, 1, Math.max(e.leaf, e.palm)), muf);
-    this.set('insetos', air * (w[B.JUNGLE] + w[B.DARK] * 0.9 + w[B.MEADOW] * 0.35) * lerp(1, 0.45, rain) * 0.85, muf);
+    this.set('insetos', air * (w[B.JUNGLE] + w[B.DARK] * 0.9 + w[B.MEADOW] * 0.7) * lerp(1, 0.45, rain) * 1.15, muf);
 
     // ---- Vulcão, lava, cristais e cavernas ----
     const cr = g.crater, cd = cr ? Math.hypot(cr.x - p.x, cr.y - p.y, cr.z - p.z) : 1e4;
@@ -279,7 +279,7 @@ export class Ambient {
       const u = ((s.x * 0.0021) % 1 + 1) % 1, v = ((s.z * 0.0021) % 1 + 1) % 1, n = R[(Math.floor(v * 512) % 512) * 512 + (Math.floor(u * 512) % 512)] / 255, ph = (t * 0.62 + n * 14) / TAU, k = Math.floor(ph + 0.24), id = Math.round(s.x / 14) + ',' + Math.round(s.z / 14), old = this.crest.get(id);
       this.crest.set(id, k);
       if (old === undefined || old === k) continue;
-      const st = clamp(0.55 + g.weather.wind * 0.9, 0.5, 1.3);
+      const st = clamp(0.44 + g.weather.wind * 0.85, 0.4, 1.15);
       A.play('onda', { x: s.x, y: 0.2, z: s.z, near: 9, far: 95, v: air * st * lerp(1, 0.7, can), bus: 'amb', rate: rnd(0.9, 1.1), cd: 1.1, wait: 1, pri: 1 });
     }
     if (this.crest.size > 60) this.crest.clear();

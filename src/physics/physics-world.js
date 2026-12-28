@@ -28,6 +28,9 @@ export async function initPhysics() {
   await RAPIER.init();
 }
 
+// Além desta distância do jogador os corpos param; colisores fixos só somem depois dela
+export const FREEZE = 26;
+
 export class PhysBody {
   constructor(rb, o) {
     this.rb = rb;
@@ -39,6 +42,23 @@ export class PhysBody {
     this.q1 = [q.x, q.y, q.z, q.w];
     this.age = 0;
     this.wet = 0;
+    this.off = false;
+  }
+  // Longe do jogador não há terreno nem paredes carregados: o corpo fica parado onde está
+  freeze(on) {
+    if (this.gone || on === this.off) return;
+    this.off = on;
+    this.rb.setEnabled(!on);
+  }
+  // Muda de lugar sem deixar rastro na interpolação
+  place(p, q) {
+    this.rb.setTranslation({ x: p[0], y: p[1], z: p[2] }, true);
+    this.rb.setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }, true);
+    this.rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.rb.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.store();
+    this.store();
+    this.sync(1);
   }
   store() {
     const p = this.rb.translation(), q = this.rb.rotation(), a = this.p0, b = this.p1, c = this.q0, d = this.q1;

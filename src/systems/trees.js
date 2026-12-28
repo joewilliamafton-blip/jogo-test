@@ -1,6 +1,6 @@
 // Árvores: entalhe progressivo, queda física com dobradiça na base, tronco no chão cortado em toras, toco e rebrota.
 import { Mesh, Vector3, Vector4, Vector2, Matrix3, Matrix4, Quaternion } from 'three';
-import { RAPIER, GROUP } from '../physics/physics-world.js';
+import { RAPIER, GROUP, FREEZE } from '../physics/physics-world.js';
 import { SPECIES } from '../world/tree-models.js';
 import { vegMat } from '../world/veg-material.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
@@ -162,7 +162,7 @@ export class Trees {
   updateFall(f, dt) {
     const g = this.g, L = f.L, rb = L.body.rb, s = SPECIES[L.k];
     f.t += dt;
-    if (L.body.gone) return this.falling.delete(f);
+    if (this.away(L, g.player.ctrl.pos) > 40) return this.settle(f);
     const q = rb.rotation();
     _q.set(q.x, q.y, q.z, q.w);
     _v.set(0, 1, 0).applyQuaternion(_q);
@@ -211,12 +211,46 @@ export class Trees {
     }
     const lv = rb.linvel();
     if (f.t > 2.5 && f.hit && (rb.isSleeping() || (Math.hypot(lv.x, lv.y, lv.z) < 0.12 && Math.abs(sp) < 0.08 && (f.calm = (f.calm || 0) + dt) > 0.7)) || f.t > 14) {
-      if (f.j) g.phys.rw.removeImpulseJoint(f.j, true);
-      g.phys.rw.removeRigidBody(f.base);
-      this.falling.delete(f);
+      this.release(f);
       L.m.material.uniforms.uHero.value.z = 0;
       L.rest = true;
     }
+  }
+
+  // Distância no chão entre o jogador e o ponto mais próximo do tronco
+  away(L, p) {
+    const o = L.m.position, e = this.at(L, L.y1, _e), dx = e.x - o.x, dz = e.z - o.z, k = clamp(((p.x - o.x) * dx + (p.z - o.z) * dz) / (dx * dx + dz * dz || 1));
+    return Math.hypot(p.x - o.x - dx * k, p.z - o.z - dz * k);
+  }
+  release(f) {
+    const w = this.g.phys.rw;
+    if (f.j) w.removeImpulseJoint(f.j, true);
+    f.j = null;
+    w.removeRigidBody(f.base);
+    this.falling.delete(f);
+  }
+  // Onde o tronco repousa quando a queda termina: gira na altura do corte até encostar no terreno
+  lying(f) {
+    const L = f.L, w = this.g.world, len = L.y1 * L.sc - CUT;
+    let a = 0.6;
+    for (; a < 2.1; a += 0.02) {
+      let hit = false;
+      for (const k of [0.35, 0.55, 0.75, 1]) {
+        const u = len * k * Math.sin(a), y = f.y + CUT + len * k * Math.cos(a);
+        if (y < w.heightAt(f.x + f.d.x * u, f.z + f.d.z * u) + 0.3) hit = true;
+      }
+      if (hit) break;
+    }
+    const q = _q.setFromAxisAngle(_v.set(f.w.x, 0, f.w.z).normalize(), a).multiply(_r.setFromAxisAngle(_y, this.v.ta[L.t])), o = _e.set(0, -CUT, 0).applyQuaternion(_q);
+    return [[f.x + o.x, f.y + CUT + o.y, f.z + o.z], [q.x, q.y, q.z, q.w]];
+  }
+  // Ninguém por perto para ver o fim da queda: deita o tronco e encerra
+  settle(f) {
+    const L = f.L;
+    this.release(f);
+    L.body.place(...this.lying(f));
+    L.m.material.uniforms.uHero.value.z = 0;
+    L.rest = true;
   }
 
   // Refaz malha e colisores do tronco caído mantendo a posição
@@ -376,26 +410,27 @@ export class Trees {
       h.u.uCamL.value.copy(_v);
       if (h.t < 0 && (!this.hp.has(t) || (h.m.position.x - p.x) ** 2 + (h.m.position.z - p.z) ** 2 > 45 * 45)) this.unhero(t, 0);
     }
-    for (const L of this.logs) {
+    for (const L of [...this.logs]) {
+      if (L.body.gone) {
+        this.vanish(L);
+        continue;
+      }
       const d = L.m.position.distanceToSquared(g.camera.position);
       L.m.visible = d < 160 * 160;
-      const far = d > 55 * 55 && L.rest;
-      if (far !== !!L.frozen) {
-        L.frozen = far;
-        L.body.rb.setEnabled(!far);
-      }
+      if (L.rest) L.body.freeze(this.away(L, p) > FREEZE);
       if (d < 400) for (const f of [0.2, 0.5, 0.8]) {
         this.at(L, L.y0 + (L.y1 - L.y0) * f, _v);
         g.trample.press(_v.x, _v.z, 0.75, 0.95);
       }
     }
-    if (this.toras) for (const T of this.toras) {
-      const d = T.m.position.distanceToSquared(g.camera.position), far = d > 50 * 50;
-      T.m.visible = d < 120 * 120;
-      if (far !== !!T.frozen) {
-        T.frozen = far;
-        T.body.rb.setEnabled(!far);
+    if (this.toras) for (const T of [...this.toras]) {
+      if (T.body.gone) {
+        this.dropTora(T);
+        continue;
       }
+      const q = T.m.position;
+      T.m.visible = q.distanceToSquared(g.camera.position) < 120 * 120;
+      T.body.freeze((q.x - p.x) ** 2 + (q.z - p.z) ** 2 > FREEZE * FREEZE);
     }
     // Tocos visíveis e árvores marcadas perto do jogador
     this.stT -= dt;
@@ -432,17 +467,16 @@ export class Trees {
   save() {
     const r = (v) => +v.toFixed(3);
     const logs = [];
-    for (const L of this.logs) if (L.rest) logs.push([L.t, r(L.sc), r(L.y1), L.bare ? 1 : 0, L.segs, r(L.seed), ...L.m.position.toArray().map(r), ...L.m.quaternion.toArray().map(r)]);
+    const put = (L, p, q) => logs.push([L.t, r(L.sc), r(L.y1), L.bare ? 1 : 0, L.segs, r(L.seed), ...p.map(r), ...q.map(r)]);
+    for (const L of this.logs) if (L.rest) put(L, L.m.position.toArray(), L.m.quaternion.toArray());
+    // Árvore ainda caindo é guardada já deitada
+    for (const f of this.falling) put(f.L, ...this.lying(f));
     const toras = [];
     if (this.toras) for (const T of this.toras) toras.push([T.k, r(T.sc), r(T.a), r(T.b), T.n, ...T.m.position.toArray().map(r), ...T.m.quaternion.toArray().map(r)]);
     return { hp: [...this.hp].map(([t, h]) => [t, r(h[0]), r(h[1])]), cut: [...this.cutDay].map(([t, d]) => [t, r(d)]), shook: [...this.shook], logs, toras };
   }
   clear() {
-    for (const f of this.falling) {
-      if (f.j) this.g.phys.rw.removeImpulseJoint(f.j, true);
-      this.g.phys.rw.removeRigidBody(f.base);
-    }
-    this.falling.clear();
+    for (const f of [...this.falling]) this.release(f);
     for (const L of [...this.logs]) this.vanish(L);
     if (this.toras) for (const T of [...this.toras]) this.dropTora(T);
     for (const t of [...this.heroes.keys()]) this.unhero(t, 0);
@@ -486,5 +520,5 @@ export class Trees {
     this.stT = 0;
   }
 }
-const _v = new Vector3(), _y = new Vector3(0, 1, 0), _q = new Quaternion();
+const _v = new Vector3(), _e = new Vector3(), _y = new Vector3(0, 1, 0), _q = new Quaternion(), _r = new Quaternion();
 export { GROUP };

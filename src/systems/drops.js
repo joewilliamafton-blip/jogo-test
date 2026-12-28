@@ -1,6 +1,6 @@
 // Itens soltos no mundo: corpos físicos de verdade que rolam, flutuam ou afundam e podem ser recolhidos.
 import { Mesh } from 'three';
-import { RAPIER, hullOf, GROUP } from '../physics/physics-world.js';
+import { RAPIER, hullOf, GROUP, FREEZE } from '../physics/physics-world.js';
 import { cast, uncast } from '../render/shadows.js';
 import { itemGeo } from './item-models.js';
 import { ITEMS } from './items.js';
@@ -85,22 +85,17 @@ export class Drops {
   }
   update(dt) {
     const p = this.g.player.ctrl.pos;
-    for (const d of this.list) {
+    for (const d of [...this.list]) {
       d.age += dt;
       if (d.body.gone) {
-        // Caiu para fora do mundo físico: volta ao chão
-        uncast(d.mesh);
-        this.g.scene.remove(d.mesh);
-        this.list.delete(d);
+        // Caiu para fora do mundo físico: volta ao chão naquele ponto, ou aos pés do jogador se for peça única
+        const q = d.mesh.position, it = ITEMS[d.id], w = this.g.world, land = Math.abs(q.x) < 900 && Math.abs(q.z) < 900, at = it.key || !land ? p : { x: q.x, y: Math.max(w.heightAt(q.x, q.z), this.g.phys.waterAt(q.x, q.z)), z: q.z };
+        this.remove(d);
+        this.spawn(d.id, d.n, at.x, at.y + 0.5, at.z, [0, 0, 0], d.extra);
         continue;
       }
       const q = d.mesh.position, dd = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
-      // Longe do jogador não há relevo físico carregado: congela o corpo
-      const far = dd > 50 * 50;
-      if (far !== !!d.frozen) {
-        d.frozen = far;
-        d.body.rb.setEnabled(!far);
-      }
+      d.body.freeze(dd > FREEZE * FREEZE);
       d.mesh.visible = dd < 45 * 45;
       if (d.age > 900 && dd > 900 && !ITEMS[d.id].key) this.remove(d);
     }

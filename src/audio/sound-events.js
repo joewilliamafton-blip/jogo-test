@@ -66,6 +66,7 @@ export const SOUNDS = {
     const n = e.n || 0;
     if (/afog|ar/i.test(e.cause || '') && A.under) return A.play('bolhas', { v: 1, cd: 0.8 });
     if (/calor|lava|fogo|queim|brasa/i.test(e.cause || '')) A.play('apaga', me(A, 0.8, { v: 0.35, rate: 1.4, cd: 0.6 }));
+    if (/veneno/i.test(e.cause || '')) return A.play('tosse', me(A, 1.5, { v: 1, cd: 1.5, pri: 2, wait: 0.4 }));
     if (/frio/i.test(e.cause || '')) return A.play('tremeFrio', me(A, 1.5, { v: 1, cd: 2 }));
     if (n >= 1) A.play(n > 24 ? 'dorForte' : 'dor', me(A, 1.5, { v: clamp(0.55 + n / 26, 0.55, 1.15), cd: 0.45, pri: 3 }));
   },
@@ -103,7 +104,7 @@ export const SOUNDS = {
   mine: (e, A) => {
     if (e.hard) return A.play('tine', at(e, 4, 120, { v: 0.8, pri: 2 }));
     const g = GLASS.has(e.mat), n = g ? 'vidro' : e.mat === 'gelo' || e.mat === 'ice' ? 'gelo' : ORE.has(e.mat) ? 'minerio' : 'picaretaPedra';
-    A.play(n, at(e, 4, 150, { v: g ? 0.8 : 1, rate: e.mat === 'arenito' ? 0.9 : e.mat === 'basalto' ? 0.94 : 1, pri: 2 }));
+    A.play(n === 'picaretaPedra' && A.g.held?.id === 'picaretaF' ? 'picaretaFerro' : n, at(e, 4, 150, { v: g ? 0.8 : 1, rate: e.mat === 'arenito' ? 0.9 : e.mat === 'basalto' ? 0.94 : 1, pri: 2 }));
     if (e.crack) A.play(g ? 'vidro' : 'caiPedra', at(e, 4, 90, { v: 0.55, delay: 0.09, rate: 0.9 }));
   },
   rockBreak: (e, A) => {
@@ -221,7 +222,11 @@ export const SOUNDS = {
   },
   drip: (e, A) => A.play(e.water ? 'gota' : 'pingo', at(e, 2.6, 34, { rate: clamp(1.25 - (e.h || 3) * 0.03, 0.8, 1.25), dr: 0.16, cd: 0.03 })),
   lavaPop: (e, A) => A.play('lavaEstoura', at(e, 5, 55, { dr: 0.14, wait: 0.4 })),
-  volcano: (e, A) => A.play('explosao', at(e, 150, 1900, { v: e.v ?? 1, delay: e.delay || 0, wait: 3, pri: 2, dr: 0.1, bus: 'amb' })),
+  volcano: (e, A) => {
+    // Longe, só o grave chega; dentro de caverna, um baque surdo
+    const v = e.v * clamp(1.1 - e.d / 2100, 0.12, 1) * (A.g.caves.k > 0.5 ? 0.3 : 1);
+    A.play('explosao', { v, delay: e.delay, wait: 6, pri: 2, dr: 0.12, bus: 'amb', lp: A.g.caves.k > 0.5 ? 300 : clamp(9000 * Math.exp(-e.d / 420), 260, 21000), pan: clamp(((e.x - A.L.x) * A.L.rx + (e.z - A.L.z) * A.L.rz) / Math.max(60, e.d), -1, 1) * 0.6 });
+  },
 
   // ---- História ----
   engrave: (e, A) => A.play('risca', at(e, 3, 40, { wait: 0.4 })),
@@ -316,8 +321,16 @@ export function body(A, dt) {
       A.play('bolhas', { v: 0.7, wait: 0.5 });
     }
   }
+  // Cinza no ar arranha a garganta de quem não cobre o rosto
+  if (g.weather.ash > 0.3 && !s.shelter && !g.inv.wear.pescoco && g.caves.k < 0.5) {
+    S.co = (S.co ?? 6) - dt;
+    if (S.co <= 0) {
+      S.co = rnd(11, 22);
+      A.play('tosse', me(A, 1.5, { v: 0.8, wait: 0.5 }));
+    }
+  }
   // Trabalho manual enquanto fabrica
-  if (g.busy === 'work') {
+  if (g.craft.busy) {
     S.w -= dt;
     if (S.w <= 0) {
       S.w = rnd(0.95, 1.25);

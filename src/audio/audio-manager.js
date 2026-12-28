@@ -4,7 +4,7 @@ import { graph, impulse, level, CANAL } from './graph.js';
 import { Ambient } from './ambient-audio.js';
 import { Steps } from './footsteps.js';
 import { Music } from './music.js';
-import { wire } from './sound-events.js';
+import { wire, body } from './sound-events.js';
 import { bus } from '../utils/events.js';
 import { clamp, lerp, smoothstep } from '../utils/math.js';
 
@@ -168,7 +168,7 @@ export class AudioManager {
         this.dead = true;
         return console.warn('Sem áudio neste navegador:', e?.message || e);
       }
-      this.volumes();
+      this.volumes(true);
       const q = this.g.quality;
       this.rich = q > 0;
       this.max = [16, 24, 30][q] || 24;
@@ -177,10 +177,14 @@ export class AudioManager {
     }
     if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume?.()?.catch?.(() => {});
   }
-  volumes() {
+  volumes(cut) {
     if (!this.N || !this.sv) return;
     const t = this.ctx.currentTime;
-    for (const b in CANAL) put(this.N[b].gain, level(CANAL[b], this.sv[CANAL[b]]), t, 0.04);
+    for (const b in CANAL) {
+      const p = this.N[b].gain, v = level(CANAL[b], this.sv[CANAL[b]]);
+      if (cut) p.value = v;
+      else put(p, v, t, 0.04);
+    }
   }
   // Deixa prontos os sons que não podem atrasar: passos, golpes e interface
   warm() {
@@ -341,6 +345,7 @@ export class AudioManager {
     this.t += dt;
     this.listen();
     this.ambient.update(dt);
+    body(this, dt);
     this.music.update(dt);
     if (!this.on) return;
     const C = this.ctx, t = C.currentTime, N = this.N, g = this.g;

@@ -142,6 +142,82 @@ export function kit() {
       this.run(6);
       return t.text;
     },
+    // Grava em memória T segundos do som do jogo, exatamente como sairia no aparelho
+    async fita(T, cada, o = {}) {
+      const A = g.audio, sr = 48000, C = new OfflineAudioContext(2, Math.round(T * sr), sr), was = [A.ctx, A.N], N = 10, seen = [];
+      for (const l of A.loops) if (l.src) l.end();
+      const limpa = () => {
+        for (const p of A.music.run) for (const b of p.S || []) b.use--;
+        Object.assign(A, { voices: [], cw: undefined, lw: undefined, mc: undefined, sw: 0, wired: false, room: null, imp: null, dry: 0 });
+        Object.assign(A.music, { run: [], dg: null, k: 0 });
+        for (const l of A.loops) (l.src = null), (l.w = {});
+      };
+      limpa();
+      A.ctx = C;
+      A.N = __SOM.graph(C);
+      A.tape = true;
+      A.volumes(true);
+      for (const b of o.mudo || []) A.N[b].disconnect();
+      const pronto = async () => {
+        for (let i = 0; i < 400 && A.bank.live; i++) await new Promise((r) => setTimeout(r, 2));
+        await new Promise((r) => setTimeout(r, 0));
+      };
+      const passo = async (k) => {
+        const n = o.quadros ?? 6;
+        if (n) H.run(n, 1 / (N * n));
+        cada?.(k / N, A);
+        A.tick(1 / N);
+        await pronto();
+        if (k === 0) A.tick(0), await pronto();
+        seen.push(A.voices.length);
+      };
+      for (let k = 1; k < T * N - 1; k++) C.suspend(k / N).then(async () => {
+        try {
+          await passo(k);
+        } catch (e) {
+          console.error('fita: ' + (e.stack || e));
+        }
+        C.resume();
+      });
+      await passo(0);
+      const B = await C.startRendering();
+      for (const e of A.bank.cache.values()) e.use = 0;
+      limpa();
+      A.tape = false;
+      [A.ctx, A.N] = was;
+      return { L: B.getChannelData(0), R: B.getChannelData(1), sr, vozes: Math.max(...seen) };
+    },
+    // Volume percebido (LUFS com janelas de 0,4 s), pico e correlação entre os lados
+    mede({ L, R, sr }, a = 0, b = 1e9) {
+      const i0 = Math.floor(a * sr), i1 = Math.min(L.length, Math.floor(b * sr)), n = i1 - i0, P = new Float64Array(n);
+      let pk = 0, lr = 0, ll = 1e-12, rr = 1e-12, nan = 0;
+      for (const X of [L, R]) {
+        const F = [[1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585], [1, -2, 1, -1.99004745483398, 0.99007225036621]], z = [[0, 0, 0, 0], [0, 0, 0, 0]];
+        for (let i = 0; i < n; i++) {
+          let x = X[i0 + i];
+          if (!Number.isFinite(x)) nan++, (x = 0);
+          pk = Math.max(pk, Math.abs(x));
+          F.forEach(([b0, b1, b2, a1, a2], k) => {
+            const q = z[k], y = b0 * x + b1 * q[0] + b2 * q[1] - a1 * q[2] - a2 * q[3];
+            q[1] = q[0];
+            q[0] = x;
+            q[3] = q[2];
+            q[2] = y;
+            x = y;
+          });
+          P[i] += x * x;
+        }
+      }
+      for (let i = i0; i < i1; i++) (lr += L[i] * R[i]), (ll += L[i] ** 2), (rr += R[i] ** 2);
+      const W = Math.floor(sr * 0.4), S = Math.floor(sr * 0.1), Z = [];
+      for (let i = 0; i + W <= n; i += S) {
+        let e = 0;
+        for (let j = i; j < i + W; j++) e += P[j];
+        Z.push(e / W);
+      }
+      const db = (e) => -0.691 + 10 * Math.log10(e + 1e-15), g1 = Z.filter((e) => db(e) > -70), m1 = g1.reduce((q, e) => q + e, 0) / (g1.length || 1), g2 = g1.filter((e) => db(e) > db(m1) - 10), m2 = g2.reduce((q, e) => q + e, 0) / (g2.length || 1), r1 = (v) => Math.round(v * 10) / 10;
+      return { lufs: r1(db(m2)), max: r1(db(Math.max(1e-15, ...Z))), min: r1(db(Math.min(1, ...Z))), pico: r1(20 * Math.log10(pk + 1e-9)), corr: r1(lr / Math.sqrt(ll * rr)), lado: r1(10 * Math.log10(rr / ll)), nan };
+    },
   });
   const skip = new Set(['step', 'animalStep']);
   const emit = bus.emit.bind(bus);
