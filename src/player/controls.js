@@ -1,0 +1,128 @@
+// Entrada unificada: toque, teclado, mouse e controle. O jogo lê apenas este estado.
+import { clamp } from '../utils/math.js';
+
+const KEYS = {
+  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', KeyE: 'interact', KeyF: 'use', KeyV: 'view', KeyQ: 'dodge',
+  Tab: 'inventory', KeyI: 'inventory', KeyK: 'craft', KeyM: 'map', KeyJ: 'journal', KeyB: 'build', Escape: 'pause', KeyR: 'rotate', KeyX: 'drop',
+  Digit1: 'slot0', Digit2: 'slot1', Digit3: 'slot2', Digit4: 'slot3', Digit5: 'slot4', Digit6: 'slot5',
+};
+
+export class Controls {
+  constructor(canvas) {
+    this.el = canvas;
+    this.move = { x: 0, y: 0 };
+    this.stick = { x: 0, y: 0 };
+    this.look = { x: 0, y: 0 };
+    this.held = {};
+    this.press = {}; // acionados neste quadro
+    this.rel = {};
+    this.enabled = true;
+    this.touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    this.lastTouch = this.touch;
+    this.zoomD = 0;
+    this.keys = {};
+    this.bind();
+  }
+  down(a) {
+    if (!this.held[a]) this.press[a] = true;
+    this.held[a] = true;
+  }
+  up(a) {
+    if (this.held[a]) this.rel[a] = true;
+    this.held[a] = false;
+  }
+  tap(a) {
+    this.press[a] = true;
+  }
+  clear() {
+    this.held = {};
+    this.keys = {};
+    this.stick.x = this.stick.y = 0;
+  }
+  bind() {
+    addEventListener('keydown', (e) => {
+      const a = KEYS[e.code];
+      if (!a || e.target?.tagName === 'INPUT') return;
+      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      if (e.repeat) return;
+      this.lastTouch = false;
+      this.keys[a] = true;
+      this.down(a);
+    });
+    addEventListener('keyup', (e) => {
+      const a = KEYS[e.code];
+      if (!a) return;
+      this.keys[a] = false;
+      this.up(a);
+    });
+    addEventListener('blur', () => this.clear());
+    document.addEventListener('visibilitychange', () => document.hidden && this.clear());
+    const el = this.el;
+    el.addEventListener('mousedown', (e) => {
+      if (this.touchActive) return;
+      if (!this.locked && this.enabled && this.wantLock) {
+        el.requestPointerLock?.()?.catch?.(() => {});
+        if (e.button === 0) return;
+      }
+      if (e.button === 0) this.down('attack');
+      if (e.button === 2) this.down('block');
+    });
+    addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.up('attack');
+      if (e.button === 2) this.up('block');
+    });
+    addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('mousemove', (e) => {
+      if (!this.locked && !(e.buttons & 2)) return;
+      this.look.x += e.movementX * 0.0024;
+      this.look.y += e.movementY * 0.0024;
+    });
+    el.addEventListener('wheel', (e) => (this.zoomD += Math.sign(e.deltaY)), { passive: true });
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = document.pointerLockElement === el;
+      if (!this.locked && this.enabled && this.wantLock && !this.releasing) this.press.pause = true;
+      this.releasing = false;
+    });
+  }
+  release() {
+    if (this.locked) {
+      this.releasing = true;
+      document.exitPointerLock?.();
+    }
+  }
+  gamepad() {
+    const g = navigator.getGamepads?.()?.[0];
+    if (!g) return;
+    const dz = (v) => (Math.abs(v) < 0.16 ? 0 : v), B = ['jump', 'crouch', 'interact', 'use', 'block', 'attack', null, null, 'map', 'pause', 'sprint', 'view'];
+    this.gp ??= [];
+    this.pad = { x: dz(g.axes[0]), y: dz(g.axes[1]) };
+    this.look.x += dz(g.axes[2] || 0) * 0.045;
+    this.look.y += dz(g.axes[3] || 0) * 0.03;
+    g.buttons.forEach((b, i) => {
+      if (!B[i]) return;
+      if (b.pressed && !this.gp[i]) this.down(B[i]);
+      if (!b.pressed && this.gp[i]) this.up(B[i]);
+      this.gp[i] = b.pressed;
+    });
+  }
+  // Consolida as fontes de movimento do quadro
+  poll() {
+    this.gamepad();
+    const k = this.keys;
+    let x = (k.right ? 1 : 0) - (k.left ? 1 : 0) + this.stick.x + (this.pad?.x || 0), y = (k.up ? 1 : 0) - (k.down ? 1 : 0) + this.stick.y - (this.pad?.y || 0);
+    const l = Math.hypot(x, y);
+    if (l > 1) {
+      x /= l;
+      y /= l;
+    }
+    this.move.x = this.enabled ? clamp(x, -1, 1) : 0;
+    this.move.y = this.enabled ? clamp(y, -1, 1) : 0;
+  }
+  end() {
+    this.press = {};
+    this.rel = {};
+    this.look.x = this.look.y = 0;
+    this.zoomD = 0;
+  }
+}

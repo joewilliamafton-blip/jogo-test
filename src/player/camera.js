@@ -1,0 +1,132 @@
+// Câmera em terceira e primeira pessoa: segue com suavidade, desvia de obstáculos, zoom, mira no ombro e tremor.
+import { Vector3, Matrix4, Quaternion, Euler } from 'three';
+import { clamp, damp, lerp, smoothstep } from '../utils/math.js';
+import { GROUP } from '../physics/physics-world.js';
+
+export class CameraRig {
+  constructor(cam, phys, world) {
+    this.cam = cam;
+    this.ph = phys;
+    this.w = world;
+    this.yaw = 0;
+    this.pitch = -0.12;
+    this.first = false;
+    this.k1 = 0; // 0 = terceira, 1 = primeira pessoa
+    this.zoom = 3.4;
+    this.dist = 3.4;
+    this.pivot = new Vector3();
+    this.pos = new Vector3();
+    this.head = new Vector3();
+    this.shakeV = 0;
+    this.t = 0;
+    this.fov = 62;
+    this.baseFov = 62;
+    this.aim = 0;
+    this.kick = 0;
+    this.roll = 0;
+    this.cut = null; // cena controlada: função (cam, dt)
+    this.waterAt = () => -Infinity;
+    this.sens = 1;
+    this.shakeK = 1;
+  }
+  look(dx, dy) {
+    this.yaw -= dx * this.sens;
+    this.pitch = clamp(this.pitch - dy * this.sens, this.first ? -1.42 : -1.25, this.first ? 1.42 : 1.12);
+  }
+  shake(v) {
+    this.shakeV = Math.min(1.2, Math.max(this.shakeV, v));
+  }
+  snap(c, head) {
+    this.pivot.set(c.view.x, c.view.y + 1.5, c.view.z);
+    if (head) this.head.copy(head);
+    this.dist = this.zoom;
+  }
+  // c: controlador; o: { head: posição da cabeça, aim: mirando, speed, low }
+  update(dt, c, o = {}) {
+    this.t += dt;
+    const cam = this.cam;
+    if (this.cut) {
+      this.cut(cam, dt);
+      cam.matrixWorld.compose(cam.position, cam.quaternion, _one);
+      return;
+    }
+    this.k1 = damp(this.k1, this.first ? 1 : 0, 9, dt);
+    if (this.first && this.k1 > 0.995) this.k1 = 1;
+    if (!this.first && this.k1 < 0.005) this.k1 = 0;
+    this.aim = damp(this.aim, o.aim ? 1 : 0, 9, dt);
+
+    // Pivô no tronco superior
+    const tall = o.low ? 1.02 : o.swim ? 1.35 : 1.5, v = c.view;
+    this.ph1 = damp(this.ph1 ?? tall, tall, 9, dt);
+    this.pivot.x = damp(this.pivot.x, v.x, 26, dt);
+    this.pivot.z = damp(this.pivot.z, v.z, 26, dt);
+    this.pivot.y = damp(this.pivot.y, v.y + this.ph1, 15, dt);
+    if (this.pivot.distanceToSquared(_a.set(v.x, v.y + this.ph1, v.z)) > 4) this.pivot.copy(_a);
+
+    _e.set(this.pitch, this.yaw, 0, 'YXZ');
+    _q.setFromEuler(_e);
+    _f.set(0, 0, -1).applyQuaternion(_q);
+    _r.set(1, 0, 0).applyQuaternion(_q);
+
+    // Terceira pessoa: deslocamento de ombro e recuo limitado por colisão
+    const side = lerp(0.34, 0.52, this.aim), want = lerp(this.zoom, Math.min(this.zoom, 2.1), this.aim) * (o.cave ? 0.72 : 1) * (this.pitch > 0.3 ? lerp(1, 0.62, smoothstep(0.3, 1.1, this.pitch)) : 1);
+    _b.copy(this.pivot);
+    const sd = this.ph.sphere(_b.x, _b.y, _b.z, _r.x, _r.y, _r.z, 0.16, side + 0.05);
+    const s2 = sd === null ? side : Math.max(0, sd - 0.05);
+    this.side = damp(this.side ?? s2, s2, 14, dt);
+    _b.addScaledVector(_r, Math.min(this.side, s2 + 0.02));
+    let d = want;
+    const h = this.ph.sphere(_b.x, _b.y, _b.z, -_f.x, -_f.y, -_f.z, 0.2, want + 0.1);
+    if (h !== null) d = Math.max(0.28, h - 0.06);
+    // Relevo entre o personagem e a câmera
+    if (!o.cave) for (let i = 1; i <= 7; i++) {
+      const t = (want * i) / 7;
+      if (t > d) break;
+      const x = _b.x - _f.x * t, y = _b.y - _f.y * t, z = _b.z - _f.z * t;
+      if (y < this.w.heightAt(x, z) + 0.24) {
+        d = Math.max(0.35, t - want / 7);
+        break;
+      }
+    }
+    this.dist = d < this.dist ? damp(this.dist, d, 28, dt) : damp(this.dist, d, 3.6, dt);
+    if (this.dist > d + 0.25) this.dist = d + 0.25;
+    _c.copy(_b).addScaledVector(_f, -this.dist);
+    // Evita cortar a linha da água
+    const wl = this.waterAt(_c.x, _c.z);
+    if (Number.isFinite(wl) && Math.abs(_c.y - wl) < 0.16) _c.y = o.under ? wl - 0.17 : wl + 0.17;
+
+    // Primeira pessoa: olhos do personagem com balanço suavizado
+    if (o.head) {
+      const k = 1 - Math.exp(-30 * dt);
+      _h.copy(o.head).sub(v);
+      this.hl = this.hl || _h.clone();
+      this.hl.x += (_h.x - this.hl.x) * k * 0.55;
+      this.hl.y += (_h.y - this.hl.y) * k * 0.55;
+      this.hl.z += (_h.z - this.hl.z) * k * 0.55;
+      this.head.copy(this.hl).add(v);
+    }
+    const k = smoothstep(0, 1, this.k1);
+    this.pos.lerpVectors(_c, _g.copy(this.head).addScaledVector(_f, 0.03), k);
+
+    // Campo de visão responde à velocidade
+    const tf = lerp(this.baseFov, this.baseFov + 6, k) + clamp((o.speed - 4) / 3, 0, 1) * 6 - this.aim * 7;
+    this.fov = damp(this.fov, tf, 6, dt);
+    if (Math.abs(cam.fov - this.fov) > 0.02) {
+      cam.fov = this.fov;
+      cam.near = lerp(0.12, 0.05, k);
+      cam.updateProjectionMatrix();
+    }
+
+    // Tremor por impacto
+    this.shakeV = Math.max(0, this.shakeV - dt * 1.7);
+    this.kick = damp(this.kick, 0, 9, dt);
+    const s = this.shakeV * this.shakeV * this.shakeK, t = this.t * 27;
+    _e.set(this.pitch + this.kick + s * 0.045 * Math.sin(t * 1.13), this.yaw + s * 0.04 * Math.sin(t * 0.91 + 2), this.roll + s * 0.05 * Math.sin(t * 0.77 + 4), 'YXZ');
+    cam.quaternion.setFromEuler(_e);
+    cam.position.copy(this.pos);
+    if (s > 0) cam.position.y += s * 0.05 * Math.sin(t * 1.4);
+    cam.matrixWorld.compose(cam.position, cam.quaternion, _one);
+  }
+}
+const _one = new Vector3(1, 1, 1), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _f = new Vector3(), _r = new Vector3(), _g = new Vector3(), _h = new Vector3(), _q = new Quaternion(), _e = new Euler();
+export { Matrix4, GROUP };
