@@ -172,6 +172,37 @@ const MODELS = {
     }
     return { g, stand: 0.01 };
   },
+  // Asa de couro esticada entre os dedos; em repouso vira um manto em volta do corpo
+  morcego: () => {
+    const g = new Bird(), F = srgb(0x5a3a26), D = srgb(0x35221a), M = srgb(0x33241f), P = [0, 0, 0], X0 = 0.026, SP = 0.325, EL = 0.125;
+    g.set(F, L.FUR, 0.9);
+    g.loft([[-0.078, 0, 0.007, 0.007, F, D], [-0.058, 0, 0.023, 0.021, F, D], [-0.012, 0, 0.034, 0.031, F, D], [0.034, 0.004, 0.031, 0.030, F, D], [0.054, 0.009, 0.021, 0.021, F, F], [0.072, 0.014, 0.022, 0.022, F, F], [0.090, 0.012, 0.013, 0.012, F, D], [0.103, 0.008, 0.004, 0.004, D, D]], 9);
+    for (const s of [1, -1]) g.set(D, L.SMOOTH, 0.75).tube([[s * 0.011, 0.028, 0.070], [s * 0.017, 0.046, 0.066], [s * 0.019, 0.060, 0.062]], [0.0085, 0.0075, 0.001], 6);
+    g.body();
+    g.eyes(0.0125, 0.022, 0.087, 0.0036, P);
+    const lead = (u) => 0.030 + 0.052 * Math.sin(Math.min(1, u / 0.38) * 1.5708) - 0.108 * Math.max(0, (u - 0.38) / 0.62) ** 1.5, FG = [0, 0.36, 0.66, 1];
+    const trail = (u) => {
+      let i = 0;
+      while (i < 2 && u > FG[i + 1]) i++;
+      const t = (u - FG[i]) / (FG[i + 1] - FG[i]), e = [-0.066, -0.088, -0.092, -0.030];
+      return lerp(e[i], e[i + 1], t) + 0.030 * Math.sin(Math.PI * t);
+    };
+    const pt = (s, u, v) => [s * (X0 + u * SP), 0.004 + 0.016 * Math.sin(Math.PI * v) * (0.4 + u), lerp(trail(u), lead(u), v)];
+    const tag = (s) => (x, y, z) => {
+      const d = Math.abs(x) - X0, a = 0.55 - 1.9 * clamp(d / SP), r = 0.037 + 0.004 * Math.cos(d * 60);
+      return [[0, s, d, 0], [s * Math.cos(a) * r, Math.sin(a) * r + 0.002, z * 0.78 - 0.012, EL]];
+    };
+    for (const s of [1, -1]) {
+      let from = g.count;
+      g.set(M, L.LEATHER, 0.8, 0, 0).sheet(12, 4, (u, v) => pt(s, u, v), { tint: () => 1 });
+      g.tag(from, tag(s));
+      from = g.count;
+      g.set(D, L.SMOOTH, 0.7).tube([0, 0.15, 0.38, 0.7, 1].map((u) => pt(s, u, 1)), [0.0048, 0.0040, 0.0032, 0.0018, 0.0006], 5);
+      for (const u of [0.36, 0.66]) g.tube([pt(s, 0.38, 0.98), pt(s, lerp(0.38, u, 0.6), 0.5), pt(s, u, 0.02)], [0.0024, 0.0017, 0.0006], 4);
+      g.tag(from, tag(s));
+    }
+    return { g, stand: 0.05 };
+  },
   siri: () => {
     const g = new Bird(), A = srgb(0xd8c39a), B = srgb(0xe9dcc0), C = srgb(0xb0794a);
     g.set(A, L.SCALE, 0.7);

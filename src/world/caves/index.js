@@ -5,6 +5,7 @@ import { LAYER_REFL } from '../../render/shadows.js';
 import { U } from '../../render/uniforms.js';
 import { shellMat, mouthMat, shellU } from './shell.js';
 import { poolMesh, iceMesh, lavaMesh } from './fluids.js';
+import { CaveLife } from './life.js';
 import { HALF } from '../world-data.js';
 import { bus } from '../../utils/events.js';
 import { clamp, damp, lerp, smoothstep } from '../../utils/math.js';
@@ -15,6 +16,7 @@ const TEMP = { c_mar: 20, c_violeta: 17, c_gelo: -3, c_fogo: 41 }, MIST = { c_ma
 export class Caves {
   constructor(g) {
     this.g = g;
+    this.life = new CaveLife(g, this);
     this.all = Object.values(g.caveData);
     // Bocas e claraboias como obstáculo para os bichos
     this.mouths = this.all.flatMap((c) => c.holes.map((h) => ({ x: h.x, z: h.z, r: Math.max(h.dark.r[0], h.dark.r[2]) + 0.8, hard: 1 })));
@@ -36,7 +38,7 @@ export class Caves {
         const r = Math.max(...h.r) + 1;
         for (let j = tile(h.z - r); j <= tile(h.z + r); j++) for (let i = tile(h.x - r); i <= tile(h.x + r); i++) ph.holeTiles.add(j * 64 + i);
       }
-      c.m.ch.forEach((b, i) => ph.addStatic(`G${c.id}${i}`, b[2], b[4], b[5], (p) => p.collider(this.trimesh(c, b), { type: 'cave', id: c.id, floor: FLOOR[c.d.look.floor] || 'rock', mat: 'pedra' })));
+      c.m.ch.forEach((b, i) => ph.addStatic(`G${c.id}${i}`, b[2], b[4], b[5], (p) => p.collider(this.trimesh(c, b), { type: 'cave', id: c.id, surface: FLOOR[c.d.look.floor] || 'rock', mat: 'pedra' })));
       const w = c.d.water, l = c.d.lava;
       if (w && !w.sea) {
         const [x, z] = [0, 2].map((i) => c.world(w.x, w.z)[i]);
@@ -297,6 +299,7 @@ export class Caves {
   }
 
   update(dt) {
+    this.life.update(dt);
     const g = this.g, P = g.player.ctrl, p = P.pos;
     if ((this.t -= dt) <= 0 && !P.inCave) {
       this.t = 0.6;

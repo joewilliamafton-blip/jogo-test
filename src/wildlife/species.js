@@ -70,4 +70,5 @@ export const SMALL = {
   urubu: { name: 'Urubu-rei', desc: 'Paira nas correntes quentes do vulcão e das mesas.' },
   siri: { name: 'Siri-fantasma', desc: 'Corre de lado e se enterra na areia num piscar.' },
   borboleta: { name: 'Borboleta-anil', desc: 'Aparece nas flores em dias sem chuva.' },
+  morcego: { name: 'Morcego-fruteiro', desc: 'Dorme no teto das cavernas e sai em revoada quando escurece.' },
 };

@@ -13,6 +13,7 @@ import { ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
 import { clamp, damp, rnd } from '../utils/math.js';
 import { xf } from '../utils/geo.js';
+import { FX } from '../world/particles.js';
 
 const NEAR = [120, 165, 205], CELL = 22;
 const SURF = { metal: 'metal', wood: 'wood', stone: 'rock', cloth: 'leaves', sand: 'sand', rubber: 'dirt', dirt: 'dirt', ice: 'ice', gravel: 'gravel' };
@@ -306,8 +307,10 @@ export class Pois {
       else if (L.lock) {
         o.clip = 'build';
         o.fn = () => {
-          bus.emit('clank', { x: L.x, y, z: L.z, mat: 'metal' });
-          g.parts.sparks?.(L.x, y, L.z, 0, 1, 0);
+          const ice = L.o.d.cover === 'neve';
+          bus.emit('clank', { x: L.x, y, z: L.z, mat: ice ? 'ice' : 'metal' });
+          if (ice) g.parts.burst(26, L.x, y, L.z, 0.45, 1.6, 2.2, { ...FX.chip, col: [0.62, 0.82, 0.95] });
+          else g.parts.sparks?.(L.x, y, L.z, 0, 1, 0);
           this.take(L);
         };
       }

@@ -16,6 +16,7 @@ const K = {
   urubu: { max: 5, flocks: 1, n: [2, 4], sp: 10.5, beat: 1.7, amp: 0.4, dih: 0.17, r: [26, 48], h: [44, 74], far: 420, scare: 0, sees: 95, size: [1.05, 1.2] },
   borboleta: { max: 14, sees: 9 },
   siri: { max: 9, sees: 10 },
+  morcego: { max: 18, sees: 13 },
 };
 const TINT = { gaivota: [[1, 1, 1], [1, 1, 1], [0.82, 0.74, 0.64]], arara: [[1, 1, 1]], inhambu: [[0.50, 0.36, 0.24], [0.44, 0.33, 0.24]], urubu: [[0.92, 0.88, 0.80]] };
 const PERCH = { samauma: 0.62, jatoba: 0.86, embauba: 0.97, ipe: 0.92, coqueiro: 0.97, figueira: 0.9 };
@@ -483,6 +484,7 @@ export class Birds {
     for (const f of this.flocks) for (const b of f.b) put(f.k, b.x, b.y, b.z, b.s, b.yaw, b.pitch, b.roll, b.fold, b.amp, b.ph, b.head, b.dih, b.tint, 0, true);
     for (const b of this.flies) put('borboleta', b.x, b.y, b.z, b.s * (0.2 + 0.8 * b.k), b.yaw, b.rest > 0 ? 0 : -0.25, 0, 0, b.amp ?? 1, b.ph, 0, b.dih ?? 0.3, W1, b.v, true);
     for (const c of this.crabs) if (c.up > 0.02) put('siri', c.x, c.y - (1 - c.up) * 0.065 * c.s, c.z, c.s, c.yaw, 0, 0, 0, clamp(c.v * 0.02, 0, 0.022), c.ph, 0, 0, W1, 0, c.up > 0.7);
+    for (const b of this.g.caves?.life?.bats || []) if (b.st !== 'fora') put('morcego', b.x, b.y, b.z, b.s, b.yaw, b.pitch, b.roll, b.fold, b.amp, b.ph, 0, b.dih, b.tint, 0, true);
     for (const k in this.m) {
       const M = this.m[k];
       M.mesh.visible = M.n > 0;

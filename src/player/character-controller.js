@@ -88,6 +88,31 @@ export class Controller {
     return !this.ph.cast(this.pos.x, this.pos.y + 0.5, this.pos.z, 0, 1, 0, h - 0.5 + 0.06);
   }
 
+  // Encalhado numa fresta ou dentro de uma parede: sai pelo lado mais raso, sem atravessar nada
+  unjam() {
+    const p = this.pos, rw = this.ph.rw, rot = { x: 0, y: 0, z: 0, w: 1 }, c = { x: p.x, y: p.y + this.h / 2, z: p.z }, a = { ...c };
+    for (let it = 0; it < 5; it++) {
+      let D = -0.004, N = null;
+      rw.intersectionsWithShape(c, rot, this.col.shape, (o) => {
+        const k = o.contactShape(this.col.shape, c, rot, 0);
+        if (k && k.distance < D) {
+          D = k.distance;
+          N = k.normal1;
+        }
+        return true;
+      }, undefined, GROUP.PLAYER, this.col);
+      if (!N) break;
+      const s = Math.min(0.3, 0.012 - D);
+      c.x += N.x * s;
+      c.y += N.y * s;
+      c.z += N.z * s;
+    }
+    const dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, d = Math.hypot(dx, dy, dz);
+    if (d < 0.004 || d > 1.2 || this.ph.cast(a.x, a.y, a.z, dx / d, dy / d, dz / d, d, GROUP.Q_ALL, this.col)) return false;
+    p.set(c.x, c.y - this.h / 2, c.z);
+    return true;
+  }
+
   // Impulso externo (golpe, coice)
   knock(x, z, p, up = 1.4) {
     this.vel.x += x * p;
@@ -297,6 +322,13 @@ export class Controller {
     p.x += mv.x;
     p.y += mv.y;
     p.z += mv.z;
+    // Quer sair do lugar e nada acontece: confere se o corpo ficou preso na geometria
+    const want = Math.hypot(_d.x, _d.z) + (this.grounded ? 0 : Math.abs(_d.y));
+    this.jam = want > 0.004 && Math.hypot(mv.x, mv.y, mv.z) < want * 0.2 ? (this.jam || 0) + dt : 0;
+    if (this.jam > 0.3) {
+      this.jam = 0;
+      this.unjam();
+    }
 
     // Rede de segurança contra atravessar o relevo
     const gy = this.w.heightAt(p.x, p.z);

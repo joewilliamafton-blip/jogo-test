@@ -102,8 +102,8 @@ export function* tide(S) {
   S.box('bau', -8.3, S.h(-8.3, 44.9), 44.9, Math.PI + 0.15, [['tabua', 4], ['corda', 2], ['lamina', 2]], { id: 'bau' });
   S.box('solto', -11.6, S.h(-11.6, 41.6) + 0.02, 41.6, 0.7, [['martelo', 1]], { id: 'martelo' });
   // O que a maré trouxe
-  S.on(-7.9, 39.0, 0.7, () => S.barrel(0, 0.26, 0, { wood: true, rx: HALF }));
-  S.on(-6.4, 37.3, 0.5, () => S.crate(0, -0.12, 0, 0.62, { rx: 0.14, rz: -0.1 }));
+  S.on(-4.75, 40.3, 0.7, () => S.barrel(0, 0.26, 0, { wood: true, rx: HALF }));
+  S.on(-4.35, 37.1, 0.5, () => S.crate(0, -0.12, 0, 0.62, { rx: 0.14, rz: -0.1 }));
   S.on(3.75, 11.6, 0.25, () => S.crate(0, 0, 0, 0.5));
   yield;
   // No leito, à luz da claraboia: âncora e uma carga que nunca subiu
@@ -320,7 +320,7 @@ export function* forge(S) {
   S.set(C.black, L.ROCK, 0.7);
   S.rubble(-8.3, 50.3, 0.55, 16, { s: 0.17, rock: true });
   S.on(-1.0, 50.6, 0, () => S.barrel(0, 0, 0, { col: C.metalD }));
-  S.note('forja', -2.2, h(-2.6, 51.9) + 0.9, 51.85, Math.PI + 0.3, 'bilhete');
+  S.note('forja', -1.0, h(-1.0, 50.6) + 0.84, 50.6, Math.PI + 0.3, 'bilhete');
   S.box('bau', -0.2, h(-0.2, 52.0), 52.0, Math.PI - 0.2, [['lingote', 2], ['carvao', 5], ['lamina', 1]], { id: 'bau' });
   yield;
   // Câmara do fundo: chamas que ninguém acendeu

@@ -1,0 +1,52 @@
+// Testes automáticos: abrem o jogo de verdade num Chromium sem tela e jogam por código.
+// uso: npm test                 roda tudo
+//      node tests/run.mjs cavernas fogo   só os casos cujo nome combina
+import { createRequire } from 'node:module';
+import { readdirSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { kit } from './kit.js';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = new URL('../', import.meta.url).pathname, args = process.argv.slice(2), only = args.filter((a) => !a.startsWith('--')), JOBS = +(args.find((a) => a.startsWith('--jobs='))?.slice(7) || 3);
+if (!args.includes('--pronto') || !existsSync(root + '.dev/index.html')) execFileSync('node', [root + 'tools/build.mjs', '--dev'], { stdio: ['ignore', 'ignore', 'inherit'] });
+const casos = [];
+for (const f of readdirSync(new URL('./casos/', import.meta.url)).sort()) {
+  const m = (await import(`./casos/${f}`)).default;
+  for (const [nome, fn, o] of m) casos.push({ nome: `${f.replace('.js', '')}: ${nome}`, fn, o: o || {} });
+}
+const fila = casos.filter((c) => !only.length || only.some((q) => c.nome.includes(q)));
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+let total = 0, falhas = 0;
+const t0 = Date.now();
+async function um(c) {
+  const t = Date.now(), erros = [], touch = !!c.o.touch, ctx = await b.newContext({ viewport: c.o.tela || { width: 740, height: 360 }, hasTouch: touch, isMobile: touch }), p = await ctx.newPage();
+  p.on('console', (m) => m.type() === 'error' && erros.push(m.text().slice(0, 300)));
+  p.on('pageerror', (e) => erros.push(String(e.stack || e).slice(0, 500)));
+  let res = [];
+  try {
+    await p.goto('file://' + root + '.dev/index.html' + (c.o.query ?? '?q=0&quente&res=0.4'));
+    await p.waitForFunction(() => window.__ready, null, { timeout: 240000 });
+    await p.evaluate(kit);
+    if (c.o.fora) res = await c.fn(p);
+    else {
+      await p.evaluate(`window.__caso = (${c.fn.toString()})(H, H.g)`);
+      res = await p.evaluate(async () => (await window.__caso, H.res));
+    }
+  } catch (e) {
+    const parcial = await p.evaluate(() => window.H?.res || []).catch(() => []);
+    res = [...parcial, { nome: 'o caso rodou até o fim', ok: false, info: String(e).slice(0, 500) }];
+  }
+  if (erros.length) res.push({ nome: 'sem erros no console', ok: false, info: erros.slice(0, 3).join(' | ') });
+  await ctx.close();
+  const ruins = res.filter((r) => !r.ok);
+  total += res.length;
+  falhas += ruins.length;
+  console.log(`${ruins.length ? 'FALHOU' : 'ok    '} ${c.nome} — ${res.length - ruins.length}/${res.length} em ${((Date.now() - t) / 1000).toFixed(0)} s`);
+  for (const r of args.includes('--tudo') ? res : ruins) console.log(`   ${r.ok ? '+' : 'x'} ${r.nome}${r.info ? ': ' + r.info : ''}`);
+}
+const pend = fila.slice();
+await Promise.all(Array.from({ length: Math.min(JOBS, pend.length) }, async () => {
+  while (pend.length) await um(pend.shift());
+}));
+await b.close();
+console.log(`\n${total - falhas} de ${total} verificações passaram em ${((Date.now() - t0) / 1000).toFixed(0)} s${falhas ? ` — ${falhas} falharam` : ''}`);
+process.exit(falhas ? 1 : 0);
