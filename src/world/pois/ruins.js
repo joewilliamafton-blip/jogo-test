@@ -17,6 +17,12 @@ function house(S, x, z, yaw, w, d, h, fn) {
     fn?.(S);
   });
 }
+// Menir: bloco alto de seção quase retangular, gasto pelo tempo (eixo y; base na origem)
+const menhir = (S, w, h, d, seed, o = {}) => {
+  const p = [], n = 9;
+  for (let i = 0; i <= n; i++) p.push([gnoise2(i * 0.5, seed, 3) * 0.10, (h * i) / n, gnoise2(i * 0.5, seed + 5, 3) * 0.06]);
+  S.g.tube(p, (t, a) => (1 / (Math.abs(Math.cos(a) / w) ** 6 + Math.abs(Math.sin(a) / d) ** 6) ** (1 / 6)) * (1 - 0.16 * t * (o.taper ?? 1)) * (1 + 0.10 * gnoise2(a * 1.3 + seed, t * 3.1, seed) + 0.05 * gnoise2(a * 4, t * 9, seed + 2)) * (t > 0.99 ? 0.9 : 1), 22, { us: 2, vs: 0.4, cap0: true, cap1: true, capMat: [o.cap || C.stone, L.ROCK, 1] });
+};
 const obelisk = (S, x, z, w, h, yaw = 0, o = {}) => S.on(x, z, yaw, () => {
   S.bx(0, -0.5, 0, w * 1.9, 0.9, w * 1.9, { bevel: 0.06, us: 0.4 });
   const k = 0.68, P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [(a * w) / 2, (b * w) / 2]), g = [S.g, S.f];
@@ -48,8 +54,9 @@ export function* castle(S) {
   const st = () => S.set(ST, L.BRICK, 1);
   st();
   // Anel externo, com trechos desabados
+  const TW = [[-2.62, 3.5, 9.5, 2.4], [-0.62, 3.7, 11, 1.0], [0.0, 3.3, 7.4, 3.0], [1.95, 3.6, 8.2, 2.8], [-2.05, 3.2, 6.4, 2.2]]; // ângulo, raio, altura, desabamento
   const hf = (a) => 6.2 * cl(0.18 + 1.55 * vnoise2(Math.cos(a) * 3.3 + 5, Math.sin(a) * 3.3 + 2, 4), 0.14, 1);
-  S.ring(0, 0, RO, -Math.PI, Math.PI, hf, 1.7, { rag: 1.1, merlon: true, lost: 0.4, far: true, step: 1.7, gaps: GA.map((a) => [a - 0.043, a + 0.043, -3, 4.6]) });
+  S.ring(0, 0, RO, -Math.PI, Math.PI, hf, 1.7, { rag: 1.1, merlon: true, lost: 0.4, far: true, step: 1.7, gaps: [...GA.map((a) => [a - 0.043, a + 0.043, -3, 4.6]), ...TW.map(([a, r]) => [a - (r - 1.2) / RO, a + (r - 1.2) / RO, -9, 99]), [1.27 - 3.2 / RO, 1.27 + 3.2 / RO, -9, 99]] });
   for (const a of [-2.95, -2.2, -0.9, 0.05, 1.55, 2.05]) S.rubble(...pol(RO + 1.5, a), 4.5, 12, { s: 0.62 });
   yield;
   for (const a of GA) {
@@ -65,7 +72,7 @@ export function* castle(S) {
   }
   yield;
   // Torres do muro; a do leste dá para subir
-  for (const [a, r, h, k] of [[-2.62, 3.5, 9.5, 2.4], [-0.62, 3.7, 11, 1.0], [0.0, 3.3, 7.4, 3.0], [1.95, 3.6, 8.2, 2.8], [-2.05, 3.2, 6.4, 2.2]]) {
+  for (const [a, r, h, k] of TW) {
     st();
     const [x, z] = pol(RO, a), t = R.range(0, 6);
     S.push(x, S.h(x, z), z);
@@ -82,8 +89,8 @@ export function* castle(S) {
     S.disc(0, 3.2, 0, TAU, 0.04, 0.3);
     S.g.set(ST, L.BRICK, 1).push(0, 0, 0).cyl(0.42, 0.42, h, 12, { us: 2, vs: 0.3 }).pop();
     S.cc(0.42, h);
-    const e = S.spiral(0.4, 3.1, 0, h, a + Math.PI + 0.45, 1, 3.5);
-    S.disc(0.4, 3.15, e, e + TAU - 2.35, h, 0.3);
+    const e = S.spiral(0.4, 3.1, 0, h, a + Math.PI + 0.45, 1, 4.8);
+    S.disc(0.4, 3.15, e, e + TAU - 3.2, h, 0.3);
     S.roof(0, 0, 0, 2.3, 2.3, h - 0.5, 0, 0.6, h - 0.3);
     S.box('urna', ...pol(2.3, e + 2.2).toSpliced(1, 0, h), 0.4, [['cristal', 2], ['ferro', 2]], { id: 'u1' });
     S.pop();
@@ -407,14 +414,17 @@ export function* spring(S) {
     S.set(C.stone, L.ROCK, 1);
     S.push(x, S.h(x, z) - 0.6, z, S.r.range(-0.03, 0.03), out(a), gone ? 0.0 : S.r.range(-0.03, 0.03));
     if (gone) S.push(0.4, 0.75, 0.6, HALF * 0.96, 0.4, 0);
-    S.g.push(0, h / 2, 0).rock(0.85, h * 0.55, 0.5, i + 3, 13, { cuts: 9, rough: 0.2, us: 3, vs: 2 }).pop();
+    menhir(S, 0.78, h + 0.35, 0.46, i + 3);
     S.f.push(0, h / 2, 0).box(1.5, h, 0.8, { bevel: 0 }).pop();
     S.push(0, h / 2, 0).cb(0.72, h * 0.5, 0.42).pop();
     if (gone) S.pop();
     S.pop();
     if (i % 2 === 0 && ![4, 8].includes(i) && i !== 10) {
       const b = ((i + 1) / 12) * TAU + 0.13, [x2, z2] = pol(12.6, b), m = (a + b) / 2, [mx, mz] = pol(12.6, m);
-      S.g.set(C.stone, L.ROCK, 1).push(mx, S.h(mx, mz) + 4.15, mz, 0, out(m), S.r.range(-0.03, 0.03)).rock(Math.hypot(x2 - x, z2 - z) * 0.62, 0.5, 0.62, i + 20, 13, { cuts: 8, rough: 0.16, us: 4 }).pop();
+      const lw = Math.hypot(x2 - x, z2 - z) * 1.28;
+      S.g.set(C.stone, L.ROCK, 1).push(mx, S.h(mx, mz) + 4.15, mz, 0, out(m), 0).push(-lw / 2, 0, 0, 0, 0, -HALF);
+      menhir(S, 0.4, lw, 0.55, i + 20, { taper: 0.3 });
+      S.g.pop().pop();
       S.push(mx, S.h(mx, mz) + 4.15, mz, 0, out(m), 0).cb(Math.hypot(x2 - x, z2 - z) * 0.55, 0.38, 0.5).pop();
       S.f.push(mx, S.h(mx, mz) + 4.15, mz, 0, out(m), 0).box(6.6, 0.8, 1, { bevel: 0 }).pop();
     }

@@ -4,7 +4,7 @@ import { RAPIER, GROUP, STEP } from '../physics/physics-world.js';
 import { clamp, approach, turnTo, angDiff, smoothstep } from '../utils/math.js';
 import { bus } from '../utils/events.js';
 
-export const RAD = 0.3, TALL = 1.76, LOW = 1.2, FLOAT = 1.42;
+export const RAD = 0.3, TALL = 1.76, LOW = 1.2, FLOAT = 1.42, STEP_UP = 0.46;
 // aderência, freio, multiplicador de velocidade, fator de dano de queda
 export const SURFACE = {
   sand: [15, 20, 0.90, 0.72], grass: [24, 28, 1, 0.95], forest: [22, 26, 0.97, 0.9], dirt: [24, 28, 1, 1], mud: [11, 13, 0.76, 0.75], snow: [12, 14, 0.80, 0.6], ice: [4.2, 2.2, 0.98, 1.1], ash: [15, 18, 0.88, 0.8], rock: [26, 30, 1, 1.12], gravel: [17, 19, 0.95, 1], wood: [26, 30, 1, 1], metal: [22, 25, 1, 1.12], leaves: [20, 24, 0.95, 0.85], water: [10, 9, 0.8, 0],
@@ -34,6 +34,7 @@ export class Controller {
     this.under = false;
     this.slide = false;
     this.climb = null;
+    this.step = null;
     this.dash = null;
     this.stagger = 0;
     this.surface = 'sand';
@@ -70,7 +71,7 @@ export class Controller {
     this.yaw = this.yaw0 = this.viewYaw = yaw;
     this.off = 0;
     this.air = 0;
-    this.climb = this.dash = null;
+    this.climb = this.dash = this.step = null;
     this.rb.setTranslation({ x, y: y + this.h / 2, z }, true);
     this.ph.refresh();
     this.ph.stream(x, z);
@@ -118,6 +119,18 @@ export class Controller {
     return true;
   }
 
+  // Degrau à frente que o passo consegue vencer: devolve a altura, ou 0
+  stepAhead(dx, dz) {
+    const p = this.pos, ph = this.ph, f = RAD + 0.1, t = ph.cast(p.x + dx * f, p.y + STEP_UP + 0.05, p.z + dz * f, 0, -1, 0, STEP_UP, GROUP.Q_ALL, this.col);
+    if (!t || t.ny < 0.75) return 0;
+    const h = t.y - p.y;
+    if (h < 0.1 || h > STEP_UP) return 0;
+    // Nada na altura da canela, do peito e da cabeça depois de subir
+    for (const y of [0.22, 0.9, this.h - 0.12]) if (ph.cast(p.x, p.y + h + y, p.z, dx, 0, dz, RAD + 0.32, GROUP.Q_ALL, this.col)) return 0;
+    if (ph.cast(p.x, p.y + this.h - 0.2, p.z, 0, 1, 0, h + 0.24, GROUP.Q_ALL, this.col)) return 0;
+    return h;
+  }
+
   fixed(dt) {
     const p = this.pos, v = this.vel, ph = this.ph, W = this.wish;
     this.prev.copy(p);
@@ -137,6 +150,18 @@ export class Controller {
         this.climb = null;
         this.grounded = true;
       }
+      return;
+    }
+
+    // Passo alto em andamento: sobe e avança num movimento só
+    if (this.step) {
+      const c = this.step, t = Math.min(1, (c.t += dt / c.T)), u = smoothstep(0, 0.75, t);
+      p.set(c.x + c.dx * RAD * 1.25 * t, c.y + c.h * u, c.z + c.dz * RAD * 1.25 * t);
+      this.rb.setNextKinematicTranslation({ x: p.x, y: p.y + this.h / 2, z: p.z });
+      this.speed = c.v;
+      this.air = 0;
+      this.grounded = true;
+      if (t >= 1) this.step = null;
       return;
     }
 
@@ -288,6 +313,15 @@ export class Controller {
 
     // Parede: a velocidade real vira a nova velocidade
     const rx = mv.x / dt, rz = mv.z / dt;
+    // Barrado no chão por um degrau que a perna alcança
+    if (was && m > 0.1 && !this.swim && !this.slide && !this.dash && sp > 0.3 && rx * ax + rz * az < Math.min(sp, Math.hypot(v.x, v.z)) * 0.5) {
+      const h = this.stepAhead(ax, az), q = Math.max(1.5, Math.min(sp, 4));
+      if (h) {
+        this.step = { t: 0, T: (RAD * 1.25 + h * 0.35) / q, x: p.x, y: p.y, z: p.z, dx: ax, dz: az, h: h + 0.01, v: q };
+        v.set(ax * q, 0, az * q);
+        return;
+      }
+    }
     if (Math.hypot(rx - v.x, rz - v.z) > 0.4) {
       v.x += (rx - v.x) * 0.55;
       v.z += (rz - v.z) * 0.55;

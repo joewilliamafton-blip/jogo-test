@@ -349,7 +349,7 @@ export class Site {
     for (let i = 0; i < n; i++) {
       if (o.lost?.includes(i)) continue;
       const a = (i / n) * Math.PI, b = ((i + 1) / n) * Math.PI, k = i === (n - 1) / 2 ? 1.12 : 1, P = [[Math.cos(a) * r, Math.sin(a) * r], [Math.cos(a) * (r + t) * k, Math.sin(a) * (r + t) * k], [Math.cos(b) * (r + t) * k, Math.sin(b) * (r + t) * k], [Math.cos(b) * r, Math.sin(b) * r]];
-      this.push(0, h, 0, -Math.PI / 2, 0, 0);
+      this.push(0, h, 0, Math.PI / 2, 0, 0);
       const e = (i % 2) * 0.03;
       this.prism(P.map(([X, Y]) => [X, -Y]), -th / 2 - e, th / 2 + e, { us: 0.4, far: o.far, bottom: true, ao: 1 });
       this.pop();

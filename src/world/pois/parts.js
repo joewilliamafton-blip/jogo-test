@@ -23,10 +23,17 @@ def({
       const a = a0 + i * da, b = a + da * 1.02, y = y0 + (i + 1) * sr, poly = dir > 0 ? [pol(r0, a), pol(r0, b), pol(r1, b), pol(r1, a)] : [pol(r0, b), pol(r0, a), pol(r1, a), pol(r1, b)];
       this.prism(poly, y - (o.th ?? 0.18), y, { bottom: true, solid: false, us: o.us ?? 0.5, ao: 0.85 });
     }
-    for (let i = 0; i < n; i += 2) {
-      const k = Math.min(2, n - i), a = a0 + i * da, b = a + da * k * 1.04, y = y0 + (i + 0.55) * sr, z = Math.min(y1, y + k * sr);
-      this.hull([[...pol(r0, a), y], [...pol(r1, a), y], [...pol(r0, b), z], [...pol(r1, b), z], [...pol(r0, a), y - 0.3], [...pol(r1, a), y - 0.3], [...pol(r0, b), z - 0.3], [...pol(r1, b), z - 0.3]].map(([X, Z, Y]) => [X, Y, Z]), o);
+    // Corpo: helicoide contínuo, sem quinas, com inclinação certa em qualquer raio
+    const cv = [], ci = [], m = 4, q = Math.max(2, Math.ceil(Math.abs(n * da) / 0.2));
+    for (let i = 0; i <= q; i++) for (let j = 0; j <= m; j++) {
+      const t = i / q, a = a0 + n * da * t - da * 0.5, r = r0 + ((r1 - r0) * j) / m;
+      cv.push([Math.cos(a) * r, Math.min(y1, y0 + (y1 - y0) * t + 0.02), Math.sin(a) * r]);
+      if (i < q && j < m) {
+        const k = i * (m + 1) + j;
+        ci.push(k, k + 1, k + m + 1, k + 1, k + m + 2, k + m + 1);
+      }
     }
+    this.mesh(cv, ci, o);
     return a0 + n * da;
   },
   // Torre redonda. rows: [[y0, y1, raio externo], ...]; ri: raio interno; open: [[ângulo, largura, y0, y1], ...]

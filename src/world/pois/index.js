@@ -2,6 +2,7 @@
 import { wreck } from './wreck.js';
 import { camp, station, post3, lookout, cabin } from './camps.js';
 import { castle, citadel, temple, spring, needles, altar } from './ruins.js';
+import { lighthouse, ship } from './sea.js';
 
 export const SITES = {
   queda: { f: wreck, cover: 'sal', age: 0.35, R: 34, o: { seed: 417 }, smoke: (g) => g.time.total < 8.4 + 40 && g.weather.rain < 0.5,
@@ -18,4 +19,6 @@ export const SITES = {
   santuario: { f: spring, cover: 'musgo', age: 0.8, R: 16, o: { seed: 47 } },
   agulhas: { f: needles, cover: 'musgo', age: 0.8, R: 17, o: { seed: 24 } },
   altar: { f: altar, cover: 'violeta', age: 0.5, R: 24, o: { seed: 527 }, update: (g, o, dt) => g.story?.altar?.(o, dt) },
+  farol: { f: lighthouse, cover: 'sal', age: 0.55, R: 12, o: { seed: 91 }, update: (g, o, dt) => g.story?.beacon?.(o, dt), provide: (g, o, p, add) => g.story?.beaconUse?.(o, p, add) },
+  naufragio: { f: ship, cover: 'sal', age: 0.9, stain: [0.5, 0.3, 0.2], R: 34, o: { seed: 79 } },
 };
