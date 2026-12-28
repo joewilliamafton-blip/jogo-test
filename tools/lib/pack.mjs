@@ -7,8 +7,9 @@ export function writePack(path, entries) {
   let off = 0;
   for (const e of entries) {
     const raw = Buffer.from(e.data.buffer, e.data.byteOffset, e.data.byteLength);
-    const z = deflateRawSync(raw, { level: 9, memLevel: 9 });
-    head.push({ name: e.name, type: e.data.constructor.name, off, size: z.length, raw: raw.length, meta: e.meta || null });
+    // `cru`: dado que já chega comprimido (áudio) entra como está
+    const z = e.cru ? raw : deflateRawSync(raw, { level: 9, memLevel: 9 });
+    head.push({ name: e.name, type: e.data.constructor.name, off, size: z.length, raw: raw.length, meta: e.meta || null, ...(e.cru && { cru: 1 }) });
     blobs.push(z);
     off += z.length;
   }

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Island Survival 3D — jogo de sobrevivência 3D em mundo aberto para navegador, com prioridade para celular.",
   "scripts": {
-    "bake": "node tools/bake-world.mjs && node tools/bake-models.mjs && node tools/bake-caves.mjs",
+    "bake": "node tools/bake-world.mjs && node tools/bake-models.mjs && node tools/bake-caves.mjs && node tools/bake-sounds.mjs",
     "build": "node tools/build.mjs",
     "dev": "node tools/build.mjs --serve",
     "test": "node tests/run.mjs"

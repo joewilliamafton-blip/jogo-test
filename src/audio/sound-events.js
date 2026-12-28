@@ -1,0 +1,327 @@
+// Liga cada acontecimento do jogo ao seu som. O evento só existe quando a ação deu certo, então nada soa em falso.
+import { ITEMS } from '../systems/items.js';
+import { bus } from '../utils/events.js';
+import { clamp, lerp, rnd } from '../utils/math.js';
+
+const SOFTWOOD = new Set(['bananeira', 'coqueiro', 'acai', 'tamareira', 'lumina']);
+const GLASS = new Set(['cristal', 'cristalG', 'obsidiana']);
+const ORE = new Set(['ferro', 'cobre', 'enxofre', 'carvao']);
+const FALL = { pedra: 'caiPedra', madeira: 'caiMadeira', metal: 'caiMetal', cristal: 'vidro', mole: 'caiMole' };
+const at = (e, near, far, o) => ({ x: e.x, y: e.y ?? 0, z: e.z, near, far, ...o });
+// Sons presos ao corpo do personagem
+const me = (A, h = 1.4, o) => {
+  const p = A.g.player.ctrl.pos;
+  return { x: p.x, y: p.y + h, z: p.z, near: 2.6, far: 50, ...o };
+};
+
+const BEAST = {
+  veado: { alarm: 'veadoAlarme', flee: ['veadoAlarme', 0.5], hurt: 'veadoDor', die: ['veadoDor', 1, 0.86], eat: 'pasta', drink: 'lambe', threat: 'veadoAlarme', charge: 'veadoAlarme', swipe: 'vento2' },
+  javali: { alarm: 'javali', flee: ['javaliGrita', 0.4], threat: 'javali', growl: 'javali', charge: 'javaliBufa', hurt: 'javaliGrita', die: ['javaliGrita', 1, 0.84], eat: 'javali', drink: 'lambe', swipe: 'javaliBufa', pounce: 'javaliBufa' },
+  coelho: { alarm: 'coelhoBate', flee: ['coelhoBate', 0.4], hurt: 'coelho', die: ['coelho', 1, 0.9], eat: ['pasta', 0.6, 1.3], drink: 'lambe' },
+  graxaim: { alarm: 'graxaimLate', flee: ['graxaimGane', 0.5], threat: 'graxaimRosna', growl: 'graxaimRosna', stalk: null, steal: 'graxaimLate', hurt: 'graxaimGane', die: ['graxaimGane', 1, 0.82], eat: 'mastiga', drink: 'lambe', swipe: 'graxaimRosna', pounce: 'graxaimLate', charge: 'graxaimLate' },
+  cabra: { alarm: 'cabra', flee: ['cabra', 0.8, 1.08], hurt: ['cabra', 1.3, 1.16], die: ['cabra', 1.2, 0.84], eat: 'pasta', drink: 'lambe', threat: 'cabra', charge: ['cabra', 1.2, 0.95] },
+  onca: { alarm: 'oncaRosna', growl: 'oncaRosna', threat: 'oncaRosna', stalk: ['oncaRosna', 0.35, 0.86], swipe: ['oncaEsturra', 0.8, 1.12], pounce: 'oncaEsturra', charge: 'oncaEsturra', hurt: ['oncaEsturra', 0.7, 1.2], die: ['oncaRosna', 1, 0.78], flee: ['oncaRosna', 0.6, 1.1], eat: 'mastiga', drink: 'lambe' },
+  tartaruga: { alarm: 'tartaruga', tuck: 'tartaruga', landed: 'casca', hurt: 'casca', die: 'tartaruga', eat: 'pasta', drink: 'lambe', flee: null },
+  iguana: { alarm: 'chiado', threat: 'chiado', growl: 'chiado', swipe: ['vento1', 1.4], hurt: 'chiado', die: ['chiado', 0.8, 0.8], flee: ['folhagem', 0.4, 1.3], eat: ['pasta', 0.6, 1.2], drink: 'lambe' },
+};
+const VOICE = { onca: [9, 190], javali: [5, 120], veado: [5, 120], graxaim: [5, 130], cabra: [6, 140], coelho: [3, 60], tartaruga: [2.5, 40], iguana: [2.5, 40] };
+const BIRD = {
+  gaivota: { call: 'gaivota', alarm: 'gaivota', wing: 'asa', die: 'gaivota' },
+  arara: { call: 'arara', alarm: 'arara', wing: 'asa', die: 'arara' },
+  inhambu: { call: 'inhambu', alarm: 'asaRapida', wing: 'asa', die: 'asa' },
+  urubu: { call: 'urubu', alarm: 'urubu', wing: 'asaGrande', die: 'asa' },
+  siri: { run: 'siri', dig: 'siri', die: 'caiMole' },
+};
+const FILM = { cabine: { cabine: 1 }, cockpit: { cockpit: 1 }, alarme: { cockpit: 0.8, alarme: 0.8 }, fora: {}, batida: { alarme: 0.55, cabine: 0.5 }, batida2: {}, agua: { submerso: 0.7 } };
+// Sons do cenário na cena final e na luneta continuam vindo do mundo real
+
+export const SOUNDS = {
+  // ---- Corpo ----
+  jump: (e, A) => {
+    A.play('roupa', me(A, 1, { v: 1.2 }));
+    A.play('passo_' + (e.surface === 'water' ? 'raso' : 'terra'), me(A, 0, { v: 0.6, rate: 1.1 }));
+    if (Math.random() < 0.6) A.play('esforco', me(A, 1.5, { v: 0.6, rate: 1.06 }));
+  },
+  climb: (e, A) => {
+    A.play('escalar', me(A, 1.1, { v: 1 }));
+    A.play('esforco', me(A, 1.5, { v: 0.9, delay: 0.12 }));
+  },
+  dodge: (e, A) => {
+    A.play('rolar', me(A, 0.4));
+    A.play('vento1', me(A, 1, { v: 0.8 }));
+  },
+  evade: (e, A) => A.play('vento2', me(A, 1.2, { v: 0.8, rate: 1.1 })),
+  splash: (e, A) => {
+    A.play(e.v > 4 ? 'mergulho' : 'respingo', at(e, 5, 130, { v: clamp(0.4 + e.v / 9, 0.4, 1.25), pri: 2 }));
+  },
+  camUnder: (e, A) => {
+    if (A.g.cine) return;
+    A.play(e.on ? 'bolhas' : 'emerge', { v: e.on ? 0.9 : 0.7, cd: 0.5 });
+  },
+  sit: (e, A) => A.play('roupa', me(A, 0.6, { v: 1.3 })),
+  stand: (e, A) => A.play('roupa', me(A, 0.6, { v: 1.3 })),
+  sleep: (e, A) => A.play('suspiro', me(A, 0.4, { v: 0.9, delay: 0.5, wait: 1 })),
+  wake: (e, A) => e.why !== 'morte' && A.play(e.why === 'manhã' ? 'suspiro' : 'engasgo', me(A, 0.8, { v: 0.7, wait: 1 })),
+  hurt: (e, A) => {
+    const n = e.n || 0;
+    if (/afog|ar/i.test(e.cause || '') && A.under) return A.play('bolhas', { v: 1, cd: 0.8 });
+    if (/calor|lava|fogo|queim|brasa/i.test(e.cause || '')) A.play('apaga', me(A, 0.8, { v: 0.35, rate: 1.4, cd: 0.6 }));
+    if (/frio/i.test(e.cause || '')) return A.play('tremeFrio', me(A, 1.5, { v: 1, cd: 2 }));
+    if (n >= 1) A.play(n > 24 ? 'dorForte' : 'dor', me(A, 1.5, { v: clamp(0.55 + n / 26, 0.55, 1.15), cd: 0.45, pri: 3 }));
+  },
+  gasp: (e, A) => A.play('engasgo', me(A, 1.5, { pri: 3, wait: 0.5 })),
+  noStamina: (e, A) => A.play('folego', me(A, 1.5, { v: 1.4, cd: 1.6, wait: 0.5 })),
+  die: (e, A) => A.play('morre', { v: 0.9, pri: 3, wait: 1, delay: 0.1 }),
+  revive: (e, A) => A.play('suspiro', me(A, 1.2, { v: 1, wait: 2 })),
+  eat: (e, A) => A.play('mastiga', me(A, 1.5, { v: 0.9, pri: 2 })),
+  drink: (e, A) => A.play('gole', me(A, 1.5, { v: 0.95, pri: 2 })),
+  heal: (e, A) => e.item && A.play(e.item === 'bandagem' ? 'costura' : 'gole', me(A, 1.1, { v: 0.9 })),
+  wearOn: (e, A) => A.play('costura', me(A, 1.3, { v: 0.7, rate: 1.15 })),
+  broke: (e, A) => A.play('quebrou', me(A, 1.1, { pri: 3 })),
+
+  // ---- Ferramentas, madeira e pedra ----
+  swing: (e, A) => {
+    A.play(e.heavy ? 'vento2' : 'vento1', me(A, 1.3, { v: e.heavy ? 1.1 : 0.9, rate: e.kind === 'hand' ? 1.18 : 1 }));
+    if (Math.random() < (e.heavy ? 0.85 : 0.28)) A.play('esforco', me(A, 1.5, { v: e.heavy ? 1.1 : 0.65, cd: 0.5 }));
+  },
+  chop: (e, A) => {
+    const soft = e.soft || SOFTWOOD.has(e.k);
+    A.play(soft ? 'cortaMole' : 'machado', at(e, 4, 150, { rate: e.log ? 0.94 : e.big ? 0.9 : 1.04, pri: 2 }));
+    if (e.left < 0.3 && !soft) A.play('racha', at(e, 4, 120, { v: lerp(0.9, 0.35, e.left / 0.3), delay: 0.06, rate: e.big ? 0.86 : 1.05 }));
+  },
+  treeShake: (e, A) => A.play('folhagem', at({ ...e, y: e.y + 3 }, 5, 70, { v: 0.9 })),
+  treeFall: (e, A) => {
+    A.play(e.big ? 'tombaG' : 'tombaP', at(e, 11, 300, { pri: 3, wait: 0.6, rate: clamp(1.18 - e.h / 90, 0.78, 1.15) }));
+    A.play('folhagem', at({ ...e, y: e.y + 6 }, 9, 120, { v: 1.2, delay: 0.7 }));
+  },
+  treeImpact: (e, A) => {
+    const k = clamp(0.55 + Math.sqrt(e.e || 0) * 0.02, 0.55, 1.15);
+    A.play(e.big ? 'impactoG' : 'impactoP', at(e, 13, 380, { v: k, pri: 3, wait: 0.4 }));
+  },
+  crownCut: (e, A) => A.play('copaCai', at(e, 6, 120, { v: e.rest ? 0.8 : 1, pri: 2, wait: 0.4 })),
+  logCut: (e, A) => A.play('tora', at(e, 5, 130, { rate: clamp(1.2 - e.r * 0.9, 0.75, 1.2), pri: 2 })),
+  mine: (e, A) => {
+    if (e.hard) return A.play('tine', at(e, 4, 120, { v: 0.8, pri: 2 }));
+    const g = GLASS.has(e.mat), n = g ? 'vidro' : e.mat === 'gelo' || e.mat === 'ice' ? 'gelo' : ORE.has(e.mat) ? 'minerio' : 'picaretaPedra';
+    A.play(n, at(e, 4, 150, { v: g ? 0.8 : 1, rate: e.mat === 'arenito' ? 0.9 : e.mat === 'basalto' ? 0.94 : 1, pri: 2 }));
+    if (e.crack) A.play(g ? 'vidro' : 'caiPedra', at(e, 4, 90, { v: 0.55, delay: 0.09, rate: 0.9 }));
+  },
+  rockBreak: (e, A) => {
+    const g = GLASS.has(e.mat) || GLASS.has(e.id);
+    A.play(g ? 'quebraCristal' : 'quebraPedra', at(e, 7, 220, { rate: e.big ? 0.86 : 1.06, pri: 3, wait: 0.4 }));
+    if (ORE.has(e.id)) A.play('minerio', at(e, 5, 120, { v: 0.8, delay: 0.1 }));
+  },
+  clank: (e, A) => {
+    const n = { ice: 'gelo', gelo: 'gelo', madeira: 'machado', metal: 'tine', cristal: 'vidro' }[e.mat] || 'picaretaPedra';
+    A.play(n, at(e, 4, 120, { v: 0.75, pri: 2 }));
+  },
+  impact: (e, A) => {
+    const k = clamp(Math.sqrt(e.F || 0) / 16, 0, 1.3), big = e.kind === 'log' || e.kind === 'tree';
+    if (k < 0.12) return;
+    A.play(FALL[e.a] || 'caiMole', at(e, big ? 6 : 2.6, big ? 160 : 45, { v: k, rate: big ? 0.72 : 1, cd: 0.07 }));
+  },
+  objSplash: (e, A) => A.play(e.k > 1.2 ? 'mergulho' : e.k > 0.06 ? 'respingo' : 'gota', at(e, 3.5, 90, { v: clamp(0.35 + e.k, 0.35, 1.1), rate: e.k > 0.4 ? 0.9 : 1.2 })),
+
+  // ---- Coleta e itens ----
+  harvest: (e, A) => {
+    const n = { galho: 'pega', pedra: 'pega', concha: 'pega', casca: 'racha', folhas: 'folhagem', fibra: 'arranca' }[e.k] || 'arranca';
+    A.play(n, at(e, 3, 40, { v: n === 'racha' ? 0.5 : 1 }));
+  },
+  gain: (e, A) => {
+    const s = ITEMS[e.id]?.snd;
+    A.play(s === 'metal' ? 'pegaMetal' : 'pega', { v: 0.75, cd: 0.13, delay: 0.05 });
+    if (e.first) A.play('ui_aviso', { bus: 'ui', delay: 0.16, wait: 0.5 });
+  },
+  boxOpen: (e, A) => A.play(e.kind === 'pedra' ? 'arrasta' : e.kind || 'dobradica', at(e, 3, 50, { pri: 2, wait: 0.4 })),
+  loot: (e, A) => A.play('pega', { v: 0.8, cd: 0.1 }),
+  note: (e, A) => A.play('ui_pagina', { bus: 'ui', wait: 0.4 }),
+  readNote: (e, A) => A.play('papel', { v: 0.8, wait: 0.4 }),
+  select: (e, A) => A.play('ui_toque', { bus: 'ui', v: 0.55, rate: 0.9 }),
+
+  // ---- Criar e construir ----
+  craftStart: (e, A) => A.play('trabalho', me(A, 1, { v: 1, wait: 0.4 })),
+  craft: (e, A) => A.play('ui_criar', { bus: 'ui', wait: 0.4 }),
+  craftFail: (e, A) => A.play('ui_nao', { bus: 'ui' }),
+  buildMode: (e, A) => A.play(e.k ? 'ui_abrir' : 'ui_fechar', { bus: 'ui' }),
+  buildDeny: (e, A) => A.play('ui_nao', { bus: 'ui', cd: 0.3 }),
+  built: (e, A) => {
+    A.play('montar', at(e, 5, 110, { pri: 2, wait: 0.4 }));
+    if (!['fogueira', 'cama'].includes(e.k)) for (let i = 0; i < 3; i++) A.play('martelo', at(e, 4, 130, { delay: 0.35 + i * 0.24, v: 0.75, cd: 0, wait: 0.5 }));
+  },
+  dismantle: (e, A) => A.play('desmonta', at(e, 5, 110, { wait: 0.4 })),
+  repair: (e, A) => A.play('conserta', at(e, 4, 110, { wait: 0.4 })),
+  collapse: (e, A) => A.play('desaba', at(e, 7, 200, { pri: 2, wait: 0.5 })),
+  fuel: (e, A) => A.play('lenha', at(e, 3, 50, { v: 0.9 })),
+  fireOn: (e, A) => A.play('acende', at(e, 3.5, 60, { pri: 2, wait: 0.4 })),
+  fireOff: (e, A) => A.play('apaga', at(e, 3, 50, { v: 0.8, wait: 0.4 })),
+  torchOn: (e, A) => A.play(e.kind === 'flare' ? 'sinalizador' : 'acende', me(A, 1.6, { v: e.kind === 'flare' ? 1 : 0.7, rate: e.kind === 'flare' ? 1 : 1.25, wait: 0.4 })),
+  torchOff: (e, A) => A.play('apaga', me(A, 1.6, { v: e.wet ? 0.8 : 0.35, rate: 1.3 })),
+
+  // ---- Roça e pesca ----
+  till: (e, A) => A.play('enxada', at(e, 3.5, 60, { pri: 2 })),
+  sow: (e, A) => A.play('planta', at(e, 3, 40)),
+  water: (e, A) => A.play('rega', at(e, 3, 50, { wait: 0.4 })),
+  fill: (e, A) => A.play('encher', at(e, 3, 45, { wait: 0.4 })),
+  cropHarvest: (e, A) => A.play('arranca', at(e, 3, 45, { v: 1.1 })),
+  cropReady: (e, A) => e.p && A.play('ui_aviso', { bus: 'ui', cd: 1 }),
+  cropDead: (e, A) => e.p?.x !== undefined && A.play('folhagem', at(e.p, 2.5, 30, { v: 0.6, rate: 0.8 })),
+  nibble: (e, A) => A.play('pasta', at(e, 3, 50, { cd: 0.4 })),
+  castStart: (e, A) => A.play('vento1', me(A, 1.8, { v: 1.1, rate: 0.85 })),
+  cast: (e, A) => A.play('arremesso', at(e, 3, 50, { pri: 2 })),
+  bobber: (e, A) => A.play('boia', at(e, 7, 70)),
+  nibble2: (e, A) => A.play('belisca', at(e, 9, 80, { pri: 2 })),
+  bite: (e, A) => A.play('puxa', at(e, 9, 90, { pri: 3 })),
+  hooked: (e, A) => A.play('peixeBate', at(e, 8, 90, { v: lerp(0.7, 1.2, clamp(e.w / 12)), rate: lerp(1.15, 0.8, clamp(e.w / 12)), pri: 2 })),
+  reelIn: (e, A) => A.play('recolhe', me(A, 1.2)),
+  fishRun: (e, A) => A.play('respingo', at(e, 7, 80, { v: 0.7, rate: 1.1 })),
+  thrash: (e, A) => A.play('peixeBate', at(e, 8, 90, { v: 0.8, rate: lerp(1.15, 0.8, clamp(e.w / 12)), cd: 0.3 })),
+  fishJump: (e, A) => A.play('respingo', at(e, 6, 80, { v: 0.6, rate: 1.2 })),
+  fishSplash: (e, A) => A.play('peixeBate', at(e, 6, 90, { v: 0.7, rate: lerp(1.2, 0.85, clamp((e.w || 1) / 12)), cd: 0.2 })),
+  catch: (e, A) => {
+    A.play('peixeBate', me(A, 1, { v: 0.8 }));
+    A.play('ui_ok', { bus: 'ui', delay: 0.35, wait: 0.5 });
+  },
+  lineSnap: (e, A) => A.play('linhaParte', me(A, 1.6, { pri: 3 })),
+
+  // ---- Combate e bichos ----
+  hitFlesh: (e, A) => A.play('carne', at(e, 3.5, 60, { v: lerp(0.7, 1.15, e.k || 0.5), rate: lerp(1.1, 0.88, e.k || 0.5), pri: 2 })),
+  blocked: (e, A) => {
+    A.play('apara', at(e, 4, 80, { v: e.parry ? 1.2 : 0.9, rate: e.parry ? 1.1 : 0.95, pri: 3 }));
+    if (e.parry) A.play('tine', at(e, 4, 90, { v: 0.5 }));
+  },
+  animal: (e, A) => {
+    if (e.k === 'skin') return A.play('tiraCouro', at(e, 3, 40, { pri: 2 }));
+    if (e.k === 'crash') {
+      A.play('impactoP', at(e, 6, 120, { v: 0.7, rate: 1.15, pri: 2 }));
+      return A.play('folhagem', at(e, 5, 70, { v: 0.8 }));
+    }
+    if (e.k === 'hit') return A.play('carne', at(e, 3, 50, { v: 0.9, rate: 0.9, pri: 2 }));
+    if (e.k === 'landed' && e.sp !== 'tartaruga') return A.play('tombo', at(e, 3.5, 60, { v: 0.6, rate: 1.1 }));
+    const m = BEAST[e.sp]?.[e.k];
+    if (!m) return;
+    const [n, v = 1, r = 1] = Array.isArray(m) ? m : [m], [near, far] = VOICE[e.sp] || [4, 90];
+    // Filhotes têm voz mais fina
+    const size = e.young ? 1.32 : lerp(1.1, 0.94, clamp((e.s || 1) - 0.5));
+    A.play(n, at({ ...e, y: e.y + 0.6 }, near, far, { v, rate: r * size, cd: 0.35, wait: 0.4, pri: ['growl', 'charge', 'pounce', 'swipe'].includes(e.k) ? 3 : 2 }));
+  },
+  bird: (e, A) => {
+    const n = BIRD[e.sp]?.[e.k];
+    if (n) A.play(n, at(e, e.sp === 'siri' ? 2.5 : 11, e.sp === 'siri' ? 30 : 150, { wait: 0.5, cd: 0.25, v: n === 'asa' ? 0.8 : 1 }));
+  },
+  bat: (e, A) => {
+    if (e.k === 'susto') A.play('morcego', at(e, 5, 45, { cd: 0.09 }));
+    else A.play('revoada', at(e, 6, 80, { v: clamp(0.35 + (e.n || 1) / 14, 0.35, 1), cd: 1, wait: 0.5, pri: 2 }));
+  },
+
+  // ---- Natureza ----
+  lightning: (e, A) => {
+    const d = e.d, n = d < 420 ? 'trovaoPerto' : d < 900 ? 'trovaoMeio' : 'trovaoLonge';
+    const g = A.g, c = g.caves.k > 0.5 ? 0.16 : 1 - (g.indoor || 0) * 0.45;
+    A.play(n, { v: c * clamp(1.15 - (d - (d < 420 ? 180 : d < 900 ? 420 : 900)) / 1500, 0.4, 1.1), delay: e.delay, wait: 3, pri: 3, dr: 0.09, bus: 'amb', pan: clamp(((e.x - A.L.x) * A.L.rx + (e.z - A.L.z) * A.L.rz) / d, -1, 1) * 0.55, lp: g.caves.k > 0.5 ? 380 : 21000 });
+  },
+  drip: (e, A) => A.play(e.water ? 'gota' : 'pingo', at(e, 2.6, 34, { rate: clamp(1.25 - (e.h || 3) * 0.03, 0.8, 1.25), dr: 0.16, cd: 0.03 })),
+  lavaPop: (e, A) => A.play('lavaEstoura', at(e, 5, 55, { dr: 0.14, wait: 0.4 })),
+  volcano: (e, A) => A.play('explosao', at(e, 150, 1900, { v: e.v ?? 1, delay: e.delay || 0, wait: 3, pri: 2, dr: 0.1, bus: 'amb' })),
+
+  // ---- História ----
+  engrave: (e, A) => A.play('risca', at(e, 3, 40, { wait: 0.4 })),
+  pillar: (e, A) => A.play('pilar', at(e, 9, 160, { i: { chama: 0, onda: 1, lua: 2, vento: 3 }[e.k] ?? 0, dr: 0, pri: 3, wait: 0.6 })),
+  altarFail: (e, A) => A.play('altarErro', at(e, 9, 160, { dr: 0, pri: 3, wait: 0.6 })),
+  altarOpen: (e, A) => A.play('altarAbre', at(e, 12, 260, { dr: 0, pri: 3, wait: 0.8 })),
+  altarOff: (e, A) => A.play('altarErro', at(e, 9, 160, { rate: 0.8, v: 0.7, dr: 0, wait: 0.8 })),
+  pulse: (e, A) => A.play('pulso', at(e, 60, 1500, { delay: Math.min(4, (e.d || 0) / 343), dr: 0, pri: 3, wait: 4 })),
+  install: (e, A) => A.play('instala', at(e, 3.5, 50, { pri: 2, wait: 0.5 })),
+  beaconOn: (e, A) => {
+    A.play('chave', at(e, 4, 60, { pri: 2 }));
+    A.play('liga', at(e, 6, 90, { delay: 0.15, pri: 3, wait: 0.8, dr: 0 }));
+  },
+  beaconOff: (e, A) => {
+    A.play('chave', at(e, 4, 60, { pri: 2 }));
+    A.play('desliga', at(e, 6, 90, { delay: 0.1, wait: 0.8, dr: 0 }));
+  },
+  radio: (e, A) => {
+    const T = e.T || 2.4, B = A.ambient, p = at(e, 2.4, 40);
+    B.rp = { x: e.x, y: e.y, z: e.z };
+    A.play('radioBip', { ...p, i: 0, cd: 0 });
+    if (e.me) return;
+    // Voz da estação: chega picada, por baixo do chiado
+    B.radio = T;
+    let t = 0.25;
+    for (let i = 0; t < T - 0.7 && i < 4; i++) {
+      const j = T - t > 2.4 ? 1 + ((Math.random() * 3) | 0) : 0, d = e.marina ? [1.5, 2.2, 2.9, 1.9][j % 4] : [1.4, 2, 2.6, 3.2, 1.8][j];
+      A.play(e.marina ? 'radioMarina' : 'radioVoz', { ...p, i: j, delay: t, cut: Math.min(d, T - t - 0.15), v: 0.9, dr: 0.02, cd: 0, wait: 1 });
+      t += d + 0.3;
+    }
+    A.play('radioBip', { ...p, i: 1, delay: T, cd: 0, wait: 1 });
+  },
+  horn: (e, A) => A.play('buzina', at(e, e.far ? 110 : 60, 3500, { v: e.far ? 0.55 : 1, lp: e.far ? 700 : 21000, delay: e.far ? 0.4 : 0, dr: 0, pri: 3, wait: 2 })),
+  film: (e, A) => {
+    const B = A.ambient;
+    if (FILM[e.k]) B.film = FILM[e.k];
+    if (e.k === 'clarao') A.play('turbulencia', { pri: 3, wait: 0.5 }), A.play('clarao', { v: 0.6, pri: 3, wait: 0.5 });
+    if (e.k === 'apaga') A.play('desliga', { pri: 3, wait: 0.5, dr: 0 }), (B.film = { cabine: 0.55 });
+    if (e.k === 'sino') A.play('sinal', { v: 0.9, pri: 3, wait: 0.5, dr: 0 });
+    if (e.k === 'mascaras') A.play('mascaras', { pri: 3, wait: 0.5 });
+    if (e.k === 'fora') A.play('aviaoFora', { pri: 3, wait: 0.8, dr: 0 });
+    if (e.k === 'alarme') A.play('turbulencia', { v: 0.8, delay: 1.2, wait: 1 }), A.play('turbulencia', { v: 0.9, delay: 3.6, wait: 1, cd: 0 });
+    if (e.k === 'batida') A.play('queda', { i: 0, pri: 3, wait: 0.8 });
+    if (e.k === 'batida2') A.play('queda', { i: 1, pri: 3, wait: 0.8 });
+    if (e.k === 'agua') A.play('aguaInvade', { pri: 3, wait: 0.8 });
+    if (e.k === 'praia') A.play('zumbido', { pri: 3, wait: 1, dr: 0 }), (B.film = null), (B.first = true);
+  },
+  filmMove: (e, A) => A.play(e.n % 2 ? 'roupa' : 'passo_areia', { v: 1, cd: 0.2 }),
+  cine: (e, A) => {
+    if (e.on || e.k !== 'abertura') return;
+    A.ambient.film = null;
+    A.ambient.first = true;
+    for (const q of [...A.voices]) if (['queda', 'aviaoFora', 'aguaInvade', 'desliga', 'turbulencia', 'mascaras', 'sinal'].includes(q.name)) A.stop(q, 0.4);
+  },
+  ui: (e, A) => A.play('ui_' + e.k, { bus: 'ui', dr: 0.02 }),
+};
+// Eventos que não têm som de propósito: estado interno, texto na tela ou assunto da trilha
+export const SILENT = new Set(['toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
+
+export function wire(A) {
+  for (const k in SOUNDS) bus.on(k, (e) => SOUNDS[k](e || {}, A));
+}
+
+// Corpo em esforço, frio ou ferido: sons que dependem do estado, não de um evento
+export function body(A, dt) {
+  const g = A.g, s = g.surv, S = (A.bd ??= { br: 1, hb: 0, sh: 4, bub: 1.5, w: 0 });
+  if (g.dead || g.cine || g.sleeping) return;
+  const ef = Math.max(g.player.effort, s.st < 18 ? 0.9 : 0);
+  S.br -= dt;
+  if (ef > 0.62 && S.br <= 0 && !A.under) {
+    S.br = lerp(1.7, 1.05, clamp((ef - 0.62) / 0.38));
+    A.play('folego', me(A, 1.5, { v: lerp(0.45, 1.25, clamp((ef - 0.6) / 0.4)), cd: 0.5, wait: 0.5 }));
+  }
+  if (s.hp < 26) {
+    S.hb -= dt;
+    if (S.hb <= 0) {
+      S.hb = lerp(0.62, 0.95, s.hp / 26);
+      A.play('coracao', { v: lerp(1.1, 0.5, s.hp / 26), dr: 0, cd: 0.2 });
+    }
+  }
+  if (s.body < -45) {
+    S.sh -= dt;
+    if (S.sh <= 0) {
+      S.sh = rnd(5, 9);
+      A.play('tremeFrio', me(A, 1.5, { v: 1, wait: 0.6 }));
+    }
+  }
+  if (A.under) {
+    S.bub -= dt;
+    if (S.bub <= 0) {
+      S.bub = rnd(2.6, 3.6);
+      A.play('bolhas', { v: 0.7, wait: 0.5 });
+    }
+  }
+  // Trabalho manual enquanto fabrica
+  if (g.busy === 'work') {
+    S.w -= dt;
+    if (S.w <= 0) {
+      S.w = rnd(0.95, 1.25);
+      A.play('trabalho', me(A, 1, { v: 0.9, wait: 0.4 }));
+    }
+  } else S.w = 0.9;
+}

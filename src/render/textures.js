@@ -230,6 +230,11 @@ export function genNoise(renderer) {
   const p = new Pass(NOISE + `void main() { vec4 v = vo(vUv, ivec2(14), 5.0, 1.0), w = vo(vUv, ivec2(29), 6.0, 1.0); gl_FragColor = vec4(T(0.5 + fb(vUv, 4, 7, 1.0) * 0.85), T(0.5 + fb(vUv, 6, 6, 40.0) * 0.85), T(v.x * 0.75 + w.x * 0.25), H(ivec2(gl_FragCoord.xy), ivec2(512), 3.0).x); }`);
   p.render(renderer, rt);
   p.dispose();
+  // Cópia do canal vermelho para a CPU: o som das ondas segue o mesmo vaivém desenhado na praia
+  const px = new Uint8Array(512 * 512 * 4), r = new Uint8Array(512 * 512);
+  renderer.readRenderTargetPixels(rt, 0, 0, 512, 512, px);
+  for (let i = 0; i < r.length; i++) r[i] = px[i * 4];
+  rt.texture.userData = { r };
   return rt.texture;
 }
 

@@ -37,7 +37,9 @@ export class Pack {
   }
   get(name) {
     const e = this.entry(name);
-    const raw = inflateRaw(this.bytes.subarray(this.base + e.off, this.base + e.off + e.size), e.raw);
+    const src = this.bytes.subarray(this.base + e.off, this.base + e.off + e.size);
+    if (e.cru) return src;
+    const raw = inflateRaw(src, e.raw);
     const T = TYPES[e.type] || Uint8Array;
     return new T(raw.buffer, raw.byteOffset, e.raw / T.BYTES_PER_ELEMENT);
   }

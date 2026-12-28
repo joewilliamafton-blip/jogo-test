@@ -63,7 +63,7 @@ export async function make() {
   const css = await build({ entryPoints: [root + 'styles.css'], bundle: true, write: false, minify: !dev, loader: { '.woff2': 'dataurl' } });
   const pack = (id, buf) => `<script type="application/octet-stream" id="pk-${id}">${buf.toString('base64')}</script>`;
   const packs = wasm ? [pack('rapier', wasm)] : [];
-  for (const id of ['world', 'models', 'caves']) if (existsSync(`${root}assets/${id}.pack`)) packs.push(pack(id, readFileSync(`${root}assets/${id}.pack`)));
+  for (const id of ['world', 'models', 'caves', 'sounds']) if (existsSync(`${root}assets/${id}.pack`)) packs.push(pack(id, readFileSync(`${root}assets/${id}.pack`)));
   const sub = (tag, text) => {
     const i = html.indexOf(tag);
     if (i < 0) throw new Error('marcador ausente: ' + tag);

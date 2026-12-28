@@ -3,6 +3,7 @@ import { boot } from './boot.js';
 import { Game } from './game.js';
 import { Controls } from './player/controls.js';
 import { detectQuality } from './engine.js';
+import { AudioManager } from './audio/audio-manager.js';
 import { Settings } from './settings.js';
 import { Saves, collect, restore, valid } from './systems/save.js';
 import { makeIcons } from './ui/icons.js';
@@ -35,6 +36,9 @@ async function start(hot) {
     const w = g.pois.spot('queda', 'acordar');
     if (w) g.spawn = { x: w.x, z: w.z, yaw: w.yaw };
     await si;
+    g.audio = new AudioManager(g);
+    g.audio.bank.open();
+    g.audio.auto = !test;
     const ui = new UI(g, cfg, saves);
     cfg.bind(g);
     bar(0.97, 'Desenhando a carta');
