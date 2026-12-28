@@ -75,8 +75,8 @@ export class Post {
       void main() { float z = lin(textureLod(uDepth, vUv, 0.0).r); float c = coc(z); vec3 a = min(textureLod(uT, vUv, 0.0).rgb, vec3(12.0)); float w = 1.0; const float G = 2.39996;
         for (int i = 1; i < 26; i++) { float r = sqrt(float(i) / 25.0); vec2 o = vec2(cos(float(i) * G) / uAsp, sin(float(i) * G)) * r * 0.013; vec2 uv = vUv + o * max(c, 0.25); float zc = coc(lin(textureLod(uDepth, uv, 0.0).r)); float k = smoothstep(0.0, 0.35, zc) * step(r * 0.6, max(zc, c)) + 0.001; vec3 q = min(textureLod(uT, uv, 0.0).rgb, vec3(12.0)); k *= 1.0 + dot(q, vec3(0.2)); a += q * k; w += k; }
         gl_FragColor = vec4(a / w, c); }`, this.uDof);
-    this.uFin = { ...D, uT: { value: null }, uBl: { value: null }, uVo: { value: null }, uAo: { value: null }, uDo: { value: null }, uTx: { value: new Vector2() }, uVx: { value: new Vector2() }, uEx: { value: 1 }, uFx: { value: this.fx }, uGr: { value: this.grade }, uTi: { value: this.tint }, uTime: U.uTime, uUnder: U.uUnder, uNoise: U.uNoise, uDf: { value: this.dof }, uBloomK: { value: 0.11 }, uFade: { value: 0 }, uFadeC: { value: new Vector3() }, uSh: { value: 0 } };
-    this.pFin = new Pass(DEPTH + COC + `uniform sampler2D uT, uBl, uVo, uAo, uDo, uNoise; uniform vec2 uTx, uVx; uniform float uEx, uTime, uBloomK, uFade, uSh; uniform vec4 uFx, uGr, uUnder; uniform vec3 uTi, uFadeC;
+    this.uFin = { ...D, uNt: { value: 0 }, uT: { value: null }, uBl: { value: null }, uVo: { value: null }, uAo: { value: null }, uDo: { value: null }, uTx: { value: new Vector2() }, uVx: { value: new Vector2() }, uEx: { value: 1 }, uFx: { value: this.fx }, uGr: { value: this.grade }, uTi: { value: this.tint }, uTime: U.uTime, uUnder: U.uUnder, uNoise: U.uNoise, uDf: { value: this.dof }, uBloomK: { value: 0.11 }, uFade: { value: 0 }, uFadeC: { value: new Vector3() }, uSh: { value: 0 } };
+    this.pFin = new Pass(DEPTH + COC + `uniform sampler2D uT, uBl, uVo, uAo, uDo, uNoise; uniform vec2 uTx, uVx; uniform float uEx, uTime, uBloomK, uFade, uSh, uNt; uniform vec4 uFx, uGr, uUnder; uniform vec3 uTi, uFadeC;
       vec3 aces(vec3 v) { v = mat3(0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * v; v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * v, 0.0, 1.0); }
       void main() {
         vec2 uv = vUv; vec2 q = uv - 0.5; float e2 = dot(q, q);
@@ -104,7 +104,9 @@ export class Post {
         c *= uEx * uGr.x * uTi; c *= 1.0 - uGr.w * smoothstep(0.08, 0.62, e2);
         c = aces(c * 1.12);
         // Cor de filme: sombras levemente frias, luzes quentes, saturação controlada
-        float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uGr.y); c += vec3(-0.0010, 0.0002, 0.0022) * (1.0 - l) + vec3(0.016, 0.007, -0.014) * l; c = mix(c, c * c * (3.0 - 2.0 * c), 0.10 + uGr.z); c += c * (1.0 - c) * (1.0 - c) * 0.30;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uGr.y);
+        // No escuro o olho perde a cor: só o que brilha continua colorido
+        c = mix(c, vec3(l) * vec3(0.78, 0.96, 1.30), uNt * 0.52 * (1.0 - smoothstep(0.03, 0.34, max(l, max(c.r, c.b) * 0.5)))); c += vec3(-0.0010, 0.0002, 0.0022) * (1.0 - l) + vec3(0.016, 0.007, -0.014) * l; c = mix(c, c * c * (3.0 - 2.0 * c), 0.10 + uGr.z); c += c * (1.0 - c) * (1.0 - c) * 0.30;
         // Efeitos de estado: dano, frio, fumaça
         if (uFx.x > 0.001) { float n = texture(uNoise, uv * 1.7).r; c = mix(c, vec3(0.32, 0.012, 0.01) * (0.4 + l), clamp(uFx.x * smoothstep(0.10, 0.55, e2 + (n - 0.5) * 0.18), 0.0, 0.85)); }
         if (uFx.y > 0.001) { float n = texture(uNoise, uv * 2.6).b; float f = smoothstep(0.16, 0.62, e2 + (0.5 - n) * 0.22) * uFx.y; c = mix(c, vec3(0.80, 0.90, 1.0) * (0.55 + 0.5 * n), f * 0.7); }

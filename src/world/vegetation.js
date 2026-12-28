@@ -122,10 +122,10 @@ export class Vegetation {
         if (h < 5 && r < 0.42) return S.coqueiro;
         if (n > 0.66) return r < 0.55 ? S.acai : r < 0.8 ? S.bananeira : S.embauba;
         if (n < 0.26) return r < 0.5 ? S.bananeira : r < 0.75 ? S.embauba : S.jatoba;
-        return r < 0.10 ? S.samauma : r < 0.46 ? S.jatoba : r < 0.60 ? S.embauba : r < 0.74 ? S.acai : r < 0.82 ? S.ipe : r < 0.92 ? S.bananeira : S.figueira;
+        return r < 0.10 ? S.samauma : r < 0.46 ? S.jatoba : r < 0.60 ? S.embauba : r < 0.77 ? S.acai : r < 0.805 ? S.ipe : r < 0.91 ? S.bananeira : S.figueira;
       }
       case BIOME.MEADOW:
-        return m > 0.6 ? (r < 0.6 ? S.ipe : S.jatoba) : r < 0.36 ? S.jatoba : r < 0.6 ? S.ipe : r < 0.78 ? S.embauba : r < 0.9 ? S.pinheiro : S.samauma;
+        return m > 0.68 ? (r < 0.42 ? S.ipe : r < 0.85 ? S.jatoba : S.samauma) : r < 0.50 ? S.jatoba : r < 0.57 ? S.ipe : r < 0.76 ? S.embauba : r < 0.88 ? S.figueira : S.samauma;
       case BIOME.DARK:
         return r < 0.62 ? S.figueira : r < 0.8 ? S.jatoba : r < 0.9 ? S.samauma : S.carbonizada;
       case BIOME.CRYSTAL:

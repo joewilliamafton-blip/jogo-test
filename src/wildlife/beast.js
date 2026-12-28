@@ -243,11 +243,9 @@ export class Beast extends Body {
     // Olhar
     let ly = 0, lp = 0;
     if (A.look) {
-      const hd = id.head;
       _v.set(A.look.x - A.x, A.look.y - (this.gy + this.eye.y * S), A.look.z - A.z);
       ly = clamp(angDiff(A.yaw, Math.atan2(_v.x, _v.z)), -1.35, 1.35);
       lp = clamp(-Math.atan2(_v.y, Math.hypot(_v.x, _v.z)) - this.sl * 0.8, -0.7, 0.6);
-      void hd;
     }
     P.yaw = damp(P.yaw, ly * P.look + (1 - P.look) * (Math.sin(T * 0.37) * Math.sin(T * 0.23 + 1) * 0.5 * (1 - mv) * (1 - P.graze) + tw * 2), 5.5, dt);
     P.pitch = damp(P.pitch, lp * P.look, 5.5, dt);

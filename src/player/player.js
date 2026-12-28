@@ -18,7 +18,9 @@ export class Player {
     this.wet = new Vector4(0, 0, 0, 0);
     this.tint = new Vector4(0, 0, 0, 0);
     this.mat = charMat({ wet: this.wet, tint: this.tint });
-    this.mesh = this.rig.mesh(a.geo, this.mat);
+    // O corpo se dissolve quando a câmera é empurrada para muito perto (a sombra continua)
+    this.near = { value: 0 };
+    this.mesh = this.rig.mesh(a.geo, charMat({ wet: this.wet, tint: this.tint, uniforms: { uFade: this.near }, fpars: 'uniform float uFade;', frag: 'if (uFade > 0.004 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < uFade) discard;' }));
     this.mesh.name = 'jogador';
     // Malha leve só para sombra e reflexo (mantém a cabeça na 1ª pessoa)
     this.shade = this.rig.mesh(lo ? a.geo.clone() : b.geo, this.mat);
@@ -75,7 +77,8 @@ export class Player {
     this.shade.matrixWorld.copy(an.rootM);
     const g = m.geometry, fp = cam.k1 > 0.82;
     g.setDrawRange(0, fp ? g.userData.body : g.userData.total);
-    m.visible = this.visible;
+    this.near.value = cam.k1 > 0.02 || cam.cut ? 0 : clamp((1.02 - cam.dist) / 0.5);
+    m.visible = this.visible && this.near.value < 0.99;
     this.shade.visible = this.visible;
     if (this.itemMesh) {
       this.itemMesh.visible = !!showItem && this.visible;

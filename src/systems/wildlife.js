@@ -80,17 +80,25 @@ export class Wildlife {
       const D = FAUNA[sp];
       for (let k = 0; k < D.groups; k++) {
         for (let t = 0; t < 900; t++) {
-          const x = r.range(-840, 840), z = r.range(-840, 840), h = W.heightAt(x, z);
+          let x = r.range(-840, 840), z = r.range(-840, 840);
+          const near = D.start && k < (sp === 'coelho' ? 2 : 1);
+          if (near) {
+            // Os primeiros grupos vivem ao alcance de quem acabou de cair
+            const a = r.range(0, 6.283), q = r.range(...D.start);
+            x = S.queda.x + Math.cos(a) * q;
+            z = S.queda.z + Math.sin(a) * q;
+          }
+          const h = W.heightAt(x, z);
           if (D.shore) {
             // Tartarugas: metade na areia, metade na água rasa
             if (k % 2 ? h < -4 || h > -1.4 : h < 0.7 || h > 1.7) continue;
             if (W.biomeAt(x, z) !== (k % 2 ? 0 : 1) || W.slopeAt(x, z, 3) > 0.3) continue;
           } else {
             const p = D.bio[W.biomeAt(x, z)] || 0;
-            if (r.next() > p || h < 1 || W.slopeAt(x, z, 2) > D.slope * 0.55 || W.waterLevel(x, z) > h || W.lavaLevel(x, z) > h - 1) continue;
+            if ((near ? !p : r.next() > p) || h < 1 || W.slopeAt(x, z, 2) > D.slope * 0.55 || W.waterLevel(x, z) > h || W.lavaLevel(x, z) > h - 1) continue;
           }
           const q = S.queda;
-          if (Math.hypot(x - q.x, z - q.z) < (D.mind === 'onca' ? 330 : D.mind === 'javali' ? 130 : 45)) continue;
+          if (Math.hypot(x - q.x, z - q.z) < (D.mind === 'onca' ? 330 : D.mind === 'javali' ? 150 : 45)) continue;
           if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < (s.sp === sp ? 120 : 26))) continue;
           const grp = { x, z, sp, l: [] };
           spots.push(grp);
@@ -310,7 +318,7 @@ export class Wildlife {
   provide(p, add) {
     for (const a of this.active) {
       if (a.st !== 'dead' || !a.loot || a.dead < 0.8) continue;
-      const nx = a.x + rnd(0);
+      const nx = a.x;
       add({ x: nx, y: a.yy + 0.2, z: a.z, r: 2.1 + a.D.len * a.scale, text: `Aproveitar ${a.D.name.toLowerCase()}`, item: a.loot[0][0], clip: 'forage', pr: 0.15, fn: () => a.loot && a.skin() });
     }
   }

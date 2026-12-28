@@ -508,6 +508,7 @@ export class Game {
     const P = this.eng.post, want = this.sky.exposure * lerp(1, 2.0, ck) * lerp(1, 1.2, cf) * (un ? 1.15 : 1);
     P.tint.set(1 + 0.03 * cf, 1 + 0.015 * cf, 1 - 0.10 * cf);
     P.exposure = damp(P.exposure || want, want, 1.6, dt);
+    P.uFin.uNt.value = Math.max(this.sky.night, ck * 0.8);
     const s = this.surv, fx = P.fx;
     this.hurtFx = Math.max(0, (this.hurtFx || 0) - dt * 1.8);
     const low = clamp(1 - s.hp / 30) * (0.55 + 0.25 * Math.sin(this.t * 5));

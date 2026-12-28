@@ -38,7 +38,7 @@ float hOf(vec3 p) { return length(p) - Rc; }
 float dn(vec3 p, bool hi) {
   float h = (hOf(p) - B0) / (B1 - B0); if (h < 0.0 || h > 1.0) return 0.0;
   vec2 w = p.xz + uCo.xy; float cv = textureLod(uNoise, w / 11000.0, 0.0).r * 0.62 + textureLod(uNoise, w / 4300.0 + 0.4, 0.0).g * 0.38;
-  float cov = saturate(uCl.x * 1.35 + (cv - 0.5) * 1.5 * (1.0 - uCl.x * 0.6) - 0.16);
+  float cov = saturate(uCl.x * 1.35 + (cv - 0.5) * 1.5 * (1.0 - uCl.x * 0.6) - 0.16); cov *= smoothstep(0.10, 0.36, cov);
   float top = mix(0.28, 1.0, saturate(cov * 1.1)); float prof = smoothstep(0.0, 0.09, h) * smoothstep(top, top * 0.38, h);
   vec3 q = vec3(w.x, p.y - Rc, w.y) / 2300.0; float n = textureLod(uN3, q, 0.0).r; float d = saturate((n - (1.0 - cov * 0.9)) / max(cov * 0.9, 0.05)) * prof;
   if (d <= 0.0) return 0.0;
@@ -62,8 +62,8 @@ vec4 clouds(vec3 d, float jit) {
   float dist = w > 0.0 ? tw / w : 0.0; float hz = exp(-max(dist - 1500.0, 0.0) * 0.00006 * (1.0 + uAtm.y * 2.0)); vec3 sk = skyClear(d);
   L = mix(sk * (1.0 - T), L, hz);
   // Cirros finos e altos
-  vec2 cu = (d.xz / max(d.y, 0.09)) * 0.055 + uCo.xy / 90000.0; cu = mat2(0.82, 0.57, -0.57, 0.82) * cu; float wr = textureLod(uNoise, cu * 0.9 + 0.31, 0.0).g;
-  float ci = textureLod(uNoise, cu * vec2(0.45, 1.7) + wr * 0.16, 0.0).r * 0.55 + textureLod(uNoise, cu * vec2(1.3, 5.2) + wr * 0.24 + 0.2, 0.0).g * 0.45; ci = smoothstep(0.40, 0.92, ci); ci *= ci * uCl.z * smoothstep(0.05, 0.34, d.y) * 0.55;
+  vec2 cu = (d.xz / max(d.y, 0.09)) * 0.055 + uCo.xy / 90000.0; cu = mat2(0.82, 0.57, -0.57, 0.82) * cu; vec2 wr = vec2(textureLod(uNoise, cu * 0.7 + 0.31, 0.0).g, textureLod(uNoise, cu * 0.8 + 0.77, 0.0).r) - 0.5;
+  float ci = textureLod(uNoise, cu * vec2(0.55, 1.05) + wr * 0.42, 0.0).r * 0.60 + textureLod(uNoise, cu * vec2(1.7, 3.1) + wr * 0.85 + 0.2, 0.0).g * 0.40; ci = smoothstep(0.40, 0.92, ci); ci *= ci * uCl.z * smoothstep(0.05, 0.34, d.y) * mix(0.55, 0.16, uAtm.z);
   L += T * ci * (uCSun * (ph * 1.5 + 0.02) + uCAmb * 0.6); T *= 1.0 - ci;
   return vec4(L, T);
 }
@@ -79,7 +79,9 @@ vec3 stars(vec3 d) {
     vec2 g = q.xy * n, c = floor(g); vec3 h = h32(c + f * 137.0 + float(k) * 911.0); vec2 r = fract(g) - 0.5 - (h.xy - 0.5) * 0.8; float m = pow(h.z, k == 0 ? 14.0 : 9.0); float sz = 0.034 + 0.05 * m; float tw = 0.72 + 0.28 * sin(uTime * (2.0 + h.x * 5.0) + h.y * 40.0);
     col += smoothstep(sz, 0.0, length(r)) * m * tw * mix(vec3(0.65, 0.78, 1.0), vec3(1.0, 0.82, 0.62), h.x) * (k == 0 ? 2.4 : 1.1);
   }
-  float band = exp(-pow(dot(d, normalize(vec3(0.42, 0.55, -0.72))) * 3.1, 2.0)); vec2 mu = d.xz * 0.7 + d.y * 0.4; float mw = textureLod(uNoise, mu * 0.8, 0.0).r * 0.6 + textureLod(uNoise, mu * 2.4, 0.0).g * 0.4; col += band * smoothstep(0.32, 0.85, mw) * vec3(0.055, 0.060, 0.085);
+  vec3 gN = normalize(vec3(0.42, 0.55, -0.72)), gX = normalize(cross(gN, vec3(0.0, 1.0, 0.0))), gY = cross(gN, gX); float ac = dot(d, gN);
+  float band = exp(-pow(ac * 3.1, 2.0)); vec2 mu = vec2(atan(dot(d, gY), dot(d, gX)) * 0.42, ac * 0.62); float mw = textureLod(uNoise, mu, 0.0).r * 0.5 + textureLod(uNoise, mu * 2.7 + 0.3, 0.0).g * 0.32 + textureLod(uNoise, mu * 6.1 + 0.6, 0.0).r * 0.18;
+  float dust = smoothstep(0.50, 0.72, textureLod(uNoise, mu * vec2(1.3, 2.1) + 0.13, 0.0).g) * exp(-pow(ac * 9.0, 2.0)); col += band * smoothstep(0.34, 0.80, mw) * (1.0 - 0.75 * dust) * vec3(0.026, 0.028, 0.038);
   return col;
 }
 void main() {

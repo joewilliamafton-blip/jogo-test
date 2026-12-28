@@ -40,7 +40,7 @@ export class Hud {
       <div class="meta"><span>${glyph('alfinete')}</span><span id="hmeta"></span></div>
       <div class="avisos" role="status" aria-live="polite"></div>
       <div class="ganhos"></div>
-      <div class="mira"></div><div class="ponto"></div><div class="golpeDir"></div>
+      <div class="mira"></div><div class="ponto"></div><div class="golpeDir"></div><div class="perigoDir"></div>
       <div class="alvoB"><span></span><div class="trilho"><i></i></div></div>
       <div class="pescaria" hidden><div><span id="pnome"></span><span id="pdist"></span></div><div class="tensao"><i></i></div><div><span>Resistência da linha</span><span id="plinha"></span></div></div>
       <div class="faixa"><h2></h2><p></p></div>
@@ -50,7 +50,7 @@ export class Hud {
     const q = (s) => $(s, r);
     this.e = {
       vida: q('#hvida'), vI: q('#hvida i:last-child'), vE: q('#hvida .eco'), vN: q('#hvida b'), ener: q('#hener'), eI: q('#hener i'), eT: q('#hener .teto'), eN: q('#hener b'),
-      ceu: q('#hceu'), hora: q('#hhora'), grau: q('#hgrau'), fita: q('.fita'), bus: q('.bussola'), meta: q('.meta'), metaT: q('#hmeta'), av: q('.avisos'), gan: q('.ganhos'), mira: q('.mira'), ponto: q('.ponto'), dir: q('.golpeDir'),
+      ceu: q('#hceu'), hora: q('#hhora'), grau: q('#hgrau'), fita: q('.fita'), bus: q('.bussola'), meta: q('.meta'), metaT: q('#hmeta'), av: q('.avisos'), gan: q('.ganhos'), mira: q('.mira'), ponto: q('.ponto'), dir: q('.golpeDir'), per: q('.perigoDir'),
       alvo: q('.alvoB'), alvoT: q('.alvoB span'), alvoI: q('.alvoB i'), pesca: q('.pescaria'), pN: q('#pnome'), pD: q('#pdist'), pT: q('.tensao i'), pL: q('#plinha'), faixa: q('.faixa'), leg: q('.legenda'), fps: q('.fps'), at: q('.atalhos'), nome: q('.nomeH'),
     };
     this.med = MED.map((m) => ({ k: m[1], id: m[0], el: q(`[data-m=${m[0]}]`), ring: q(`[data-m=${m[0]}] circle + circle`), g: q(`[data-m=${m[0]}] span`) }));
@@ -106,6 +106,15 @@ export class Hud {
       this.dirA = e.ang;
       this.dirT = 1;
     });
+    on('danger', (e) => {
+      this.perA = [e.x, e.z];
+      this.perT = 2.4;
+      if ((this.seenDanger ??= {})[e.sp] >= 2) return;
+      this.seenDanger[e.sp] = (this.seenDanger[e.sp] || 0) + 1;
+      this.toast({ javali: 'Um javali vai investir. Saia da linha dele, bloqueie ou ponha um tronco no meio.', onca: 'Uma onça está à espreita. Fogo aceso a mantém longe; não dê as costas.', cabra: 'A cabra está protegendo o território. Afaste-se.' }[e.sp], 'warn');
+    });
+    on('species', (e) => this.toast(`Nova espécie no diário: ${e.name}`, 'good'));
+    on('stealth', () => this.toast('Golpe furtivo: o animal não percebeu você.', 'good'));
     on('noStamina', () => (this.semT = 0.6));
     on('broke', (e) => this.toast(`${ITEMS[e.id].name} quebrou.`, 'bad'));
     on('buildDeny', (e) => this.toast(e.why, 'warn'));
@@ -246,6 +255,12 @@ export class Hud {
       if (on) sty(P, 'transform', `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((0.5 - _v.y * 0.5) * innerHeight).toFixed(1)}px)`);
     } else sty(P, 'opacity', '0');
     sty(E.mira, 'opacity', cam.k1 > 0.5 || g.combat.charging || g.held?.tool?.kind === 'rod' ? '.9' : '0');
+    if (this.perT > 0) {
+      this.perT -= dt;
+      const c = this.g.player.ctrl.pos, a = Math.atan2(this.perA[0] - c.x, this.perA[1] - c.z);
+      sty(E.per, 'opacity', clamp(this.perT * 1.4).toFixed(2));
+      sty(E.per, 'transform', `rotate(${(-angDiff(cam.yaw + Math.PI, a)).toFixed(3)}rad)`);
+    }
     if (this.dirT > 0) {
       this.dirT -= dt * 1.1;
       sty(E.dir, 'opacity', Math.max(0, this.dirT).toFixed(2));

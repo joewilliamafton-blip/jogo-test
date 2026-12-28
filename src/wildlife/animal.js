@@ -1,5 +1,4 @@
 // Um animal: memória, sentidos, decisões e deslocamento. O corpo só existe quando está perto do jogador.
-import { Vector3 } from 'three';
 import { SPECIES, ROCKS } from '../world/tree-models.js';
 import { BUILDS, ITEMS } from '../systems/items.js';
 import { GROUP } from '../physics/physics-world.js';
@@ -8,7 +7,6 @@ import { bus } from '../utils/events.js';
 import { angDiff, approach, clamp, lerp, rnd, smoothstep, turnTo, TAU } from '../utils/math.js';
 
 const OFFS = [0, 0.32, -0.32, 0.68, -0.68, 1.1, -1.1, 1.65, -1.65, 2.4, -2.4, Math.PI];
-const _p = new Vector3(), _q = new Vector3();
 const FUR = { veado: [0.42, 0.26, 0.13], javali: [0.16, 0.12, 0.09], coelho: [0.40, 0.32, 0.22], graxaim: [0.34, 0.31, 0.27], cabra: [0.80, 0.77, 0.70], onca: [0.07, 0.06, 0.06], iguana: [0.2, 0.3, 0.1] };
 
 export class Animal {
@@ -89,13 +87,12 @@ export class Animal {
     this.decide();
   }
   collide(on) {
-    const ph = this.g.phys, R = this.g.phys.rw;
+    const ph = this.g.phys;
     if (!on) {
       if (this.pb) ph.removeBody(this.pb);
       this.pb = null;
       return;
     }
-    void R;
     const D = this.D, S = this.scale, r = D.r * S, l = Math.max(0.01, D.len * S);
     this.cyc = Math.max(r, (D.h - D.r) * 0.62 * S);
     const q = Math.SQRT1_2; // cápsula deitada ao longo do corpo
@@ -175,7 +172,8 @@ export class Animal {
           ph = h;
         }
       }
-      for (const o of this.obs) {
+      // Em plena investida o javali só vê o alvo: troncos e pedras viram defesa do jogador
+      if (this.st !== 'charge') for (const o of this.obs) {
         const ox = o.x - this.x, oz = o.z - this.z, t = clamp(ox * sx + oz * sz, 0, L), d = Math.hypot(ox - sx * t, oz - sz * t), m = o.r + rr;
         if (d < m) c += 1.2 + (1 - t / L) * 3.5;
         if (o.fire && Math.hypot(ox - sx * L, oz - sz * L) < 6) c += 4;
@@ -552,14 +550,14 @@ export class Animal {
         if (d > 16 && this.t > 0.8) {
           this.aw = 0.4;
           this.wary();
-        } else if (this.t > this.T || (d < 3.2 && this.t > 0.7)) this.charge();
+        } else if ((this.t > this.T || (d < 3.2 && this.t > 0.7)) && Math.abs(angDiff(this.yaw, this.hd)) < 0.3) this.charge();
         return;
       case 'charge': {
         const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
         // Curva pouco durante a corrida: dá para sair da frente
         if (!this.past) {
           const a = Math.atan2(P.x - this.x, P.z - this.z), e = angDiff(this.yaw, a);
-          if (Math.abs(e) > 1.15 && d < 6) this.past = true;
+          if (Math.abs(e) > 1.15 && d < 6 && this.t > 0.35) this.past = true;
           else {
             const y = turnTo(this.yaw, a, 0.5);
             this.gx = this.x + Math.sin(y) * 12;
@@ -571,13 +569,21 @@ export class Animal {
           this.pt = (this.pt || 0) + dt;
         }
         this.want = D.run * (this.pt > 0.45 ? 0.35 : 1);
-        if (this.t > 2.8 || this.pt > 1.1 || this.hitP) this.recover(this.hitP ? 1.1 : 0.7);
+        if (this.t > 2.8 || this.pt > 1.1 || this.hitP) this.recover(this.hitP ? 2.4 : 1.5);
         return;
       }
       case 'recover':
-        this.want = this.t < 0.6 ? 1.6 : 0;
-        if (this.t > 0.6) this.hd = Math.atan2(P.x - this.x, P.z - this.z);
-        if (this.t < this.T) return;
+        // Toma distância antes de encarar de novo
+        if (this.t < this.T) {
+          if (this.t < this.T * 0.62 && d < 11) {
+            const a = Math.atan2(this.x - P.x, this.z - P.z) + 0.45 * (this.i % 2 ? 1 : -1);
+            this.go(this.x + Math.sin(a) * 6, this.z + Math.cos(a) * 6, D.trot * 1.35);
+          } else {
+            this.want = 0;
+            this.hd = Math.atan2(P.x - this.x, P.z - this.z);
+          }
+          return;
+        }
         if (++this.rounds >= 3 || this.hp < this.maxHp * 0.35 || P.hidden) {
           this.rounds = 0;
           this.cool = 25;
@@ -587,7 +593,7 @@ export class Animal {
         return d < 15 ? this.menace(0.9) : this.wary();
       case 'stun':
         this.want = 0;
-        if (this.t > this.T) this.recover(0.4);
+        if (this.t > this.T) this.recover(1.6);
         return;
       default:
     }
@@ -898,7 +904,7 @@ export class Animal {
   }
   bite(n, knock) {
     this.hitP = true;
-    const r = this.g.combat.hurt(n * (this.g.quality >= 0 ? 1 : 1), this.x, this.z, { kind: this.sp, knock });
+    const r = this.g.combat.hurt(n, this.x, this.z, { kind: this.sp, knock });
     this.emit('hit', { n: r });
     if (r === -1) {
       // Defesa perfeita atordoa
@@ -1049,4 +1055,3 @@ export class Animal {
     return this.body.at ? this.body.at('head', this.body.nose, out) : out.set(this.x, this.yy, this.z);
   }
 }
-export { _p, _q };
