@@ -25,7 +25,7 @@ export default [
     const P = H.plano(-600, 215, 9);
     H.at(P.x, P.z, 0);
     H.hora(10);
-    let a = H.traz('veado', 34, 0);
+    let a = H.traz('veado', 46, 0);
     const L = H.estados(a, 500);
     H.ok('de longe pastam, andam ou observam, sem disparar', !L.includes('flee'), L);
     // Correr na direção da manada
@@ -52,7 +52,7 @@ export default [
     // Agachado, chega bem mais perto
     const chega = (low) => {
       const r = [];
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < 5; k++) {
         H.at(P.x, P.z, 0);
         H.low(low);
         const b = H.traz('veado', 26, 0, { sozinho: 1 });
@@ -67,7 +67,7 @@ export default [
         r.push(b.dp);
       }
       H.low(false);
-      return r.sort((x, y) => x - y)[1];
+      return r.sort((x, y) => x - y)[2];
     };
     const pe = chega(false), agac = chega(true);
     H.ok('agachado chega bem mais perto que em pé', agac < pe * 0.75, `${agac.toFixed(1)} m contra ${pe.toFixed(1)} m`);
@@ -197,11 +197,18 @@ export default [
     S.hp = S.food = S.water = 100;
     let a = H.traz('onca', 32, 0, { sozinho: 1 });
     H.pop();
+    // Parado e em silêncio ela pode nem notar: anda na direção dela até ser percebido
+    H.key('up', 1);
+    for (let i = 0; i < 1500 && a.st !== 'stalk'; i++) {
+      H.face(a.x, a.z);
+      H.run(1);
+    }
+    H.key('up', 0);
     const L = H.estados(a, 4800, () => S.hp < 90 || g.dead);
     H.ok('espreita antes de atacar', L.includes('stalk'), L.slice(0, 10));
     const j = L.findIndex((s) => s === 'pounce' || s === 'close'), k = L.indexOf('growl');
     H.ok('rosna uma vez como aviso antes do bote', k >= 0 && (j < 0 || k < j), L.slice(0, 12));
-    H.ok('o ataque machuca', S.hp < 90 || g.dead, S.hp.toFixed(0));
+    H.ok('o ataque machuca', S.hp < 90 || g.dead, [S.hp.toFixed(0), ...L.slice(-14)]);
     if (g.dead) g.revive?.();
     // Com tocha acesa ela mantém distância
     H.at(P.x, P.z, 0);

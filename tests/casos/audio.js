@@ -330,7 +330,7 @@ export default [
       const id = M.run[0]?.id || '-';
       if (log.at(-1)?.[0] !== id) log.push([id, t]);
     }, { quadros: 0 });
-    H.ok('a peça entra, termina e deixa silêncio', log.length >= 3 && log[1][0] === 'campina' && log[2][0] === '-' && M.quiet > 20, [log, M.quiet]);
+    H.ok('a peça entra, termina e deixa silêncio', log.length === 3 && log[1][0] === 'campina' && log[2][0] === '-' && 110 - log[2][1] + M.quiet > 45, [log, M.quiet]);
     // Perigo: percussão sobe, a peça sai, e depois tudo se aquieta
     let k = 0, on = 0, off = 0, som = 0;
     M.level = () => k;

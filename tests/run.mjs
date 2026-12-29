@@ -3,6 +3,7 @@
 //      node tests/run.mjs cavernas fogo   só os casos cujo nome combina
 //      --tudo mostra cada verificação, --jobs=N navegadores ao mesmo tempo, --pronto não remonta a página,
 //      --pagina=/caminho/index.html testa outra página, por exemplo a versão final em dist
+//      --semente=N troca a sorte do jogo: com a mesma semente os casos se repetem iguais
 import { createRequire } from 'node:module';
 import { readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -18,6 +19,18 @@ for (const f of readdirSync(new URL('./casos/', import.meta.url)).sort()) {
 const fila = casos.filter((c) => !only.length || only.some((q) => c.nome.includes(q)));
 const abre = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 let total = 0, falhas = 0;
+const SEM = +(args.find((a) => a.startsWith('--semente='))?.slice(10) || 417);
+// Sorteio com semente: vale desde a abertura da página e recomeça no início de cada caso
+const sorte = (s) => {
+  let a = s;
+  window.__sorte = () => (a = s);
+  Math.random = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
 const t0 = Date.now();
 async function um(c, b) {
   const t = Date.now(), erros = [], touch = !!c.o.touch, ctx = await b.newContext({ viewport: c.o.tela || { width: 740, height: 360 }, hasTouch: touch, isMobile: touch }), p = await ctx.newPage();
@@ -26,9 +39,11 @@ async function um(c, b) {
   p.on('pageerror', (e) => erros.push(String(e.stack || e).slice(0, 500)));
   let res = [];
   try {
+    await p.addInitScript(sorte, SEM);
     await p.goto('file://' + (PAG || root + '.dev/index.html') + (c.o.query ?? '?q=0&quente&res=0.4'));
     await p.waitForFunction(() => window.__ready, null, { timeout: 240000 });
     await p.evaluate(kit);
+    await p.evaluate(() => void window.__sorte());
     if (c.o.fora) res = await c.fn(p);
     else {
       await p.evaluate(`window.__caso = (${c.fn.toString()})(H, H.g)`);
