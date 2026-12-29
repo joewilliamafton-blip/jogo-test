@@ -38,6 +38,8 @@ export class UI {
   }
   wire() {
     const on = (e, f) => bus.on(e, f);
+    this.g.input.onFree = () => bus.emit('toast', { t: 'O navegador não prendeu o mouse. Leve o cursor até a borda para continuar girando.' });
+    document.addEventListener('fullscreenchange', () => this.menus.at === 'pausa' && this.menus.pause());
     on('open', (e) => {
       if (e.menu === 'craft') this.open('criar', e.st);
       else if (e.menu === 'box') this.open('mochila', e.box);
@@ -187,12 +189,19 @@ export class UI {
     $('#toque').style.visibility = on ? '' : 'hidden';
     $('#hud').style.visibility = on ? '' : 'hidden';
   }
-  fullscreen() {
-    const d = document, e = d.documentElement;
+  // Sem tela cheia no navegador, o botão nem aparece
+  get canFull() {
+    return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  }
+  fullscreen(ask) {
+    const d = document, e = d.documentElement, no = () => ask && bus.emit('toast', { t: 'O navegador não permitiu a tela cheia nesta página.', k: 'warn' });
+    if (!this.canFull) return;
     try {
       if (d.fullscreenElement) d.exitFullscreen?.()?.catch?.(() => {});
-      else (e.requestFullscreen || e.webkitRequestFullscreen)?.call(e, { navigationUI: 'hide' })?.then?.(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}))?.catch?.(() => {});
-    } catch {}
+      else (e.requestFullscreen || e.webkitRequestFullscreen).call(e, { navigationUI: 'hide' })?.then?.(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}))?.catch?.(no);
+    } catch {
+      no();
+    }
   }
   begin() {
     if (this.g.input.lastTouch && !document.fullscreenElement) this.fullscreen();

@@ -377,7 +377,7 @@ export class Game {
   // ---- Entrada → intenção ----
   control(dt) {
     const I = this.input, c = this.player.ctrl, cam = this.player.cam, P = I.press, H = I.held;
-    I.poll();
+    I.poll(dt);
     const free = !this.cine && !this.dead && !this.menu && !this.sleeping;
     c.wish.m = 0;
     c.wish.y = 0;

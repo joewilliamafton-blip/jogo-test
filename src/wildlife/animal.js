@@ -647,7 +647,7 @@ export class Animal {
     this.want = 0;
     this.pose({ head: 0.35, jaw: 0.3 });
     this.set('stun', 2.6);
-    this.body.flinch(1, 1);
+    this.body.flinch?.(1, 1);
     this.hp -= 8;
     const y = this.yy + 0.6;
     if (o.tree !== undefined) this.g.trees.shake?.(o.tree, 0.7);
@@ -941,7 +941,7 @@ export class Animal {
     const k = clamp(n / this.maxHp, 0.15, 1), f = (o.heavy ? 5.2 : 2.6) / Math.sqrt(0.5 + this.D.r * 3);
     this.kx = Math.sin(a) * f;
     this.kz = Math.cos(a) * f;
-    this.body.flinch(side, k);
+    this.body.flinch?.(side, k);
     const c = FUR[this.sp], y = this.yy + this.D.h * this.scale * 0.6;
     for (let i = 0; i < 5; i++) g.parts.spawn(this.x + rnd(-0.12, 0.12) - Math.sin(a) * this.D.r, y + rnd(-0.1, 0.15), this.z + rnd(-0.12, 0.12) - Math.cos(a) * this.D.r, Math.sin(a) * rnd(0.3, 1.4), rnd(0.2, 1.1), Math.cos(a) * rnd(0.3, 1.4), { ...FX.fur, col: c });
     if (this.hp <= 0) return this.die(side);

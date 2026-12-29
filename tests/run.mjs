@@ -35,7 +35,7 @@ const t0 = Date.now();
 async function um(c, b) {
   const t = Date.now(), erros = [], touch = !!c.o.touch, ctx = await b.newContext({ viewport: c.o.tela || { width: 740, height: 360 }, hasTouch: touch, isMobile: touch }), p = await ctx.newPage();
   // Operação inválida de WebGL chega como aviso, mas significa que algo deixou de ser desenhado
-  p.on('console', (m) => (m.type() === 'error' || /INVALID_|not valid/.test(m.text())) && erros.push(m.text().slice(0, 300)));
+  p.on('console', (m) => (m.type() === 'error' || /INVALID_|not valid/.test(m.text())) && !c.o.tolera?.test(m.text()) && erros.push(m.text().slice(0, 300)));
   p.on('pageerror', (e) => erros.push(String(e.stack || e).slice(0, 500)));
   let res = [];
   try {

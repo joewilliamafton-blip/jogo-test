@@ -108,7 +108,6 @@ export class Touch {
   touched(e) {
     if (e.pointerType === 'mouse') return;
     this.I.lastTouch = true;
-    this.I.touchActive = true;
   }
   turn(e, p) {
     const k = 2.15 / Math.max(300, innerHeight), dx = e.clientX - p.x, dy = e.clientY - p.y;

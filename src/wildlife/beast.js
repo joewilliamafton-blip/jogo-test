@@ -439,7 +439,6 @@ export class Lizard extends Body {
     r.upload();
     this.place();
   }
-  flinch() {}
 }
 
 // ---------- Tartaruga: rema na areia, plana na água, encolhe no casco ----------
@@ -485,6 +484,5 @@ export class Turtle extends Body {
     r.upload();
     this.place();
   }
-  flinch() {}
 }
 export { TAU };

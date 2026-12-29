@@ -113,7 +113,6 @@ export class BuildUI extends ListUI {
     this.base(at, head, 'Construir');
     this.draw();
   }
-  unmount() {}
   draw() {
     const g = this.g, L = Object.values(BUILDS);
     this.cur ??= L[0];

@@ -34,7 +34,6 @@ export class JournalUI {
     ui.fresh = false;
     this.draw();
   }
-  unmount() {}
   draw() {
     this.at.innerHTML = '';
     [this.goals, this.notes, this.found, this.nums][this.pg].call(this, this.at);
@@ -88,7 +87,6 @@ export class StatusUI {
     this.at = el('div', 'rola', '', at);
     this.draw();
   }
-  unmount() {}
   draw() {
     const g = this.g, s = g.surv, W = g.weather, bar = (gl, c, n, v, t, p) => `<div class="sinal" style="--c:var(${c})"><div>${glyph(gl)}<span>${n}</span><b>${t}</b></div><div class="trilho"><i style="transform:scaleX(${clamp(v).toFixed(3)})"></i></div><p>${p}</p></div>`;
     const lv = (v, a, b, c) => (v < 22 ? a : v < 55 ? b : c), pc = (v) => `${Math.round(v)} de 100`, f = Math.round(s.feel ?? W.temp);

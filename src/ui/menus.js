@@ -76,7 +76,7 @@ export class Menus {
     this.btn(m, 'Configurações', 'engrenagem', '', () => this.settings(() => this.pause()));
     this.btn(m, 'Carregar', 'recolher', '', () => this.saves('carregar', () => this.pause()));
     this.btn(m, 'Como jogar', 'info', '', () => this.help(() => this.pause()));
-    this.btn(m, 'Tela cheia', 'tela_cheia', '', () => ui.fullscreen());
+    if (ui.canFull) this.btn(m, document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia', 'tela_cheia', '', () => ui.fullscreen(true));
     this.btn(m, 'Sair para a capa', 'nao', '', () => ui.confirm('Sair para a capa? O jogo será salvo antes.', 'Sair', () => ui.toTitle()));
   }
   over(cause) {

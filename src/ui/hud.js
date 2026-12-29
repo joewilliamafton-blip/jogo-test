@@ -296,9 +296,9 @@ export class Hud {
       this.fT = (this.fT || 0) - dt;
       if (this.fT <= 0) {
         this.fT = 0.5;
-        const i = g.eng.renderer.info.render;
+        const i = g.eng.renderer.info.render, mem = performance.memory?.usedJSHeapSize;
         E.fps.hidden = false;
-        txt(E.fps, `${Math.round(g.eng.fpsAvg)} quadros/s  ${Math.round(g.eng.post.w)}×${Math.round(g.eng.post.h)}\n${i.calls} chamadas  ${(i.triangles / 1000) | 0} mil triângulos`);
+        txt(E.fps, `${Math.round(g.eng.fpsAvg)} quadros/s  ${Math.round(g.eng.post.w)}×${Math.round(g.eng.post.h)}\n${i.calls} chamadas  ${(i.triangles / 1000) | 0} mil triângulos${mem ? `\n${Math.round(mem / 1048576)} MB de memória` : ''}`);
       }
     } else if (!E.fps.hidden) E.fps.hidden = true;
   }

@@ -22,6 +22,8 @@ export class Controls {
     this.lastTouch = this.touch;
     this.zoomD = 0;
     this.keys = {};
+    this.touchT = -1e4;
+    this.tries = 0;
     this.bind();
   }
   down(a) {
@@ -59,11 +61,24 @@ export class Controls {
     addEventListener('blur', () => this.clear());
     document.addEventListener('visibilitychange', () => document.hidden && this.clear());
     const el = this.el;
+    // O navegador manda um clique falso depois de cada toque: a hora do último dedo separa os dois
+    for (const t of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(t, (e) => e.pointerType !== 'mouse' && (this.touchT = performance.now()), true);
+    // Página dentro de um quadro restrito: o navegador recusa prender o mouse e a câmera passa a seguir o cursor solto
+    const loose = () => {
+      if (this.hadLock || this.free) return;
+      this.free = true;
+      el.style.cursor = 'crosshair';
+      this.onFree?.();
+    };
+    document.addEventListener('pointerlockerror', loose);
     el.addEventListener('mousedown', (e) => {
-      if (this.touchActive) return;
-      if (!this.locked && this.enabled && this.wantLock) {
-        el.requestPointerLock?.()?.catch?.(() => {});
-        if (e.button === 0) return;
+      if (performance.now() - this.touchT < 900) return;
+      this.lastTouch = false;
+      if (!this.locked && this.enabled && this.wantLock && this.tries < 3) {
+        if (!this.hadLock) this.tries++;
+        if (el.requestPointerLock) el.requestPointerLock()?.catch?.(loose);
+        else loose();
+        if (e.button === 0 && !this.free) return;
       }
       if (e.button === 0) this.down('attack');
       if (e.button === 2) this.down('block');
@@ -73,14 +88,21 @@ export class Controls {
       if (e.button === 2) this.up('block');
     });
     addEventListener('contextmenu', (e) => e.preventDefault());
+    document.documentElement.addEventListener('mouseleave', () => (this.cur = null));
     addEventListener('mousemove', (e) => {
-      if (!this.locked && !(e.buttons & 2)) return;
+      if (this.free) this.cur = [e.clientX / innerWidth, e.clientY / innerHeight];
+      if (!this.locked && !(this.free && e.target === el) && !(e.buttons & 2)) return;
       this.look.x += e.movementX * 0.0024;
       this.look.y += e.movementY * 0.0024;
     });
     el.addEventListener('wheel', (e) => (this.zoomD += Math.sign(e.deltaY)), { passive: true });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === el;
+      if (this.locked) {
+        this.hadLock = true;
+        this.free = false;
+        el.style.cursor = '';
+      }
       if (!this.locked && this.enabled && this.wantLock && !this.releasing) this.press.pause = true;
       this.releasing = false;
     });
@@ -91,14 +113,14 @@ export class Controls {
       document.exitPointerLock?.();
     }
   }
-  gamepad() {
+  gamepad(dt) {
     const g = navigator.getGamepads?.()?.[0];
     if (!g) return;
     const dz = (v) => (Math.abs(v) < 0.16 ? 0 : v), B = ['jump', 'crouch', 'interact', 'use', 'dodge', 'attack', 'block', 'attack', 'map', 'pause', 'sprint', 'view', 'inventory', 'journal', 'slotPrev', 'slotNext'];
     this.gp ??= [];
     this.pad = { x: dz(g.axes[0]), y: dz(g.axes[1]) };
-    this.look.x += dz(g.axes[2] || 0) * 0.045;
-    this.look.y += dz(g.axes[3] || 0) * 0.03;
+    this.look.x += dz(g.axes[2] || 0) * 2.7 * dt;
+    this.look.y += dz(g.axes[3] || 0) * 1.8 * dt;
     g.buttons.forEach((b, i) => {
       if (!B[i]) return;
       if (b.pressed && !this.gp[i]) this.down(B[i]);
@@ -107,8 +129,14 @@ export class Controls {
     });
   }
   // Consolida as fontes de movimento do quadro
-  poll() {
-    this.gamepad();
+  poll(dt) {
+    this.gamepad(dt);
+    // Cursor solto encostado na borda da tela: a câmera continua girando
+    if (this.free && this.cur && this.enabled && this.wantLock) {
+      const f = (v) => (v < 0.05 ? v / 0.05 - 1 : v > 0.95 ? (v - 0.95) / 0.05 : 0);
+      this.look.x += f(this.cur[0]) * 2.4 * dt;
+      this.look.y += f(this.cur[1]) * 1.2 * dt;
+    }
     const k = this.keys;
     let x = (k.right ? 1 : 0) - (k.left ? 1 : 0) + this.stick.x + (this.pad?.x || 0), y = (k.up ? 1 : 0) - (k.down ? 1 : 0) + this.stick.y - (this.pad?.y || 0);
     const l = Math.hypot(x, y);
