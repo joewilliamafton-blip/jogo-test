@@ -119,13 +119,13 @@ export function mouthMat(terrain) {
     defines: { CANOPY_A: '300.0', CANOPY_B: '520.0', TN0: 1 },
     fpars: GROUND + CAVE_FN,
     frag: /* glsl */ `
-      vec3 g0 = ng; float dep = terrainH(vWP.xz) - vWP.y;
+      vec3 nCav = ng; float dep = terrainH(vWP.xz) - vWP.y;
       vec4 tn0 = texture(uNormTex, vWP.xz / 2048.0 + 0.5); vec2 nq = tn0.xy * 2.0 - 1.0; vec3 nt = normalize(vec3(nq.x, sqrt(max(1.0 - dot(nq, nq), 0.02)), nq.y));
-      ng = normalize(mix(nt, g0, smoothstep(0.10, 0.60, dep)));
+      ng = normalize(mix(nt, nCav, smoothstep(0.10, 0.60, dep)));
     ` + GROUND_FRAG + /* glsl */ `
       // Rocha viva assume cedo nas faces a pique, onde o solo de cima só escorreria
-      float cw = max(smoothstep(0.30, 1.35, dep + (texture(uN3, vWP * 0.21).r - 0.5) * 1.6), smoothstep(0.62, 0.36, g0.y) * smoothstep(0.02, 0.35, dep));
-      if (cw > 0.005) { Surf c = newSurf(); caveSurf(c, g0, vK); s.alb = mix(s.alb, c.alb, cw); s.N = normalize(mix(s.N, c.N, cw)); s.rough = mix(s.rough, c.rough, cw); s.ao = mix(s.ao, c.ao, cw); s.emis = mix(s.emis, c.emis, cw); s.sss = mix(s.sss, c.sss, cw); s.sssCol = mix(s.sssCol, c.sssCol, cw); s.wrap = mix(s.wrap, c.wrap, cw); s.spec = mix(s.spec, c.spec, cw); s.rim = c.rim * cw; }
+      float cw = max(smoothstep(0.30, 1.35, dep + (texture(uN3, vWP * 0.21).r - 0.5) * 1.6), smoothstep(0.62, 0.36, nCav.y) * smoothstep(0.02, 0.35, dep));
+      if (cw > 0.005) { Surf c = newSurf(); caveSurf(c, nCav, vK); s.alb = mix(s.alb, c.alb, cw); s.N = normalize(mix(s.N, c.N, cw)); s.rough = mix(s.rough, c.rough, cw); s.ao = mix(s.ao, c.ao, cw); s.emis = mix(s.emis, c.emis, cw); s.sss = mix(s.sss, c.sss, cw); s.sssCol = mix(s.sssCol, c.sssCol, cw); s.wrap = mix(s.wrap, c.wrap, cw); s.spec = mix(s.spec, c.spec, cw); s.rim = c.rim * cw; }
       s.ao *= mix(1.0, 0.60 + 0.40 * vK.x, smoothstep(0.0, 0.8, dep) * (1.0 - cw));`,
     post: GROUND_POST + CPOST,
   });

@@ -1,7 +1,7 @@
 // Texturas procedurais geradas na GPU durante o carregamento: solos, rochas e materiais de objetos.
 // Cada camada vira um par: A = albedo (gama 2) + altura, B = normal.xy + rugosidade + oclusão.
 import { WebGLArrayRenderTarget, WebGL3DRenderTarget, RepeatWrapping, LinearMipmapLinearFilter, LinearFilter, UnsignedByteType, RGBAFormat, NearestFilter, HalfFloatType } from 'three';
-import { Pass, makeRT, genMips } from './gpu.js';
+import { Pass, makeRT, genMips, settle } from './gpu.js';
 
 const NOISE = /* glsl */ `
 uvec3 pcg3(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
@@ -211,6 +211,66 @@ const PP = [[3.2, 0.9, 0.08, 1.7], [2.6, 0.88, 0.08, 1.6], [3.4, 0.9, 0.08, 1.8]
   [1.3, 0.64, 0.2, 0.9], [1.0, 0.40, 0.22, 0.6], [1.5, 0.66, 0.16, 0.8], [3.4, 0.92, 0.06, 1.8], [1.0, 0.42, 0.14, 0.6], [3.2, 0.82, 0.12, 1.8], [2.0, 0.60, 0.14, 0.9], [1.3, 0.40, 0.20, 0.8]];
 export { LAYER } from './layers.js';
 
+// ---- Conferência das texturas em pilha (várias camadas numa só) ----
+// Nem toda placa de celular guarda direito o que se desenha dentro de uma camada. Depois de prontas, o jogo lê um pouco de cada
+// camada, do mesmo jeito que vai ler ao desenhar: a pilha com camada vazia é refeita passando pela memória do aparelho,
+// caminho mais demorado que toda placa aceita.
+const stacks = [];
+
+function blank(renderer, rt) {
+  const n = rt.depth, vol = rt.isWebGL3DRenderTarget, out = makeRT(n, 2, { type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter }), px = new Uint8Array(n * 8);
+  // Linha de baixo: tamanho cheio. Linha de cima: a menor cópia, usada de longe
+  const p = new Pass(`uniform highp ${vol ? 'sampler3D' : 'sampler2DArray'} uT;
+    void main() { float z = ${vol ? `gl_FragCoord.x / ${n}.0` : 'floor(gl_FragCoord.x)'}, l = gl_FragCoord.y > 1.0 ? 16.0 : 0.0; vec4 s = vec4(0.0);
+      for (int i = 0; i < 9; i++) s += abs(textureLod(uT, vec3(vec2(i % 3, i / 3) * 0.31 + 0.17, z), l)); gl_FragColor = s / 9.0; }`, { uT: { value: rt.texture } });
+  p.render(renderer, out);
+  renderer.readRenderTargetPixels(out, 0, 0, n, 2, px);
+  renderer.setRenderTarget(null);
+  p.dispose();
+  out.dispose();
+  for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] + px[i + 3] < 6) return true;
+  return false;
+}
+
+const half = (a, w) => {
+  const h = w >> 1, b = new Uint8Array(h * h * 4);
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < h; x++) for (let k = 0; k < 4; k++, o++) {
+    const i = (y * w * 2 + x * 2) * 4 + k;
+    b[o] = (a[i] + a[i + 4] + a[i + w * 4] + a[i + w * 4 + 4] + 2) >> 2;
+  }
+  return b;
+};
+
+function upload(renderer, { rt, draw }) {
+  const gl = renderer.getContext(), s = rt.width, vol = rt.isWebGL3DRenderTarget, T = vol ? gl.TEXTURE_3D : gl.TEXTURE_2D_ARRAY, mips = rt.texture.minFilter === LinearMipmapLinearFilter;
+  const real = rt.texture.type === HalfFloatType, type = real ? gl.FLOAT : gl.UNSIGNED_BYTE, flat = makeRT(s, s, { type: rt.texture.type, minFilter: NearestFilter, magFilter: NearestFilter });
+  for (let i = 0; i < rt.depth; i++) {
+    let a = real ? new Float32Array(s * s * 4) : new Uint8Array(s * s * 4);
+    draw(i, flat, 0);
+    gl.readPixels(0, 0, s, s, gl.RGBA, type, a);
+    renderer.state.reset();
+    gl.bindTexture(T, renderer.properties.get(rt.texture).__webglTexture);
+    for (let l = 0, w = s; ; l++, w >>= 1) {
+      gl.texSubImage3D(T, l, 0, 0, i, w, w, 1, gl.RGBA, type, a);
+      if (!mips || vol || w === 1) break;
+      a = half(a, w);
+    }
+  }
+  if (vol && mips) gl.generateMipmap(T);
+  renderer.state.reset();
+  renderer.setRenderTarget(null);
+  flat.dispose();
+}
+
+// Devolve quantas pilhas precisaram do caminho reserva
+export async function checkStacks(renderer) {
+  await settle(renderer);
+  const bad = stacks.filter((k) => blank(renderer, k.rt));
+  for (const k of bad) upload(renderer, k);
+  stacks.length = 0;
+  return bad.length;
+}
+
 function genArray(renderer, size, body, params, aniso) {
   const n = params.length;
   const mk = () => {
@@ -248,6 +308,12 @@ function genArray(renderer, size, body, params, aniso) {
   const gl = renderer.getContext();
   genMips(renderer, A.texture, gl.TEXTURE_2D_ARRAY);
   genMips(renderer, B.texture, gl.TEXTURE_2D_ARRAY);
+  for (const [rt, p] of [[A, p2], [B, p3]]) stacks.push({ rt, draw: (i, to, layer) => {
+    uL.value = i;
+    uP.value = params[i];
+    p1.render(renderer, tmp);
+    p.render(renderer, to, layer);
+  } });
   renderer.setRenderTarget(null);
   tmp.dispose();
   p1.dispose();
@@ -289,10 +355,12 @@ export function genNoise3(renderer) {
   const uZ = { value: 0 };
   const p = new Pass(NOISE + NOISE3 + `
     void main() { vec3 u = vec3(vUv, uZ); float per = 0.5 + (g3(u, 4, 1.0) + g3(u, 8, 2.0) * 0.5 + g3(u, 16, 3.0) * 0.25) * 0.75; float w1 = w3(u, 4, 4.0), w2 = w3(u, 8, 5.0), w4 = w3(u, 16, 6.0); float wf = w1 * 0.6 + w2 * 0.27 + w4 * 0.13; gl_FragColor = vec4(T(mix(wf, 1.0, 0.0) * 0.55 + per * 0.5), w2 * 0.65 + w4 * 0.35, w4, 1.0); }`, { uZ });
-  for (let i = 0; i < n; i++) {
+  const draw = (i, to, layer) => {
     uZ.value = (i + 0.5) / n;
-    p.render(renderer, rt, i);
-  }
+    p.render(renderer, to, layer);
+  };
+  for (let i = 0; i < n; i++) draw(i, rt, i);
+  stacks.push({ rt, draw });
   renderer.setRenderTarget(null);
   p.dispose();
   return rt.texture;
@@ -310,11 +378,13 @@ export function genRock3(renderer) {
   const p = new Pass(NOISE + NOISE3 + `void main() { vec3 u = vec3(vUv, uZ);
     float r = g3(u, 3, 1.0) + g3(u, 6, 2.0) * 0.5 + g3(u, 12, 3.0) * 0.25, g = g3(u, 4, 7.0) + g3(u, 8, 8.0) * 0.5 + g3(u, 16, 9.0) * 0.25; vec2 c = v3(u, 5, 4.0);
     gl_FragColor = vec4(0.5 + r * 0.85, 0.5 + g * 0.85, c.y - c.x, v3(u, 9, 5.0).x); }`, { uZ });
-  for (let i = 0; i < n; i++) {
+  const draw = (i, to, layer) => {
     uZ.value = (i + 0.5) / n;
-    p.render(renderer, rt, i);
-  }
+    p.render(renderer, to, layer);
+  };
+  for (let i = 0; i < n; i++) draw(i, rt, i);
   genMips(renderer, t, renderer.getContext().TEXTURE_3D);
+  stacks.push({ rt, draw });
   renderer.setRenderTarget(null);
   p.dispose();
   return t;

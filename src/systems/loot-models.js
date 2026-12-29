@@ -26,14 +26,15 @@ function rag(g, x, y, z, w, d, col, s) {
 }
 const handle = (g, w, y, z, col = K.black) => g.set(col, L.PLASTIC, 0.6).tube([[-w, y, z], [-w * 0.86, y, z + 0.035], [w * 0.86, y, z + 0.035], [w, y, z]], 0.011, 6);
 
-// body/lid: desenham em torno da base do recipiente. hinge: eixo da dobradiça. col: meia-caixa de colisão
+// body/lid: desenham em torno da base do recipiente (cheia: fechada, o conteúdo não aparece e não é desenhado). hinge: eixo da dobradiça. col: meia-caixa de colisão
 export const LOOT = {
   mala: {
     text: 'Abrir a mala', snd: 'ziper', hinge: [0, 0.135, -0.225], axis: 'x', open: -1.9, col: [0.34, 0.13, 0.23], y: 0.22, cad: [0.2, 0.108, 0.252],
-    body(g, c) {
+    body(g, c, o, cheia) {
       tray(g, 0.68, 0.135, 0.46, 0.022, c, K.navy, L.PLASTIC);
       for (const s of [-1, 1]) g.set(K.metalD, L.RUST, 0.4, 0.8).push(s * 0.2, 0.118, 0.235).box(0.05, 0.035, 0.012, { bevel: 0.003 }).pop();
       handle(g, 0.09, 0.09, 0.23);
+      if (cheia) return;
       rag(g, -0.12, 0.07, 0.02, 0.36, 0.36, K.cream, 1);
       rag(g, 0.15, 0.085, -0.04, 0.32, 0.30, K.red, 5);
       rag(g, 0.13, 0.075, 0.12, 0.30, 0.18, K.khaki, 9);
@@ -48,9 +49,10 @@ export const LOOT = {
   },
   maleta: {
     text: 'Abrir os primeiros socorros', snd: 'trinco', hinge: [0, 0.09, -0.13], axis: 'x', open: -1.8, col: [0.2, 0.09, 0.13], y: 0.16,
-    body(g) {
+    body(g, c, o, cheia) {
       tray(g, 0.40, 0.09, 0.26, 0.014, K.orange, K.white, L.PLASTIC, { innL: L.PLASTIC });
       handle(g, 0.06, 0.07, 0.13);
+      if (cheia) return;
       g.set(K.white, L.CLOTH, 1).push(-0.09, 0.052, 0.02, 0, 0, Math.PI / 2).cyl(0.035, 0.035, 0.09, 12).pop();
       g.push(-0.10, 0.055, -0.06, 0, 0.4, Math.PI / 2).cyl(0.03, 0.03, 0.07, 12).pop();
       g.set(K.green, L.PLASTIC, 0.5).push(0.09, 0.045, 0.02).box(0.11, 0.05, 0.07, { bevel: 0.008 }).pop();
@@ -202,8 +204,14 @@ const cache = new Map();
 export function lootGeo(kind, part, ci = 0, o) {
   const k = `${kind}|${part}|${ci}|${o?.key || ''}`;
   if (!cache.has(k)) {
-    const g = new Geo();
-    LOOT[kind][part](g, BAGS[ci % BAGS.length], o);
+    const g = new Geo(), T = LOOT[kind], c = BAGS[ci % BAGS.length];
+    // Fechada, a peça vai para a placa de vídeo numa malha só: metade dos desenhos
+    if (part === 'fechada') {
+      T.body(g, c, o, true);
+      g.push(...T.hinge);
+      T.lid(g, c, o);
+      g.pop();
+    } else T[part](g, c, o);
     cache.set(k, g.build());
   }
   return cache.get(k);

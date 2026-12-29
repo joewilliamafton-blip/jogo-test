@@ -16,6 +16,7 @@ p.on('console', (m) => {
 });
 p.on('pageerror', (e) => console.log('[pageerror]', String(e.stack || e).slice(0, 1200)));
 const root = new URL('../', import.meta.url).pathname;
+if (steps.init) await p.addInitScript({ path: root + steps.init }); // por exemplo tests/placas/adreno.js
 const pag = steps.page || '.dev/index.html';
 await p.goto('file://' + (pag.startsWith('/') ? '' : root) + pag + (steps.query || ''));
 await p.waitForFunction(() => window.__ready, null, { timeout: 240000 }).catch(() => console.log('tempo esgotado na carga'));

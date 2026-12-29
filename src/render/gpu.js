@@ -18,9 +18,11 @@ export function passMesh(p) {
 }
 
 // As placas de celular desenham em ladrilhos e guardam cada imagem na memória ao terminar. Avisar o que não será lido depois
-// (ou o que vai ser todo coberto) evita copiar imagens inteiras de um lado para o outro. Vale para o alvo ligado agora.
+// evita copiar imagens inteiras de um lado para o outro. Vale para o alvo ligado agora, e só para alvo simples: na placa do
+// Galaxy A36, descartar uma camada de uma textura em pilha joga fora a pilha inteira.
 export function forget(renderer, color, depth) {
-  const gl = renderer.getContext(), a = [];
+  const gl = renderer.getContext(), a = [], t = renderer.getRenderTarget();
+  if (t && t.depth > 1) return;
   if (color) a.push(gl.COLOR_ATTACHMENT0);
   if (depth) a.push(gl.DEPTH_ATTACHMENT);
   gl.invalidateFramebuffer(gl.FRAMEBUFFER, a);
@@ -45,8 +47,12 @@ export class Pass {
     const ac = renderer.autoClear;
     renderer.autoClear = false;
     renderer.setRenderTarget(target, layer);
-    // Cobre o alvo inteiro: o que havia nele não precisa voltar da memória. Desenho recortado não conta: o resto tem de ficar
-    if (target && !target.scissorTest && this.mat.blending === NoBlending && target.viewport.z === target.width && target.viewport.w === target.height) forget(renderer, true, false);
+    // Cobre o alvo inteiro: limpar antes poupa a placa de buscar na memória o que havia nele, e o resultado é o mesmo em
+    // qualquer aparelho. Desenho recortado não conta: o resto tem de ficar. Camada de textura em pilha fica como está
+    if (target && target.depth === 1 && !target.scissorTest && this.mat.blending === NoBlending && target.viewport.z === target.width && target.viewport.w === target.height) {
+      renderer.state.buffers.color.setMask(true);
+      renderer.clear(true, false, false);
+    }
     renderer.render(scene, cam);
     renderer.autoClear = ac;
   }

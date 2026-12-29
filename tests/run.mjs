@@ -41,6 +41,8 @@ async function um(c, b) {
   let res = [];
   try {
     await p.addInitScript(sorte, SEM);
+    // Imita o comportamento de uma placa de vídeo de celular (tests/placas)
+    if (c.o.placa) await p.addInitScript({ path: `${root}tests/placas/${c.o.placa}.js` });
     await p.goto('file://' + (PAG || root + '.dev/index.html') + (c.o.query ?? '?q=0&quente&res=0.4'));
     await p.waitForFunction(() => window.__ready, null, { timeout: 240000 });
     await p.evaluate(kit);

@@ -17,7 +17,7 @@ import { damp, list, rnd } from '../utils/math.js';
 import { xf } from '../utils/geo.js';
 import { FX } from '../world/particles.js';
 
-const NEAR = [120, 165, 205], CELL = 22, MIOLO = [15, 22, 30]; // miolo: distância, além da própria caixa, em que o interior aparece
+const NEAR = [120, 165, 205], CELL = 22, MIUDO = [17, 42, 70], MIOLO = [15, 22, 30]; // miúdo: até onde malas, papéis e peças soltas são desenhados; miolo: distância, além da própria caixa, em que o interior aparece
 const SURF = { metal: 'metal', wood: 'wood', stone: 'rock', cloth: 'leaves', sand: 'sand', rubber: 'dirt', dirt: 'dirt', ice: 'ice', gravel: 'gravel' };
 const _p = new Vector3(), _q = new Quaternion(), _s = new Vector3(), _m = new Matrix4(), _a = new Vector3(), _n = new Matrix4(), _e = new Euler();
 
@@ -289,6 +289,7 @@ export class Pois {
       _p.set(...T.cad).applyQuaternion(L.q);
       Object.assign(L, { cx: x + _p.x, cy: y + _p.y, cz: z + _p.z });
     }
+    L.geo = [L.m[0].geometry, lootGeo(b.kind, 'fechada', b.col || 0, b.look)];
     this.pose(L);
     // Bagagem de mão não atrapalha o passo; só volumes grandes colidem
     if (T.col[1] < 0.2) return;
@@ -323,6 +324,15 @@ export class Pois {
       }
     });
   }
+  // Coisas pequenas somem ao longe: não dá para vê-las e cada uma custaria dois desenhos por quadro
+  miudos() {
+    const c = this.g.camera.position, R = MIUDO[this.g.reach] ** 2, perto = (q) => (q.x - c.x) ** 2 + (q.y - c.y) ** 2 + (q.z - c.z) ** 2 < R;
+    for (const L of this.loot) {
+      const v = perto(L);
+      for (let i = 0; i < L.m.length; i++) L.m[i].visible = v && !(i === 1 && L.T && !(L.k > 0));
+    }
+    for (const n of this.papers) n.m.visible = perto(n);
+  }
   dropLoot(L) {
     for (const m of L.m) {
       uncast(m);
@@ -333,6 +343,7 @@ export class Pois {
   }
   pose(L) {
     const T = L.T, h = T.hinge, e = 1 - (1 - L.k) ** 3;
+    L.m[0].geometry = L.geo[L.k > 0 ? 0 : 1];
     _n.compose(_p.set(...L.p), L.q, _s.set(1, 1, 1));
     L.m[1].matrix.copy(_n).multiply(_m.compose(_p.set(...h), _q.setFromAxisAngle(T.axis === 'x' ? _a.set(1, 0, 0) : _a.set(0, 1, 0), T.open * e), _s.set(1, 1, 1)));
     L.m[1].matrixWorldNeedsUpdate = true;
@@ -503,6 +514,7 @@ export class Pois {
       while (r && !r.done && performance.now() - t0 < lim);
       if (!r || r.done) this.job = null;
     }
+    this.miudos();
     for (const L of this.loot) {
       if (!L.T) continue;
       const cad = L.lock === 'cadeado', mexe = cad && (L.sh > 0 || (L.open && L.qb < 1));

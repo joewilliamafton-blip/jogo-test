@@ -4,7 +4,7 @@ import { embedded, Pack } from './utils/pack.js';
 import { WorldData } from './world/world-data.js';
 import { Terrain, makeWorldTextures } from './world/terrain.js';
 import { STAIR_CLEAR } from './world/pois/sea.js';
-import { genTerrainTextures, genPropTextures, genNoise, genNoise3, genRock3 } from './render/textures.js';
+import { genTerrainTextures, genPropTextures, genNoise, genNoise3, genRock3, checkStacks } from './render/textures.js';
 import { Sky } from './world/sky.js';
 import { Water } from './world/water.js';
 import { U } from './render/uniforms.js';
@@ -42,6 +42,7 @@ export async function boot(canvas, q, progress = () => {}) {
   const props = genPropTextures(eng.renderer, 256, BUDGET.aniso);
   propTex.uPA.value = props.A;
   propTex.uPB.value = props.B;
+  eng.stacksRedone = await checkStacks(eng.renderer);
   await step(0.38, 'Erguendo montanhas');
   const tex = makeWorldTextures(world, q);
   const terrain = new Terrain(world, tex, ground, q);
