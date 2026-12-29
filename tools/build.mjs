@@ -61,7 +61,7 @@ export async function make() {
   });
   const js = out.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
   let html = readFileSync(root + 'index.html', 'utf8');
-  const css = await build({ entryPoints: [root + 'styles.css'], bundle: true, write: false, minify: !dev, loader: { '.woff2': 'dataurl' } });
+  const css = await build({ entryPoints: [root + 'styles.css'], bundle: true, write: false, minify: !dev, loader: { '.woff2': 'dataurl', '.webp': 'dataurl', '.svg': 'dataurl' } });
   const pack = (id, buf) => `<script type="application/octet-stream" id="pk-${id}">${buf.toString('base64')}</script>`;
   const packs = wasm ? [pack('rapier', wasm)] : [];
   for (const id of ['world', 'models', 'caves', 'sounds']) if (existsSync(`${root}assets/${id}.pack`)) packs.push(pack(id, readFileSync(`${root}assets/${id}.pack`)));

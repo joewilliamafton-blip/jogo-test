@@ -96,5 +96,9 @@ const G = {
   arvore: `<path ${F} d="M12 2.500 18 11h-3l4.500 6.500h-15L9 11H6z"/><path d="M12 17v4.500"/>`,
   casa: `<path d="M3.500 11.500 12 4l8.500 7.500M6 10v10.500h12V10"/>`,
   caixa: `<path d="M3.500 8 12 4l8.500 4v8.500L12 20.500l-8.500-4zM3.500 8l8.500 4 8.500-4M12 12v8.500"/>`,
+  // Estações de trabalho
+  bancada: `<path ${F} d="M2.500 9h19v3.400h-19z"/><path d="M5 12.500V20M19 12.500V20M5 16.500h14M8.500 9V5.500h5V9"/>`,
+  fogueira: `<path ${F} d="M12.400 2.500c.5 3 4.600 4.700 4.600 8.900a5 5 0 0 1-10 0c0-1.900.9-3.200 1.900-4.200.3 1.100.8 1.700 1.600 1.900-.5-2.400.2-5 1.900-6.600z"/><path d="M4 20.500 20 16.800M4 16.800l16 3.700"/>`,
+  forno: `<path d="M4 20.500V13a8 8 0 0 1 16 0v7.500zM15.500 5.500V2.800"/><path ${F} d="M8 20.500v-4a4 4 0 0 1 8 0v4z"/>`,
 };
 export const glyph = (n, cls = '') => `<svg class="g ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G[n] || G.info}</svg>`;

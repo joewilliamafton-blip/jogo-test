@@ -1,6 +1,6 @@
 // Menus de tela inteira: capa, pausa, configurações, salvamentos, fim de jogo e confirmação.
 import { SLOTS } from '../systems/save.js';
-import { $, el, glyph, esc, chips } from './dom.js';
+import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { clock } from './hud.js';
 import { slide } from '../utils/view.js';
 
@@ -31,7 +31,7 @@ const OPS = {
 };
 const HELP = [
   ['mao', 'Interagir', 'Botão amarelo que surge perto de algo útil. No teclado, E.'], ['soco', 'Atacar e trabalhar', 'O mesmo botão corta, minera, ara, pesca e golpeia, conforme o item da mão. Segure para um golpe forte.'],
-  ['bloquear', 'Bloquear', 'Segure pouco antes do golpe para aparar.'], ['correr', 'Correr', 'Toque no corredor ou puxe o manche bem para cima.'], ['mochila', 'Mochila', 'Arraste itens para os seis atalhos.'], ['sede', 'Água', 'A de rio e lago pode fazer mal. Ferva na fogueira com a cuia na mão, ou junte água da chuva. A do mar nunca serve.'],
+  ['bloquear', 'Bloquear', 'Segure pouco antes do golpe para aparar.'], ['correr', 'Correr', 'Toque no corredor ou puxe o manche bem para cima.'], ['mochila', 'Roda de itens', 'Segure o botão Mochila, deslize até o item e solte. Um toque curto abre a mochila inteira.'], ['criar', 'Criação rápida', 'Segure o botão Criar, deslize até a receita e solte. Andar interrompe o trabalho.'], ['sede', 'Água', 'A de rio e lago pode fazer mal. Ferva na fogueira com a cuia na mão, ou junte água da chuva. A do mar nunca serve.'],
   ['construir', 'Construir', 'Abra a mochila e vá em Construir. Escolha o lugar, gire e confirme.'], ['mapa', 'Mapa', 'Toque para marcar um ponto. Ele aparece na bússola.'], ['olho', 'Câmera', 'Alterna entre terceira e primeira pessoa.'],
 ];
 
@@ -53,6 +53,7 @@ export class Menus {
     this.back = null;
     const p = el('section', 'cheio', html, this.host);
     p.id = id;
+    queueMicrotask(() => $$('.menu .btn', p).forEach((b, i) => b.style.setProperty('--i', i)));
     return p;
   }
   clear() {
@@ -66,7 +67,7 @@ export class Menus {
     else this.back?.();
   }
   title() {
-    const ui = this.ui, p = this.page('capa', '<h1>Island <br>Survival 3D</h1><div class="menu"></div><p class="pe"></p>'), m = $('.menu', p), L = ui.saves.last, i = L && ui.saves.meta[L];
+    const ui = this.ui, p = this.page('capa', '<i class="ramo a"></i><i class="ramo b"></i><h1><span>Island</span><br><span>Survival 3D</span></h1><div class="menu"></div><p class="pe"></p>'), m = $('.menu', p), L = ui.saves.last, i = L && ui.saves.meta[L];
     this.at = 'capa';
     if (i) this.btn(m, 'Continuar', 'tocar', 'forte', () => ui.load(L), `Dia ${i.day}, ${clock(i.h)}`);
     this.btn(m, 'Novo jogo', 'aviao', i ? '' : 'forte', () => ui.newGame());

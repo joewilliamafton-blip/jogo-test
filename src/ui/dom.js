@@ -13,15 +13,16 @@ export function el(tag, cls = '', html = '', at) {
 // Depois de um arrasto rápido o Chrome engole o próximo clique, como se o dedo só parasse uma rolagem.
 // Onde o jogo trata o dedo sozinho (câmera, manche, botões e mapa), o navegador fica fora do gesto
 export const own = (e) => e.addEventListener('touchstart', (v) => v.cancelable && !(e.classList.contains('mapa') && v.target.closest('button')) && v.preventDefault(), { passive: false });
-// Fileira de fichas que rola para o lado: a roda do mouse também move, e a borda esmaecida avisa que há mais
+// Fichas em fileira ou em coluna (classe 'col'): a borda esmaecida avisa que há mais, e na fileira a roda do mouse também move
 export function chips(f) {
-  const see = () => {
-    f.classList.toggle('antes', f.scrollLeft > 3);
-    f.classList.toggle('mais', f.scrollLeft < f.scrollWidth - f.clientWidth - 3);
+  const col = f.classList.contains('col'), see = () => {
+    const [p, m] = col ? [f.scrollTop, f.scrollHeight - f.clientHeight] : [f.scrollLeft, f.scrollWidth - f.clientWidth];
+    f.classList.toggle('antes', p > 3);
+    f.classList.toggle('mais', p < m - 3);
   };
   f.addEventListener('scroll', see, { passive: true });
-  f.addEventListener('wheel', (e) => Math.abs(e.deltaY) > Math.abs(e.deltaX) && (f.scrollLeft += e.deltaY), { passive: true });
-  f.addEventListener('click', (e) => e.target.closest('button')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }));
+  if (!col) f.addEventListener('wheel', (e) => Math.abs(e.deltaY) > Math.abs(e.deltaX) && (f.scrollLeft += e.deltaY), { passive: true });
+  f.addEventListener('click', (e) => e.target.closest('button')?.scrollIntoView({ block: col ? 'center' : 'nearest', inline: col ? 'nearest' : 'center', behavior: 'smooth' }));
   new ResizeObserver(see).observe(f);
   new MutationObserver(see).observe(f, { childList: true });
   return f;

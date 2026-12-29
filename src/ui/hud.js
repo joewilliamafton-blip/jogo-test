@@ -298,6 +298,14 @@ export class Hud {
       txt(E.pD, `${h.dist.toFixed(1)} m`);
       txt(E.pL, `${Math.round(clamp(h.st) * 100)}%`);
     }
+    // Trabalho em andamento fora do painel: o item com um anel que enche
+    const cr = g.craft.busy?.r || null;
+    if (cr !== this.crR) {
+      this.crR = cr;
+      this.faz?.remove();
+      this.faz = cr && el('div', 'fazendo', `<div><svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="11.5"/><circle cx="13" cy="13" r="11.5" pathLength="100" stroke-dasharray="0 100"/></svg>${ico(cr.out)}</div><span>${esc(cr.name || ITEMS[cr.out].name)}</span>`, this.root);
+    }
+    if (cr) sty(this.faz.querySelector('circle + circle'), 'strokeDasharray', `${Math.round(g.craft.progress * 100)} 100`);
     // Prazos
     const end = (k, e) => {
       if (this[k] > 0 && (this[k] -= dt) <= 0) sty(e, 'opacity', '0');

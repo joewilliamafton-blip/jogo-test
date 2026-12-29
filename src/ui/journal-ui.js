@@ -19,7 +19,7 @@ export class JournalUI {
       this.cur = arg.note;
     }
     $('h2', head).textContent = 'Diário';
-    const f = chips(el('div', 'fichas', '', head));
+    const d = el('div', 'corpo so', '', at), f = chips(el('div', 'fichas col', '', d));
     PAGES.forEach((n, i) => {
       const b = el('button', i === this.pg ? 'on' : '', n, f);
       b.onclick = () => {
@@ -29,7 +29,7 @@ export class JournalUI {
         this.draw();
       };
     });
-    this.at = el('div', '', '', at);
+    this.at = el('div', '', '', d);
     this.at.style.cssText = 'min-height:0;display:grid';
     ui.fresh = false;
     this.draw();
@@ -45,12 +45,11 @@ export class JournalUI {
   notes(at) {
     const N = this.g.story?.notes() || [];
     if (!N.length) return el('p', 'vazio', 'Nenhuma anotação ainda. Procure papéis e gravadores nos destroços, nos acampamentos e nas ruínas.', at);
-    const d = el('div', 'duas', '', at), l = el('div', 'lista rola', '', d), p = el('div', 'pagina rola', '', d);
+    const d = el('div', 'corpo', '', at), l = el('div', 'lista rola', '', d), p = el('div', 'pagina rola', '', d);
     d.style.gridTemplateColumns = 'minmax(0,.8fr) minmax(0,1.3fr)';
     this.cur = N.find((n) => n.id === this.cur) ? this.cur : N[N.length - 1].id;
     for (const n of [...N].reverse()) {
       const b = el('button', n.id === this.cur ? 'on' : '', `<span>${esc(n.title)}<small>${esc(n.who)}</small></span>`, l);
-      b.style.paddingLeft = 'calc(var(--u)*12)';
       b.onclick = () => {
         this.cur = n.id;
         this.ui.sfx('pagina');

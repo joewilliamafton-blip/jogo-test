@@ -10,6 +10,7 @@ const DEFAULTS = {
   musica: 60, ambiente: 85, efeitosSom: 90, interface: 60,
   sens: 100, sensMira: 80, inverterY: false, tamanho: 100, opacidade: 90, canhoto: false, vibrar: true, manche: 'fixo', mancheSens: 100,
   autosalvar: true, dia: 30, ritmo: 'normal', medidores: 'sempre', legendas: true,
+  roda: 0, // já usou a roda rápida: não precisa mais da dica
   medido: 9, // nível mais alto que este aparelho sustentou na qualidade automática
 };
 const ENUM = { preset: ['auto', '0', '1', '2', 'meu'], fps: [30, 60], manche: ['fixo', 'livre'], medidores: ['sempre', 'precisar'], dia: [20, 30, 45, 60], ritmo: ['calmo', 'normal', 'duro'] };

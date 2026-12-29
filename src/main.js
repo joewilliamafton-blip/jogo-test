@@ -22,8 +22,9 @@ const Q = new URLSearchParams(location.search), $ = (i) => document.getElementBy
 $('deita').onclick = () => view.lay();
 
 async function start(hot) {
-  const canvas = $('tela'), bar = (k, t) => {
-    $('cargaB').style.transform = `scaleX(${Math.min(1, k)})`;
+  const canvas = $('tela'), load = $('carga'), bar = (k, t) => {
+    load.style.setProperty('--k', Math.min(1, k).toFixed(3));
+    $('cargaN').textContent = `${Math.round(Math.min(1, k) * 100)}%`;
     if (t) $('cargaT').textContent = t;
   };
   const rest = () => new Promise((r) => setTimeout(r, 0));
@@ -80,8 +81,10 @@ async function start(hot) {
       last = now;
       if (document.hidden) return;
       try {
+        // Quadro sem desenho (painel aberto, pausa) é leve demais para servir de medida
+        const drawn = ui.drawn;
         ui.frame(Math.min(0.066, ms / 1000));
-        if (ms < 400 && !ui.tuning) {
+        if (ms < 400 && !ui.tuning && drawn) {
           g.eng.adapt(ms);
           ui.watch(ms);
         }
@@ -92,9 +95,8 @@ async function start(hot) {
       }
     };
     requestAnimationFrame(loop);
-    const c = $('carga');
-    c.classList.add('some');
-    setTimeout(() => c.remove(), 900);
+    load.classList.add('some');
+    setTimeout(() => load.remove(), 900);
   } catch (e) {
     console.error(e);
     const s = String(e), why = [
@@ -103,6 +105,7 @@ async function start(hot) {
       [/ponto flutuante/, 'A placa de vídeo deste aparelho não desenha cores em alta precisão, e o jogo precisa disso. Tente em outro celular ou em um computador.'],
       [/memory|allocation/i, 'Faltou memória para abrir o jogo. Feche outros aplicativos e abas e recarregue a página.'],
     ].find(([r]) => r.test(s));
+    $('carga').classList.add('erro');
     $('cargaT').textContent = why ? why[1] : `Não consegui abrir o jogo: ${e.message || e}`;
   }
 }

@@ -33,8 +33,8 @@ export class Touch {
     this.nav = {};
     for (const [a, gl, l] of [['view', 'olho', 'Trocar câmera'], ['journal', 'diario', 'Diário'], ['map', 'mapa', 'Mapa'], ['pause', 'pausa', 'Pausar']]) this.nav[a] = this.simple(this.top, a, gl, l);
     const at = $('.atalhos');
-    this.nav.inventory = this.simple(at, 'inventory', 'mochila', 'Mochila');
-    this.nav.craft = this.simple(at, 'craft', 'criar', 'Criar');
+    this.nav.inventory = this.hold(at, 'inventory', 'mochila', 'Mochila');
+    this.nav.craft = this.hold(at, 'craft', 'criar', 'Criar');
     this.ptr = new Map();
     this.sid = null;
     this.lid = null;
@@ -105,6 +105,36 @@ export class Touch {
       this.I.tap(a);
       this.buzz(7);
     });
+    return b;
+  }
+  // Toque curto abre a tela inteira; segurar abre a roda rápida, e o mesmo dedo escolhe
+  hold(at, a, gl, label) {
+    const b = el('button', 'bt', glyph(gl), at);
+    let id = null;
+    b.setAttribute('aria-label', label);
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.pointerType !== 'mouse') this.touched(e);
+      id = e.pointerId;
+      try {
+        b.setPointerCapture(id);
+      } catch {}
+      b.classList.add('segura');
+      this.I.down(a);
+      this.ui.wheel.from = null;
+      this.ui.wheel.point(px(e), py(e));
+      this.buzz(7);
+    });
+    b.addEventListener('pointermove', (e) => e.pointerId === id && this.ui.wheel.point(px(e), py(e)));
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      b.classList.remove('segura');
+      if (e.type === 'pointercancel') this.ui.wheel.close();
+      this.I.up(a);
+    };
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, end);
     return b;
   }
   touched(e) {

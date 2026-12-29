@@ -4,8 +4,9 @@ import { bus } from '../utils/events.js';
 import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { ico } from './icons.js';
 
-const need = (sp) => sp === '@peixe' ? { id: 'tilapia', n: 'Peixe' } : sp === '@agua' ? { id: 'cuia', n: 'Goles de água doce' } : sp === '@crua' ? { id: 'cuia', n: 'Goles de água sem tratar' } : { id: sp.split('|')[0], n: sp.split('|').map((k) => (k === '@peixe' ? 'peixe' : ITEMS[k].name)).join(' ou ') };
+export const need = (sp) => sp === '@peixe' ? { id: 'tilapia', n: 'Peixe' } : sp === '@agua' ? { id: 'cuia', n: 'Goles de água doce' } : sp === '@crua' ? { id: 'cuia', n: 'Goles de água sem tratar' } : { id: sp.split('|')[0], n: sp.split('|').map((k) => (k === '@peixe' ? 'peixe' : ITEMS[k].name)).join(' ou ') };
 
+const POSTO = { bancada: 'bancada', fogo: 'fogueira', forno: 'forno' }; // desenho de cada estação
 class ListUI {
   constructor(g, ui) {
     this.g = g;
@@ -15,26 +16,45 @@ class ListUI {
   }
   base(at, head, title, cats) {
     $('h2', head).textContent = title;
+    const d = el('div', cats ? 'corpo cat' : 'corpo', '', at);
     if (cats) {
-      const f = chips(el('div', 'fichas', '', head));
+      const f = chips(el('div', 'fichas col', '', d));
       for (const c of cats) {
         const b = el('button', c === (this.cat || cats[0]) ? 'on' : '', c, f);
         b.onclick = () => {
           this.cat = c === cats[0] ? null : c;
           $$('button', f).forEach((x) => x.classList.toggle('on', x === b));
           this.ui.sfx('toque');
+          this.l.scrollTop = 0;
           this.draw();
         };
       }
     }
-    const d = el('div', 'duas', '', at);
-    this.l = el('div', 'lista rola', '', d);
+    this.l = el('div', 'lista cartas rola', '', d);
     this.det = el('div', 'det rola', '', d);
+    this.key = null;
+  }
+  // As cartas entram em sequência quando a lista muda, e nunca durante o uso
+  enter() {
+    const l = this.l;
+    [...l.children].forEach((b, i) => b.style.setProperty('--i', i));
+    l.classList.remove('entra');
+    void l.offsetWidth;
+    l.classList.add('entra');
+  }
+  // O palco fica montado enquanto a escolha é a mesma: só o que vem embaixo se refaz
+  top(of, id, name, desc) {
+    const D = this.det;
+    if (D.firstElementChild?.of === of) while (D.childElementCount > 1) D.lastElementChild.remove();
+    else {
+      D.innerHTML = '';
+      el('div', 'cab', `<div class="palco">${ico(id)}</div><div><h3>${esc(name)}</h3><p>${esc(desc)}</p></div>`, D).of = of;
+    }
   }
   mats(list, at) {
     const u = el('ul', 'precisa', '', at);
     for (const [sp, n] of list) {
-      const k = need(sp), h = this.g.inv.count(sp), li = el('li', h < n ? 'falta' : '', `${ico(k.id)}<span>${esc(k.n)}</span><b>${Math.floor(h)} de ${n}</b>`, u);
+      const k = need(sp), h = this.g.inv.count(sp), li = el('li', h < n ? 'falta' : '', `<div class="casa">${ico(k.id)}</div><span>${esc(k.n)}</span><b>${Math.floor(h)} de ${n}</b>`, u);
       li.setAttribute('aria-label', `${k.n}: tem ${h}, precisa de ${n}`);
     }
   }
@@ -42,7 +62,17 @@ class ListUI {
 
 export class CraftUI extends ListUI {
   mount(at, head, st) {
-    this.base(at, head, 'Criar', ['Tudo', 'Dá para fazer', ...new Set(RECIPES.map((r) => r.g))]);
+    this.base(at, head, 'Criar', ['Tudo', ...new Set(RECIPES.map((r) => r.g))]);
+    const k = el('button', 'chave' + (this.only ? ' on' : ''), '<span>Só o que dá para fazer</span><i></i>', head);
+    k.setAttribute('role', 'switch');
+    k.setAttribute('aria-checked', !!this.only);
+    k.onclick = () => {
+      this.only = !this.only;
+      k.classList.toggle('on', this.only);
+      k.setAttribute('aria-checked', this.only);
+      this.ui.sfx('toque');
+      this.draw();
+    };
     if (st) {
       this.st = st;
       this.cur = RECIPES.find((r) => r.st === st);
@@ -50,25 +80,27 @@ export class CraftUI extends ListUI {
     this.draw();
   }
   unmount() {
-    this.st = null;
+    this.st = this.view = null;
     this.g.craft.cancel();
   }
   draw() {
     const g = this.g, near = g.craft.stations();
     let L = RECIPES.map((r) => ({ r, s: g.craft.status(r) }));
-    if (this.cat === 'Dá para fazer') L = L.filter((x) => x.s.ok);
-    else if (this.cat) L = L.filter((x) => x.r.g === this.cat);
+    if (this.only) L = L.filter((x) => x.s.ok);
+    if (this.cat) L = L.filter((x) => x.r.g === this.cat);
     // Perto de uma estação, as receitas dela vêm primeiro
     const rank = (x) => (x.s.ok ? 0 : x.s.station ? 1 : 2) - (x.r.st && near.has(x.r.st) ? 0.5 : 0) - (this.st && x.r.st === this.st ? 5 : 0);
     L.sort((a, b) => rank(a) - rank(b));
-    const key = L.map((x) => x.r.id + (x.s.ok ? 1 : 0)).join() + this.cat;
+    const key = L.map((x) => x.r.id + (x.s.ok ? 1 : 0)).join() + this.cat, view = `${this.cat}|${this.only}`;
     if (!L.some((x) => x.r === this.cur)) this.cur = L[0]?.r;
     if (this.key !== key || !this.l.childElementCount) {
       this.key = key;
       const y = this.l.scrollTop;
       this.l.innerHTML = L.length ? '' : '<p class="vazio">Nada para fazer com o que você tem agora. Junte galhos, pedras e fibras.</p>';
       for (const { r, s } of L) {
-        const b = el('button', s.ok ? '' : 'nao', `${ico(r.out)}<span>${esc(r.name || ITEMS[r.out].name)}${r.n > 1 ? ` (${r.n})` : ''}${r.st ? `<small>${esc(STATION[r.st][0].toUpperCase() + STATION[r.st].slice(1))}</small>` : ''}</span>${s.ok ? glyph('sim') : ''}`, this.l);
+        const nome = r.name || ITEMS[r.out].name;
+        const b = el('button', s.ok ? '' : 'nao', `${ico(r.out)}<span>${esc(nome)}</span>${r.n > 1 ? `<b>${r.n}</b>` : ''}${s.ok ? glyph('sim', 'pronto') : r.st ? glyph(POSTO[r.st]) : ''}`, this.l);
+        b.setAttribute('aria-label', `${nome}${r.n > 1 ? `, ${r.n} unidades` : ''}${s.ok ? ', dá para fazer' : r.st && !s.station ? `, precisa de ${STATION[r.st]}` : ', faltam materiais'}`);
         b.r = r;
         b.onclick = () => {
           this.cur = r;
@@ -77,18 +109,19 @@ export class CraftUI extends ListUI {
         };
       }
       this.l.scrollTop = y;
+      if (this.view !== view) this.enter();
+      this.view = view;
     }
     [...this.l.children].forEach((b) => b.classList?.toggle('on', !!b.r && b.r === this.cur));
     this.detail();
   }
   detail() {
     const D = this.det, r = this.cur, g = this.g;
-    D.innerHTML = '';
-    if (!r) return;
+    if (!r) return void (D.innerHTML = '');
     const it = ITEMS[r.out], s = g.craft.status(r);
-    el('div', 'cab', `${ico(r.out)}<div><h3>${esc(r.name || it.name)}${r.n > 1 ? `, ${r.n} unidades` : ''}</h3><p>${esc(r.desc || it.desc)}</p></div>`, D);
+    this.top(r, r.out, `${r.name || it.name}${r.n > 1 ? `, ${r.n} unidades` : ''}`, r.desc || it.desc);
     this.mats(r.need, D);
-    if (r.st && !s.station) el('p', 'fraco', `Fique perto de: ${STATION[r.st]}.`, D);
+    if (r.st) el('p', s.station ? 'posto ok' : 'posto', `${glyph(POSTO[r.st])}<span>${s.station ? 'Você está perto de' : 'Fique perto de'}: ${STATION[r.st]}.</span>`, D);
     const b = (this.btn = el('button', 'btn larga forte', `<i style="transform:scaleX(0)"></i>${glyph('criar')}<span>${s.ok ? (r.boil ? 'Ferver' : 'Criar') : !s.station ? `Precisa de ${STATION[r.st]}` : 'Faltam materiais'}</span>`, D));
     b.style.marginTop = 'auto';
     b.disabled = !s.ok;
@@ -103,8 +136,16 @@ export class CraftUI extends ListUI {
     };
   }
   tick() {
-    const c = this.g.craft, i = this.btn && $('i', this.btn);
+    const c = this.g.craft, i = this.btn && $('i', this.btn), n = this.g.stats.crafted;
     if (i) i.style.transform = `scaleX(${c.busy?.r === this.cur ? c.progress.toFixed(3) : 0})`;
+    // Item pronto: um clarão no retrato
+    if (this.made !== undefined && n > this.made) {
+      const p = $('.palco', this.det);
+      p?.classList.remove('feito');
+      void p?.offsetWidth;
+      p?.classList.add('feito');
+    }
+    this.made = n;
   }
 }
 
@@ -112,13 +153,15 @@ export class BuildUI extends ListUI {
   mount(at, head) {
     this.base(at, head, 'Construir');
     this.draw();
+    this.enter();
   }
   draw() {
     const g = this.g, L = Object.values(BUILDS);
     this.cur ??= L[0];
     this.l.innerHTML = '';
     for (const b of L) {
-      const ok = g.inv.has(b.need), e = el('button', ok ? '' : 'nao', `${ico('b_' + b.id)}<span>${esc(b.name)}</span>${ok ? glyph('sim') : ''}`, this.l);
+      const ok = g.inv.has(b.need), e = el('button', ok ? '' : 'nao', `${ico('b_' + b.id)}<span>${esc(b.name)}</span>${ok ? glyph('sim', 'pronto') : ''}`, this.l);
+      e.setAttribute('aria-label', `${b.name}${ok ? ', dá para construir' : ', faltam materiais'}`);
       e.classList.toggle('on', b === this.cur);
       e.onclick = () => {
         this.cur = b;
@@ -127,8 +170,7 @@ export class BuildUI extends ListUI {
       };
     }
     const D = this.det, b = this.cur, ok = g.inv.has(b.need);
-    D.innerHTML = '';
-    el('div', 'cab', `${ico('b_' + b.id)}<div><h3>${esc(b.name)}</h3><p>${esc(b.desc)}</p></div>`, D);
+    this.top(b, 'b_' + b.id, b.name, b.desc);
     this.mats(b.need, D);
     const k = el('button', 'btn larga forte', `${glyph('construir')}<span>${ok ? 'Escolher o lugar' : 'Faltam materiais'}</span>`, D);
     k.style.marginTop = 'auto';

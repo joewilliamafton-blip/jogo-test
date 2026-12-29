@@ -25,18 +25,20 @@ export class InventoryUI {
     this.sel = null;
     if (!box && g.inv.held) this.sel = { v: g.inv, i: g.inv.sel };
     $('h2', head).textContent = box ? 'Caixa de madeira' : 'Mochila';
-    this.fic = chips(el('div', 'fichas', '', head));
-    if (!box) for (const [k, n] of CATS) {
-      const b = el('button', k === this.cat ? 'on' : '', n, this.fic);
-      b.onclick = () => {
-        this.cat = k;
-        $$('button', this.fic).forEach((x) => x.classList.toggle('on', x === b));
-        this.ui.sfx('toque');
-        this.draw();
-      };
-    }
     this.peso = el('div', 'peso', `${glyph('peso')}<div class="trilho"><i></i></div><span></span>`, head);
-    const d = el('div', 'duas', '', at);
+    const d = el('div', box ? 'corpo meio' : 'corpo cat mala', '', at);
+    if (!box) {
+      const f = chips(el('div', 'fichas col', '', d));
+      for (const [k, n] of CATS) {
+        const b = el('button', k === this.cat ? 'on' : '', n, f);
+        b.onclick = () => {
+          this.cat = k;
+          $$('button', f).forEach((x) => x.classList.toggle('on', x === b));
+          this.ui.sfx('toque');
+          this.draw();
+        };
+      }
+    }
     if (box) {
       const l = el('div', 'rola', '', d);
       this.g2 = el('div', 'grade', '', l);
@@ -164,7 +166,9 @@ export class InventoryUI {
   }
   detail() {
     const g = this.g, D = this.det, S = this.sel, s = S && S.v.s[S.i], it = s && ITEMS[s.id], B = [];
-    D.innerHTML = '';
+    // O palco do item fica montado enquanto a escolha é a mesma
+    if (s && !this.moving && !this.box && D.firstElementChild?.of === s.id) while (D.childElementCount > 1) D.lastElementChild.remove();
+    else D.innerHTML = '';
     if (this.moving) {
       el('p', 'vazio', 'Toque no espaço para onde quer levar.', D);
       return;
@@ -186,7 +190,7 @@ export class InventoryUI {
     if (!s) {
       el('p', 'vazio', 'Selecione um item para ver detalhes. Arraste para mudar de lugar. A primeira fileira são os seis atalhos da tela.', D);
     } else {
-      el('div', 'cab', `${ico(s.id)}<div><h3>${esc(it.name)}</h3><p>${esc(it.desc)}</p></div>`, D);
+      if (!D.firstElementChild) el('div', 'cab', `<div class="palco">${ico(s.id)}</div><div><h3>${esc(it.name)}</h3><p>${esc(it.desc)}</p></div>`, D).of = s.id;
       const L = [], T = it.tool, li = (a, b) => L.push(`<li><span>${a}</span><b>${b}</b></li>`);
       li('Peso', s.n > 1 ? `${kg(g.inv.itemW(s))} (${s.n} de ${it.max})` : kg(g.inv.itemW(s)));
       if (T) li('Serve para', TK[T.kind] || 'Uso geral');
@@ -273,15 +277,9 @@ export class InventoryUI {
     this.ui.sfx('toque');
   }
   hold(i) {
-    const g = this.g, v = g.inv;
+    const g = this.g;
     if (i < HOT) g.select(i);
-    else {
-      let j = v.s.findIndex((s, k) => !s && k < HOT);
-      if (j < 0) j = Math.max(0, v.sel);
-      v.move(i, j);
-      if (v.sel !== j) g.select(j);
-      this.sel = { v, i: j };
-    }
+    else this.sel = { v: g.inv, i: g.wield(i) };
     this.ui.sfx('ok');
     this.draw();
   }

@@ -491,6 +491,18 @@ export class Game {
     v.changed();
     bus.emit('select', { i: v.sel });
   }
+  // Leva à mão um item de qualquer lugar da mochila; o que está fora dos atalhos troca de lugar com um deles
+  wield(i) {
+    const v = this.inv;
+    let j = i;
+    if (i >= HOT) {
+      j = v.s.findIndex((s, k) => !s && k < HOT);
+      if (j < 0) j = Math.max(0, v.sel);
+      v.move(i, j);
+    }
+    if (v.sel !== j) this.select(j);
+    return j;
+  }
   dropHeld() {
     const s = this.inv.held;
     if (!s || this.busy) return;

@@ -254,8 +254,67 @@ const roteiro = async (H, g) => {
   ve('capa com salvamento');
   await ui.saves.remove('s1');
 };
+// A tela de carregamento, medida enquanto o jogo abre de verdade e depois parada em cada cena e em cada tamanho
+const carregamento = async (p) => {
+  const res = [], ok = (nome, v, info) => res.push({ nome, ok: !!v, info: info === undefined ? '' : JSON.stringify(info) });
+  const n = await p.context().newPage();
+  await n.addInitScript(() => {
+    window.__am = [];
+    const t = setInterval(() => {
+      const c = document.getElementById('carga');
+      if (window.__ready) return clearInterval(t);
+      if (c) window.__am.push([+getComputedStyle(c).getPropertyValue('--k'), Math.max(...[...c.querySelectorAll('.cenas i')].map((e) => +getComputedStyle(e).opacity)), parseInt(document.getElementById('cargaN').textContent, 10)]);
+    }, 50);
+  });
+  await n.goto(p.url());
+  await n.waitForFunction(() => window.__ready, null, { timeout: 120000 });
+  const A = await n.evaluate(() => window.__am);
+  ok('a barra só anda para a frente e chega ao fim', A.length > 8 && A.every((a, i) => !i || a[0] >= A[i - 1][0]) && A.at(-1)[0] >= 0.95, [A.length, A[0]?.[0], A.at(-1)?.[0]]);
+  ok('a porcentagem escrita é a da barra', A.every((a) => Math.abs(a[0] * 100 - a[2]) <= 1), A.at(-1));
+  ok('sempre há uma cena do jogo na tela', A.every((a) => a[1] > 0.95), Math.min(...A.map((a) => a[1])));
+  await n.close();
+  const m = await p.context().newPage();
+  await m.addInitScript('WebAssembly.instantiate = WebAssembly.compile = WebAssembly.instantiateStreaming = () => new Promise(() => {})');
+  await m.goto(p.url());
+  await m.waitForFunction(() => document.getElementById('cargaT') && document.styleSheets.length, null, { timeout: 60000 });
+  for (const [w, h] of [[640, 360], [851, 393], [960, 412], [780, 300], [720, 232], [1180, 820], [1366, 700]]) {
+    await m.setViewportSize({ width: w, height: h });
+    await m.waitForTimeout(120);
+    const f = await m.evaluate(() => {
+      const o = [], R = (e) => {
+        const g = document.createRange();
+        g.selectNodeContents(e);
+        return g.getBoundingClientRect();
+      }, cruza = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1, q = (s) => document.querySelector('#carga ' + s), D = [...document.querySelectorAll('.dicas p')], T = [...document.querySelectorAll('#carga h1 span')];
+      for (let i = 0; i < D.length; i++) {
+        for (const a of document.getAnimations()) if (/cena|dica/.test(a.animationName)) {
+          a.pause();
+          a.currentTime = i * 6000 + 1400;
+        }
+        const v = D.filter((e) => +getComputedStyle(e).opacity > 0.9), r = v[0] && R(v[0]);
+        if (v.length !== 1 || v[0] !== D[i]) {
+          o.push(`cena ${i}: ${v.length} dicas visíveis`);
+          continue;
+        }
+        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) o.push(`dica ${i} fora da tela`);
+        if (T.some((t) => cruza(R(t), r))) o.push(`dica ${i} em cima do título`);
+        if (cruza(q('.rota').getBoundingClientRect(), r)) o.push(`dica ${i} em cima da barra`);
+        if (+getComputedStyle(document.querySelectorAll('.cenas i')[i]).opacity < 0.95) o.push(`cena ${i} apagada`);
+      }
+      for (const e of [...T, q('#cargaT'), q('#cargaN')]) {
+        const r = R(e);
+        if (!r.width || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || parseFloat(getComputedStyle(e).fontSize) < 9) o.push(`fora da tela ou miúdo: ${e.textContent}`);
+      }
+      return o;
+    });
+    ok(`carregamento em ${w}x${h}`, !f.length, f.length ? f : undefined);
+  }
+  await m.close();
+  return res;
+};
 const Q = '?q=0&quente&res=0.25';
 export default [
+  ['carregamento com cenas do jogo', carregamento, { touch: true, tela: { width: 851, height: 393 }, query: Q, fora: true }],
   ['celular pequeno 640x360', roteiro, { touch: true, tela: { width: 640, height: 360 }, query: Q }],
   ['celular comum 851x393', roteiro, { touch: true, tela: { width: 851, height: 393 }, query: Q }],
   ['celular comprido 960x412', roteiro, { touch: true, tela: { width: 960, height: 412 }, query: Q }],

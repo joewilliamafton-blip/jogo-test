@@ -6,6 +6,7 @@ import { $, sty, txt } from './dom.js';
 import { Hud, clock } from './hud.js';
 import { Touch } from './mobile-ui.js';
 import { Panel, PAUSES } from './panel.js';
+import { Wheel } from './wheel.js';
 import { Menus, NOSTORE } from './menus.js';
 import { collect, restore } from '../systems/save.js';
 import { REGIONS } from '../world/places.js';
@@ -14,6 +15,7 @@ import { view } from '../utils/view.js';
 import { Awake, Back } from '../utils/device.js';
 
 const _p = new Vector3(), _t = new Vector3();
+const GRADE = [1.42, 1.1, 0, 0.24]; // brilho, saturação, contraste e vinheta do jogo
 const KEYTAB = { inventory: 'mochila', craft: 'criar', build: 'construir', map: 'mapa', journal: 'diario' };
 
 export class UI {
@@ -30,6 +32,7 @@ export class UI {
     this.hud = new Hud(g, this);
     this.touch = new Touch(g, this);
     this.panel = new Panel(g, this);
+    this.wheel = new Wheel(g, this);
     this.menus = new Menus(this);
     this.sh = $('#sombra');
     this.awake = new Awake();
@@ -158,8 +161,10 @@ export class UI {
     const b = $('#pular');
     b.hidden = !k;
     if (skip) b.textContent = skip;
-    if (k) this.close();
-    else this.hud.legend('', 0);
+    if (k) {
+      this.close();
+      this.wheel.close();
+    } else this.hud.legend('', 0);
   }
   skip() {
     if (this.cena && !this.sh.on) bus.emit('cineSkip', { k: this.cena });
@@ -195,6 +200,7 @@ export class UI {
     this.hud.hush();
     this.menus.title();
     this.tt = 0;
+    this.g.eng.post.grade.set(1.7, 1.42, 0.12, 0.1);
     bus.emit('scene', { k: 'capa' });
   }
   show(on) {
@@ -264,6 +270,7 @@ export class UI {
   enter() {
     const g = this.g;
     this.state = 'jogo';
+    g.eng.post.grade.set(...GRADE);
     this.paused = false;
     g.cine = null;
     g.menu = false;
@@ -325,6 +332,7 @@ export class UI {
   open(tab, arg) {
     const g = this.g;
     if (this.state !== 'jogo' || g.dead || g.cine || g.sleeping || this.paused) return;
+    this.wheel.close();
     if (g.build.mode) g.build.cancel();
     if (g.fish.state) g.fish.stop();
     if (tab === 'mapa') this.panel.pages.mapa.chart = this.chart;
@@ -346,6 +354,7 @@ export class UI {
   pause() {
     if (this.state !== 'jogo' || this.g.dead || this.g.cine || this.paused) return;
     this.close();
+    this.wheel.close();
     this.paused = true;
     this.g.menu = true;
     this.frozen = 24;
@@ -375,10 +384,12 @@ export class UI {
   }
 
   // ---- Quadro ----
-  // Voo lento ao redor da ilha atrás do menu
+  // Voo lento ao redor da ilha atrás do menu, da tarde dourada ao céu cor de rosa e de volta, com as cores mais vivas.
+  // Só mexe na hora mostrada: começar ou carregar um jogo acerta o relógio de verdade
   fly(dt) {
     const g = this.g, c = g.camera;
     this.tt += dt;
+    g.time.h = 17.59 - 0.2 * Math.cos(this.tt * 0.05);
     U.uTime.value += dt;
     g.t += dt;
     const a = -0.55 + this.tt * 0.011, R = 800 - 130 * Math.sin(this.tt * 0.03);
@@ -401,6 +412,7 @@ export class UI {
   frame(dt) {
     if (this.tuning) return;
     this.hud.notes();
+    this.drawn = false;
     const g = this.g, I = g.input, P = I.press;
     this.awake.set(this.state === 'jogo' && !this.paused);
     this.back.update();
@@ -408,6 +420,7 @@ export class UI {
       if (P.pause) this.menus.esc();
       this.fly(dt);
       g.render(dt);
+      this.drawn = true;
       I.end();
       return;
     }
@@ -423,9 +436,13 @@ export class UI {
       else if (!g.dead) this.pause();
       P.pause = false;
     } else if (!this.paused && !g.dead && !g.sleeping) for (const k in KEYTAB) if (P[k] && !(k === 'build' && g.build.mode)) {
-      this.panel.tab === KEYTAB[k] ? this.close() : this.open(KEYTAB[k]);
+      // Mochila e Criar: segurar abre a roda rápida
+      if (I.held[k] && !this.panel.tab && !g.cine && (k === 'inventory' || k === 'craft')) this.wheel.arm(k);
+      else this.panel.tab === KEYTAB[k] ? this.close() : this.open(KEYTAB[k]);
       break;
     }
+    if (g.dead || g.sleeping || g.cine) this.wheel.close();
+    this.wheel.update(dt);
     const still = this.paused || PAUSES.has(this.panel.tab);
     if (!still) {
       g.played = (g.played || 0) + dt;
@@ -442,11 +459,12 @@ export class UI {
       g.optics(dt);
       g.audio?.update(dt);
     }
-    // Pausado: desenha só até a imagem assentar e para, poupando bateria
-    if (!still || this.frozen > 0) {
-      this.frozen--;
+    // Com o painel aberto o fundo é uma foto da cena. Pausado, desenha só até a imagem assentar e para, poupando bateria
+    if (!this.panel.tab && (!still || this.frozen > 0)) {
       if (!g.lite) g.render(dt);
+      this.drawn = !g.lite;
     }
+    if (this.frozen > 0) this.frozen--;
     this.hud.update(dt);
     this.touch.update();
     this.panel.update(dt);
