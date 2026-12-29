@@ -120,6 +120,8 @@ export class Player {
       W.y = Math.max(0, W.y - dt * (o.dry || 0.011));
       if (W.y <= 0) W.x = 0;
     }
+    W.z = c.depth > 0.02 && Number.isFinite(c.waterY) ? 1 : 0;
+    W.w = W.z ? c.waterY : 0;
     const wp = U.uPlayerPos.value;
     wp.x = c.view.x;
     wp.y = c.view.y;

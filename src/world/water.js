@@ -27,7 +27,28 @@ export const LOOK = /* glsl */ `
   uniform float uSea; uniform sampler2D uWaterTex; uniform sampler2D uRefl; uniform vec4 uReflP; uniform sampler2D uCvF; uniform vec4 uCvG;
   vec2 rip(vec2 p, float t) { vec4 a = texture(uNoise, p * 0.043 + vec2(t * 0.0060, t * 0.0043)), b = texture(uNoise, p * 0.117 - vec2(t * 0.0101, -t * 0.0067)), c = texture(uNoise, p * 0.31 + vec2(-t * 0.021, t * 0.017)); return (a.rg - 0.5) * 0.85 + (b.gr - 0.5) * 0.62 + (c.rg - 0.5) * 0.34; }
   float rings(vec2 p, float t) { float r = 0.0; for (int k = 0; k < 2; k++) { vec2 q = p * (1.4 + float(k) * 0.9) + float(k) * 5.1, c = floor(q), f = fract(q) - 0.5; float h = h12(c + float(k) * 31.0), a = fract(t * 1.1 + h), d = length(f - (h22(c) - 0.5) * 0.5); r += sin((d - a * 0.46) * 40.0) * smoothstep(0.11, 0.0, abs(d - a * 0.46)) * (1.0 - a); } return r; }
-  vec3 reflectW(vec3 V, vec3 N, float y, float rough) { vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.004; R = normalize(R); vec3 c = skyL(R, rough * 5.0 + 0.4); if (uCvO.w > 0.5) { vec4 e = caveL(vWP, R * 2.2); c = c * e.a + e.rgb * 0.55; }
+  #if QUALITY < 1
+  // Sem reflexo planar, a margem aparece na água por uma busca curta no relevo, somando a altura da mata
+  vec3 shoreW(vec3 c, vec3 R) {
+    float hz = max(length(R.xz), 1e-3), sl = R.y / hz, a = 0.0, t = 7.0;
+    vec2 d = R.xz / hz;
+    vec3 L = ambient(vec3(0.0, 1.0, 0.0)) * 0.55 + uSunCol * max(uSunDir.y, 0.0) * 0.10, q = vec3(0.0);
+    for (int i = 0; i < 5; i++) {
+      vec2 p = vWP.xz + d * t;
+      float w = terrainN(p).w, n = textureLod(uNoise, p * 0.047, 0.0).r;
+      float h = terrainH(p) - vWP.y, k = (1.0 - a) * smoothstep(-0.10, 0.10, (h + w * (3.0 + 21.0 * n) * smoothstep(-0.3, 0.6, h)) / t - sl) * smoothstep(-0.2, 0.5, h);
+      q += k * mix(c, L * mix(vec3(0.24, 0.20, 0.14), vec3(0.040, 0.075, 0.020) * (0.6 + n), min(w * 1.6, 1.0)), exp(-t * uFog.x * 0.7));
+      a += k;
+      t *= 2.15;
+    }
+    return c * (1.0 - a) + q;
+  }
+  #endif
+  vec3 reflectW(vec3 V, vec3 N, float y, float rough) { vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.004; R = normalize(R); vec3 c = rough > 0.06 ? skyL(R, rough * 5.0 + 0.4) : skyS(R);
+  #if QUALITY < 1
+  c = shoreW(c, R);
+  #endif
+  if (uCvO.w > 0.5) { vec4 e = caveL(vWP, R * 2.2); c = c * e.a + e.rgb * 0.55; }
   #if QUALITY >= 1
   if (uReflP.y > 0.0) { vec2 ru = vec2(gl_FragCoord.x * uReflP.z, 1.0 - gl_FragCoord.y * uReflP.w); ru += vec2(N.x, -N.z * 0.55 - abs(N.x) * 0.2) * 0.16; vec3 q = textureLod(uRefl, clamp(ru, vec2(0.002), vec2(0.998)), 0.0).rgb; c = mix(c, q, uReflP.y * smoothstep(1.4, 0.25, abs(y - uReflP.x))); }
   #endif

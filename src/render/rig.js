@@ -229,7 +229,11 @@ export function charMat(o = {}) {
       float cl = step(4.0, lay) * step(0.12, vMat.y);
       s.alb *= mix(1.0, 0.55, wk * cl * (1.0 - s.metal)); s.rough = mix(s.rough, 0.28, wk * 0.8);
       s.alb = mix(s.alb, uTintC.rgb, uTintC.a);
+      // Parte mergulhada vista de fora: sem brilho próprio, senão reflexos vazam pela superfície
+      float sb = uWetC.z * step(vWP.y, uWetC.w) * step(uUnder.x, 0.5);
+      s.rim *= 1.0 - sb; s.spec *= 1.0 - sb; s.rough = mix(s.rough, 1.0, sb);
     `,
+    post: 'if (sb > 0.5) { col *= 0.75; if (vWP.y >= 0.0) col = seaAbsorb(col, (uWetC.w - vWP.y) * 1.5, V); }',
     uniforms: { uWetC: { value: o.wet }, uTintC: { value: o.tint }, ...(o.uniforms || {}) },
     defines: o.defines,
     shadowSide: o.shadowSide,

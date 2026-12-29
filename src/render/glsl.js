@@ -91,6 +91,15 @@ vec2 skyUv(vec3 d) {
   return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, 0.5 + 0.5 * sign(e) * sqrt(abs(e)));
 }
 vec3 skyL(vec3 d, float lod) { return textureLod(uSkyLut, skyUv(d), lod).rgb; }
+// A tabela do céu tem 256×128: espelhada na água de perto ela aparece ampliada, e o filtro cúbico tira os quadrados
+vec3 skyS(vec3 d) {
+  vec2 z = vec2(256.0, 128.0), p = skyUv(d) * z - 0.5, f = fract(p), f2 = f * f, f3 = f2 * f;
+  p -= f;
+  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, g0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0 + w1, g1 = 1.0 - g0;
+  vec2 a = (p - 0.5 + w1 / g0) / z, b = (p + 1.5 + w3 / g1) / z;
+  return (textureLod(uSkyLut, a, 0.0).rgb * g0.x + textureLod(uSkyLut, vec2(b.x, a.y), 0.0).rgb * g1.x) * g0.y
+    + (textureLod(uSkyLut, vec2(a.x, b.y), 0.0).rgb * g0.x + textureLod(uSkyLut, b, 0.0).rgb * g1.x) * g1.y;
+}
 
 vec3 ambient(vec3 n) {
   vec3 q = n * n;

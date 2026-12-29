@@ -556,13 +556,25 @@ PAINT.spark = (c) => radial(c, [[0, 'rgba(255,255,255,1)'], [0.12, 'rgba(255,240
 PAINT.drop = (c) => {
   radial(c, [[0, 'rgba(255,255,255,.95)'], [0.3, 'rgba(235,245,250,.75)'], [0.55, 'rgba(220,235,245,.25)'], [1, 'rgba(255,255,255,0)']], 0.42);
 };
-PAINT.ring = (c) => {
-  for (const [R, a] of [[0.42, 0.8], [0.32, 0.4]]) {
-    c.strokeStyle = `rgba(255,255,255,${a})`;
-    c.lineWidth = 0.035;
-    c.beginPath();
-    c.arc(0.5, 0.5, R, 0, 6.283);
-    c.stroke();
+// Onda de respingo: crista fraca e contínua com bolhas miúdas por cima, falhada em alguns trechos
+PAINT.ring = (c, r) => {
+  for (const [R, a, n, W] of [[0.41, 0.17, 520, 0.011], [0.30, 0.09, 240, 0.014], [0.20, 0.05, 90, 0.016]]) {
+    for (const [w, k] of [[0.055, 0.35], [0.030, 0.6], [0.013, 1]]) {
+      c.strokeStyle = `rgba(255,255,255,${a * k})`;
+      c.lineWidth = w;
+      c.beginPath();
+      c.arc(0.5, 0.5, R, 0, 6.283);
+      c.stroke();
+    }
+    const p = r.range(0, 6), q = r.range(0, 6);
+    for (let i = 0; i < n; i++) {
+      const t = r.range(0, 6.283), g = 0.5 + 0.32 * Math.sin(t * 3 + p) + 0.26 * Math.sin(t * 7 + q), d = R + (r.next() + r.next() - 1) * W * 1.7;
+      if (r.next() > g) continue;
+      c.fillStyle = `rgba(255,255,255,${r.range(0.18, 0.62)})`;
+      c.beginPath();
+      c.arc(0.5 + Math.cos(t) * d, 0.5 + Math.sin(t) * d, r.range(0.0025, 0.0085), 0, 6.283);
+      c.fill();
+    }
   }
 };
 PAINT.flake = (c) => {

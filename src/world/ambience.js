@@ -103,7 +103,13 @@ export class Ambience {
     }
     const wl = c.waterY, v = c.speed;
     if (c.swim && !c.under && v > 0.3) {
-      this.every('ring', 3.4 + v, dt, () => P.spawn(p.x + rnd(-0.2, 0.2), wl + 0.02, p.z + rnd(-0.2, 0.2), c.vel.x * 0.2, 0, c.vel.z * 0.2, FX.ring));
+      // Batida das pernas: espuma rala que se abre atrás dos pés e fica como rastro
+      const kx = c.vel.x / v, kz = c.vel.z / v;
+      this.every('kick', 5 + v * 7, dt, () => {
+        const s = rnd(-0.2, 0.2), b = rnd(0.75, 1.15);
+        P.spawn(p.x - kx * b - kz * s, wl + 0.02, p.z - kz * b + kx * s, c.vel.x * 0.12, 0, c.vel.z * 0.12, FX.kick);
+      });
+      this.every('ring', 1.1 + v * 0.6, dt, () => P.spawn(p.x + rnd(-0.2, 0.2), wl + 0.02, p.z + rnd(-0.2, 0.2), c.vel.x * 0.2, 0, c.vel.z * 0.2, FX.ring));
       this.every('sw', v * 4, dt, () => P.spawn(p.x + rnd(-0.4, 0.4), wl + 0.03, p.z + rnd(-0.4, 0.4), rnd(-0.5, 0.5) + c.vel.x * 0.4, rnd(0.5, 1.3), rnd(-0.5, 0.5) + c.vel.z * 0.4, Math.random() < 0.6 ? FX.drop : { ...FX.foam, s0: 0.12, s1: 0.4 }));
     }
     if (c.slide && c.grounded) this.every('sl', 24, dt, () => P.dust(p.x + rnd(-0.3, 0.3), p.y + 0.05, p.z + rnd(-0.3, 0.3), g.soil(p.x, p.z), 0.8));
