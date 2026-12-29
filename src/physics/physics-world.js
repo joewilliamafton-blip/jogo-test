@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { inflateRaw, embedded } from '../utils/pack.js';
 import { N, HALF } from '../world/world-data.js';
 import { SPECIES, PLANTS, ROCKS } from '../world/tree-models.js';
+import { trunkLobes, rootHulls } from '../utils/clip-geo.js';
 
 export const G = { STATIC: 1, PLAYER: 2, DYN: 4, ANIMAL: 8, DEBRIS: 16, NOCAM: 32, WATER: 64, TREE: 128 };
 const grp = (m, f) => ((m << 16) | f) >>> 0;
@@ -111,6 +112,8 @@ export class PhysicsWorld {
     this.holeAt = null; // função (x, y, z) -> dentro de abertura de caverna
     this.holeTiles = new Set();
     this.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    this.lobes = [];
+    this.roots = [];
     this.hulls = ROCKS.map((_, i) => hullOf(veg.rgeo[i][1].attributes.position.array));
   }
 
@@ -179,6 +182,19 @@ export class PhysicsWorld {
     return c;
   }
 
+  // Colisores de um tronco em pé, ou do toco até a altura H. As raízes em parede da samaúma são sólidas
+  trunk(t, info, H) {
+    const v = this.veg, k = v.tk[t], s = SPECIES[k], sc = v.ts[t], h = H ?? Math.min(7, s.h * sc * 0.6), x = v.tx[t], y = v.ty[t], z = v.tz[t], a = v.ta[t] / 2, D = [];
+    D.push(RAPIER.ColliderDesc.cylinder(h / 2 + 0.3, v.treeRadius(t) * (s.lobes ? 1.3 : 1.08) + 0.02).setTranslation(x, y + h / 2 - 0.3, z));
+    if (s.lobes) for (const L of (this.lobes[k] ??= trunkLobes(v.geo[k][0], [-0.3, 0.6, 1.6, 3]))) {
+      const top = Math.min(L.y1, h / sc), f = (top - L.y0) / (L.y1 - L.y0), P = [];
+      if (f <= 0.02) continue;
+      L.A.forEach((p, i) => P.push(p[0] * sc, L.y0 * sc, p[1] * sc, (p[0] + (L.B[i][0] - p[0]) * f) * sc, top * sc, (p[1] + (L.B[i][1] - p[1]) * f) * sc));
+      D.push(RAPIER.ColliderDesc.convexHull(new Float32Array(P)).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }));
+    }
+    return D.map((d) => this.collider(d.setFriction(0.7), info, GROUP.TREE));
+  }
+
   stream(x, z) {
     if ((x - this.sx) ** 2 + (z - this.sz) ** 2 < 9) return;
     this.sx = x;
@@ -198,10 +214,16 @@ export class PhysicsWorld {
     };
     v.treesNear(x, z, R, (t) => {
       if (v.tst[t] >= 2) return;
-      add('T' + t + (v.tst[t] ? 's' : ''), () => {
-        const s = SPECIES[v.tk[t]], r = v.treeRadius(t) * (s.id === 'samauma' ? 1.35 : 1.08) + 0.02, h = v.tst[t] ? 0.72 : Math.min(7, s.h * v.ts[t] * 0.6);
-        return this.collider(RAPIER.ColliderDesc.cylinder(h / 2 + 0.3, r).setTranslation(v.tx[t], v.ty[t] + h / 2 - 0.3, v.tz[t]).setFriction(0.7), { type: v.tst[t] ? 'stump' : 'tree', i: t }, GROUP.TREE);
-      });
+      add('T' + t + (v.tst[t] ? 's' : ''), () => this.trunk(t, { type: v.tst[t] ? 'stump' : 'tree', i: t }, v.tst[t] ? 0.72 : undefined));
+    });
+    // Raízes deitadas só importam embaixo dos pés
+    v.treesNear(x, z, 9, (t) => {
+      const k = v.tk[t];
+      if (!SPECIES[k].roots || v.tst[t] === 3) return;
+      add('Z' + t, () => (this.roots[k] ??= rootHulls(v.geo[k][0])).map((P) => {
+        const a = v.ta[t] / 2;
+        return this.collider(RAPIER.ColliderDesc.convexHull(new Float32Array(P.map((c) => c * v.ts[t]))).setTranslation(v.tx[t], v.ty[t], v.tz[t]).setRotation({ x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) }).setFriction(0.8), { type: 'root', i: t, surface: 'wood' }, GROUP.THIN);
+      }));
     });
     v.rocksNear(x, z, R + 6, (k) => {
       if (v.rst[k]) return;

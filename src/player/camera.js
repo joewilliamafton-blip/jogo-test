@@ -1,6 +1,6 @@
 // Câmera em terceira e primeira pessoa: segue com suavidade, desvia de obstáculos, zoom, mira no ombro e tremor.
 import { Vector3, Matrix4, Quaternion, Euler } from 'three';
-import { clamp, damp, lerp, smoothstep } from '../utils/math.js';
+import { angDiff, clamp, damp, lerp, smoothstep } from '../utils/math.js';
 import { GROUP } from '../physics/physics-world.js';
 
 export class CameraRig {
@@ -26,12 +26,14 @@ export class CameraRig {
     this.roll = 0;
     this.cut = null; // cena controlada: função (cam, dt)
     this.from = null; // último quadro da cena, enquanto a câmera volta ao jogador
+    this.free = 0; // tempo em que quem joga está mandando no olhar
     this.waterAt = () => -Infinity;
     this.sens = 1;
     this.shakeK = 1;
   }
   look(dx, dy) {
     const k = this.sens * lerp(1, this.sensAim ?? 0.8, this.aim);
+    if (dx || dy) this.free = 0.9;
     this.yaw -= dx * k;
     this.pitch = clamp(this.pitch - dy * k * (this.invY ? -1 : 1), this.first ? -1.42 : -1.25, this.first ? 1.42 : 1.12);
   }
@@ -70,6 +72,15 @@ export class CameraRig {
     this.pivot.z = damp(this.pivot.z, v.z, 26, dt);
     this.pivot.y = damp(this.pivot.y, v.y + this.ph1, 15, dt);
     if (this.pivot.distanceToSquared(_a.set(v.x, v.y + this.ph1, v.z)) > 4) this.pivot.copy(_a);
+
+    // Primeira pessoa: enquanto trabalha, o olhar desce até o ponto do golpe, a menos que a pessoa mova a câmera
+    this.free = Math.max(0, this.free - dt);
+    const w = o.focus;
+    if (this.first && w && !this.free) {
+      const x = w.x - this.head.x, z = w.z - this.head.z, p = Math.atan2(w.y - this.head.y, Math.hypot(x, z)) + 0.27, e = angDiff(this.yaw, Math.atan2(-x, -z)), n = Math.abs(e);
+      if (this.pitch > p) this.pitch = damp(this.pitch, p, 5, dt);
+      if (n > 0.16) this.yaw += Math.sign(e) * (n - 0.16) * (1 - Math.exp(-4 * dt));
+    }
 
     _e.set(this.pitch, this.yaw, 0, 'YXZ');
     _q.setFromEuler(_e);

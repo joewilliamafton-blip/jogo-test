@@ -196,9 +196,9 @@ export class Vegetation {
       if (y < 0.4) return y > -7 && y < -0.4 && r < 0.30 ? (r2 < 0.5 ? R.pedra2 : R.granito) : -1;
       switch (b) {
         case BIOME.SNOW:
-          return r < 0.30 ? (r2 < 0.70 ? R.granito : R.ferro) : -1;
+          return r < 0.30 ? (r2 < 0.68 ? R.granito : r2 < 0.90 ? R.ferro : R.carvao) : -1;
         case BIOME.VOLCANO:
-          return r < 0.46 ? (r2 < 0.72 ? R.basalto : r2 < 0.88 ? R.enxofre : R.ferro) : -1;
+          return r < 0.46 ? (r2 < 0.70 ? R.basalto : r2 < 0.84 ? R.enxofre : r2 < 0.93 ? R.ferro : R.obsidiana) : -1;
         case BIOME.DESERT:
           return r < 0.20 ? (r2 < 0.72 ? R.arenito : R.cobre) : -1;
         case BIOME.RED:
@@ -206,11 +206,11 @@ export class Vegetation {
         case BIOME.CRYSTAL:
           return r < 0.72 ? (r2 < 0.56 ? R.cristal : r2 < 0.72 ? R.cristalG : r2 < 0.9 ? R.pedra : R.basalto) : -1;
         case BIOME.DARK:
-          return r < 0.24 ? (r2 < 0.2 ? R.cristal : r2 < 0.75 ? R.pedra : R.pedra2) : -1;
+          return r < 0.24 ? (r2 < 0.2 ? R.cristal : r2 < 0.72 ? R.pedra : r2 < 0.94 ? R.pedra2 : R.carvao) : -1;
         case BIOME.JUNGLE:
           return r < 0.13 + sl * 0.3 + (n > 0.66 ? 0.12 : 0) ? (r2 < 0.55 ? R.pedra : r2 < 0.9 ? R.pedra2 : R.ferro) : -1;
         case BIOME.MEADOW:
-          return r < 0.15 + sl * 0.35 ? (r2 < 0.5 ? R.pedra : r2 < 0.78 ? R.pedra2 : r2 < 0.9 ? R.granito : R.ferro) : -1;
+          return r < 0.15 + sl * 0.35 ? (r2 < 0.5 ? R.pedra : r2 < 0.78 ? R.pedra2 : r2 < 0.88 ? R.granito : r2 < 0.95 ? R.ferro : R.carvao) : -1;
         case BIOME.BEACH:
           return r < 0.10 ? (r2 < 0.6 ? R.pedra : R.pedra2) : -1;
       }

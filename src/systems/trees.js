@@ -1,16 +1,17 @@
 // Árvores: entalhe progressivo, queda física com dobradiça na base, tronco no chão cortado em toras, toco e rebrota.
-import { Mesh, Vector3, Vector4, Vector2, Matrix3, Matrix4, Quaternion } from 'three';
+import { Mesh, Vector3, Matrix4, Quaternion } from 'three';
 import { RAPIER, GROUP, FREEZE } from '../physics/physics-world.js';
 import { SPECIES } from '../world/tree-models.js';
 import { vegMat } from '../world/veg-material.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
-import { clipTree, trunkProfile } from '../utils/clip-geo.js';
+import { clipTree, trunkProfile, sliceTrunk, across } from '../utils/clip-geo.js';
 import { CROWN, SHAKE, ITEMS } from './items.js';
 import { roll } from './inventory.js';
 import { bus } from '../utils/events.js';
-import { clamp, list, rnd, TAU } from '../utils/math.js';
+import { angDiff, clamp, list, rnd, TAU } from '../utils/math.js';
 
 export const CUT = 0.72; // altura do corte em metros
+const SIDE = 0.8; // até este ângulo o golpe cai no entalhe já aberto
 const LEAFC = { ipe: [0.95, 0.72, 0.08], bananeira: [0.22, 0.42, 0.08], pinheiro: [0.05, 0.14, 0.07], lumina: [0.35, 0.18, 0.62], carbonizada: [0.05, 0.045, 0.04], acacia: [0.28, 0.27, 0.12] };
 const BARKC = [0.24, 0.17, 0.11];
 
@@ -18,7 +19,7 @@ export class Trees {
   constructor(g) {
     this.g = g;
     this.v = g.veg;
-    this.hp = new Map(); // t -> [vida, direção do entalhe]
+    this.hp = new Map(); // t -> [vida, direção do entalhe, dano no segundo entalhe, direção do segundo]
     this.heroes = new Map();
     this.falling = new Set();
     this.logs = new Set();
@@ -31,7 +32,7 @@ export class Trees {
     this.logMat = this.mat();
   }
   mat() {
-    return vegMat({ name: 'arvore-viva', hero: true, uniforms: { uHero: { value: new Vector4(0.5, 0, 0, 0) }, uNotch: { value: new Vector4(0, 0, 1, 1) }, uNotchD: { value: new Vector2(0, 1) }, uCut: { value: new Vector4(1e4, 0, 1, 0) }, uCamL: { value: new Vector3() }, vWR: { value: new Matrix3() } } });
+    return vegMat({ name: 'arvore-viva', hero: true });
   }
   sp(t) {
     return SPECIES[this.v.tk[t]];
@@ -73,8 +74,7 @@ export class Trees {
   }
   // Colisor próprio enquanto a árvore está em modo detalhado
   collide(t) {
-    const v = this.v, s = this.sp(t), r = v.treeRadius(t) * (s.id === 'samauma' ? 1.35 : 1.08) + 0.02, h = Math.min(7, s.h * v.ts[t] * 0.6);
-    this.g.phys.addStatic('H' + t, v.tx[t], v.tz[t], 1, (ph, info) => ph.collider(RAPIER.ColliderDesc.cylinder(h / 2 + 0.3, r).setTranslation(v.tx[t], v.ty[t] + h / 2 - 0.3, v.tz[t]).setFriction(0.7), info), { type: 'tree', i: t });
+    this.g.phys.addStatic('H' + t, this.v.tx[t], this.v.tz[t], 1, (ph, info) => ph.trunk(t, info), { type: 'tree', i: t });
   }
   unhero(t, st) {
     const h = this.heroes.get(t);
@@ -89,12 +89,18 @@ export class Trees {
 
   // Golpe de machado. d: direção do golpe no plano; p: ponto de contato
   chop(t, d, p, pow) {
-    const g = this.g, v = this.v, s = this.sp(t), h = this.hero(t), max = s.hp * v.ts[t];
-    const rec = this.hp.get(t) || [max, Math.atan2(-d.x, -d.z)];
-    rec[0] -= pow * rnd(0.9, 1.1);
+    const g = this.g, v = this.v;
+    if (v.tst[t] === 1 || v.tst[t] === 3) return 0;
+    const s = this.sp(t), h = this.hero(t), max = s.hp * v.ts[t];
+    const a = Math.atan2(-d.x, -d.z), rec = this.hp.get(t) || [max, a, 0], dm = pow * rnd(0.9, 1.1);
+    if (this.side(rec, a)) {
+      rec[2] += dm;
+      rec[3] ??= a;
+    }
+    rec[0] -= dm;
     this.hp.set(t, rec);
     h.shake = Math.min(1, 0.35 + pow * 0.2);
-    this.notch(h, rec, max);
+    this.notch(h, rec);
     const soft = s.id === 'bananeira', col = s.id === 'carbonizada' ? [0.06, 0.055, 0.05] : soft ? [0.5, 0.6, 0.3] : [0.62, 0.42, 0.22];
     g.parts.chips(p.x, p.y, p.z, -d.x, -d.z, col, 10, v.ty[t]);
     g.parts.chips(p.x, p.y, p.z, -d.x, -d.z, BARKC, 4, v.ty[t]);
@@ -104,19 +110,66 @@ export class Trees {
     if (rec[0] <= 0) this.fell(t, d);
     return rec[0] / max;
   }
-  // Fundo do entalhe já aberto, em metros a partir da casca
-  cutDepth(t) {
-    const rec = this.hp.get(t), s = this.sp(t), sc = this.v.ts[t];
-    return rec ? (s.r * this.wide(s) * 1.45 * clamp(1 - rec[0] / (s.hp * sc)) + 0.02) * sc : 0;
+  // Contorno do tronco na altura do corte e nas bordas do maior entalhe possível
+  outline(t) {
+    const v = this.v, G = (this.outs ??= new Map());
+    let o = G.get(t);
+    if (o?.sc === v.ts[t]) return o;
+    if (G.size > 40) G.clear();
+    const sc = v.ts[t], c = CUT / sc, r = this.sp(t).r, y = [c, c - 0.25 / sc - r * 0.3, c + 0.25 / sc + r * 0.3];
+    G.set(t, (o = { sc, y, S: sliceTrunk(v.geo[v.tk[t]][0], y) }));
+    return o;
   }
-  // Quanto o tronco engrossa na altura do corte
-  wide(s) {
-    return s.id === 'samauma' ? 1.25 : 1.04;
+  // Distância do eixo da árvore até a casca na direção a (ângulo do mundo, do tronco para fora)
+  girth(t, a, n = 0) {
+    const v = this.v, q = a - v.ta[t];
+    return (across(this.outline(t).S[n], 0, 0, Math.sin(q), Math.cos(q))?.[1] ?? this.sp(t).r) * v.ts[t];
   }
-  notch(h, rec, max) {
-    const v = this.v, t = h.i, s = this.sp(t), sc = v.ts[t], k = clamp(1 - rec[0] / max), r = s.r * this.wide(s), a = rec[1] - v.ta[t];
-    h.u.uNotch.value.set(CUT / sc, r * 1.45 * k + 0.02, (0.05 + 0.20 * k * Math.min(1, r * 3)) / sc + r * 0.25 * k, r);
-    h.u.uNotchD.value.set(Math.sin(a), Math.cos(a));
+  // De um ponto do mundo, olhando na direção a: quanto falta até a casca na altura do corte
+  toBark(t, x, z, a) {
+    const v = this.v, sc = v.ts[t], c = Math.cos(v.ta[t]), s = Math.sin(v.ta[t]), dx = (x - v.tx[t]) / sc, dz = (z - v.tz[t]) / sc, q = a - v.ta[t];
+    const h = across(this.outline(t).S[0], dx * c - dz * s, dx * s + dz * c, Math.sin(q), Math.cos(q));
+    return h ? h[0] * sc : null;
+  }
+  // Cada lado golpeado abre o próprio entalhe, no máximo dois. r = [vida, direção 1, dano no 2º, direção 2]
+  side(r, a) {
+    const p = Math.abs(angDiff(r[1], a));
+    if (p < SIDE) return 0;
+    return r[3] === undefined || Math.abs(angDiff(r[3], a)) < p ? 1 : 0;
+  }
+  // Fundo do entalhe n, em metros a partir da casca
+  deep(t, r, n) {
+    const a = r[n ? 3 : 1];
+    if (a === undefined) return 0;
+    const max = this.sp(t).hp * this.v.ts[t], b = r[2] || 0;
+    return (this.girth(t, a) + this.girth(t, a + Math.PI)) * 0.72 * clamp((n ? b : max - r[0] - b) / max) + 0.02;
+  }
+  // Quanto a lâmina já entra na madeira para quem bate vindo da direção a
+  cutDepth(t, a) {
+    const r = this.hp.get(t);
+    if (!r) return 0;
+    const n = this.side(r, a);
+    return Math.abs(angDiff(r[n ? 3 : 1] ?? a + 3, a)) < SIDE ? this.deep(t, r, n) : 0;
+  }
+  notch(h, rec) {
+    const v = this.v, t = h.i, sc = v.ts[t], o = this.outline(t), N = h.u.uNotch.value, D = [0, 1, 0, 1], G = h.u.uGir.value;
+    for (const n of [0, 1]) {
+      const a = rec[n ? 3 : 1], d = this.deep(t, rec, n), w = d / 0.72, H = 0.05 + 0.2 * clamp(w * 1.5) * clamp(w / 0.6) + w * 0.125;
+      N[n * 4 + 3] = a === undefined ? 0 : 1;
+      if (a === undefined) continue;
+      N[n * 4] = (this.girth(t, a) - d) / sc;
+      N[n * 4 + 1] = d / H;
+      N[n * 4 + 2] = (H + 0.05) / sc;
+      D[n * 2] = Math.sin(a - v.ta[t]);
+      D[n * 2 + 1] = Math.cos(a - v.ta[t]);
+    }
+    h.u.uNotchD.value.set(...D);
+    h.u.uGirY.value.set(o.y[0], o.y[1], 1 / (o.y[2] - o.y[1]));
+    // Raiz que nasce logo abaixo do corte não conta como tronco
+    for (let i = 0; i < 24; i++) {
+      const q = (i / 24) * TAU + v.ta[t], m = this.girth(t, q) * 1.2;
+      for (const n of [0, 1]) G[i * 2 + n] = Math.min(m, this.girth(t, q, n + 1)) / sc;
+    }
   }
 
   profile(k) {
@@ -219,7 +272,8 @@ export class Trees {
       f.j = null;
     }
     const lv = rb.linvel();
-    if (f.t > 2.5 && f.hit && (rb.isSleeping() || (Math.hypot(lv.x, lv.y, lv.z) < 0.12 && Math.abs(sp) < 0.08 && (f.calm = (f.calm || 0) + dt) > 0.7)) || f.t > 14) {
+    // Encostada em outra árvore ainda não terminou de cair
+    if (f.t > 2.5 && f.hit && (ang > 1.05 || L.slip) && (rb.isSleeping() || (Math.hypot(lv.x, lv.y, lv.z) < 0.12 && Math.abs(sp) < 0.08 && (f.calm = (f.calm || 0) + dt) > 0.7)) || f.t > 14) {
       this.release(f);
       L.m.material.uniforms.uHero.value.z = 0;
       L.rest = true;
@@ -453,7 +507,7 @@ export class Trees {
           this.stumps.delete(t);
         }
       }
-      for (const [t, r] of this.hp) if (!this.heroes.has(t) && v.tst[t] === 0 && (v.tx[t] - p.x) ** 2 + (v.tz[t] - p.z) ** 2 < 32 * 32) this.notch(this.hero(t), r, this.sp(t).hp * v.ts[t]);
+      for (const [t, r] of this.hp) if (!this.heroes.has(t) && v.tst[t] === 0 && (v.tx[t] - p.x) ** 2 + (v.tz[t] - p.z) ** 2 < 32 * 32) this.notch(this.hero(t), r);
     }
   }
   // Rebrota: depois de alguns dias o toco vira muda e cresce
@@ -482,7 +536,7 @@ export class Trees {
     for (const f of this.falling) put(f.L, ...this.lying(f));
     const toras = [];
     if (this.toras) for (const T of this.toras) toras.push([T.k, r(T.sc), r(T.a), r(T.b), T.n, ...T.m.position.toArray().map(r), ...T.m.quaternion.toArray().map(r)]);
-    return { hp: [...this.hp].map(([t, h]) => [t, r(h[0]), r(h[1])]), cut: [...this.cutDay].map(([t, d]) => [t, r(d)]), shook: [...this.shook], logs, toras };
+    return { hp: [...this.hp].map(([t, h]) => [t, ...h.map(r)]), cut: [...this.cutDay].map(([t, d]) => [t, r(d)]), shook: [...this.shook], logs, toras };
   }
   clear() {
     for (const f of [...this.falling]) this.release(f);
@@ -507,7 +561,7 @@ export class Trees {
       if (this.g.time.total - d0 < 5) v.setTree(t, 1);
       else v.setTreeScale(t, v.ts[t] * (0.25 + 0.75 * f));
     }
-    for (const [t, h, a] of list(d.hp, linha(3))) this.hp.set(t, [h, a]);
+    for (const [t, h, a, b, a2] of list(d.hp, linha(3))) this.hp.set(t, a2 === undefined ? [h, a, 0] : [h, a, Math.max(0, b), a2]);
     this.shook = new Map(list(d.shook, linha(2)));
     for (const [t, sc, y1, bare, segs, seed, x, y, z, a, b, c, w] of list(d.logs, linha(13))) {
       if (!(sc > 0.05 && sc < 9)) continue;

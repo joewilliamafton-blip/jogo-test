@@ -1,9 +1,11 @@
 // Modelos procedurais de árvores e plantas. Madeira usa a textura de objetos; folhas usam o atlas (camada -1).
 // aMat das folhas: x = -1, y = fase, z = flexibilidade, w = translucidez.  Da madeira: x = camada, y = rugosidade, z = flexibilidade, w = 0
-import { Geo, srgb, norm, cross } from '../utils/geo.js';
+import { Matrix4 } from 'three';
+import { Geo, srgb, norm, cross, sub, rockShape } from '../utils/geo.js';
 import { Rng } from '../utils/noise.js';
 import { uvRect } from './foliage-atlas.js';
 import { LAYER } from '../render/textures.js';
+import { ORE } from './veg-material.js';
 
 const wood = (g, col, layer, flex = 0) => {
   g.set(col, layer, 1, flex, 0);
@@ -251,8 +253,8 @@ function crystalTree(o) {
 
 // Espécies derrubáveis: dureza (golpes), troncos, comprimento útil e rendimento por item
 export const SPECIES = [
-  { id: 'samauma', name: 'Samaúma', h: 25, r: 0.78, hp: 26, logs: 5, crown: 8.6, wood: 5, mass: 1.0, make: broad({ seed: 11, h: 25, r: 0.78, fork: 0.66, crown: 8.8, squash: 0.44, branches: 8, up: 0.32, cards: 74, card: 3.4, tile: 'small', tile2: 'big', bark: srgb(0x8b8577), layer: LAYER.SMOOTH, buttress: 1, hang: 9, open: 1.1, tint: [0.92, 1, 0.9] }) },
-  { id: 'jatoba', name: 'Jatobá', h: 15, r: 0.42, hp: 16, logs: 4, crown: 5.0, wood: 4, mass: 1.15, make: broad({ seed: 23, h: 15, r: 0.42, fork: 0.56, crown: 5.0, squash: 0.72, branches: 7, up: 0.5, cards: 64, card: 2.5, tile: 'long', tile2: 'big', bark: srgb(0x6e5a48), layer: LAYER.BARK, hang: 4, roots: 5 }) },
+  { id: 'samauma', name: 'Samaúma', h: 25, r: 0.78, lobes: true, hp: 26, logs: 5, crown: 8.6, wood: 5, mass: 1.0, make: broad({ seed: 11, h: 25, r: 0.78, fork: 0.66, crown: 8.8, squash: 0.44, branches: 8, up: 0.32, cards: 74, card: 3.4, tile: 'small', tile2: 'big', bark: srgb(0x8b8577), layer: LAYER.SMOOTH, buttress: 1, hang: 9, open: 1.1, tint: [0.92, 1, 0.9] }) },
+  { id: 'jatoba', name: 'Jatobá', roots: true, h: 15, r: 0.42, hp: 16, logs: 4, crown: 5.0, wood: 4, mass: 1.15, make: broad({ seed: 23, h: 15, r: 0.42, fork: 0.56, crown: 5.0, squash: 0.72, branches: 7, up: 0.5, cards: 64, card: 2.5, tile: 'long', tile2: 'big', bark: srgb(0x6e5a48), layer: LAYER.BARK, hang: 4, roots: 5 }) },
   { id: 'embauba', name: 'Embaúba', h: 11, r: 0.22, hp: 8, logs: 3, crown: 3.4, wood: 2, mass: 0.6, make: broad({ seed: 37, h: 11, r: 0.22, fork: 0.74, crown: 3.4, squash: 0.42, branches: 6, up: 0.55, cards: 26, card: 2.3, tile: 'umbrella', bark: srgb(0xa39c8a), layer: LAYER.SMOOTH, open: 0.95, tint: [1.02, 1.05, 0.98] }) },
   { id: 'coqueiro', name: 'Coqueiro', h: 8.6, r: 0.17, hp: 8, logs: 3, crown: 3.6, wood: 2, mass: 0.7, make: palm({ seed: 41, h: 8.6, r: 0.17, lean: 0.24, fronds: 19, p0: -0.35, p1: 1.15, L: 3.7, W: 1.35, droop: 1.35, tile: 'coco', bark: srgb(0x9b8a74), fruit: 8, dead: 3 }) },
   { id: 'acai', name: 'Açaizeiro', h: 8, r: 0.1, hp: 5, logs: 2, crown: 2.3, wood: 1, mass: 0.6, make: palm({ seed: 53, h: 8, r: 0.1, lean: 0.07, fronds: 12, p0: 0.0, p1: 1.2, L: 2.5, W: 1.25, droop: 1.5, tile: 'acai', bark: srgb(0x85796a), shaft: 0.8 }) },
@@ -260,7 +262,7 @@ export const SPECIES = [
   { id: 'pinheiro', name: 'Pinheiro', h: 13, r: 0.27, hp: 12, logs: 4, crown: 2.9, wood: 3, mass: 0.8, make: pine({ seed: 71, h: 13, r: 0.27, R: 3.0, whorls: 20, base: 0.12, bark: srgb(0x6b5444) }) },
   { id: 'tamareira', name: 'Tamareira', h: 7, r: 0.22, hp: 9, logs: 3, crown: 3.0, wood: 2, mass: 0.75, make: palm({ seed: 83, h: 7, r: 0.22, lean: 0.06, fronds: 26, p0: -0.5, p1: 1.25, L: 2.9, W: 0.85, droop: 1.0, tile: 'date', bark: srgb(0x7c6650), shag: true, dead: 6 }) },
   { id: 'acacia', name: 'Acácia-seca', h: 5.2, r: 0.17, hp: 7, logs: 2, crown: 2.7, wood: 2, mass: 1.0, make: broad({ seed: 97, h: 5.2, r: 0.17, fork: 0.46, crown: 2.9, squash: 0.36, branches: 6, up: 0.5, cards: 22, card: 1.7, tile: 'acacia', bark: srgb(0x7e6650), layer: LAYER.BARK, wob: 0.16, open: 0.95 }) },
-  { id: 'figueira', name: 'Figueira-sombria', h: 11, r: 0.46, hp: 17, logs: 4, crown: 4.8, wood: 4, mass: 1.1, make: broad({ seed: 101, h: 11, r: 0.46, fork: 0.4, crown: 4.9, squash: 0.66, branches: 8, up: 0.42, cards: 50, card: 2.6, tile: 'gloom', bark: srgb(0x4d463c), layer: LAYER.BARK, wob: 0.14, hang: 14, hangTile: 'moss', roots: 8 }) },
+  { id: 'figueira', name: 'Figueira-sombria', roots: true, h: 11, r: 0.46, hp: 17, logs: 4, crown: 4.8, wood: 4, mass: 1.1, make: broad({ seed: 101, h: 11, r: 0.46, fork: 0.4, crown: 4.9, squash: 0.66, branches: 8, up: 0.42, cards: 50, card: 2.6, tile: 'gloom', bark: srgb(0x4d463c), layer: LAYER.BARK, wob: 0.14, hang: 14, hangTile: 'moss', roots: 8 }) },
   { id: 'carbonizada', name: 'Tronco queimado', h: 6, r: 0.24, hp: 6, logs: 2, crown: 1.6, wood: 1, mass: 0.6, make: snag({ seed: 113, h: 6, r: 0.24, branches: 7, bark: srgb(0x231f1e), layer: LAYER.BARK }) },
   { id: 'lumina', name: 'Lumina', h: 5, r: 0.17, hp: 7, logs: 1, crown: 2.3, wood: 1, mass: 0.7, make: crystalTree({ seed: 127, h: 5, r: 0.17 }) },
   { id: 'ipe', name: 'Ipê-amarelo', h: 9.5, r: 0.3, hp: 14, logs: 3, crown: 3.7, wood: 4, mass: 1.25, make: broad({ seed: 131, h: 9.5, r: 0.3, fork: 0.48, crown: 3.8, squash: 0.72, branches: 7, up: 0.55, cards: 50, card: 1.95, tile: 'ipe', bark: srgb(0x776655), layer: LAYER.BARK, ao0: 0.56 }) },
@@ -380,12 +382,47 @@ const rockGeo = (seed, sx, sy, sz, col, layer = LAYER.ROCK) => (lod) => {
   g.push(0, sy * 0.52, 0).rock(sx, sy, sz, seed, lod ? 10 : 22, { cuts: 9, us: Math.max(2, sx * 2.4), vs: Math.max(1.2, sy * 1.8), ao: (p) => 0.5 + 0.5 * Math.min(1, Math.max(0, (p[1] / sy + 0.7) * 1.1)) }).pop();
   return g;
 };
-const oreGeo = (seed, s, base, vein, glow, layer = LAYER.ROCK, vm = [LAYER.RUST, 0.55, 0.85]) => (lod) => {
-  const g = rockGeo(seed, s, s * 0.85, s * 0.92, base, layer)(lod), r = new Rng(seed);
-  for (let i = 0; i < (lod ? 7 : 16); i++) {
-    const a = i * 2.4, y = r.range(0.05, 0.92), q = Math.sqrt(1 - Math.pow(y * 1.3 - 0.5, 2) * 0.9);
-    g.set(vein, ...vm, glow);
-    g.push(Math.cos(a) * q * s * 0.88, y * s * 1.35 + 0.05, Math.sin(a) * q * s * 0.82, r.range(-1, 1), a, r.range(-1, 1)).rock(0.13 * s, 0.09 * s, 0.11 * s, seed + i, 6, { cuts: 4 }).pop();
+// Minério: a pedra é cortada por dois veios planos, com caroços presos neles, meio enterrados na superfície
+const oreGeo = (seed, s, type) => (lod) => {
+  const sx = s, sy = s * 0.85, sz = s * 0.92, g = rockGeo(seed, sx, sy, sz, [1, 1, 1])(lod), r = new Rng(seed), f = rockShape(seed, { cuts: 9 }), a0 = r.range(0, 6.28);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const at = (d) => {
+    const u = norm(d), k = f(u);
+    return [u[0] * sx * k, u[1] * sy * k + sy * 0.52, u[2] * sz * k];
+  };
+  const veins = [[0, 0.42], [1.9, 0.62]].map(([a, y]) => {
+    const n = norm([Math.cos(a0 + a), y, Math.sin(a0 + a)]);
+    return { n, c: n[1] * sy * 0.52 + r.range(-0.12, 0.12) * s };
+  });
+  for (let i = 0; i < g.count; i++) {
+    const p = [g.p[i * 3], g.p[i * 3 + 1], g.p[i * 3 + 2]];
+    g.u[i * 2] = dot(p, veins[0].n) - veins[0].c;
+    g.u[i * 2 + 1] = dot(p, veins[1].n) - veins[1].c;
+    g.m[i * 4 + 3] = 1 + type;
+  }
+  const N = lod ? 8 : 18, up = [0, 1, 0];
+  for (let i = 0; i < N; i++) {
+    const { n, c } = veins[i % 3 === 2 ? 1 : 0], A = norm(cross(n, up)), B = cross(n, A), t = i * 2.4 + r.range(-0.35, 0.35), q = r.range(0.75, 1.3) * (lod ? 1.2 : 1), fall = 0.14 + 0.8 * ((i * 7) % N + 0.5) / N;
+    // Direção em que a superfície cruza o plano do veio
+    let lo = -2.5, hi = 2.5, d;
+    for (let k = 0; k < 22; k++) {
+      const m = (lo + hi) / 2;
+      d = norm([0, 1, 2].map((w) => A[w] * Math.cos(t) + B[w] * Math.sin(t) + n[w] * m));
+      if (dot(at(d), n) < c) lo = m;
+      else hi = m;
+    }
+    const p = at(d), e1 = norm(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : up)), e2 = cross(d, e1), step = (e, k) => at([0, 1, 2].map((w) => d[w] + e[w] * k));
+    let m = norm(cross(sub(step(e1, 0.12), step(e1, -0.12)), sub(step(e2, 0.12), step(e2, -0.12))));
+    if (dot(m, d) < 0) m = m.map((w) => -w);
+    if (p[1] < 0.04 * s || m[1] < -0.35) continue;
+    const T = norm(cross(m, norm([r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)]))), Z = cross(T, m), h = 0.075 * q * s, o = p.map((w, k) => w - m[k] * h * 0.42), b = g.count;
+    g.set([1, 1, 1], ORE + type, 1);
+    g.push(new Matrix4().set(T[0], m[0], Z[0], o[0], T[1], m[1], Z[1], o[1], T[2], m[2], Z[2], o[2], 0, 0, 0, 1)).rock(0.135 * q * s, h, 0.090 * q * s, seed + i, lod ? 5 : 7, { cuts: 12, rough: 1.2 }).pop();
+    for (let k = b; k < g.count; k++) {
+      g.u[k * 2] = p[0];
+      g.u[k * 2 + 1] = p[2];
+      g.m.splice(k * 4 + 1, 3, p[1], fall, 0);
+    }
   }
   return g;
 };
@@ -463,12 +500,12 @@ export const ROCKS = [
   { id: 'granito', name: 'Granito', make: rockGeo(14, 1.25, 1.35, 1.15, srgb(0x8f959c)), r: 1.15, hp: 15, need: 1, drop: [['pedra', 8]], tint: [0.5, 0.52, 0.56] },
   { id: 'basalto', name: 'Basalto', make: rockGeo(21, 1.15, 0.95, 1.05, srgb(0x37332f)), r: 1.05, hp: 14, need: 1, drop: [['pedra', 5], ['obsidiana', 1]], tint: [0.12, 0.1, 0.1] },
   { id: 'arenito', name: 'Arenito', make: rockGeo(27, 1.3, 0.85, 1.05, srgb(0xb27a4a)), r: 1.1, hp: 9, need: 1, drop: [['pedra', 5]], tint: [0.6, 0.36, 0.2] },
-  { id: 'ferro', name: 'Veio de ferro', make: oreGeo(33, 0.85, srgb(0x6b645d), srgb(0xb2683a), 0), r: 0.8, hp: 14, need: 1, drop: [['pedra', 2], ['ferro', 4]], tint: [0.55, 0.3, 0.18], metal: true },
-  { id: 'cobre', name: 'Veio de cobre', make: oreGeo(39, 0.8, srgb(0x6d675e), srgb(0x3f9c86), 0), r: 0.76, hp: 13, need: 1, drop: [['pedra', 2], ['cobre', 4]], tint: [0.25, 0.55, 0.45], metal: true },
-  { id: 'enxofre', name: 'Depósito de enxofre', make: oreGeo(45, 0.7, srgb(0x3f3a35), srgb(0xd8c22e), 0), r: 0.66, hp: 10, need: 1, drop: [['enxofre', 3], ['pedra', 2]], tint: [0.7, 0.62, 0.12] },
+  { id: 'ferro', name: 'Veio de ferro', make: oreGeo(33, 0.85, 0), r: 0.8, hp: 14, need: 1, drop: [['pedra', 2], ['ferro', 4]], tint: [0.55, 0.3, 0.18], metal: true },
+  { id: 'cobre', name: 'Veio de cobre', make: oreGeo(39, 0.8, 1), r: 0.76, hp: 13, need: 1, drop: [['pedra', 2], ['cobre', 4]], tint: [0.25, 0.55, 0.45], metal: true },
+  { id: 'enxofre', name: 'Depósito de enxofre', make: oreGeo(45, 0.7, 2), r: 0.66, hp: 10, need: 1, drop: [['enxofre', 3], ['pedra', 2]], tint: [0.7, 0.62, 0.12] },
   { id: 'cristal', name: 'Cristal violeta', make: crystalGeo(51, 9, 1.0, srgb(0x9a52e8)), r: 0.6, hp: 9, need: 1, drop: [['cristal', 3]], tint: [0.55, 0.25, 0.9], glow: [0.62, 0.26, 1.0], crystal: true },
   { id: 'cristalG', name: 'Cristal gigante', make: crystalGeo(57, 13, 2.6, srgb(0x8a44e0)), r: 1.5, hp: 26, need: 2, drop: [['cristal', 9]], tint: [0.55, 0.25, 0.9], glow: [0.55, 0.22, 1.0], crystal: true },
-  { id: 'carvao', name: 'Veio de carvão', make: oreGeo(63, 0.85, srgb(0x514c48), srgb(0x17161a), 0, LAYER.ROCK, [LAYER.SMOOTH, 0.5, 0]), r: 0.8, hp: 9, need: 1, drop: [['carvao', 5], ['pedra', 1]], tint: [0.12, 0.12, 0.13] },
+  { id: 'carvao', name: 'Veio de carvão', make: oreGeo(63, 0.85, 3), r: 0.8, hp: 9, need: 1, drop: [['carvao', 5], ['pedra', 1]], tint: [0.12, 0.12, 0.13] },
   { id: 'obsidiana', name: 'Obsidiana', make: shardGeo(69, 0.95), r: 0.72, hp: 12, need: 1, drop: [['obsidiana', 3], ['pedra', 1]], tint: [0.08, 0.07, 0.10], glass: true },
 ];
 export { strip, card, crossed, leafy, wood };

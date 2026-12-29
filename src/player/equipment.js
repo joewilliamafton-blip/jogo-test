@@ -40,7 +40,7 @@ export class Equipment {
     if (kind === 'axe') {
       v.treesNear(p.x, p.z, 4, (t) => {
         if (v.tst[t] === 1 || v.ts[t] < 0.45) return;
-        test(v.tx[t], v.ty[t] + CUT, v.tz[t], v.treeRadius(t), 1.7, { type: 'tree', i: t });
+        test(v.tx[t], v.ty[t] + CUT, v.tz[t], g.trees.girth(t, Math.atan2(p.x - v.tx[t], p.z - v.tz[t])), 1.7, { type: 'tree', i: t });
       });
       for (const L of g.trees.logs) {
         if (!L.rest || L.m.position.distanceToSquared(p) > 900) continue;
@@ -109,9 +109,9 @@ export class Equipment {
   touch(t) {
     const g = this.g, p = g.player.ctrl.pos, s = Math.sin(t.a), k = Math.cos(t.a);
     if (t.type === 'tree') {
-      // Entra no entalhe já aberto, um pouco à direita de quem bate
-      const sp = SPECIES[g.veg.tk[t.i]], r = t.surf * g.trees.wide(sp) - Math.min(0.24, g.trees.cutDepth(t.i) * 0.8), e = 0.28, ce = Math.cos(e) * r, se = Math.sin(e) * r;
-      return new Vector3(t.x - s * ce - k * se, g.veg.ty[t.i] + CUT, t.z - k * ce + s * se);
+      // Casca à frente do corpo, um pouco à direita de quem bate, e dali para dentro do entalhe já aberto
+      const T = g.trees, o = Math.min(0.28 * t.surf, 0.14), x = p.x - k * o, z = p.z + s * o, d = (T.toBark(t.i, x, z, t.a) ?? t.d - t.surf) + Math.min(0.24, T.cutDepth(t.i, t.a + Math.PI) * 0.8);
+      return new Vector3(x + s * d, g.veg.ty[t.i] + CUT, z + k * d);
     }
     const at = (x, y, z, up) => Object.assign(new Vector3(x, y, z), { up: clamp(up) });
     if (t.type === 'log') return at(t.x - s * t.surf * 0.55, t.y + t.surf * 0.8, t.z - k * t.surf * 0.55, 0.85);

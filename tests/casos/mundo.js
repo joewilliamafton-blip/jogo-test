@@ -396,65 +396,181 @@ export default [
   ['a ferramenta encosta onde bate', async (H, g) => {
     g.wild.blind = true;
     g.god = true;
-    const V = g.veg, out = {};
-    const V3 = g.player.ctrl.pos.constructor, v = new V3();
-    // Menor distância entre a malha da ferramenta e o ponto do golpe, no quadro do impacto
-    const perto = (d) => {
-      const m = g.player.itemMesh, a = m.geometry.attributes.position, M = g.player.anim.itemM;
-      let b = 9;
-      for (let i = 0; i < a.count; i++) b = Math.min(b, v.fromBufferAttribute(a, i).applyMatrix4(M).distanceTo(d));
-      return b;
-    };
-    const mede = (nome, ferr, ev, x, z, r, n = 5) => {
-      const p = g.player.ctrl.pos, L = [], a = Math.atan2(p.x - x, p.z - z) || 0;
-      H.at(x + Math.sin(a) * (r + 0.95), z + Math.cos(a) * (r + 0.95), 0);
+    const V = g.veg, T = g.trees, c = g.player.ctrl, A = g.player.anim, v = c.pos.clone(), plano = (x, z) => g.world.slopeAt(x, z) < 0.3;
+    // Distância entre a ponta da lâmina e o ponto de contato no quadro do golpe
+    const golpe = (nome, ferr, ev, x, z, r, lim = 0.05) => {
+      const a = Math.atan2(c.pos.x - x, c.pos.z - z) || 0;
+      H.at(x + Math.sin(a) * (r + 0.8), z + Math.cos(a) * (r + 0.8), 0);
       H.face(x, z);
       H.give(ferr, 1);
+      H.run(40);
+      let e = null;
       H.on = (k, d) => {
-        if (k === ev && !d.log) L.push(perto(new V3(d.x, d.y, d.z)));
+        if (k === ev) e = d;
       };
       H.key('attack', 1);
-      for (let i = 0; i < 1500 && L.length < n; i++) {
+      for (let i = 0; i < 600 && !e; i++) {
         g.surv.st = 100;
         if (g.inv.held) g.inv.held.d = 99;
         H.run(1);
       }
       H.key('attack', 0);
       H.on = null;
-      H.run(60);
-      out[nome] = L.map((q) => +q.toFixed(2));
-      H.ok(`${nome}: a cabeça da ferramenta está a menos de 25 cm do ponto do golpe`, L.length >= n && L.every((q) => q < 0.25), out[nome]);
+      const P = e && A.clip?.touch, q = P ? v.copy(g.player.tip).applyMatrix4(A.itemM).distanceTo(P) : 9;
+      H.run(80);
+      return H.ok(`${nome}: a ponta toca o alvo`, q < lim, q.toFixed(3));
     };
-    const arv = (id, x0, z0) => {
-      let b = null, bd = 1e9;
-      V.treesNear(x0, z0, 90, (t, d) => {
-        if (__SP(V.tk[t]).id === id && !V.tst[t] && V.ts[t] > 0.7 && d < bd && g.world.slopeAt(V.tx[t], V.tz[t]) < 0.3) {
-          bd = d;
-          b = t;
+    const perto = (n, x, z, ok) => {
+      let b = -1, bd = 1e9;
+      for (let i = 0; i < n; i++) {
+        const d = ok(i);
+        if (d && (d[0] - x) ** 2 + (d[1] - z) ** 2 < bd && plano(d[0], d[1])) {
+          b = i;
+          bd = (d[0] - x) ** 2 + (d[1] - z) ** 2;
         }
-      });
+      }
       return b;
     };
-    const roc = (x0, z0) => {
-      let b = null, bd = 1e9;
-      V.rocksNear(x0, z0, 160, (t, d) => {
-        if (!V.rst[t] && __RK(V.rk[t]).ore !== undefined && d < bd && g.world.slopeAt(V.rx[t], V.rz[t]) < 0.3 && V.rs[t] > 0.6 && V.rs[t] < 1.6) {
-          bd = d;
-          b = t;
-        }
-      });
-      return b;
-    };
-    const t = arv('jatoba', -60, 200);
-    if (H.ok('achou um jatobá', t !== null)) {
-      H.at(V.tx[t], V.tz[t] + V.treeRadius(t) + 1, Math.PI);
-      mede('machado no tronco', 'machado', 'chop', V.tx[t], V.tz[t], V.treeRadius(t));
-      mede('machado de ferro no tronco', 'machadoF', 'chop', V.tx[t], V.tz[t], V.treeRadius(t), 3);
+    let t = -1;
+    for (const [id, f] of [['samauma', 'machado'], ['jatoba', 'machado'], ['pinheiro', 'machadoF'], ['bananeira', 'machado'], ['acai', 'machadoF']]) {
+      t = perto(V.tx.length, -60, 200, (i) => __SP(V.tk[i]).id === id && !V.tst[i] && V.ts[i] > 0.6 && [V.tx[i], V.tz[i]]);
+      H.at(V.tx[t], V.tz[t] + 4, Math.PI);
+      golpe(`${f} em ${id}`, f, 'chop', V.tx[t], V.tz[t], T.girth(t, 0));
     }
-    const r = roc(-380, -420) ?? roc(300, -500) ?? roc(-200, -300);
-    if (H.ok('achou uma rocha', r !== null)) {
-      H.at(V.rx[r], V.rz[r] + 2.2, Math.PI);
-      mede('picareta na rocha', 'picareta', 'mine', V.rx[r], V.rz[r], V.rcv?.[r] || 0.9, 3);
+    // A mesma árvore no chão
+    let q = 1;
+    while (q > 0) q = T.chop(t, { x: 0, z: -1 }, { x: V.tx[t], y: V.ty[t] + 0.7, z: V.tz[t] + 0.1 }, 3);
+    const L = [...T.logs].find((e) => e.t === t);
+    H.until(() => L.rest, 1100);
+    T.at(L, (L.y0 + L.y1) / 2, v);
+    H.at(v.x + 1, v.z + 1, 0);
+    golpe('machado no tronco caído', 'machado', 'chop', v.x, v.z, 0.1);
+    for (const [id, f, k0, k1] of [['granito', 'picareta', 0.8, 1.4], ['ferro', 'picaretaF', 0.7, 1.4], ['pedra', 'picareta', 0.6, 1]]) {
+      const r = perto(V.rx.length, -380, -420, (i) => __RK(V.rk[i]).id === id && !V.rst[i] && !V.rcv[i] && V.rs[i] > k0 && V.rs[i] < k1 && [V.rx[i], V.rz[i]]);
+      const R = __RK(V.rk[r]).r * V.rs[r] * 0.9;
+      H.at(V.rx[r], V.rz[r] + R + 1, Math.PI);
+      golpe(`${f} em ${id}`, f, 'mine', V.rx[r], V.rz[r], R);
     }
+    const P = H.plano(-600, 215, 8);
+    H.at(P.x, P.z + 1, Math.PI);
+    golpe('enxada na terra', 'enxada', 'till', P.x, P.z, 0, 0.12);
+    // Em primeira pessoa o olhar desce sozinho até o corte, e obedece na hora a quem mexe a câmera
+    t = perto(V.tx.length, -60, 200, (i) => __SP(V.tk[i]).id === 'jatoba' && !V.tst[i] && V.ts[i] > 0.8 && [V.tx[i], V.tz[i]]);
+    const cam = g.player.cam;
+    H.at(V.tx[t], V.tz[t] + T.girth(t, 0) + 0.8, Math.PI);
+    H.face(V.tx[t], V.tz[t]);
+    H.give('machado', 1);
+    if (!cam.first) H.tap('view');
+    H.run(60);
+    cam.pitch = 0;
+    H.key('attack', 1);
+    for (let i = 0; i < 70; i++) {
+      g.surv.st = 100;
+      H.run(1);
+    }
+    const p1 = cam.pitch;
+    H.ok('primeira pessoa: o olhar acompanha o corte', cam.first && p1 < -0.25, p1.toFixed(2));
+    for (let i = 0; i < 20; i++) {
+      cam.look(0, -0.05);
+      g.surv.st = 100;
+      H.run(1);
+    }
+    H.ok('e quem mexe a câmera manda nela', cam.pitch > p1 + 0.3, cam.pitch.toFixed(2));
+    H.key('attack', 0);
+    H.run(60);
   }, { query: '?q=1&quente&res=0.15' }],
+
+  ['todas as árvores caem e viram toras', async (H, g) => {
+    g.wild.blind = true;
+    g.god = true;
+    const V = g.veg, T = g.trees, W = g.world, v = g.player.ctrl.pos.clone(), ruim = [], linha = [];
+    const alt = (L, y) => {
+      T.at(L, y, v);
+      return v.y - W.heightAt(v.x, v.z);
+    };
+    for (let k = 0; k < 13; k++) {
+      const s = __SP(k);
+      let t = -1, bd = 1e9;
+      for (let i = 0; i < V.tx.length; i++) {
+        const d = (V.tx[i] + 60) ** 2 + (V.tz[i] - 200) ** 2;
+        if (V.tk[i] === k && !V.tst[i] && V.ts[i] > 0.6 && d < bd && W.slopeAt(V.tx[i], V.tz[i]) < 0.3) {
+          t = i;
+          bd = d;
+        }
+      }
+      const x = V.tx[t], z = V.tz[t], R = T.girth(t, 0), n0 = T.toras?.size || 0;
+      H.at(x, z + R + 2.5, Math.PI);
+      H.run(10);
+      let n = 0, q = 1;
+      while (q > 0 && n++ < 60) q = T.chop(t, { x: 0, z: -1 }, { x, y: V.ty[t] + 0.72, z: z + R }, 2);
+      const L = [...T.logs].find((e) => e.t === t);
+      if (V.tst[t] !== 1 || !L || !(L.len > 0.8) || !L.body.cols.length) {
+        ruim.push(`${s.id}: não derrubou`);
+        continue;
+      }
+      H.until(() => L.rest, 1100);
+      const h = [alt(L, L.y0), alt(L, (L.y0 + L.y1) / 2)];
+      if (!L.rest || !h.every((e) => Number.isFinite(e) && e > -1.5 && e < 4)) ruim.push(`${s.id}: não assentou ${h.map((e) => e.toFixed(1))}`);
+      const toco = g.phys.cast(x, V.ty[t] + 2.5, z, 0, -1, 0, 3);
+      if (toco?.info?.type !== 'stump') ruim.push(`${s.id}: sem toco sólido`);
+      n = 0;
+      while (T.logs.has(L) && n++ < 200) T.cutLog(L, L.m.position, { x: 0, z: -1 }, 3);
+      const toras = (T.toras?.size || 0) - n0;
+      if (toras !== s.logs) ruim.push(`${s.id}: ${toras} toras, esperava ${s.logs}`);
+      linha.push(`${s.id} ${toras}`);
+      H.run(30);
+    }
+    H.ok('as 13 espécies caem, assentam no chão, deixam toco e rendem toras', !ruim.length, ruim.length ? ruim : linha.join(' '));
+    H.run(200);
+    H.ok('nenhuma tora voa nem afunda', [...T.toras].every((e) => Math.abs(e.m.position.y - W.heightAt(e.m.position.x, e.m.position.z)) < 3), [...T.toras].map((e) => +(e.m.position.y - W.heightAt(e.m.position.x, e.m.position.z)).toFixed(1)));
+  }, { query: '?q=0&quente&res=0.15' }],
+
+  ['tronco e raízes são sólidos, e cada lado tem seu corte', async (H, g) => {
+    g.wild.blind = true;
+    g.god = true;
+    const V = g.veg, T = g.trees, c = g.player.ctrl, folga = [];
+    const acha = (id, n) => {
+      const L = [];
+      for (let i = 0; i < V.tx.length && L.length <= n; i++) if (__SP(V.tk[i]).id === id && !V.tst[i] && V.ts[i] > 0.9 && g.world.slopeAt(V.tx[i], V.tz[i]) < 0.12) L.push(i);
+      return L[n];
+    };
+    // A samaúma tem paredes de raiz: o corpo para na casca que se vê, não dentro dela
+    for (const n of [0, 2]) {
+      const t = acha('samauma', n), x = V.tx[t], z = V.tz[t];
+      for (const a of [0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4]) {
+        H.at(x + Math.sin(a) * 4.2, z + Math.cos(a) * 4.2, a + Math.PI);
+        H.run(6);
+        H.walk(null, [[x, z]], { tol: 0.3, stall: 40 });
+        folga.push(Math.hypot(c.pos.x - x, c.pos.z - z) - T.girth(t, Math.atan2(c.pos.x - x, c.pos.z - z)));
+      }
+    }
+    folga.sort((a, b) => a - b);
+    H.ok('ninguém entra na samaúma', folga[0] > 0.22, folga[0].toFixed(2));
+    H.ok('nem para longe dela', folga[folga.length >> 1] < 0.75, folga.map((q) => +q.toFixed(2)));
+    // Raízes deitadas do jatobá: o pé sobe nelas e segue
+    {
+      const t = acha('jatoba', 1), x = V.tx[t], z = V.tz[t], P = [], h = [];
+      for (let i = 0; i <= 16; i++) P.push([x + Math.sin((i / 16) * 6.28319) * 1.1, z + Math.cos((i / 16) * 6.28319) * 1.1]);
+      H.at(P[0][0], P[0][1], Math.PI / 2);
+      H.run(5);
+      const w = H.walk(null, P.slice(1), { tol: 0.35, cada: () => h.push(c.pos.y - g.world.heightAt(c.pos.x, c.pos.z)) });
+      H.ok('dá a volta no jatobá pisando nas raízes', w.ok && Math.max(...h) > 0.08 && Math.max(...h) < 0.45, [w.ok, Math.max(...h).toFixed(2)]);
+    }
+    // Bater do outro lado abre um segundo corte em vez de aprofundar o primeiro
+    const t = acha('jatoba', 3), hp = __SP(V.tk[t]).hp * V.ts[t];
+    H.at(V.tx[t], V.tz[t] + 3, Math.PI);
+    H.run(5);
+    const bate = (a, k) => {
+      for (let i = 0; i < 4; i++) T.chop(t, { x: -Math.sin(a), z: -Math.cos(a) }, { x: V.tx[t], y: V.ty[t] + 0.7, z: V.tz[t] }, (hp * k) / 4);
+    };
+    bate(0, 0.3);
+    const d1 = T.cutDepth(t, 0);
+    H.ok('do lado intacto não há corte', T.cutDepth(t, Math.PI) === 0 && d1 > 0.1, d1.toFixed(2));
+    bate(Math.PI, 0.25);
+    const N = T.heroes.get(t).u.uNotch.value;
+    H.ok('o segundo lado ganha o próprio corte e o primeiro não muda', T.cutDepth(t, Math.PI) > 0.08 && Math.abs(T.cutDepth(t, 0) - d1) < 0.01 && N[3] === 1 && N[7] === 1, [T.cutDepth(t, 0), T.cutDepth(t, Math.PI)].map((q) => +q.toFixed(2)));
+    H.draw(3);
+    bate(0, 0.6);
+    H.ok('os dois somados derrubam a árvore', V.tst[t] === 1);
+  }, { query: '?q=0&quente&res=0.15' }],
 ];

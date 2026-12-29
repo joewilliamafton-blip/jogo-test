@@ -3,6 +3,8 @@ import { BufferGeometry, BufferAttribute } from 'three';
 import { LAYER } from '../render/layers.js';
 
 const NA = 16; // pos3 nor3 uv2 cor4 mat4
+// Flexibilidade (aMat.z) a partir da qual a madeira é galho; o tronco macio da bananeira tem 0.1
+export const BRANCH = 0.15;
 export function clipTree(geo, y0, y1, o = {}) {
   const A = geo.attributes, ix = geo.index.array, P = A.position.array, N = A.normal.array, U = A.uv.array, C = A.color.array, M = A.aMat.array, out = [], ind = [], cn = A.color.normalized ? 1 / 65535 : 1;
   const rd = (i) => [P[i * 3], P[i * 3 + 1] - (o.shift || 0), P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], U[i * 2], U[i * 2 + 1], C[i * 4] * cn, C[i * 4 + 1] * cn, C[i * 4 + 2] * cn, C[i * 4 + 3] * cn, M[i * 4], M[i * 4 + 1], M[i * 4 + 2], M[i * 4 + 3]];
@@ -17,7 +19,7 @@ export function clipTree(geo, y0, y1, o = {}) {
   const cuts = [[], []];
   const sh = o.shift || 0;
   for (let t = 0; t < ix.length; t += 3) {
-    const a = ix[t], b = ix[t + 1], c = ix[t + 2], leaf = M[a * 4] < -0.5, branch = M[a * 4 + 2] > 0.1;
+    const a = ix[t], b = ix[t + 1], c = ix[t + 2], leaf = M[a * 4] < -0.5, branch = M[a * 4 + 2] > BRANCH;
     if (o.bare && (leaf || branch)) continue;
     const ya = P[a * 3 + 1], yb = P[b * 3 + 1], yc = P[c * 3 + 1], lo = Math.min(ya, yb, yc), hi = Math.max(ya, yb, yc);
     if (hi <= y0 || lo >= y1) continue;
@@ -86,22 +88,99 @@ export function clipTree(geo, y0, y1, o = {}) {
   return g;
 }
 
+// Contorno do tronco (sem galhos nem folhas) em cada altura: lista de segmentos [x0, z0, x1, z1, …]
+export function sliceTrunk(geo, ys) {
+  const P = geo.attributes.position.array, M = geo.attributes.aMat.array, ix = geo.index.array, out = ys.map(() => []);
+  for (let t = 0; t < ix.length; t += 3) {
+    const v = [ix[t], ix[t + 1], ix[t + 2]];
+    if (M[v[0] * 4] < -0.5 || M[v[0] * 4 + 2] > BRANCH) continue;
+    const y = v.map((k) => P[k * 3 + 1]), lo = Math.min(...y), hi = Math.max(...y);
+    for (let n = 0; n < ys.length; n++) {
+      if (ys[n] < lo || ys[n] >= hi) continue;
+      for (let k = 0; k < 3; k++) {
+        const a = v[k], b = v[(k + 1) % 3], ya = y[k], yb = y[(k + 1) % 3];
+        if (ya > ys[n] === yb > ys[n]) continue;
+        const f = (ys[n] - ya) / (yb - ya);
+        out[n].push(P[a * 3] + (P[b * 3] - P[a * 3]) * f, P[a * 3 + 2] + (P[b * 3 + 2] - P[a * 3 + 2]) * f);
+      }
+    }
+  }
+  return out;
+}
+
+// Onde um raio cruza o contorno: [primeira, última] distância à frente da origem, ou null
+export function across(S, ox, oz, dx, dz) {
+  let a = 1e9, b = -1;
+  for (let i = 0; i < S.length; i += 4) {
+    const ex = S[i + 2] - S[i], ez = S[i + 3] - S[i + 1], q = dx * ez - dz * ex;
+    if (Math.abs(q) < 1e-9) continue;
+    const px = S[i] - ox, pz = S[i + 1] - oz, u = (px * dz - pz * dx) / q, t = (px * ez - pz * ex) / q;
+    if (u < -1e-3 || u > 1.001 || t < 0) continue;
+    a = Math.min(a, t);
+    b = Math.max(b, t);
+  }
+  return b < 0 ? null : [a, b];
+}
+
+// Tronco com raízes em parede (samaúma): cada parede vira uma cunha convexa por faixa de altura.
+// Devolve [{ y0, y1, A, B }], com o contorno da cunha embaixo e em cima
+export function trunkLobes(geo, ys, n = 60) {
+  const R = sliceTrunk(geo, ys).map((S) => Array.from({ length: n }, (_, i) => across(S, 0, 0, Math.sin((i / n) * 6.28319), Math.cos((i / n) * 6.28319))?.[1] ?? 0));
+  const r = R[0], w = Math.round(n / 14), out = [], at = (l, i) => {
+    const q = (((i % n) + n) % n), a = (q / n) * 6.28319;
+    return [Math.sin(a) * R[l][q], Math.cos(a) * R[l][q]];
+  };
+  const low = r.map((_, i) => i).filter((i) => {
+    for (let d = 1; d <= w; d++) if (r[(i + d) % n] < r[i] || r[(i - d + n) % n] <= r[i]) return false;
+    return true;
+  });
+  low.forEach((a, k) => {
+    const b = k + 1 < low.length ? low[k + 1] : low[0] + n;
+    for (let l = 0; l + 1 < ys.length; l++) {
+      const A = [[0, 0]], B = [[0, 0]];
+      for (let i = a; i <= b; i++) {
+        A.push(at(l, i));
+        B.push(at(l + 1, i));
+      }
+      out.push({ y0: ys[l], y1: ys[l + 1], A, B });
+    }
+  });
+  return out;
+}
+
+// Raízes deitadas no chão: pedaços soltos da malha que não passam de um metro. Devolve cascos convexos [x, y, z, …]
+export function rootHulls(geo) {
+  const P = geo.attributes.position.array, M = geo.attributes.aMat.array, ix = geo.index.array, up = new Map(), of = (i) => {
+    let r = up.get(i) ?? i;
+    while (r !== (up.get(r) ?? r)) r = up.get(r);
+    up.set(i, r);
+    return r;
+  };
+  for (let t = 0; t < ix.length; t += 3) if (M[ix[t] * 4] > -0.5 && M[ix[t] * 4 + 2] < 0.01) for (const k of [1, 2]) up.set(of(ix[t + k]), of(ix[t]));
+  const sets = new Map(), out = [];
+  for (const i of up.keys()) (sets.get(of(i)) ?? sets.set(of(i), []).get(of(i))).push(i);
+  for (const V of sets.values()) {
+    if (V.some((i) => P[i * 3 + 1] > 1)) continue;
+    // Do tronco para a ponta, em duas metades que dividem o anel do meio
+    const d = V.map((i) => [Math.hypot(P[i * 3], P[i * 3 + 2]), i]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), n = d.length;
+    for (const [a, b] of [[0, Math.ceil(n * 0.68)], [Math.floor(n * 0.32), n]]) out.push(d.slice(a, b).flatMap((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]));
+  }
+  return out;
+}
+
 // Centro e raio do tronco em cada altura
 export function trunkProfile(geo, h, n = 12) {
-  const P = geo.attributes.position.array, M = geo.attributes.aMat.array, r = [];
-  for (let i = 0; i <= n; i++) {
-    const y = (h * i) / n, d = h / n;
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, c = 0;
-    for (let v = 0; v < P.length / 3; v++) {
-      if (M[v * 4] < -0.5 || M[v * 4 + 2] > 0.1 || Math.abs(P[v * 3 + 1] - y) > d * 0.75) continue;
-      x0 = Math.min(x0, P[v * 3]);
-      x1 = Math.max(x1, P[v * 3]);
-      z0 = Math.min(z0, P[v * 3 + 2]);
-      z1 = Math.max(z1, P[v * 3 + 2]);
-      c++;
+  const ys = Array.from({ length: n + 1 }, (_, i) => (h * i) / n), r = [];
+  for (const [i, S] of sliceTrunk(geo, ys).entries()) {
+    if (S.length < 6) break;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let k = 0; k < S.length; k += 2) {
+      x0 = Math.min(x0, S[k]);
+      x1 = Math.max(x1, S[k]);
+      z0 = Math.min(z0, S[k + 1]);
+      z1 = Math.max(z1, S[k + 1]);
     }
-    if (!c) break;
-    r.push({ y, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.max(0.03, Math.min(x1 - x0, z1 - z0) / 2) });
+    r.push({ y: ys[i], x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.max(0.03, Math.min(x1 - x0, z1 - z0) / 2) });
   }
   return r;
 }

@@ -43,6 +43,12 @@ export default [
     v.tst[t] = 1;
     v.touch?.(t);
     g.trees.cut?.add?.(t);
+    // Outra árvore cortada pela metade, dos dois lados
+    let t2 = -1;
+    v.treesNear(P.x, P.z, 160, (i) => {
+      if (t2 < 0 && !v.tst[i] && i !== t && __SP(v.tk[i]).hp > 7) t2 = i;
+    });
+    for (const [x, z] of [[0, -1], [0, 1], [0, 1]]) g.trees.chop(t2, { x, z }, { x: v.tx[t2], y: v.ty[t2] + 0.7, z: v.tz[t2] }, 1);
     // Usa os caminhos normais do jogo para o que interessa: construir, plantar, largar
     const b1 = g.build.spawn('caixa', P.x + 3, H.alt?.() ?? p.y, P.z, 0.4, {}), b2 = g.build.spawn('fogueira', P.x - 3, p.y, P.z, 0, {});
     b1.inv.add('corda', 2);
@@ -84,6 +90,7 @@ export default [
     H.ok('carregar devolve exatamente o que foi salvo', !dif(A, B).length, dif(A, B));
     H.ok('posição e hora', Math.hypot(p.x - A.p.x, p.z - A.p.z) < 0.1 && Math.abs(g.time.total - A.t) < 0.01);
     H.ok('árvore continua derrubada', v.tst[t] === 1, v.tst[t]);
+    H.ok('e a outra continua com os dois cortes', g.trees.cutDepth(t2, 0) > 0.02 && g.trees.cutDepth(t2, Math.PI) > 0.02, g.trees.hp.get(t2));
     H.ok('caixa guarda o conteúdo', g.build.list.some((b) => b.k === 'caixa' && !b.fixed && b.inv.count('corda') === 2 && b.inv.count('cristal') === 1));
     H.ok('fogueira continua acesa', g.build.list.some((b) => b.k === 'fogueira' && !b.fixed && b.lit && b.fuel > 150));
     H.ok('plantação no mesmo ponto', g.farm.plots.some((s) => s.k === 'milho' && s.g >= 30));

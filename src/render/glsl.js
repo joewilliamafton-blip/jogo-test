@@ -351,6 +351,18 @@ vec3 triN(highp sampler2DArray t, vec3 p, vec3 n, float l, float k, out vec2 ra)
   return normalize(r);
 }
 `;
+// Veios e rachaduras: linhas de contorno do relevo 3D, com largura em metros e sem emendas entre as faces
+export const VEINS = /* glsl */ `
+uniform highp sampler3D uN3;
+// Distância em metros até a linha onde o relevo cruza a média; y some onde o relevo é plano (viraria borrão ou anel)
+vec3 isoLine(float v, float gm) {
+  vec2 px = max(vec2(length(dFdx(vWP)), length(dFdy(vWP))), 1e-5); float g = length(vec2(dFdx(v), dFdy(v)) / px);
+  return vec3(abs(v - 0.5) / max(g, gm * 0.5), smoothstep(gm * 0.55, gm * 1.25, g), max(px.x, px.y));
+}
+// Veio de largura constante: nunca mais estreito que um pixel, só mais apagado
+float line(vec3 i, float w) { float q = max(w, i.z * 0.9); return smoothstep(q, q * 0.15, i.x) * min(1.0, 1.3 * w / q) * i.y; }
+float vein(float v, float w, float gm) { return line(isoLine(v, gm), w); }
+`;
 // Miolo do cristal: cada face com um brilho, nuvem funda que anda com o olhar, veios finos e borda acesa
 export const CRYSTAL = /* glsl */ `
 float crystalGlow(vec3 N, vec3 V, vec3 p, float sc, out vec3 bump) {

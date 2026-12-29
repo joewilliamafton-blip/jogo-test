@@ -1,21 +1,14 @@
 // Rocha das cavernas: paredes triplanares, piso, escorridos de calcário, algas, veios, gelo e brasas; na boca, o mesmo solo do terreno.
 import { Vector4, Vector3 } from 'three';
 import { makeMat, U } from '../../render/materials.js';
+import { VEINS } from '../../render/glsl.js';
 import { GROUND, GROUND_FRAG, GROUND_POST } from '../terrain.js';
 
 export const shellU = { uCw: { value: new Vector4(12, 0, 0, 0) }, uCt: { value: new Vector3(1, 1, 1) }, uCf: { value: new Vector3(1, 1, 1) }, uCy: { value: 0 }, uCq: { value: new Vector4(0, 0, 0, -99) }, uN3: U.uN3 };
 
 // uCw: camada da parede, camada do piso, umidade, tipo (0 maré, 1 violeta, 2 gelo, 3 fogo, 4 arenito); uCt/uCf: tons; uCy: nível do chão da entrada; uCq: poço (x, z, raio, nível)
-const CAVE_FN = /* glsl */ `
-uniform vec4 uCw; uniform vec3 uCt; uniform vec3 uCf; uniform float uCy; uniform vec4 uCq; uniform highp sampler3D uN3;
-// Distância em metros até a linha onde o relevo cruza a média; y some onde o relevo é plano (viraria borrão ou anel)
-vec3 isoLine(float v, float gm) {
-  vec2 px = max(vec2(length(dFdx(vWP)), length(dFdy(vWP))), 1e-5); float g = length(vec2(dFdx(v), dFdy(v)) / px);
-  return vec3(abs(v - 0.5) / max(g, gm * 0.5), smoothstep(gm * 0.55, gm * 1.25, g), max(px.x, px.y));
-}
-// Veio de largura constante: nunca mais estreito que um pixel, só mais apagado
-float line(vec3 i, float w) { float q = max(w, i.z * 0.9); return smoothstep(q, q * 0.15, i.x) * min(1.0, 1.3 * w / q) * i.y; }
-float vein(float v, float w, float gm) { return line(isoLine(v, gm), w); }
+const CAVE_FN = /* glsl */ `${VEINS}
+uniform vec4 uCw; uniform vec3 uCt; uniform vec3 uCf; uniform float uCy; uniform vec4 uCq;
 // Malha de luz da água rasa: fios claros entre células que se movem
 float net(vec2 p) {
   vec2 q = p * 0.105 + (texture(uNoise, p * 0.05 + uTime * 0.003).rg - 0.5) * 0.10; float a = texture(uNoise, q + vec2(uTime * 0.010, uTime * 0.006)).b, b = texture(uNoise, q * 1.31 + vec2(-uTime * 0.008, uTime * 0.011)).b;

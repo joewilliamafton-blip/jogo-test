@@ -1,6 +1,6 @@
 // Construção: prévia no terreno, validação, encaixe de cercas, fogo com combustível, armazenamento, água da chuva e abrigo.
 import { ORDER } from '../render/order.js';
-import { Mesh, Matrix4, Matrix3, Vector2, Vector3, Vector4, Quaternion, DoubleSide } from 'three';
+import { Mesh, Matrix4, Vector3, Quaternion, DoubleSide } from 'three';
 import { RAPIER, GROUP } from '../physics/physics-world.js';
 import { makeMat, propMat } from '../render/materials.js';
 import { vegMat, vegU } from '../world/veg-material.js';
@@ -42,7 +42,7 @@ export class Construction {
     this.stamp = 0;
     this.mode = null;
     this.roofs = [];
-    this.leafMat = vegMat({ name: 'construcao', hero: true, uniforms: { uHero: { value: new Vector4(0.5, 0, 0, 0) }, uNotch: { value: new Vector4(0, 0, 1, 1) }, uNotchD: { value: new Vector2(0, 1) }, uCut: { value: new Vector4(99, 0, 1, 0) }, uCamL: { value: new Vector3() }, vWR: { value: new Matrix3() } } });
+    this.leafMat = vegMat({ name: 'construcao', hero: true });
     // Lenha em brasa
     this.emberMat = propMat({
       varyings: 'varying float vLy;\n', vert: 'vLy = pos.y; wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);',
