@@ -55,10 +55,14 @@ export default [
     ok('Continuar volta ao jogo', await E('__game.input.enabled && !__ui.paused'));
   }), Q],
   ['quadro restrito: sem mouse preso, sem tela cheia e sem armazenamento', caso(async (p, ok, entra, olhar) => {
-    const url = p.url();
-    await p.setContent(`<!DOCTYPE html><style>body{margin:0}iframe{border:0;width:100vw;height:100vh;display:block}</style><iframe sandbox="allow-scripts" src="${url}"></iframe>`);
+    // Mesma política de segurança de uma página publicada: só o que está dentro do próprio arquivo
+    const u = new URL(p.url()), body = process.getBuiltinModule('node:fs').readFileSync(u), viol = [];
+    const csp = "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; connect-src 'none'";
+    p.on('console', (m) => /Content Security Policy/i.test(m.text()) && viol.push(m.text().slice(0, 160)));
+    await p.route('https://jogo.teste/**', (r) => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': csp }, body }));
+    await p.setContent(`<!DOCTYPE html><style>body{margin:0}iframe{border:0;width:100vw;height:100vh;display:block}</style><iframe sandbox="allow-scripts" src="https://jogo.teste/${u.search}"></iframe>`);
     let f;
-    for (let i = 0; i < 100 && !(f = p.frames().find((x) => x !== p.mainFrame() && x.url().startsWith('file'))); i++) await p.waitForTimeout(100);
+    for (let i = 0; i < 100 && !(f = p.frames().find((x) => x !== p.mainFrame() && x.url().startsWith('https'))); i++) await p.waitForTimeout(100);
     await f.waitForFunction(() => window.__ready, null, { timeout: 120000 });
     const E = (s) => f.evaluate(s), q = (n = 2) => E(`__frame(${n}, 1 / 30)`);
     ok('o quadro nega armazenamento e o jogo abre mesmo assim', (await E('__ui.saves.kind')) === 'memoria', await E('__ui.saves.kind'));
@@ -97,6 +101,21 @@ export default [
     ok('salvar na memória e carregar funciona até fechar a página', await E('__ui.save("s1").then((r) => r === true || !!__ui.saves.meta.s1)'));
     await p.keyboard.press('Escape');
     await q(3);
+    ok('nada do jogo esbarra na política de segurança', !viol.length, viol);
     ok('Esc pausa e a tela cheia proibida não aparece', (await E('__ui.menus.at')) === 'pausa' && (await f.locator('#pausa .btn', { hasText: 'Tela cheia' }).count()) === 0);
   }), { ...Q, tolera: /pointer lock|sandbox/i }],
+  ['sem WebGL ou WebAssembly, explica o motivo', caso(async (p, ok) => {
+    for (const [nome, quebra, espera] of [
+      ['sem WebGL 2', "HTMLCanvasElement.prototype.getContext = () => null", /WebGL 2/],
+      ['sem WebAssembly', "WebAssembly.instantiate = WebAssembly.compile = () => Promise.reject(new WebAssembly.CompileError('WebAssembly.instantiate(): bloqueado'))", /não permite WebAssembly/],
+    ]) {
+      const n = await p.context().newPage();
+      await n.addInitScript(quebra);
+      await n.goto(p.url());
+      await n.waitForFunction(() => /Este navegador|Esta página|Não consegui/.test(document.getElementById('cargaT')?.textContent || ''), null, { timeout: 60000 }).catch(() => {});
+      const t = await n.evaluate(() => document.getElementById('cargaT')?.textContent);
+      ok(nome + ': a tela de carregamento diz o que fazer', espera.test(t), t);
+      await n.close();
+    }
+  }), Q],
 ];

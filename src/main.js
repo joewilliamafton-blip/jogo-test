@@ -93,7 +93,12 @@ async function start(hot) {
     setTimeout(() => c.remove(), 900);
   } catch (e) {
     console.error(e);
-    $('cargaT').textContent = /webgl/i.test(String(e)) ? 'Este navegador não abriu o WebGL 2, necessário para o jogo. Atualize o Chrome e tente de novo.' : `Não consegui abrir o jogo: ${e.message || e}`;
+    const s = String(e), why = [
+      [/webgl/i, 'Este navegador não abriu o WebGL 2, necessário para o jogo. Atualize o Chrome e tente de novo.'],
+      [/webassembly/i, 'Esta página não permite WebAssembly, que a física do jogo usa. Abra o arquivo direto no Chrome.'],
+      [/memory|allocation/i, 'Faltou memória para abrir o jogo. Feche outros aplicativos e abas e recarregue a página.'],
+    ].find(([r]) => r.test(s));
+    $('cargaT').textContent = why ? why[1] : `Não consegui abrir o jogo: ${e.message || e}`;
   }
 }
 const H = window.claude?.hot;
