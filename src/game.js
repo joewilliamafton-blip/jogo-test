@@ -548,7 +548,8 @@ export class Game {
     const P = this.eng.post, want = lerp(this.sky.exposure, clamp(0.98 * (lum + 0.012) ** -0.36, 1, 3.8), ck) * lerp(1, 1.2, cf) * lerp(1, 1.35, ind) * (un ? 1.15 : 1);
     P.tint.set(1 + 0.03 * cf, 1 + 0.015 * cf, 1 - 0.10 * cf);
     // Perto do fogo a pupila fecha: a chama ilumina em volta e o resto da noite escurece
-    const see = want / (1 + Math.min(10, this.lights.at(x, y, z)) * 0.024 * want);
+    const le = this.lights.at(x, y, z), lc = Math.max(le, this.lights.at(c.pos.x, c.pos.y + 0.15, c.pos.z) * 1.4);
+    const see = want / (1 + Math.min(10, lerp(lc, le, ck)) * 0.024 * want);
     P.exposure = damp(P.exposure || see, see, 1.6, dt);
     P.uFin.uNt.value = lerp(this.sky.night, 0.75 * smoothstep(0.16, 0.01, lum), ck);
     const s = this.surv, fx = P.fx;

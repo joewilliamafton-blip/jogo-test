@@ -287,7 +287,9 @@ export class Equipment {
       const vv = c.vel, L = this.lean;
       for (const [i, q] of [[0, vv.x], [1, vv.y * 0.6], [2, vv.z]]) L[i] = damp(L[i], clamp(-q * 0.075, -0.4, 0.4), 6, dt);
       const fo = { kind: fl ? FLARE : FIRE, seed: 0.41, lx: L[0], ly: L[1], lz: L[2], wind: 0.35 };
-      if (fl) g.flames.put(_a.x, _a.y - 0.02, _a.z, 0.16, 0.30, { ...fo, k: 1.6 });
+      if (g.player.close) {
+        // Corpo escondido pela câmera colada: fica só a luz
+      } else if (fl) g.flames.put(_a.x, _a.y - 0.02, _a.z, 0.16, 0.30, { ...fo, k: 1.6 });
       else {
         // Uma língua alta por trás da estopa e outra baixa e translúcida pela frente: o fogo envolve a cabeça da tocha
         const e = g.camera.position, ex = e.x - _a.x, ey = e.y - _a.y, ez = e.z - _a.z, el = 0.07 / (Math.hypot(ex, ey, ez) || 1);
@@ -323,7 +325,7 @@ export class Equipment {
       const c = this.wearM[slot];
       if (!c) continue;
       a.attach(bone, off, rot, sc, c.m);
-      c.m.visible = P.visible && !(slot !== 'costas' && P.cam.k1 > 0.6);
+      c.m.visible = P.visible && !P.close && !(slot !== 'costas' && P.cam.k1 > 0.6);
     }
   }
 }

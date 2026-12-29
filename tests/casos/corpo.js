@@ -163,6 +163,31 @@ export default [
       if (h && h.info?.type === 'teste') pior = Math.max(pior, L - h.d);
     }
     H.ok('girando 360° junto à parede nunca passa para o outro lado', pior < 0.03, pior.toFixed(3));
+    // Parede colada: a câmera encosta na cabeça e some o corpo inteiro, com a tocha e a chama; a luz continua
+    g.phys.removeStatic('t');
+    H.pop();
+    H.give('tocha', 1);
+    if (!g.equip.lit) g.equip.toggle();
+    K.yaw = Math.PI;
+    H.run(60);
+    let chamas = 0;
+    const put = g.flames.put;
+    g.flames.put = function (...a) {
+      chamas++;
+      return put.apply(this, a);
+    };
+    H.run(1);
+    const livre = [chamas, g.player.itemMesh.visible, !!g.equip.light];
+    H.bloco('t', P.x, y - 0.2, P.z - 0.75, 5, 2.2, 0.25);
+    H.run(60);
+    chamas = 0;
+    H.run(1);
+    const colada = [chamas, g.player.itemMesh.visible, !!g.equip.light, +g.player.near.value.toFixed(2)];
+    g.flames.put = put;
+    H.ok('de longe se vê a tocha acesa na mão', livre[0] > 0 && livre[1] && livre[2], livre);
+    H.ok('com a câmera colada a tocha some junto com o corpo e a luz fica', colada[0] === 0 && !colada[1] && colada[2] && colada[3] > 0.45, colada);
+    g.inv.clear();
+    H.run(5);
     g.phys.removeStatic('t');
     H.run(90);
     H.ok('sem a parede ela volta ao lugar', Math.hypot(cam.x - c.pos.x, cam.z - c.pos.z) > 2.4);
