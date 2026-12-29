@@ -40,6 +40,23 @@ const CAIXA = (() => {
   return { v: new Float32Array(v), i };
 })();
 
+// Raio da pedra em cada direção: relevo suave aparado por alguns planos
+export function rockShape(seed, o = {}) {
+  const planes = [];
+  for (let i = 0; i < (o.cuts ?? 7); i++) {
+    const h = hash2(i, seed, 5), a = (h & 1023) / 1023 * 6.283, y = ((h >> 10) & 1023) / 511 - 1, r = Math.sqrt(1 - y * y);
+    planes.push([Math.cos(a) * r, y, Math.sin(a) * r, 0.72 + (((h >> 20) & 255) / 255) * 0.25]);
+  }
+  return (d) => {
+    let k = 1 + fbm3(d[0] * 1.4 + seed, d[1] * 1.4, d[2] * 1.4, 3, seed) * (o.rough ?? 0.42);
+    for (const p of planes) {
+      const q = d[0] * p[0] + d[1] * p[1] + d[2] * p[2];
+      if (q * k > p[3]) k = p[3] / q + (k - p[3] / q) * 0.12;
+    }
+    return k + gnoise3(d[0] * 5 + seed, d[1] * 5, d[2] * 5, seed + 1) * 0.045;
+  };
+}
+
 export class Geo {
   constructor() {
     this.p = [];
@@ -207,20 +224,7 @@ export class Geo {
   }
   // Pedra irregular com faces planas parciais
   rock(rx, ry, rz, seed, detail = 12, o = {}) {
-    const planes = [];
-    for (let i = 0; i < (o.cuts ?? 7); i++) {
-      const h = hash2(i, seed, 5), a = (h & 1023) / 1023 * 6.283, y = ((h >> 10) & 1023) / 511 - 1, r = Math.sqrt(1 - y * y);
-      planes.push([Math.cos(a) * r, y, Math.sin(a) * r, 0.72 + (((h >> 20) & 255) / 255) * 0.25]);
-    }
-    const f = (d) => {
-      let k = 1 + fbm3(d[0] * 1.4 + seed, d[1] * 1.4, d[2] * 1.4, 3, seed) * (o.rough ?? 0.42);
-      for (const p of planes) {
-        const q = d[0] * p[0] + d[1] * p[1] + d[2] * p[2];
-        if (q * k > p[3]) k = p[3] / q + (k - p[3] / q) * 0.12;
-      }
-      return k + gnoise3(d[0] * 5 + seed, d[1] * 5, d[2] * 5, seed + 1) * 0.045;
-    };
-    return this.ball(rx, ry, rz, detail, Math.max(5, Math.round(detail * 0.62)), f, { us: o.us ?? 2.2, vs: o.vs ?? 1.4, ao: o.ao, tint: o.tint });
+    return this.ball(rx, ry, rz, detail, Math.max(5, Math.round(detail * 0.62)), rockShape(seed, o), { us: o.us ?? 2.2, vs: o.vs ?? 1.4, ao: o.ao, tint: o.tint });
   }
   // Prisma cristalino com ponta facetada
   crystal(r, h, seg = 6, o = {}) {

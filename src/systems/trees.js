@@ -104,8 +104,17 @@ export class Trees {
     if (rec[0] <= 0) this.fell(t, d);
     return rec[0] / max;
   }
+  // Fundo do entalhe já aberto, em metros a partir da casca
+  cutDepth(t) {
+    const rec = this.hp.get(t), s = this.sp(t), sc = this.v.ts[t];
+    return rec ? (s.r * this.wide(s) * 1.45 * clamp(1 - rec[0] / (s.hp * sc)) + 0.02) * sc : 0;
+  }
+  // Quanto o tronco engrossa na altura do corte
+  wide(s) {
+    return s.id === 'samauma' ? 1.25 : 1.04;
+  }
   notch(h, rec, max) {
-    const v = this.v, t = h.i, s = this.sp(t), sc = v.ts[t], k = clamp(1 - rec[0] / max), r = s.r * (s.id === 'samauma' ? 1.25 : 1.04), a = rec[1] - v.ta[t];
+    const v = this.v, t = h.i, s = this.sp(t), sc = v.ts[t], k = clamp(1 - rec[0] / max), r = s.r * this.wide(s), a = rec[1] - v.ta[t];
     h.u.uNotch.value.set(CUT / sc, r * 1.45 * k + 0.02, (0.05 + 0.20 * k * Math.min(1, r * 3)) / sc + r * 0.25 * k, r);
     h.u.uNotchD.value.set(Math.sin(a), Math.cos(a));
   }

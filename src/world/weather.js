@@ -144,7 +144,7 @@ export class Weather {
     // Temperatura do ar
     const sun = Math.sin(((day.h - 8) / 24) * 6.283) * 5.5;
     let t = 25 + sun - p.y * 0.095 - s.wet * 4 - s.wind * 1.5;
-    t += this.des * (6 + sun * 1.5) - this.cold * 11 - this.snow * 5 + this.vol * 7 - this.dark * 2;
+    t += this.des * (6 + sun * 1.5) - this.cold * 11 - this.snow * 8 + this.vol * 7 - this.dark * 2;
     if (o.cave !== undefined) t = lerp(t, o.cave, 0.9);
     this.temp = damp(this.temp, t, 0.25, dt);
   }

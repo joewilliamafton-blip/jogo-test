@@ -150,8 +150,9 @@ export class Prints {
     this.t += dt;
     const step = life / 220;
     if (this.t > step) {
-      this.swap(0, 0, Math.max(1, Math.round(this.t / step)) / 255, 2.2 / 255);
-      this.t = 0;
+      const n = Math.floor(this.t / step);
+      this.swap(0, 0, n / 255, (2.2 * n) / 255);
+      this.t -= n * step;
     }
     if (!this.q.length) return;
     this.q.forEach((s, i) => {

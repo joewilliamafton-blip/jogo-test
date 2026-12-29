@@ -4,9 +4,12 @@ import { ITEMS } from '../systems/items.js';
 import { SPECIES, ROCKS } from '../world/tree-models.js';
 import { CUT } from '../systems/trees.js';
 import { bus } from '../utils/events.js';
-import { angDiff, clamp, damp } from '../utils/math.js';
+import { angDiff, clamp, damp, lerp } from '../utils/math.js';
 import { FX } from '../world/particles.js';
 import { FIRE, FLARE } from '../world/flames.js';
+
+// Distância do corpo ao ponto de contato em que cada golpe rende melhor
+const REACH = { axe: 0.82, pick: 0.84, log: 0.80, hoe: 0.94 };
 
 export class Equipment {
   constructor(g) {
@@ -54,7 +57,15 @@ export class Equipment {
         test(v.rx[k], v.ry[k] + 0.4 * v.rs[k], v.rz[k], r.r * v.rs[k] * 0.9, 1.7, { type: 'rock', i: k });
       });
     }
-    return best;
+    return best && this.free(best) ? best : null;
+  }
+  // Nada no caminho: não se corta uma árvore através de outra nem de uma parede
+  free(t) {
+    const g = this.g, p = g.player.ctrl.pos, dy = clamp(t.y - p.y, 0.5, 1.2) - 1.1, dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dy, dz), m = l - t.surf - 0.12;
+    return m < 0.05 || !g.phys.cast(p.x, p.y + 1.1, p.z, dx / l, dy / l, dz / l, m, undefined, undefined, (c) => {
+      const o = g.phys.info.get(c.handle);
+      return o?.type !== 'terrain' && !(o?.type === t.type && o.i === t.i);
+    });
   }
   // Rótulo do botão principal conforme o contexto
   label() {
@@ -94,6 +105,38 @@ export class Equipment {
     const t = this.target(k);
     if (t) this.work(k, t);
   }
+  // Ponto exato em que a ferramenta toca o alvo. up: quanto a superfície olha para cima (0 = parede, 1 = chão)
+  touch(t) {
+    const g = this.g, p = g.player.ctrl.pos, s = Math.sin(t.a), k = Math.cos(t.a);
+    if (t.type === 'tree') {
+      // Entra no entalhe já aberto, um pouco à direita de quem bate
+      const sp = SPECIES[g.veg.tk[t.i]], r = t.surf * g.trees.wide(sp) - Math.min(0.24, g.trees.cutDepth(t.i) * 0.8), e = 0.28, ce = Math.cos(e) * r, se = Math.sin(e) * r;
+      return new Vector3(t.x - s * ce - k * se, g.veg.ty[t.i] + CUT, t.z - k * ce + s * se);
+    }
+    const at = (x, y, z, up) => Object.assign(new Vector3(x, y, z), { up: clamp(up) });
+    if (t.type === 'log') return at(t.x - s * t.surf * 0.55, t.y + t.surf * 0.8, t.z - k * t.surf * 0.55, 0.85);
+    // Rocha: raios em várias alturas; vale o ponto mais perto do corpo e do golpe natural
+    const so = (c) => {
+      const o = g.phys.info.get(c.handle);
+      return o?.type === 'rock' && o.i === t.i;
+    };
+    let b = null, bs = 1e9;
+    for (const [y0, y1] of [[0.35, 0.35], [0.55, 0.55], [0.75, 0.75], [0.95, 0.95], [1.12, 1.12], [1.3, 0.25], [1.5, 0.6]]) {
+      const dy = y1 - y0, l = Math.hypot(t.d, dy), h = g.phys.cast(p.x, p.y + y0, p.z, (t.x - p.x) / l, dy / l, (t.z - p.z) / l, l, undefined, undefined, so);
+      if (!h) continue;
+      const q = Math.hypot(h.x - p.x, h.z - p.z) + 0.6 * Math.abs(h.y - p.y - lerp(1.05, 0.5, clamp(h.ny)));
+      if (q < bs) {
+        bs = q;
+        b = h;
+      }
+    }
+    return b ? at(b.x, b.y, b.z, b.ny) : at(t.x - s * t.surf, t.y + 0.1, t.z - k * t.surf, 0.6);
+  }
+  // Passo curto até a distância em que a ferramenta alcança o ponto
+  near(p, want) {
+    const c = this.g.player.ctrl, dx = p.x - c.pos.x, dz = p.z - c.pos.z, l = Math.hypot(dx, dz) || 1, off = clamp(l - want, -0.35, 1.3), T = clamp(Math.abs(off) / 3.4, 0.2, 0.4), s = Math.sign(off) / l;
+    if (Math.abs(off) > 0.02 && c.grounded) c.dash = { x: dx * s, z: dz * s, v: Math.abs(off) / (T * 0.725), t: 0, T };
+  }
   // Golpe de trabalho em árvore, tronco ou rocha
   work(kind, t) {
     const g = this.g, c = g.player.ctrl, tool = g.held.tool;
@@ -104,13 +147,13 @@ export class Equipment {
     if (!g.surv.spend(tool.stam, 4)) return;
     this.again = false;
     // Ajusta a distância para a lâmina encostar no alvo
-    const want = kind === 'axe' ? 0.92 : 0.98, off = clamp(t.gap - want, -0.35, 0.8);
-    if (Math.abs(off) > 0.08 && c.grounded) c.dash = { x: Math.sin(t.a) * Math.sign(off), z: Math.cos(t.a) * Math.sign(off), v: Math.abs(off) / 0.145, t: 0, T: 0.2 };
-    const h = t.type === 'tree' ? g.veg.ty[t.i] + CUT : t.type === 'log' ? t.y + 0.12 : t.y + 0.1, i = g.inv.sel;
+    const p = this.touch(t);
+    this.near(p, REACH[t.type === 'log' ? 'log' : kind]);
+    const i = g.inv.sel;
     g.act(t.type === 'log' ? 'mine' : kind === 'axe' ? 'chop' : 'mine', {
-      tag: 'work', faceYaw: t.a, speed: g.surv.tired ? 0.72 : 1, aimY: h - c.pos.y,
+      tag: 'work', faceYaw: t.a, speed: g.surv.tired ? 0.72 : 1, touch: p,
       hit: () => {
-        const dx = Math.sin(t.a), dz = Math.cos(t.a), p = { x: t.x - dx * t.surf, y: h, z: t.z - dz * t.surf };
+        const dx = Math.sin(t.a), dz = Math.cos(t.a);
         let r;
         if (t.type === 'tree') r = { left: g.trees.chop(t.i, { x: dx, z: dz }, p, tool.pow) };
         else if (t.type === 'log') r = g.trees.cutLog(t.L, { x: t.x, y: t.y + 0.1, z: t.z }, { x: dx, z: dz }, tool.pow);
@@ -141,8 +184,9 @@ export class Equipment {
     const spot = g.farm.spot();
     if (spot.err) return bus.emit('toast', { t: spot.err, k: 'warn' });
     if (!g.surv.spend(g.held.tool.stam, 4)) return;
-    const i = g.inv.sel;
-    g.act('hoe', { tag: 'work', faceYaw: Math.atan2(spot.x - c.pos.x, spot.z - c.pos.z), aimY: g.world.heightAt(spot.x, spot.z) - c.pos.y + 0.12, hit: () => {
+    const i = g.inv.sel, p = Object.assign(new Vector3(spot.x, g.world.heightAt(spot.x, spot.z) - 0.03, spot.z), { up: 1 });
+    this.near(p, REACH.hoe);
+    g.act('hoe', { tag: 'work', faceYaw: Math.atan2(spot.x - c.pos.x, spot.z - c.pos.z), touch: p, hit: () => {
       g.farm.till(spot);
       g.inv.use(i, 1);
       return 0.05;

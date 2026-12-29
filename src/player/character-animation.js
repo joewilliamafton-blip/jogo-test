@@ -170,7 +170,9 @@ export class Animator {
   play(name, o = {}) {
     const c = BANK[name];
     if (this.clip) this.old = { c: this.clip.c, t: this.clip.t, w: this.cw, buf: Float32Array.from(this.buf) };
-    this.clip = { name, c, dy: o.aimY === undefined || !c.hy ? 0 : clamp(o.aimY - c.hy, -0.75, 0.75), t: o.from || 0, sp: o.speed || 1, hit: o.hit, end: o.end, done: false, hold: 0, loop: o.loop ?? c.loop, item: o.item };
+    this.clip = { name, c, dy: o.aimY === undefined || !c.hy ? 0 : clamp(o.aimY - c.hy, -0.75, 0.75), t: o.from || 0, sp: o.speed || 1, hit: o.hit, end: o.end, done: false, hold: 0, loop: o.loop ?? c.loop, item: o.item, touch: o.touch && o.tip ? o.touch : null, tip: o.tip };
+    // O corpo se abaixa ou se ergue pela altura em que a mão precisa ficar, não pela do alvo
+    if (this.clip.touch) this.clip.dy = clamp(this.bite(this.clip, o.aimY) - c.hy, -0.6, 0.35);
     if (!this.old) this.cw = 0;
     this.xf = 0;
     return this.clip;
@@ -394,6 +396,7 @@ export class Animator {
     // Aproxima a ferramenta da altura real do alvo no instante do contato
     const near = cl?.dy && C?.hit ? smoothstep(C.hit * 0.45, C.hit, cl.t) * (1 - smoothstep(C.hit + 0.08, C.T * 0.92, cl.t)) : 0;
     this.dy = near ? cl.dy * near : 0;
+    this.tk = cl?.touch && C?.hit ? smoothstep(C.hit * 0.5, C.hit, cl.t) * (1 - smoothstep(C.hit + 0.1, C.T * 0.86, cl.t)) : 0;
 
     // ---- Pernas ----
     let moving = false;
@@ -511,8 +514,9 @@ export class Animator {
       sr += buf[CH.SP + 2] * D * cw * (1 - k1);
     }
     if (this.dy) {
-      sp -= this.dy * 0.62;
-      hy += Math.min(0, this.dy) * 0.42;
+      const k = cl?.touch && this.dy < 0 ? 1.55 : 1; // golpe em alvo baixo: dobra mais os joelhos e o tronco
+      sp -= this.dy * 0.62 * k;
+      hy += Math.min(0, this.dy) * 0.42 * k;
     }
     let hdx = cw ? buf[CH.HD] * D * cw : 0;
     if (this.add) {
@@ -766,6 +770,7 @@ export class Animator {
             _q2.slerp(_q3, k1);
           }
           if (this.dy && Rr) _b.y += this.dy * (this.dy < 0 ? 0.30 : 0.62);
+          if (this.tk && Rr) this.seek(cl, A, _b, _q2);
         }
         A.W.lerp(_b, w);
         if (hw < 0.01) A.Q.copy(_q2);
@@ -834,6 +839,32 @@ export class Animator {
     rig.upload();
   }
 
+  // Direção do cabo e do fio no contato e altura em que a mão fica (tudo no referencial do corpo). y: altura do contato
+  bite(cl, y) {
+    const t = cl.tip, F = cl.c.tc;
+    if (F) {
+      _ta.set(...F[0]);
+      _te.set(...F[1]);
+    } else {
+      // A ponta entra de frente na superfície, dentro do que as mãos alcançam (entre o joelho e o peito)
+      const f = Math.atan2(t.z, t.y), r = Math.hypot(t.y, t.z), a = (h) => f + Math.asin(clamp((y - h) / r, -1, 1));
+      const e = clamp(Math.min(1.05, Math.PI / 2 - Math.asin(cl.touch.up ?? 1)), a(1.0), a(cl.c.low ?? 0.6)), s = Math.sin(e), c = Math.cos(e);
+      _ta.set(-0.03, s, c);
+      _te.set(0, -c, s);
+    }
+    return y - t.y * _ta.y - t.z * _te.y;
+  }
+  // Leva a ponta da ferramenta até o ponto de contato do golpe, com o fio virado para ele. P: punho; Q: orientação da mão
+  seek(cl, A, P, Q) {
+    const k = this.tk;
+    _x.copy(cl.touch).applyMatrix4(_m.copy(this.rootM).invert());
+    this.bite(cl, _x.y);
+    Q.slerp(basis(_q4, _ta, _te).multiply(A.rq), k);
+    _q4.copy(A.rq).conjugate().premultiply(Q);
+    _x.sub(_y.copy(cl.tip).applyQuaternion(_q4)).sub(_y.copy(A.go).applyQuaternion(Q)).sub(P);
+    const l = (this.off = _x.length());
+    P.addScaledVector(_x, l > 0.65 ? (k * 0.65) / l : k);
+  }
   // Prende um objeto rígido a um osso (posição e giro no espaço de repouso)
   attach(bone, off, rot, sc, mesh) {
     const i = this.B[bone], r = this.rig;
@@ -875,6 +906,6 @@ function ankle(p, yaw, pitch, s, n, wyaw, q) {
   q.multiply(_qt.setFromEuler(_e.set(pitch, 0, 0)));
 }
 
-const _tmp = new Float32Array(32), _tg = new Float32Array(9), _e = new Euler(), _one = new Vector3(1, 1, 1), _yU = new Vector3(0, 1, 0), _zf = new Vector3(0, 0, 1), _zb = new Vector3(0, 0, -1);
+const _m = new Matrix4(), _ta = new Vector3(), _te = new Vector3(), _tmp = new Float32Array(32), _tg = new Float32Array(9), _e = new Euler(), _one = new Vector3(1, 1, 1), _yU = new Vector3(0, 1, 0), _zf = new Vector3(0, 0, 1), _zb = new Vector3(0, 0, -1);
 const _a = new Vector3(), _b = new Vector3(), _b2 = new Vector3(), _c = new Vector3(), _c2 = new Vector3(), _c3 = new Vector3(), _d = new Vector3(), _f = new Vector3(), _g = new Vector3(), _u = new Vector3(), _p = new Vector3(), _o = new Vector3(), _x = new Vector3(), _y = new Vector3();
 const _q = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _q4 = new Quaternion(), _qa = new Quaternion(), _qc = new Quaternion(), _qf = new Quaternion(), _qt = new Quaternion();

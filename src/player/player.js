@@ -10,6 +10,22 @@ import { itemGeo } from '../systems/item-models.js';
 import { U } from '../render/uniforms.js';
 import { damp, clamp } from '../utils/math.js';
 
+// Ponta de trabalho da ferramenta no espaço dela: os vértices mais avançados na direção do fio (+z)
+function tipOf(geo) {
+  return (geo.userData.tip ??= (() => {
+    const p = geo.attributes.position, o = new Vector3();
+    let m = -9, n = 0;
+    for (let i = 0; i < p.count; i++) m = Math.max(m, p.getZ(i));
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > m - 0.012) {
+      o.x += p.getX(i);
+      o.y += p.getY(i);
+      o.z += p.getZ(i);
+      n++;
+    }
+    return o.divideScalar(n);
+  })());
+}
+
 export class Player {
   constructor(g) {
     this.g = g;
@@ -33,6 +49,7 @@ export class Player {
     this.itemMat = g.itemMat ??= propMat();
     this.item = null;
     this.itemMesh = null;
+    this.tip = null;
     this.eye = new Vector3();
     this.visible = true;
     this.wade = 0;
@@ -52,6 +69,7 @@ export class Player {
       this.itemMesh = null;
     }
     this.item = def;
+    this.tip = def ? tipOf(itemGeo(def.model)) : null;
     if (!def) return;
     const m = (this.itemMesh = new Mesh(itemGeo(def.model), def.carry === 'rod' && this.g.rodMat ? this.g.rodMat : this.itemMat));
     m.matrixAutoUpdate = false;

@@ -131,10 +131,10 @@ export class Game {
     c.lock = 1 - (C.lock ?? 0);
     const f = o.face ? Math.atan2(o.face.x - c.pos.x, o.face.z - c.pos.z) : o.faceYaw;
     c.face = f ?? null;
-    let aim = o.aimY;
+    let aim = o.aimY ?? (o.touch ? o.touch.y - c.pos.y : undefined);
     if (aim === undefined && o.face?.y !== undefined) aim = o.face.y - c.pos.y;
     this.player.anim.play(name, {
-      speed: o.speed, loop: o.loop, aimY: aim, item: o.item,
+      speed: o.speed, loop: o.loop, aimY: aim, item: o.item, touch: o.touch, tip: this.player.tip,
       hit: () => (this.action === a ? a.hit?.() : 0),
       end: () => {
         if (this.action !== a) return;

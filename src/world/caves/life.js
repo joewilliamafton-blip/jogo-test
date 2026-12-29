@@ -233,7 +233,8 @@ export class CaveLife {
     const c = this.caves.cur, g = this.g, k = g.player.ctrl, p = k.pos;
     this.t += dt;
     if (c?.id !== this.id && (!c || Math.hypot(c.d.x - p.x, c.d.z - p.z) < 190)) this.settle(c);
-    if (!c) return;
+    // Outra caverna virou a mais próxima, mas ainda longe: os bichos daqui esperam a volta do jogador
+    if (!c || c.id !== this.id) return;
     if (this.bats.length) {
       const r = (k.low ? 3 : 5.5) + (k.speed > 4.6 ? 3 : 0) + (g.equip.lit ? 2.5 : 0);
       for (const b of this.bats) {

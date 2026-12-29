@@ -140,11 +140,11 @@ export const ITEM_GEO = {
   },
   enxada: () => {
     const g = new Geo();
-    handle(g, -0.42, 0.62, 0.0155, 0.0175);
-    g.push(0, 0.585, 0.055, 1.25, 0, 0);
+    handle(g, -0.30, 0.74, 0.0155, 0.0175);
+    g.push(0, 0.705, 0.055, 1.25, 0, 0);
     blade(g, 0.062, 0.017, 0.092, 8, C.stoneD);
     g.pop();
-    lashHead(g, 0.588, 0.029);
+    lashHead(g, 0.708, 0.029);
     wrap(g, 0, 0.019, 6, C.leather, 0.011);
     return g;
   },
