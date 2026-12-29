@@ -34,11 +34,11 @@ export function graph(ctx) {
     if (to) n.connect(to);
     return n;
   };
-  // Saída: ganho geral, limitador e arredondamento dos picos que escaparem
+  // Saída: ganho geral, limitador e arredondamento dos picos que escaparem. O teto é 0,95: sobra folga até com trovão em cima de trovão
   const clip = ctx.createWaveShaper(), curve = new Float32Array(2049);
   for (let i = 0; i < 2049; i++) {
     const x = (i / 1024 - 1) * 2, a = Math.abs(x);
-    curve[i] = Math.sign(x) * (a < 0.8 ? a : 0.8 + 0.19 * Math.tanh((a - 0.8) / 0.19));
+    curve[i] = Math.sign(x) * (a < 0.76 ? a : 0.76 + 0.19 * Math.tanh((a - 0.76) / 0.19));
   }
   clip.curve = curve;
   clip.connect(ctx.destination);
