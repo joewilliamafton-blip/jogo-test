@@ -94,14 +94,15 @@ export class Vegetation {
     this.setReach(q);
   }
 
-  blocked(x, z, pad = 0) {
+  // folha: quanto a planta se abre. Perto de uma construção ela sai inteira, sem folha atravessando a parede
+  blocked(x, z, pad = 0, folha = 0) {
     const st = this.w.meta.sites;
     for (const k in st) {
       const s = st[k], r = s.r + pad;
       if ((x - s.x) ** 2 + (z - s.z) ** 2 < r * r) return true;
     }
     for (const e of this.exclude) {
-      const q = e.dyn ? e.r : e.r + pad;
+      const q = e.dyn ? e.r + folha : e.r + pad;
       if (q > 0 && (x - e.x) ** 2 + (z - e.z) ** 2 < q * q) return true;
     }
     return false;
@@ -111,7 +112,8 @@ export class Vegetation {
   clearZone(x, z, r, on = true) {
     if (on) this.exclude.push({ x, z, r, dyn: true });
     else this.exclude = this.exclude.filter((e) => !(e.dyn && e.x === x && e.z === z));
-    for (let j = -1; j <= 1; j += 2) for (let i = -1; i <= 1; i += 2) this.chunks?.delete((((z + j * r + HALF) / CH) | 0) * CN + (((x + i * r + HALF) / CH) | 0));
+    const R = r + this.folhaMax;
+    for (let j = -1; j <= 1; j += 2) for (let i = -1; i <= 1; i += 2) this.chunks?.delete((((z + j * R + HALF) / CH) | 0) * CN + (((x + i * R + HALF) / CH) | 0));
     this.stamp = -1;
   }
 
@@ -286,6 +288,14 @@ export class Vegetation {
     const pf = new Map();
     this.pgeo = PLANTS.map((p) => [p.make(0).build(), p.make(1).build()]);
     this.p0 = this.pgeo.map((g, i) => add(new Inst(g[0], p0, 260), PLANTS[i].item || PLANTS[i].sea ? 0 : 1, 0, 0, 0));
+    // Raio da folhagem macia de cada planta (o que tem colisão ou é item fica de fora)
+    this.folha = this.pgeo.map(([g], i) => {
+      if (PLANTS[i].r || PLANTS[i].item || PLANTS[i].sea) return 0;
+      g.computeBoundingBox();
+      const b = g.boundingBox;
+      return Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * 0.75;
+    });
+    this.folhaMax = Math.max(...this.folha) * 1.35;
     this.p1 = this.pgeo.map((g, i) => {
       const f = PLANTS[i].far;
       if (!pf.has(f)) pf.set(f, vegMat({ name: 'plantas-longe', plant: true, uniforms: this.pl1[i] }));
@@ -607,7 +617,7 @@ export class Vegetation {
       if (k < 0) continue;
       const pl = PLANTS[k];
       if (r0 / 0.62 > this.PD && !pl.pick) continue;
-      if (this.blocked(x, z, pl.item ? -6 : 0.5)) continue;
+      if (this.blocked(x, z, pl.item ? -6 : 0.5, this.folha[k] * s)) continue;
       const id = gj * SIZE / PC + gi;
       const got = this.taken.has(id);
       if (got && (pl.item || SMALL.has(pl.id))) continue;

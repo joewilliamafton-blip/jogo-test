@@ -36,7 +36,7 @@ As 12 técnicas gráficas pedidas estão listadas, com o arquivo de cada uma, em
 
 ## 3. Como foi testado
 
-Em 29/12/2026 a suíte inteira rodou sobre o próprio `dist/index.html`: **120 casos, 1.313 verificações, nenhuma falha**. Ela cobre corpo e física, sobrevivência, bichos, os 14 lugares, as cinco cavernas, história, abertura, salvamento, telas, toque, som, mundo e qualidade gráfica.
+Em 29/12/2026 a suíte inteira rodou sobre o próprio `dist/index.html`: **121 casos, 1.317 verificações, nenhuma falha**. Ela cobre corpo e física, sobrevivência, bichos, os 14 lugares, as cinco cavernas, história, abertura, salvamento, telas, toque, som, mundo e qualidade gráfica.
 
 Além da suíte, joguei o arquivo final sem o modo de teste, com toques na tela: capa, filme, praia, andar, mochila, salvar, recarregar a página e continuar. Nenhum erro no console.
 
@@ -99,6 +99,9 @@ Cada um tem um teste para não voltar. Os últimos vieram de deixar um robô jog
 - Quem salvava agachado num vão baixo voltava em pé, preso na pedra. E a partida nova podia começar agachada.
 - A semente dos testes ao acaso não mudava a sequência de botões. Agora muda, e foi assim que apareceram a tela preta e a partida nova agachada.
 - Quando uma planta colhida voltava, toda a mata em volta era refeita e piscava. Agora só o pedaço dela muda, e nada brota diante de quem joga.
+- Folhas de samambaias e arbustos atravessavam fogueiras e paredes recém-construídas. A planta que alcança a construção agora sai inteira, e volta se ela for desfeita.
+- Os galhos com neve tinham risquinhos escuros entre as agulhas. A neve acumulada agora fecha esses vãos.
+- À luz da fogueira o chão ganhava um relevo duro demais. A chama passou a iluminar como uma fonte larga.
 - Depois da pinça, o dedo que sobrava na tela não girava mais a câmera.
 - Com as barras do navegador à mostra e sem tela cheia, sobravam uns 240 pontos de altura e o botão de criar ficava fora da tela. Agora todas as telas cabem nisso.
 - Textos que prometiam o que o jogo não fazia: ferver água, sombra contra o calor, cama que salva, uso para concha e enxofre. Tudo passou a funcionar de verdade.

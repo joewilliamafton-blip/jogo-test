@@ -223,7 +223,7 @@ export const GROUND_FRAG = /* glsl */ `
   }
   #endif
   s.alb = alb; s.N = nrm; s.rough = clamp(rough, 0.04, 1.0);
-  s.sss = snowW * 0.5 + m1.w * 0.6; s.sssCol = vec3(0.35, 0.55, 0.75) * 0.6; s.wrap = snowW * 0.25;
+  s.sss = snowW * 0.5 + m1.w * 0.6; s.sssCol = vec3(0.35, 0.55, 0.75) * 0.6; s.wrap = snowW * 0.25; s.soft = 0.5;
   s.vis = 1.0;
 `;
 

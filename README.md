@@ -2,9 +2,19 @@
 
 Jogo de sobrevivência em mundo aberto que roda no navegador, feito para celular Android na horizontal e também jogável no computador. O voo 417 cai perto de uma ilha que não está nas cartas. Davi acorda na praia com fome, molhado e sozinho, e precisa viver tempo suficiente para acender o farol e ser encontrado.
 
+![O personagem na praia, diante dos destroços do avião](docs/imagens/praia.jpg)
+
 Não há inimigos humanos. O perigo vem do frio, da fome, das quedas, da água, do clima, do vulcão e dos bichos.
 
 Tudo é original e gerado por código: relevo, modelos, animações, texturas, sons e música. O jogo inteiro cabe em um único arquivo, `dist/index.html` (cerca de 13 MB), e funciona sem internet depois de aberto.
+
+| | |
+| --- | --- |
+| ![A fortaleza do lago ao entardecer](docs/imagens/castelo.jpg) | ![Uma onça-preta encara o jogador no acampamento da expedição](docs/imagens/onca.jpg) |
+| ![Golpes de machado abrem um corte no tronco do jatobá](docs/imagens/machado.jpg) | ![Fogueira e abrigo de folhas à noite](docs/imagens/acampamento.jpg) |
+| ![A estação meteorológica entre pinheiros com neve](docs/imagens/serra.jpg) | ![Lago e cristais dentro da Gruta Violeta](docs/imagens/gruta.jpg) |
+
+As fotos saíram do próprio jogo, no nível de gráficos Alto.
 
 ## Como abrir no celular Android
 

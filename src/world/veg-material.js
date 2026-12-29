@@ -12,11 +12,11 @@ const DITHER = /* glsl */ `
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 #define SNOWY(n, a) mix(1.0, smoothstep(0.34, 0.60, (n) + 0.16 * (1.0 - (a))), 0.35 + 0.5 * (a))
 `;
-const LEAF_CUT = /* glsl */ `
+const LEAF_TEX = /* glsl */ `
   vec2 lpx = vUv * uFAs, ldx = dFdx(lpx), ldy = dFdy(lpx);
   float lml = max(0.0, 0.5 * log2(max(dot(ldx, ldx), dot(ldy, ldy)) + 1e-6));
   vec4 lt = texture(uFA, vUv);
-  if (lt.a * (1.0 + lml * 0.30) < 0.42) discard;
+  bool vao = lt.a * (1.0 + lml * 0.30) < 0.42;
 `;
 
 // Transformação de instância compacta: aI0 = posição + escala, aI1 = giro, semente, extra (neve ou dano), rigidez
@@ -147,7 +147,15 @@ const FRAG = /* glsl */ `
   gl_FragDepth = gl_FragCoord.z;
   #endif
   if (vMat.x < -0.5) {
-    ${LEAF_CUT}
+    ${LEAF_TEX}
+    // A neve pousa só na face de cima e em manchas: por baixo e nas pontas as agulhas continuam verdes.
+    // Onde ela se acumula, fecha os vãos estreitos entre as agulhas
+    vec3 fq = cross(dFdx(vWP), dFdy(vWP)); float sn = max(vIn.y, 0.0), oco = 0.0;
+    if (sn > 0.0) sn *= smoothstep(-0.12, 0.30, fq.y * sign(dot(fq, cameraPosition - vWP)) / (length(fq) + 1e-9)) * SNOWY(textureLod(uNoise, vWP.xz * 0.55 + vWP.y * 0.27, 1.0).r, vCol.a);
+    if (vao) {
+      if (sn * smoothstep(-0.05, 0.45, ng.y) < 0.45 || textureLod(uFA, vUv, lml + 3.0).a < 0.5) discard;
+      lt = vec4(0.45, 0.45, 0.45, 1.0); oco = 1.0;
+    }
     // Folhagem colada na câmera se desfaz para não tapar a visão
     float nd = distance(vWP, cameraPosition); if (nd < 1.7 && ign(gl_FragCoord.xy + 3.0) > (nd - 0.75) * 1.05) discard;
     vec3 tint = mix(vec3(0.84, 0.92, 0.78), vec3(1.14, 1.07, 0.98), vIn.x);
@@ -155,10 +163,8 @@ const FRAG = /* glsl */ `
     s.ao = vCol.a; s.rough = mix(0.62, 0.34, uWeather.x); s.spec = 0.45;
     s.sss = vMat.w * 0.95; s.sssCol = s.alb * vec3(1.55, 1.75, 0.62); s.wrap = 0.32;
     s.rim = 0.12;
-    // A neve pousa só na face de cima e em manchas: por baixo e nas pontas as agulhas continuam verdes
-    vec3 fq = cross(dFdx(vWP), dFdy(vWP)); float topo = fq.y * sign(dot(fq, cameraPosition - vWP)) / (length(fq) + 1e-9);
-    float sn = max(vIn.y, 0.0); if (sn > 0.0) sn *= smoothstep(-0.05, 0.55, ng.y + (lt.g - 0.35) * 0.9) * smoothstep(-0.12, 0.30, topo) * SNOWY(textureLod(uNoise, vWP.xz * 0.55 + vWP.y * 0.27, 1.0).r, vCol.a);
-    s.alb = mix(s.alb, vec3(0.78, 0.84, 0.92), sn); s.sss *= 1.0 - sn * 0.7;
+    sn = max(sn * smoothstep(-0.05, 0.55, ng.y + (lt.g - 0.35) * 0.9), oco * 0.92);
+    s.alb = mix(s.alb, vec3(0.78, 0.84, 0.92), sn); s.sss *= 1.0 - sn * 0.7; s.ao *= 1.0 - 0.22 * oco;
     s.alb = mix(s.alb, vec3(0.09, 0.085, 0.08), uWeather.w * 0.5 * smoothstep(0.0, 0.7, ng.y));
     s.alb *= 1.0 - 0.18 * uWeather.x;
     s.N = normalize(ng + (lt.rgb - 0.35) * 0.35);
@@ -182,7 +188,7 @@ const FRAG = /* glsl */ `
   }
 `;
 const DFRAG = /* glsl */ `
-  if (vMat.x < -0.5) { ${LEAF_CUT} }
+  if (vMat.x < -0.5) { ${LEAF_TEX} if (vao) discard; }
 `;
 const FPARS = `uniform highp sampler2DArray uPA;\nuniform highp sampler2DArray uPB;\nuniform sampler2D uFA;\nuniform float uFAs;\n${HERO_PARS}${DITHER}
 #ifdef HERO

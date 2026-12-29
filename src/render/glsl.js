@@ -77,12 +77,13 @@ uniform vec4 uCvW[6];
 struct Surf {
   vec3 alb; vec3 N; vec3 emis; vec3 sssCol;
   float rough; float metal; float ao; float sss; float wrap; float rim; float spec; float alpha; float vis;
+  float soft; // relevo suavizado sob fogo e tocha: a chama é larga e não risca o chão como um ponto
 };
 
 Surf newSurf() {
   Surf s;
   s.alb = vec3(0.5); s.N = vec3(0.0, 1.0, 0.0); s.emis = vec3(0.0); s.sssCol = vec3(0.0);
-  s.rough = 0.9; s.metal = 0.0; s.ao = 1.0; s.sss = 0.0; s.wrap = 0.0; s.rim = 0.0; s.spec = 1.0; s.alpha = 1.0; s.vis = 1.0;
+  s.rough = 0.9; s.metal = 0.0; s.ao = 1.0; s.sss = 0.0; s.wrap = 0.0; s.rim = 0.0; s.spec = 1.0; s.alpha = 1.0; s.vis = 1.0; s.soft = 0.0;
   return s;
 }
 
@@ -285,10 +286,12 @@ vec3 shade(Surf s, vec3 wp, vec3 V, vec3 ng) {
   vec3 env = skyL(vec3(R.x, abs(R.y) * 0.9 + 0.02, R.z), s.rough * 5.5) * ak * (0.12 + 0.88 * cv.a);
   if (cv.a < 0.999) env += caveL(wp, R * 1.6).rgb * 1.15;
   col += env * (F0 * ab.x + ab.y * s.spec) * so;
+  vec3 Nl = N;
+  if (uPN > 0 && s.soft > 0.0) Nl = normalize(mix(N, ng, s.soft));
   for (int i = 0; i < 4; i++) {
     if (i >= uPN) break;
     vec3 pd;
-    vec3 pl = pointLight(i, wp, N, w + s.sss * 0.4, pd);
+    vec3 pl = pointLight(i, wp, Nl, w + s.sss * 0.4 + s.soft * 0.5, pd);
     vec3 ph = normalize(pd + V);
     col += pl * (dif / PI + F0 * min(ggx(saturate(dot(N, ph)), saturate(dot(N, pd)), nv, max(s.rough, 0.2)), 8.0)) * mix(0.55, 1.0, s.ao);
   }

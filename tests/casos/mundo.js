@@ -659,6 +659,37 @@ export default [
     H.until(() => !g.busy, 240);
     H.ok('colher vale para a planta que está na tela', v.taken.has(A.id) && !!naTela(A.id)?.empty, naTela(A.id));
   }],
+  ['construir abre espaço: nenhuma folha atravessa a construção', async (H, g) => {
+    const v = g.veg, w = g.world, S = Object.values(w.meta.sites);
+    g.wild.blind = true;
+    // Plantas largas em chão seco e plano, longe dos lugares da ilha
+    const Q = [];
+    for (let j = 4; j < 60 && Q.length < 3; j += 3) for (let i = 4; i < 60 && Q.length < 3; i += 3) {
+      const q = v.genChunk(i, j).list.find((o) => v.folha[o.k] > 0.6 && w.waterLevel(o.x, o.z) < o.y - 0.5 && w.slopeAt(o.x, o.z) < 0.15 && !S.some((e) => Math.hypot(e.x - o.x, e.z - o.z) < e.r + 12) && Q.every((e) => e.k !== o.k));
+      if (q) Q.push({ ...q });
+    }
+    if (!H.ok('achou três plantas largas diferentes', Q.length === 3, Q.map((q) => __PL(q.k).id))) return;
+    const R = [];
+    for (const q of Q) {
+      const n = __PL(q.k).id, tem = () => {
+        let r = false;
+        v.plantsNear(q.x, q.z, 0.2, (o) => o.id === q.id && (r = true));
+        return r;
+      };
+      H.at(q.x, q.z + 5, Math.PI);
+      H.draw(2);
+      const antes = tem(), x = q.x + 0.85 + v.folha[q.k] * q.s * 0.7, b = g.build.spawn('fogueira', x, w.heightAt(x, q.z), q.z, 0, {}), e = g.zones.m.get(b.id);
+      H.draw(2);
+      const some = !tem(), restos = [];
+      v.plantsNear(x, q.z, 4, (o) => v.folha[o.k] && Math.hypot(o.x - x, o.z - q.z) < e.r + v.folha[o.k] * o.s && restos.push(__PL(o.k).id));
+      g.build.remove(b);
+      H.draw(2);
+      R.push([n, antes, some, restos.length, tem(), Math.hypot(q.x - x, 0) > e.r + 0.25]);
+    }
+    H.ok('a planta com as folhas dentro do lugar sai inteira', R.every((r) => r[1] && r[2] && r[5]), R);
+    H.ok('nenhuma outra folha alcança a construção', R.every((r) => !r[3]), R);
+    H.ok('desfeita a construção, a planta está de volta', R.every((r) => r[4]), R);
+  }],
   ['tronco e raízes são sólidos, e cada lado tem seu corte', async (H, g) => {
     g.wild.blind = true;
     g.god = true;
