@@ -260,6 +260,7 @@ export default [
   ['celular comum 851x393', roteiro, { touch: true, tela: { width: 851, height: 393 }, query: Q }],
   ['celular comprido 960x412', roteiro, { touch: true, tela: { width: 960, height: 412 }, query: Q }],
   ['navegador com barras 780x300', roteiro, { touch: true, tela: { width: 780, height: 300 }, query: Q }],
+  ['dentro de outra página, sem tela cheia 720x232', roteiro, { touch: true, tela: { width: 720, height: 232 }, query: Q }],
   ['celular em pé com o giro travado 393x851', roteiro, { touch: true, tela: { width: 393, height: 851 }, query: Q }],
   ['celular pequeno em pé 360x640', roteiro, { touch: true, tela: { width: 360, height: 640 }, query: Q }],
   ['tablet 1180x820', roteiro, { touch: true, tela: { width: 1180, height: 820 }, query: Q }],

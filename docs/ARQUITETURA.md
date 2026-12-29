@@ -50,7 +50,7 @@ O teste “todo evento tem som e todo som tem uso” garante que nenhum evento f
 
 - **Relevo** (`world/terrain.js`): quadtree com transição contínua entre níveis e uma única chamada de desenho. 12 solos e 4 rochas misturados por altura.
 - **Física do relevo** (`physics/physics-world.js`): blocos de 64 m criados em volta do jogador, com a mesma diagonal de triângulos da imagem, para o pé tocar onde se vê o chão.
-- **Vegetação** (`world/vegetation.js`): posição determinística por bioma, instâncias com três níveis de detalhe e fotos 3D ao longe. O estado de cada árvore e pedra (viva, toco, quebrada) fica guardado.
+- **Vegetação** (`world/vegetation.js`): posição determinística por bioma, instâncias com três níveis de detalhe e fotos 3D ao longe. O estado de cada árvore e pedra (viva, toco, quebrada) fica guardado. A natureza se refaz em dias, sempre longe do jogador: planta colhida em 4, muda no toco em 5, pedra em 9, árvore adulta em 11.
 - **Lugares** (`systems/pois.js`, `world/pois/`): cada lugar é uma função que usa o kit de peças (`kit.js`, `parts.js`). Uma única descrição gera malha, silhueta distante e colisão. A montagem é fatiada em passos curtos e o lugar é descartado quando o jogador se afasta.
 - **Cavernas** (`world/caves/`): o terreno abre um buraco na boca, a rocha é uma malha própria e a luz foi assada com o que emite luz lá dentro.
 - **Água** (`world/water.js`): as ondas são calculadas igual na placa de vídeo e no processador, por isso barcos, itens e o nadador flutuam onde a onda aparece. No nível Baixo não há reflexo planar: a margem e o céu refletidos são aproximados no próprio shader.

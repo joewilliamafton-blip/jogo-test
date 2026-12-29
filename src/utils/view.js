@@ -23,6 +23,7 @@ export const view = {
     const c = root.classList;
     c.toggle('deitado', this.turn);
     c.toggle('baixa', this.h <= 380);
+    c.toggle('rasa', this.h < 296); // barras do navegador e cabeçalho por cima, sem tela cheia
     c.toggle('curta', this.w / this.h <= 39 / 20);
     root.style.setProperty('--tw', `${this.w}px`);
     root.style.setProperty('--th', `${this.h}px`);

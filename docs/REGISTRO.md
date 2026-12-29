@@ -13,7 +13,7 @@ Os nomes entre parênteses são os grupos de `npm test` que conferem cada parte.
 | **Física** (`corpo`, `mundo`) | Rapier com passo fixo e interpolação. Gravidade, atrito, massa, empuxo, correnteza, objetos rápidos sem atravessar paredes. O resultado é o mesmo de 20 a 144 quadros por segundo. |
 | **Davi** (`corpo`) | Modelo próprio com esqueleto, dedos e roupas gastas do acidente. Marcha com pés travados no chão, nado, mergulho, queda, escalada curta, 38 ações e 11 posturas. A ferramenta encosta no ponto exato do golpe. |
 | **Câmera e controles** (`corpo`, `toque`, `telas`, `quadro`) | Terceira e primeira pessoa, desvio de paredes e teto, zoom. Toque com vários dedos, teclado, mouse e controle. |
-| **Árvores e pedras** (`corpo`, `mundo`, `sobrevivencia`) | 13 espécies de árvore: o corte aparece na madeira, a árvore cai para o lado certo, bate no chão e vira toras. 12 tipos de pedra trincam, quebram em pedaços físicos e se esgotam. O cristal gigante só cede à picareta de ferro. Tocos rebrotam depois de alguns dias. |
+| **Árvores e pedras** (`corpo`, `mundo`, `sobrevivencia`) | 13 espécies de árvore: o corte aparece na madeira, a árvore cai para o lado certo, bate no chão e vira toras. 12 tipos de pedra trincam, quebram em pedaços físicos e se esgotam. O cristal gigante só cede à picareta de ferro. Plantas colhidas, tocos e pedras se refazem em 4 a 11 dias, longe dos olhos. |
 | **Criar e construir** (`sobrevivencia`, `toque`) | 96 itens, todos com uso, 44 receitas e 9 construções com prévia, regra de terreno e conserto. As receitas pedidas usam as quantidades do pedido. |
 | **Corpo** (`sobrevivencia`) | Vida, fôlego, ar, fome, sede, descanso, temperatura, doença e quedas. Água do mar piora a sede; água de lago e carne crua podem adoecer, e ferver ou cozinhar resolve. Fogo, abrigo, agasalho, chapéu, roupa molhada e sombra mudam o que o corpo sente. |
 | **Bichos e combate** (`bichos`) | 8 animais com visão, audição, faro, medo e território: veado, javali, tapiti, graxaim, cabra, onça, tartaruga e iguana. Aves, siris, borboletas e morcegos. Golpe simples e forte, bloqueio, esquiva e ataque furtivo. |
@@ -21,7 +21,7 @@ Os nomes entre parênteses são os grupos de `npm test` que conferem cada parte.
 | **Plantação** (`sobrevivencia`, `bichos`) | 7 cultivos que passam da terra preparada à planta esgotada em 8 estágios, solo que seca, chuva que rega, animais que comem a roça e cerca que impede. |
 | **Ambiente** (`mundo`) | Dia de 24 horas, sol, lua com fases, estrelas, nuvens, 7 climas, neve na montanha e cinza no vulcão. O vento mexe árvores, grama, fumaça e chuva. A grama cede e se levanta; areia, neve e lama guardam pegadas. |
 | **Áudio** (`audio`) | 233 sons em 596 amostras, som em 3D, eco de caverna, ambiente por região, passos pelo contato do pé e música que muda com a situação e sabe ficar em silêncio. |
-| **Interface** (`telas`, `toque`) | Capa, pausa, configurações, mochila, criação, construção, mapa que se revela, diário, estado do corpo, salvamento e desmaio. Tudo em português e testado de 640 × 360 a 1366 × 700. Com o giro do celular travado, um botão deita o jogo na tela. Os avisos aparecem por cima de qualquer tela. |
+| **Interface** (`telas`, `toque`) | Capa, pausa, configurações, mochila, criação, construção, mapa que se revela, diário, estado do corpo, salvamento e desmaio. Tudo em português e testado em nove tamanhos, de 720 × 232 a 1366 × 700. Com o giro do celular travado, um botão deita o jogo na tela. Os avisos aparecem por cima de qualquer tela. |
 | **Salvamento** (`salvar`) | Automático, ao dormir e em três espaços manuais. Guarda jogador, itens, árvores, pedras, plantas, roça, construções, bichos, clima, mapa e história. Cópia anterior e recuperação de arquivo estragado. |
 | **Desempenho** (`qualidade`) | Baixo, Médio e Alto, mais ajustes separados. Escolha automática, resolução que se adapta e descida de nível se o aparelho não acompanhar. |
 
@@ -100,6 +100,7 @@ Cada um tem um teste para não voltar. Os últimos vieram de deixar um robô jog
 - A semente dos testes ao acaso não mudava a sequência de botões. Agora muda, e foi assim que apareceram a tela preta e a partida nova agachada.
 - Quando uma planta colhida voltava, toda a mata em volta era refeita e piscava. Agora só o pedaço dela muda, e nada brota diante de quem joga.
 - Depois da pinça, o dedo que sobrava na tela não girava mais a câmera.
+- Com as barras do navegador à mostra e sem tela cheia, sobravam uns 240 pontos de altura e o botão de criar ficava fora da tela. Agora todas as telas cabem nisso.
 - Textos que prometiam o que o jogo não fazia: ferver água, sombra contra o calor, cama que salva, uso para concha e enxofre. Tudo passou a funcionar de verdade.
 
 ## 7. Próximos passos sugeridos
