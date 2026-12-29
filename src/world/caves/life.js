@@ -6,11 +6,13 @@ import { angDiff, clamp, damp, rnd, TAU } from '../../utils/math.js';
 const CALM = { wind: 0 };
 const DRIP = { ...FX.drop, ...CALM, s0: 0.03, s1: 0.034, drag: 0, a: 0.85 }, PING = { ...FX.ring, s0: 0.03, s1: 0.55, life: 0.9, a: 0.55 }, SPLAT = { tile: 'splash', s0: 0.03, s1: 0.11, life: 0.2, a: 0.5, rot: 0, wind: 0, col: [0.95, 0.98, 1] };
 // Pontos de goteira por caverna e intervalo médio entre gotas
-const WET = { c_mar: [9, 1.7], c_violeta: [7, 2.4], c_gelo: [4, 4.5] };
+const WET = { c_mar: [9, 1.7], c_violeta: [7, 2.4], c_gelo: [4, 4.5], c_sombra: [6, 3.1] };
 // Dormitórios [x, z, raio, quantos], volta do voo [x, z, raio, altura] e caminho da saída ao anoitecer, no referencial da caverna
 const BATS = {
   c_mar: { roost: [[-8.6, 35.6, 1.5, 7]], orb: [-12.6, 33, 4.6, 3.6], out: [[-14, 3.5, 32], [-14, 9, 32], [-14, 17, 32], [-15, 25, 29], [-30, 33, 8], [-62, 42, -40]] },
   c_violeta: { roost: [[4.6, 49.5, 2, 9], [-6.2, 38.6, 1.6, 6]], orb: [1, 45, 7.4, 1.6], out: [[0, -0.4, 37], [-1.6, -0.6, 28], [-0.8, 0.2, 20], [1.6, 1, 12], [0, 1.9, 4], [0, 2.4, -5], [0, 9, -17], [10, 20, -46]] },
+  // Saem pelo poço e se espalham por cima do templo
+  c_sombra: { roost: [[-23.4, 30.4, 1.5, 6], [-33.2, 40.2, 1.4, 5]], orb: [-27.4, 35.6, 5.4, -2.3], out: [[-28, -2.4, 36], [-28, 3, 36], [-28, 10, 36], [-28.4, 15, 37], [-34, 22, 46], [-52, 30, 84]] },
 };
 const LEAVE = 18.3, BACK = 5.1;
 

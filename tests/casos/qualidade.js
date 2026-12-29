@@ -79,9 +79,20 @@ export default [
     }
     H.ok('subir de nível aumenta sombra, vegetação, relevo, reflexo e nuvens', est[0].sombra < est[1].sombra && est[1].sombra < est[2].sombra && est[0].arvore < est[2].arvore && est[0].grama < est[2].grama && est[0].relevo < est[2].relevo && est[0].reflexo < est[1].reflexo && est[1].reflexo < est[2].reflexo && est[0].nuvem < est[2].nuvem, est);
     H.ok('baixo dispensa sombra distante e oclusão extra; alto liga tudo', !est[0].longe && !est[0].ao && est[2].longe && est[2].ao);
+    // Distância e quantidade são escolhas separadas
+    __ui.set('preset', '1');
+    const alc = () => ({ arvore: g.veg.D1, planta: g.veg.PK, lugar: g.reach, denso: g.veg.PD, grama: g.grass.R });
+    const d0 = alc();
+    __ui.set('distancia', 2);
+    const d1 = alc();
+    __ui.set('distancia', 1);
+    __ui.set('vegetacao', 2);
+    const d2 = alc();
+    H.ok('distância de visão alonga árvores, plantas, lugares e bichos sem mexer na quantidade', d1.arvore > d0.arvore && d1.planta > d0.planta && d1.lugar > d0.lugar && d1.denso === d0.denso && d1.grama === d0.grama, [d0, d1]);
+    H.ok('vegetação muda a quantidade sem mexer na distância', d2.denso > d0.denso && d2.grama > d0.grama && d2.arvore === d0.arvore && d2.planta === d0.planta, [d0, d2]);
     // Uma opção por vez, com o jogo andando
     H.at(-70, 352, 1);
-    for (const [k, l] of Object.entries({ sombras: [0, 2, 1], vegetacao: [2, 0, 1], relevo: [0, 2, 1], efeitos: [0, 2, 1], agua: [2, 0, 1], resolucao: [60, 100], dinamica: [false, true] })) for (const v of l) {
+    for (const [k, l] of Object.entries({ sombras: [0, 2, 1], vegetacao: [2, 0, 1], distancia: [2, 0, 1], relevo: [0, 2, 1], efeitos: [0, 2, 1], agua: [2, 0, 1], resolucao: [60, 100], dinamica: [false, true] })) for (const v of l) {
       __ui.set(k, v);
       H.key('up', 1);
       __run(4, 1 / 30);
@@ -252,6 +263,45 @@ export default [
     }
     R.renderBufferDirect = f;
   }, { query: '?q=1&aquece&quente&res=0.15' }],
+  ['aparelho lento desce um nível sozinho e lembra', async (H, g) => {
+    const ui = __ui, E = g.eng, cfg = ui.cfg, ini = { auto: cfg.auto, dyn: E.dynamic };
+    ui.menus.clear();
+    ui.enter();
+    H.at(-600, 215, 0);
+    cfg.auto = 1;
+    cfg.v.medido = 9;
+    ui.set('preset', 'auto');
+    const msg = [];
+    __bus.on('toast', (e) => msg.push(e.t));
+    H.ok('começa no nível do aparelho', cfg.base === 1 && cfg.v.efeitos === 1, [cfg.base, cfg.v.efeitos]);
+    // Quadros de 60 ms, primeiro com a resolução ainda alta: só a resolução cai
+    E.scale = 1;
+    for (let i = 0; i < 40; i++) {
+      E.adapt(60);
+      ui.watch(60);
+    }
+    H.ok('antes de tudo cai só a resolução', E.scale < 1 && cfg.base === 1, +E.scale.toFixed(2));
+    let n = 0;
+    while (cfg.base === 1 && n++ < 1200) {
+      E.adapt(60);
+      ui.watch(60);
+    }
+    H.ok('depois de dez segundos ruins na menor resolução, o nível baixa', cfg.base === 0 && cfg.v.vegetacao === 0 && E.scale <= 0.61, [(n * 0.06).toFixed(0) + ' s', E.scale]);
+    H.ok('o jogador é avisado', msg.some((t) => /Gráficos reduzidos/.test(t)), msg);
+    H.ok('a escolha fica guardada', JSON.parse(localStorage.getItem('ilha-config')).medido === 0);
+    const e0 = cfg.base;
+    for (let i = 0; i < 600; i++) ui.watch(60);
+    H.ok('no nível mais baixo não insiste', cfg.base === e0);
+    ui.set('preset', 'auto');
+    H.ok('escolher Automática de novo volta a medir', cfg.base === 1 && cfg.v.medido === 9, [cfg.base, cfg.v.medido]);
+    for (let i = 0; i < 400; i++) {
+      E.adapt(14);
+      ui.watch(14);
+    }
+    H.ok('com folga a resolução sobe de volta', E.scale > 0.6 && cfg.base === 1, +E.scale.toFixed(2));
+    localStorage.removeItem('ilha-config');
+    cfg.auto = ini.auto;
+  }, { query: '?q=1&quente&res=0.25' }],
   ['memória estável depois de muitas voltas pela ilha', async (p) => {
     const L = [], ok = (nome, c, info) => L.push({ nome, ok: !!c, info: info === undefined ? '' : JSON.stringify(info) });
     const c = await p.context().newCDPSession(p);

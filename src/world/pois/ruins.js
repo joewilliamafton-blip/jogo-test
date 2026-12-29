@@ -1,5 +1,6 @@
 // O que os antigos deixaram: fortaleza de anéis, cidadela, templo, santuário das águas, agulhas e altar de cristal.
 import { C, L, TAU, pol, srgb, vnoise2, gnoise2, smoothstep } from './parts.js';
+import { CAVES, toWorld } from '../caves/defs.js';
 
 const HALF = Math.PI / 2, cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const out = (a) => Math.atan2(Math.cos(a), Math.sin(a)); // giro que aponta +z local para fora, no ângulo a
@@ -401,6 +402,17 @@ export function* temple(S) {
   S.rubble(8, 3, 4, 14, { s: 0.6 });
   S.rubble(-11, -6, 4, 12, { s: 0.6 });
   S.box('urna', -7.2, S.h(-7.2, 12.0), 12.0, 0.2, [['agua', 1], ['ferro', 2]], { id: 'u3' });
+  S.pop();
+  yield;
+  // Boca do poço da cisterna: beirada meio enterrada e a viga de onde pendia o balde
+  const cv = CAVES.c_sombra, sh = cv.shafts[0], [X, , Z] = toWorld(cv, sh.x, sh.z), wx = X - S.x, wz = Z - S.z, rim = 4.3;
+  S.push(wx, 0, wz);
+  S.set(C.sandD, L.BRICK, 1);
+  S.ring(0, 0, rim, 0, TAU, (a) => S.h(Math.cos(a) * rim, Math.sin(a) * rim) + 0.62 - 0.5 * vnoise2(a * 1.9, 3.3, 41), 0.55, { step: 1.0, us: 0.3, y0: Math.min(...[0, 1, 2, 3].map((i) => S.h(Math.cos(i * 1.57) * rim, Math.sin(i * 1.57) * rim))) - 1.0, gaps: [[0.55, 1.15, -9, 9], [2.7, 3.0, -9, 9], [4.3, 5.1, -9, 9]] });
+  const a = 0.35, ex = Math.cos(a) * 4.9, ez = Math.sin(a) * 4.9, y0 = S.h(ex, ez) + 0.62, y1 = S.h(-ex, -ez) + 0.50;
+  S.beam([ex, y0, ez], [-ex, y1, -ez], 0.26, 0.24, { col: C.woodG, solid: true });
+  S.g.set(C.khaki, L.ROPE, 1).push(0.1, (y0 + y1) / 2, 0.02, 0, -a, 0).cyl(0.17, 0.17, 0.34, 12).pop();
+  S.wire([0.1, (y0 + y1) / 2 - 0.1, 0.05], [0.16, (y0 + y1) / 2 - 5.4, 0.02], 0, 0.016, C.khaki);
   S.pop();
 }
 

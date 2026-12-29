@@ -74,7 +74,9 @@ export class UI {
     });
     this.g.eng.onLost = () => this.menus.confirm('O navegador descarregou os gráficos. Recarregue a página para continuar do último salvamento.', 'Recarregar', () => location.reload());
   }
-  set(k, v) {
+  set(k, v, own) {
+    // Escolher “Automática” de propósito faz o aparelho ser medido de novo
+    if (k === 'preset' && v === 'auto' && !own) this.cfg.v.medido = 9;
     this.cfg.set(k, v);
     this.frozen = 4;
     if (this.g.warm && ['preset', 'sombras', 'vegetacao', 'efeitos'].includes(k)) this.tune();
@@ -92,6 +94,18 @@ export class UI {
     this.tuning = false;
     this.frozen = 4;
     document.body.classList.remove('afina');
+  }
+  // Qualidade automática: se nem a menor resolução segura a fluidez por vários segundos, desce um nível e guarda para a próxima vez
+  watch(ms) {
+    const E = this.g.eng, c = this.cfg;
+    if (this.state !== 'jogo' || this.paused || this.tuning || c.v.preset !== 'auto' || !c.v.dinamica || c.base < 1) return;
+    const bad = E.scale <= Math.min(E.top ?? 1, 0.6) + 0.01 && E.fpsAvg < (E.cap === 30 ? 23 : 26);
+    this.slow = Math.max(0, (this.slow || 0) + (bad ? ms : -2 * ms));
+    if (this.slow < 10000) return;
+    this.slow = 0;
+    c.v.medido = c.base - 1;
+    this.set('preset', 'auto', true);
+    bus.emit('toast', { t: 'Gráficos reduzidos para o jogo ficar fluido. Você pode mudar em Configurações.', k: 'info' });
   }
   style() {
     const v = this.cfg.v, r = document.documentElement.style;

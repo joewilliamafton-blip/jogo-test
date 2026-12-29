@@ -1,4 +1,4 @@
-// O que há dentro das quatro cavernas: estelas gravadas, cristais e vestígios de quem passou por elas.
+// O que há dentro das cavernas: estelas gravadas, cristais e vestígios de quem passou por elas.
 // Origem na boca, +z para dentro do morro, +x à esquerda de quem entra: o mesmo referencial de caves/defs.js.
 import { C, L, TAU, srgb } from './parts.js';
 import { signpost } from './camps.js';
@@ -356,4 +356,103 @@ export function flames(g, o, dt) {
     }
     if (!big && d < 0.4 && Math.abs(p.y - q.y) < 0.6 && !g.dead) g.surv.tick('burn', dt, 0.6, () => g.surv.damage(3, 'fogo'));
   }
+}
+
+// ---------------------------------------------------------------- Poço da Sombra: a cisterna de quem ergueu o templo
+export function* cistern(S) {
+  const R = S.r, WL = -7.95, [px, pz] = [-28, 36], SD = srgb(0x8d5f45);
+  // Degraus gastos descendo a fenda; vários já se foram
+  const way = [[0.5, 9.4], [0.55, 11.4], [0.1, 15.6], [-0.5, 20.2], [-2.0, 24.2], [-4.4, 27.5], [-8.0, 30.3], [-11.8, 32.1], [-15.2, 33.4], [-18.4, 34.2]];
+  let rest = 0;
+  for (let i = 1; i < way.length; i++) {
+    const [ax, az] = way[i - 1], [bx, bz] = way[i], l = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
+    let d = rest;
+    for (; d < l; d += 0.82) {
+      if (R.next() < 0.24) continue;
+      const x = ax + ((bx - ax) * d) / l + R.range(-0.08, 0.08), z = az + ((bz - az) * d) / l;
+      S.on(x, z, yaw + R.range(-0.06, 0.06), () => {
+        S.set(R.next() < 0.3 ? SD : C.sandD, L.ROCK, 1);
+        S.bx(0, -0.3, 0, R.range(1.45, 1.85), 0.36, 0.5, { bevel: 0.07, us: 0.5, rz: R.range(-0.02, 0.02) });
+      });
+    }
+    rest = d - l;
+  }
+  // Areia que o vento empurrou para dentro
+  S.drift(1.0, S.h(1.0, 4.2), 4.2, 1.3, 0.42, 2.3, { solid: false });
+  S.drift(-0.9, S.h(-0.9, 8.4), 8.4, 0.9, 0.3, 1.6, { solid: false });
+  yield;
+  // Beirada talhada em volta do poço, com um vão para a escada e outro onde a pedra cedeu
+  S.push(px, WL, pz);
+  S.set(C.sandL, L.CONCRETE, 1);
+  S.ring(0, 0, 6.2, 0.24, TAU - 0.24, (a) => 0.74 + (a > 3.4 && a < 4.1 ? -0.3 : 0), 0.52, { step: 1.15, us: 0.35, gaps: [[2.52, 2.86, -0.2, 2]] });
+  S.pop();
+  for (const s of [-1, 1]) S.bx(px + 6.25, WL - 0.6, pz + s * 1.62, 0.72, 1.7, 0.6, { bevel: 0.06, us: 0.4 });
+  S.set(C.sandD, L.CONCRETE, 1);
+  S.stairs(px + 2.86, -9.67, pz, -HALF, 2.5, 7, 0.31, 0.52, { wear: true });
+  S.set(C.sandD, L.ROCK, 1);
+  S.rubble(px + Math.cos(2.69) * 6.5, pz + Math.sin(2.69) * 6.5, 0.6, 5, { s: 0.3 });
+  yield;
+  // Pilares que seguram a abóbada, erguidos na própria beirada para deixar livre a volta do poço: capitel e um bloco cravado na rocha
+  for (const [x, z, H, bk] of [[-23.62, 31.62, 4.77], [-23.62, 40.38, 4.04], [-32.38, 40.38, 4.93], [-32.38, 31.62, 4.7, 0.42]]) {
+    const y = S.h(x, z);
+    S.set(C.sandL, L.CONCRETE, 1);
+    S.column(x, z, 0.42, H, { y: y - 0.05, broken: bk || 0 });
+    if (!bk) S.set(C.sandL, L.CONCRETE, 1).bx(x, y - 0.05 + H + 0.33, z, 1.16, 1.75, 1.16, { bevel: 0.07, us: 0.4 });
+  }
+  // O tambor que caiu do pilar quebrado
+  S.lie(-31.0, 28.7, 1.2, () => {
+    S.g.set(C.sandL, L.CONCRETE, 1).push(0, 0.3, 0, 0, 0, HALF).tube([[0, -0.62, 0], [0, 0, 0], [0, 0.6, 0]], (t, a) => 0.38 * (1 - 0.055 * Math.abs(Math.sin(a * 6)) ** 0.6), 24, { us: 3, vs: 0.5, cap0: true, cap1: true, capMat: [C.sandL, L.CONCRETE, 1] }).pop();
+    S.push(0, 0.3, 0, 0, 0, HALF).push(0, -0.6, 0).cc(0.38, 1.2, { mat: 'stone' }).pop().pop();
+  });
+  yield;
+  // Pouso de Caetano, na faixa seca
+  S.fix('cama', 'cama', -26.6, S.h(-26.6, 44.0), 44.0, HALF, { cave: 1 });
+  S.fix('fogueira', 'fogueira', -30.2, S.h(-30.2, 43.5), 43.5, 0.3, { fuel: 0, cave: 1 });
+  S.on(-24.9, 43.4, -0.35, () => {
+    S.crate(0, 0, 0, 0.52);
+    S.lantern(0.14, 0.49, 0.12);
+    S.note('sombra', -0.1, 0.5, 0.02, 0.25, 'diario');
+  });
+  S.box('solto', -28.4, S.h(-28.4, 43.6) + 0.055, 43.6, 0.5, [['chapeu', 1]], { id: 'chapeu' });
+  S.box('mochila', -23.9, S.h(-23.9, 42.7), 42.7, -2.4, [['corda', 1], ['iscaB', 2], ['s_pimenta', 2]], { id: 'moc', col: 2 });
+  bench(S, px + Math.cos(-1.15) * 7.55, pz + Math.sin(-1.15) * 7.55, HALF + 1.15 + Math.PI);
+  // Potes antigos junto à parede e o que ficou no fundo d'água
+  S.box('urna', -34.5, S.h(-34.5, 33.4), 33.4, 1.2, [['cobre', 2], ['obsidiana', 1]], { id: 'u1' });
+  S.box('urna', px + 0.3, S.h(px + 0.3, pz - 0.4), pz - 0.4, 0.6, [['cristal', 3], ['lingoteC', 1]], { id: 'fundo' });
+  yield;
+  // Portal da galeria: quem passa por ele anda por baixo do templo
+  S.set(C.sandL, L.BRICK, 1);
+  S.arch(-37.6, 40.02, -1.161, 1.85, 1.62, 0.62, { t: 0.72, n: 9 });
+  S.on(-37.6, 40.02, -1.161 + Math.PI, () => S.sign('sol', 0, 2.79, 0.36, 0.38, { col: [0.95, 0.60, 0.30], glow: 0.9 }));
+  yield;
+  // Sala sob o templo: o pilar central e o painel do sol
+  {
+    const [x, z] = [-53.7, 48.7], y = S.h(x, z), H = 3.55;
+    S.set(C.sandL, L.CONCRETE, 1);
+    S.column(x, z, 0.58, H, { y: y - 0.05 });
+    S.set(C.sandD, L.CONCRETE, 1).bx(x, y - 0.05 + H + 0.46, z, 1.6, 1.7, 1.6, { bevel: 0.08, us: 0.4 });
+  }
+  S.on(-57.5, 50.6, 2.05, () => {
+    S.set(C.sandD, L.BRICK, 1);
+    S.bx(0, -0.3, 0, 2.3, 2.75, 0.42, { bevel: 0.07, us: 0.3 });
+    S.sign('sol', 0, 1.62, 0.222, 1.15, { col: [0.95, 0.60, 0.30], glow: 1.0 });
+    S.lamp(0, 1.6, 0.9, 5.5, [0.95, 0.50, 0.20], 0.55, { fl: 0.05 });
+    S.set(C.sandL, L.CONCRETE, 1);
+    S.bx(0, -0.2, 0.75, 1.9, 0.5, 0.95, { bevel: 0.05, us: 0.4 });
+    S.box('bau', 0, 0.3, 0.78, 0, [['lingote', 3], ['cristal', 2], ['tecido', 2]], { id: 'bau' });
+  });
+  S.box('urna', -51.4, S.h(-51.4, 51.7), 51.7, 2.4, [['s_roseta', 2], ['ferro', 2]], { id: 'u2' });
+  S.box('urna', -53.6, S.h(-53.6, 45.0), 45.0, 0.15, [['obsidiana', 2]], { id: 'u3' });
+  // Um fio de areia escapa entre as pedras do templo, lá em cima
+  S.drift(-50.6, S.h(-50.6, 48.9), 48.9, 0.85, 0.34, 0.75, { solid: false });
+  S.spot('areia', -50.6, S.h(-50.6, 48.9) + 0.3, 48.9);
+}
+const GRAIN = { tile: 'smoke0', type: 1, s0: 0.026, s1: 0.036, g: 9.8, drag: 0, wind: 0, a: 0.6, col: [0.86, 0.62, 0.40] };
+export function trickle(g, o, dt) {
+  const s = o.spots.areia, p = g.player.ctrl.pos;
+  if (!s || g.lite || !g.player.ctrl.inCave || Math.hypot(s.x - p.x, s.z - p.z) > 13) return;
+  o.top ??= g.phys.cast(s.x, s.y + 0.4, s.z, 0, 1, 0, 8, undefined, undefined, (c) => g.phys.info.get(c.handle)?.type === 'cave')?.d;
+  const h = (o.top || 3) + 0.35;
+  g.amb.every('fioareia', 95 * g.parts.k, dt, () => g.parts.spawn(s.x + rnd(-0.02, 0.02), s.y + h, s.z + rnd(-0.02, 0.02), rnd(-0.03, 0.03), rnd(-0.4, 0), rnd(-0.03, 0.03), { ...GRAIN, life: Math.sqrt((2 * h) / 9.8) }));
+  g.amb.every('poareia', 1.4 * g.parts.k, dt, () => g.parts.spawn(s.x + rnd(-0.1, 0.1), s.y + 0.05, s.z + rnd(-0.1, 0.1), rnd(-0.12, 0.12), 0.12, rnd(-0.12, 0.12), { ...FX.dust, wind: 0, s0: 0.10, s1: 0.42, a: 0.16, col: [0.80, 0.60, 0.42] }));
 }

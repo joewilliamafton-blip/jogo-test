@@ -286,6 +286,33 @@ export default [
     ok('trocar os lados leva o manche para a direita', await E(() => document.querySelector('.stick').getBoundingClientRect().left > innerWidth / 2));
     ok('a escolha fica guardada', await E(() => JSON.parse(localStorage.getItem('ilha-config')).canhoto === true));
     await E(() => __ui.set('canhoto', false));
+    // Sensibilidade do manche: o mesmo empurrão do dedo rende mais ou menos, sem perder a velocidade máxima
+    const forca = async (sens, d) => {
+      await E((v) => __ui.set('mancheSens', v), sens);
+      await q(2);
+      const s = await meio('.stick'), R = await E(() => document.querySelector('.stick').getBoundingClientRect().width / 2);
+      await toque('touchStart', [[s[0], s[1], 1]]);
+      await toque('touchMove', [[s[0], s[1] - R * 0.8 * d, 1]]);
+      const v = await E(() => __game.input.stick.y);
+      await toque('touchEnd', []);
+      return +v.toFixed(3);
+    };
+    const F = { b: await forca(60, 0.5), n: await forca(100, 0.5), a: await forca(160, 0.5), bf: await forca(60, 1), nf: await forca(100, 1), af: await forca(160, 1) };
+    ok('sensibilidade do manche muda a resposta no meio do curso', F.b < F.n * 0.8 && F.a > F.n * 1.3, F);
+    ok('em qualquer sensibilidade a borda dá a velocidade máxima', F.bf > 0.99 && F.nf > 0.99 && F.af > 0.99, F);
+    await E(() => __ui.set('mancheSens', 100));
+    // Fome, sede e descanso: sempre à vista ou só quando fazem falta
+    const med = async (modo, v) => {
+      await E(([m, n]) => {
+        __ui.set('medidores', m);
+        Object.assign(__game.surv, { food: n, water: n, rest: n });
+      }, [modo, v]);
+      await q(20, 1 / 30);
+      return E(() => ['fome', 'sede', 'sono'].filter((k) => document.querySelector(`[data-m=${k}]`).getBoundingClientRect().width > 0).length);
+    };
+    const M = { sempre: await med('sempre', 90), cheio: await med('precisar', 90), baixo: await med('precisar', 30) };
+    ok('medidores de fome, sede e descanso obedecem à escolha', M.sempre === 3 && M.cheio === 0 && M.baixo === 3, M);
+    await E(() => __ui.set('medidores', 'sempre'));
     // Girar o aparelho para retrato avisa, e voltar não perde nada
     await p.setViewportSize({ width: 393, height: 851 });
     await q(3);

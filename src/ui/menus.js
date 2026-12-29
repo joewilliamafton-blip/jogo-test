@@ -10,18 +10,20 @@ const OPS = {
     ['resolucao', 'Resolução', 'Menor resolução deixa o jogo mais leve', 'r', 50, 100, 5, '%'],
     ['dinamica', 'Ajustar resolução sozinho', 'Baixa um pouco quando o aparelho não acompanha', YN],
     ['fps', 'Limite de quadros por segundo', '30 gasta menos bateria', [[30, '30'], [60, '60']]],
-    ['sombras', 'Sombras', '', Q3], ['vegetacao', 'Vegetação', 'Quantidade de grama e distância das plantas', Q3], ['relevo', 'Detalhe do relevo', '', Q3],
+    ['sombras', 'Sombras', '', Q3], ['vegetacao', 'Vegetação', 'Quantidade de grama e de plantas', Q3],
+    ['distancia', 'Distância de visão', 'Até onde árvores, plantas, construções e bichos aparecem inteiros', [[0, 'Curta'], [1, 'Média'], [2, 'Longa']]], ['relevo', 'Detalhe do relevo', '', Q3],
     ['efeitos', 'Efeitos de imagem', 'Brilho, névoa com luz e desfoque', Q3], ['agua', 'Reflexos na água', '', [[0, 'Simples'], [1, 'Médios'], [2, 'Completos']]],
     ['mostrarFps', 'Mostrar desempenho', '', YN],
   ],
   Som: [['musica', 'Música', '', 'r', 0, 100, 5, ''], ['ambiente', 'Ambiente', 'Vento, mar, rios e bichos', 'r', 0, 100, 5, ''], ['efeitosSom', 'Efeitos', 'Passos, ferramentas e golpes', 'r', 0, 100, 5, ''], ['interface', 'Interface', '', 'r', 0, 100, 5, '']],
   Controles: [
     ['sens', 'Sensibilidade da câmera', '', 'r', 30, 220, 5, '%'], ['sensMira', 'Sensibilidade ao mirar', '', 'r', 30, 150, 5, '%'], ['inverterY', 'Inverter eixo vertical', '', YN],
-    ['manche', 'Manche', 'Livre aparece onde o dedo encostar', [['fixo', 'Fixo'], ['livre', 'Livre']]], ['tamanho', 'Tamanho dos botões', '', 'r', 75, 135, 5, '%'], ['opacidade', 'Opacidade dos botões', '', 'r', 25, 100, 5, '%'],
+    ['manche', 'Manche', 'Livre aparece onde o dedo encostar', [['fixo', 'Fixo'], ['livre', 'Livre']]], ['mancheSens', 'Sensibilidade do manche', 'Mais alta corre com menos movimento do dedo', 'r', 60, 160, 5, '%'], ['tamanho', 'Tamanho dos botões', '', 'r', 75, 135, 5, '%'], ['opacidade', 'Opacidade dos botões', '', 'r', 25, 100, 5, '%'],
     ['canhoto', 'Trocar os lados', 'Manche à direita, botões à esquerda', YN], ['vibrar', 'Vibração', 'Nos aparelhos que permitem', YN],
   ],
   Jogo: [
     ['dia', 'Duração de um dia', 'Em minutos reais', [[20, '20'], [30, '30'], [45, '45'], [60, '60']]], ['ritmo', 'Fome, sede e cansaço', '', [['calmo', 'Calmo'], ['normal', 'Normal'], ['duro', 'Duro']]],
+    ['medidores', 'Fome, sede e descanso na tela', '', [['sempre', 'Sempre'], ['precisar', 'Quando precisar']]],
     ['autosalvar', 'Salvar sozinho', 'A cada três minutos, ao dormir e ao sair', YN], ['legendas', 'Legendas da história', '', YN],
   ],
 };

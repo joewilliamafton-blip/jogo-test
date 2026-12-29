@@ -1,1 +1,73 @@
-# jogo-test
+# Island Survival 3D
+
+Jogo de sobrevivência em mundo aberto que roda no navegador, feito para celular Android na horizontal e também jogável no computador. O voo 417 cai perto de uma ilha que não está nas cartas. Davi acorda na praia com fome, molhado e sozinho, e precisa viver tempo suficiente para acender o farol e ser encontrado.
+
+Não há inimigos humanos. O perigo vem do frio, da fome, das quedas, da água, do clima, do vulcão e dos bichos.
+
+Tudo é original e gerado por código: relevo, modelos, animações, texturas, sons e música. O jogo inteiro cabe em um único arquivo, `dist/index.html` (cerca de 12,7 MB), e funciona sem internet depois de aberto.
+
+## Como abrir no celular Android
+
+1. **Pelo link publicado:** abra no Chrome e deite o celular. É o jeito mais simples.
+2. **Pelo arquivo:** copie `dist/index.html` para o celular e abra com o Chrome.
+3. **Pela rede de casa:** no computador, rode `npm install` e `npm run dev`. No celular, no mesmo Wi-Fi, abra `http://IP-DO-COMPUTADOR:5173`.
+
+Toque em **Tela cheia** no menu de pausa para esconder as barras do navegador. O primeiro carregamento prepara as texturas e os gráficos, então demora mais.
+
+## Como rodar no computador
+
+Abra `dist/index.html` em um navegador com WebGL 2 (Chrome, Edge ou Firefox atuais).
+
+Para desenvolver, com Node 20 ou mais novo:
+
+| Comando | O que faz |
+| --- | --- |
+| `npm install` | instala as dependências |
+| `npm run dev` | abre um servidor em `http://localhost:5173` que remonta o jogo a cada recarga |
+| `npm run build` | gera `dist/index.html`, o arquivo final |
+| `npm test` | joga sozinho num Chromium sem tela e confere os sistemas (precisa do Playwright) |
+| `npm run bake` | refaz o mundo, os modelos, as cavernas e os sons em `assets/` |
+
+## Controles
+
+| Ação | Celular | Teclado e mouse | Controle |
+| --- | --- | --- | --- |
+| Andar | manche à esquerda | W A S D | analógico esquerdo |
+| Olhar | arrastar à direita | mouse | analógico direito |
+| Correr | botão do corredor ou manche todo para cima | Shift | clique do analógico esquerdo |
+| Pular, escalar | botão de pular | Espaço | A |
+| Agachar, mergulhar | botão de agachar | C | B |
+| Interagir | aviso amarelo que surge na tela | E | X |
+| Usar o item | botão de usar | F | Y |
+| Atacar e trabalhar | botão grande (segure para golpe forte) | botão esquerdo | RT ou RB |
+| Bloquear | botão do escudo | botão direito | LT |
+| Esquivar | botão de esquiva | Q | LB |
+| Trocar câmera (1ª ou 3ª pessoa) | olho | V | clique do analógico direito |
+| Mochila, criar | ícones ao lado dos atalhos | I, K | direcional para cima (mochila) |
+| Construir | aba Construir da mochila | B | |
+| Mapa, diário | ícones no alto | M, J | Select, direcional para baixo |
+| Atalhos | tocar no espaço | 1 a 6 | direcional para os lados |
+| Pausar | ícone no alto | Esc | Start |
+
+O controle serve para jogar. Nos menus, use o toque ou o mouse.
+
+Tamanho, transparência e lado dos botões, manche fixo ou livre, sensibilidade e vibração ficam em **Configurações, Controles**.
+
+## O que dá para fazer
+
+- Explorar a ilha: montanhas nevadas a noroeste, vulcão ativo a nordeste, deserto a leste, mata no centro, cristais a oeste e praias ao sul, com 14 lugares, 4 cavernas e 27 textos que contam a história.
+- Coletar, derrubar árvores, minerar, pescar (11 espécies), plantar (7 cultivos), caçar e se defender.
+- Criar 41 receitas e erguer 9 construções com fogo, água da chuva, cama, baú e abrigo de verdade.
+- Cuidar de fome, sede, sono, fôlego, ar, temperatura, doença e ferimentos.
+- Resolver o enigma do altar, consertar o farol, chamar o resgate e decidir se vai embora.
+
+O jogo salva sozinho a cada três minutos, ao dormir e ao sair, e há três espaços para salvar à mão.
+
+## Documentação
+
+- [docs/ARQUITETURA.md](docs/ARQUITETURA.md): como o código está organizado e como os sistemas conversam.
+- [docs/REGISTRO.md](docs/REGISTRO.md): o que está pronto, como foi testado e o que falta.
+
+## Licenças de terceiros
+
+Three.js, fflate e meshoptimizer (MIT), Rapier (Apache 2.0). Fontes B612, Saira Stencil One e Caveat (SIL Open Font License 1.1).

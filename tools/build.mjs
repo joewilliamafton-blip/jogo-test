@@ -36,7 +36,8 @@ const glslMin = {
             .map((l) => l.trim())
             .filter(Boolean)
             .join('\n');
-          return '`' + t + '`';
+          // As quebras das pontas ficam: um trecho que termina em #endif não pode colar no próximo
+          return '`\n' + t + '\n`';
         });
       }
       return { contents: s, loader: 'js' };

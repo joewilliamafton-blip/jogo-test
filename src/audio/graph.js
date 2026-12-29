@@ -5,7 +5,7 @@ export const CANAL = { mus: 'musica', amb: 'ambiente', fx: 'efeitosSom', ui: 'in
 export const level = (k, v) => (v > 0 ? Math.pow(v / REF[k], 1.7) : 0);
 
 // Resposta de cada gruta: primeiras batidas na rocha e cauda que perde os agudos
-const ROOM = { c_mar: [1.5, 3400, 0.016], c_violeta: [2.7, 5200, 0.026], c_gelo: [2.1, 6500, 0.02], c_fogo: [1.8, 2400, 0.018], sala: [0.9, 3000, 0.009] };
+const ROOM = { c_mar: [1.5, 3400, 0.016], c_violeta: [2.7, 5200, 0.026], c_gelo: [2.1, 6500, 0.02], c_fogo: [1.8, 2400, 0.018], c_sombra: [2.5, 4300, 0.022], sala: [0.9, 3000, 0.009] };
 export function impulse(ctx, id) {
   const [T, bright, pre] = ROOM[id] || ROOM.sala, R = ctx.sampleRate, n = Math.floor(T * R), b = ctx.createBuffer(2, n, R);
   let s = 7919;

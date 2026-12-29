@@ -60,6 +60,8 @@ export class Explore {
       const up = Math.max(0, p.y - 14), day = 1 - (g.sky.night || 0) * 0.35;
       this.reveal(p.x, p.z, (74 + Math.min(150, up * 1.7)) * day * (g.weather.s.fog > 0.5 ? 0.6 : 1));
     }
+    // Quem entra por cima, caindo pela claraboia, também achou a caverna
+    if (c.inCave && g.caves.cur) this.find(g.caves.cur.id);
     for (const q of this.places) if (!this.seen.has(q.id) && Math.hypot(q.x - p.x, q.z - p.z) < q.r && Math.abs((q.y ?? p.y) - p.y) < 30 && (c.inCave ? q.id.startsWith('c_') : true)) this.find(q.id);
     // Região: precisa ficar alguns segundos dentro dela
     const b = c.inCave ? null : REGIONS[g.world.biomeAt(p.x, p.z)];

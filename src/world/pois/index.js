@@ -3,7 +3,7 @@ import { wreck } from './wreck.js';
 import { camp, station, post3, lookout, cabin } from './camps.js';
 import { castle, citadel, temple, spring, needles, altar } from './ruins.js';
 import { lighthouse, ship } from './sea.js';
-import { tide, violet, frost, chimes, forge, flames } from './caves.js';
+import { tide, violet, frost, chimes, forge, flames, cistern, trickle } from './caves.js';
 import { CAVES } from '../caves/defs.js';
 
 const engraved = (g, o, p, add) => g.story?.steleUse(o, p, add);
@@ -30,4 +30,5 @@ export const SITES = {
   c_violeta: { f: violet, cave: true, cover: 'limpo', age: 0.6, o: { seed: 750, yaw: CAVES.c_violeta.yaw }, provide: engraved },
   c_gelo: { f: frost, cave: true, cover: 'neve', age: 0.3, o: { seed: 676, yaw: CAVES.c_gelo.yaw }, update: chimes, provide: engraved },
   c_fogo: { f: forge, cave: true, cover: 'cinza', age: 0.7, o: { seed: 430, yaw: CAVES.c_fogo.yaw }, update: flames, provide: engraved },
+  c_sombra: { f: cistern, cave: true, cover: 'areia', age: 0.6, stain: [0.42, 0.27, 0.18], o: { seed: 230, yaw: CAVES.c_sombra.yaw }, update: trickle },
 };

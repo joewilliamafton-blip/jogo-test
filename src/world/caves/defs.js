@@ -1,4 +1,4 @@
-// As quatro cavernas: traçado dos túneis, fontes de luz própria e pontos de interesse.
+// As cinco cavernas: traçado dos túneis, fontes de luz própria e pontos de interesse.
 // O mesmo arquivo serve ao escultor offline (tools/bake-caves.mjs) e ao jogo.
 // Referencial de cada caverna: origem na boca, +z = para dentro do morro, +x = lado esquerdo de quem entra, y = 0 no chão da entrada.
 
@@ -78,6 +78,25 @@ export const CAVES = {
     glow: [],
     ores: [['enxofre', 7.4, 38.2, 1], ['obsidiana', -9.4, 47.5, 1.1], ['obsidiana', 2.6, 71.6, 1], ['enxofre', 10.4, 71, 0.9], ['ferro', -8.6, 37.6, 1]],
     stele: { id: 'chama', n: 1, x: 6.2, z: 77.2, yaw: Math.PI },
+  },
+  // Cisterna do deserto: a fenda fica no paredão ao sul do templo; o poço abre ao lado dele e a última sala passa por baixo
+  c_sombra: {
+    x: 492.5, z: -230, yaw: (9 * Math.PI) / 8, y: 13.5,
+    look: { wall: 13, floor: 0, tint: [1.0, 0.94, 0.86], ftint: [0.92, 0.82, 0.70], alb: [0.42, 0.29, 0.20], wet: 0.25, kind: 4 },
+    rough: 0.55, echo: 0.95,
+    paths: [
+      [[0, -5, 0, 2.1, 4.4], [0, 3, 0, 1.6, 4.6], [0.6, 11, -0.9, 1.55, 3.8], [-0.4, 20, -2.8, 1.9, 3.3], [-4.3, 27.4, -4.4, 1.8, 3.0], [-11.6, 32, -5.9, 1.8, 2.9], [-19, 34.3, -7.1, 2.7, 4.2], [-27, 35.4, -7.5, 9.6, 7.6]],
+      // Galeria até a sala debaixo do templo
+      [[-33.5, 38.2, -7.4, 2.2, 3.0], [-38, 40.2, -7.2, 1.55, 2.6], [-42.3, 42, -6.8, 1.45, 2.5], [-47.4, 45.3, -6.3, 1.6, 2.7], [-53.7, 48.7, -6.1, 4.7, 4.6]],
+    ],
+    // Poço cavado à mão: quase reto (wob = irregularidade)
+    shafts: [{ x: -28, z: 36, r: 2.25, y0: -0.6, y1: 9.5, wob: 0.22 }],
+    pits: [{ x: -28, z: 36, r: 5.6, d: 2.7 }],
+    water: { y: -7.95, x: -28, z: 36, r: 6.4 },
+    // O que o sol e o céu devolvem depois de bater na água e na areia: some junto com o dia
+    day: true,
+    glow: [{ x: 0.3, z: 8.5, s: 0, p: 2.6, y: 2.0, c: [0.30, 0.22, 0.15] }, { x: -28, z: 36, s: 0, p: 3.8, y: 2.2, c: [0.13, 0.33, 0.36] }, { x: -28, z: 36, s: 0, p: 1.8, y: 8.4, c: [0.86, 0.70, 0.52] }, { x: -21.5, z: 34.8, s: 0, p: 1.6, y: 1.4, c: [0.40, 0.27, 0.16] }],
+    ores: [['cobre', -19.3, 39.4, 1], ['ferro', -31.8, 28.0, 0.9], ['cobre', -54.3, 52.7, 0.8], ['cristal', -57.0, 46.4, 0.8]],
   },
 };
 export const CAVE_IDS = Object.keys(CAVES);

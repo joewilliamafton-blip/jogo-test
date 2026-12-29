@@ -94,7 +94,7 @@ export class Controls {
   gamepad() {
     const g = navigator.getGamepads?.()?.[0];
     if (!g) return;
-    const dz = (v) => (Math.abs(v) < 0.16 ? 0 : v), B = ['jump', 'crouch', 'interact', 'use', 'block', 'attack', null, null, 'map', 'pause', 'sprint', 'view'];
+    const dz = (v) => (Math.abs(v) < 0.16 ? 0 : v), B = ['jump', 'crouch', 'interact', 'use', 'dodge', 'attack', 'block', 'attack', 'map', 'pause', 'sprint', 'view', 'inventory', 'journal', 'slotPrev', 'slotNext'];
     this.gp ??= [];
     this.pad = { x: dz(g.axes[0]), y: dz(g.axes[1]) };
     this.look.x += dz(g.axes[2] || 0) * 0.045;

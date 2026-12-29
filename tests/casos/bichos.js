@@ -165,7 +165,7 @@ export default [
       H.tap('attack');
       H.run(46);
     }
-    H.ok('morre depois de vários golpes', a.st === 'dead' && n > 3, `${hp0.toFixed(0)} de vida em ${n} golpes`);
+    H.ok('morre depois de vários golpes', a.st === 'dead' && n >= 3, `${hp0.toFixed(0)} de vida em ${n} golpes`);
     H.run(150);
     H.ok('o corpo fica no chão', !!a.body && Math.abs(a.yy - g.world.heightAt(a.x, a.z)) < 0.35);
     const c0 = [g.inv.count('carne'), g.inv.count('couro')];

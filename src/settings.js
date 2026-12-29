@@ -5,13 +5,14 @@ import { clamp } from './utils/math.js';
 
 const KEY = 'ilha-config';
 export const DEFAULTS = {
-  preset: 'auto', sombras: 1, vegetacao: 1, relevo: 1, efeitos: 1, agua: 1, resolucao: 100, fps: 60, dinamica: true, mostrarFps: false,
+  preset: 'auto', sombras: 1, vegetacao: 1, distancia: 1, relevo: 1, efeitos: 1, agua: 1, resolucao: 100, fps: 60, dinamica: true, mostrarFps: false,
   musica: 60, ambiente: 85, efeitosSom: 90, interface: 60,
-  sens: 100, sensMira: 80, inverterY: false, tamanho: 100, opacidade: 90, canhoto: false, vibrar: true, manche: 'fixo',
-  autosalvar: true, dia: 30, ritmo: 'normal', legendas: true,
+  sens: 100, sensMira: 80, inverterY: false, tamanho: 100, opacidade: 90, canhoto: false, vibrar: true, manche: 'fixo', mancheSens: 100,
+  autosalvar: true, dia: 30, ritmo: 'normal', medidores: 'sempre', legendas: true,
+  medido: 9, // nível mais alto que este aparelho sustentou na qualidade automática
 };
-const ENUM = { preset: ['auto', '0', '1', '2', 'meu'], fps: [30, 60], manche: ['fixo', 'livre'], dia: [20, 30, 45, 60], ritmo: ['calmo', 'normal', 'duro'] };
-const PARTS = ['sombras', 'vegetacao', 'relevo', 'efeitos', 'agua'];
+const ENUM = { preset: ['auto', '0', '1', '2', 'meu'], fps: [30, 60], manche: ['fixo', 'livre'], medidores: ['sempre', 'precisar'], dia: [20, 30, 45, 60], ritmo: ['calmo', 'normal', 'duro'] };
+const PARTS = ['sombras', 'vegetacao', 'distancia', 'relevo', 'efeitos', 'agua'];
 
 export class Settings {
   constructor(auto) {
@@ -26,7 +27,7 @@ export class Settings {
   // Nível de qualidade que orienta texturas e malhas no carregamento
   get base() {
     const p = this.v.preset;
-    return p === 'auto' ? this.auto : p === 'meu' ? clamp(Math.max(this.v.vegetacao, this.v.relevo), 0, 2) : +p;
+    return p === 'auto' ? Math.min(this.auto, this.v.medido) : p === 'meu' ? clamp(Math.max(this.v.vegetacao, this.v.relevo), 0, 2) : +p;
   }
   store() {
     try {
@@ -63,11 +64,10 @@ export class Settings {
       g.grass.setQuality(v.vegetacao);
       g.sky.setQuality(v.vegetacao);
     }
+    if (ch('distancia')) g.setReach(v.distancia);
     if (ch('relevo')) g.terrain.setQuality(v.relevo);
-    if (ch('agua')) {
-      E.setReflection(v.agua);
-      g.quality = v.agua;
-    }
+    if (ch('agua')) E.setReflection(v.agua);
+    g.quality = clamp(this.base, 0, 2);
     if (all || k === 'resolucao' || k === 'dinamica') E.setResolution(v.resolucao / 100, v.dinamica, [480, 620, 900][clamp(this.base, 0, 2)]);
     this.was = { ...v };
     const c = g.player.cam;

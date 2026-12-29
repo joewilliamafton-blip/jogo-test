@@ -331,4 +331,49 @@ export default [
     const M = [...g.trees.logs].map((q) => q.m.position).filter((q) => Math.hypot(q.x - v.tx[t2], q.z - v.tz[t2]) < 25);
     H.ok('ao voltar, o tronco está deitado lá', M.length >= 1 && M.every((q) => q.y > g.world.heightAt(q.x, q.z) - 1.5), M.length);
   }],
+  ['controle de videogame joga de verdade', async (H, g) => {
+    g.wild.blind = true;
+    const P = H.plano(-600, 215, 10), bt = Array.from({ length: 16 }, () => ({ pressed: false })), pad = { axes: [0, 0, 0, 0], buttons: bt };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
+    H.at(P.x, P.z, 0);
+    const c = g.player.ctrl, cam = g.player.cam, x0 = c.pos.x, z0 = c.pos.z, yaw0 = cam.yaw;
+    pad.axes[1] = -1;
+    H.run(60);
+    H.ok('o analógico esquerdo anda', Math.hypot(c.pos.x - x0, c.pos.z - z0) > 2, +Math.hypot(c.pos.x - x0, c.pos.z - z0).toFixed(1));
+    pad.axes[1] = 0.1;
+    H.run(40);
+    H.ok('a folga do analógico não faz andar', Math.hypot(c.vel.x, c.vel.z) < 0.05);
+    pad.axes[2] = 1;
+    H.run(20);
+    pad.axes[2] = 0;
+    H.ok('o analógico direito gira a câmera', Math.abs(cam.yaw - yaw0) > 0.3, +(cam.yaw - yaw0).toFixed(2));
+    const aperta = (i, n = 2) => {
+      bt[i].pressed = true;
+      H.run(n);
+      bt[i].pressed = false;
+      H.run(2);
+    };
+    H.pop();
+    aperta(0);
+    H.ok('A pula', H.pop(['jump']).length === 1);
+    H.run(80);
+    const s0 = g.inv.sel;
+    aperta(15);
+    const s1 = g.inv.sel;
+    aperta(14);
+    aperta(14);
+    H.ok('o direcional troca de atalho nos dois sentidos', s1 === (Math.max(0, s0) + 1) % 6 && g.inv.sel === (Math.max(0, s0) + 5) % 6, [s0, s1, g.inv.sel]);
+    H.run(30);
+    H.pop();
+    aperta(7, 6);
+    H.run(30);
+    H.ok('o gatilho direito golpeia', H.pop(['swing']).length >= 1);
+    H.run(60);
+    bt[6].pressed = true;
+    H.run(20);
+    H.ok('o gatilho esquerdo bloqueia', g.combat.blocking === true);
+    bt[6].pressed = false;
+    H.run(10);
+    delete navigator.getGamepads;
+  }],
 ];

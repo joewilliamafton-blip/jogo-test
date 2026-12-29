@@ -344,7 +344,7 @@ export class Pois {
     this.t -= dt;
     if (this.t <= 0) {
       this.t = 0.4;
-      const R = NEAR[g.quality];
+      const R = NEAR[g.reach];
       let best = null, bd = 1e9;
       for (const o of this.sites.values()) {
         const d = this.dist(o, p.x, p.z);

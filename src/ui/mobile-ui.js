@@ -182,7 +182,7 @@ export class Touch {
     const I = this.I, R = this.R * 0.8;
     let x = (e.clientX - this.c.x) / R, y = (e.clientY - this.c.y) / R;
     const l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
-    // Puxar bem além do anel para a frente trava a corrida
+    // Puxar bem além do anel para a frente trava a corrida, qualquer que seja a sensibilidade
     if (l > 1.75 && -y / l > 0.72 && !this.g.run && !this.lockT) {
       this.lockT = true;
       I.tap('sprint');
@@ -192,7 +192,8 @@ export class Touch {
     x *= k;
     y *= k;
     this.knob.style.transform = `translate(${x * R}px,${y * R}px)`;
-    const m = Math.min(1, l), v = m < DEAD ? 0 : (m - DEAD) / (1 - DEAD), f = m > 0 ? v / m : 0;
+    // Sensibilidade: acima de 100% chega ao máximo antes da borda; abaixo dá mais curso para andar devagar
+    const m = Math.min(1, l), u = Math.max(0, m - DEAD) / (1 - DEAD), q = this.ui.cfg.v.mancheSens / 100, v = q >= 1 ? Math.min(1, u * q) : u ** (1 / q), f = m > 0 ? v / m : 0;
     I.stick.x = x * f;
     I.stick.y = -y * f;
   }

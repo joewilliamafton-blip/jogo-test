@@ -12,6 +12,7 @@ import { bus } from '../utils/events.js';
 import { angDiff, clamp, lerp, list, num, rnd, smoothstep } from '../utils/math.js';
 
 const RESPAWN = 72; // horas de jogo até o lugar ser ocupado de novo
+const RANGE = [78, 95, 112]; // metros até onde um bicho tem corpo, por distância de visão
 const _f = new Frustum(), _m = new Matrix4(), _s = new Sphere(), _o = { x: 0, z: 0 };
 export class Wildlife {
   constructor(g) {
@@ -21,7 +22,6 @@ export class Wildlife {
     this.pool = {};
     this.seen = {};
     this.max = [7, 11, 15][g.quality];
-    this.range = [78, 95, 112][g.quality];
     this.pl = { x: 0, y: 0, z: 0, v: 0, vx: 0, vz: 0, vis: 1, noise: 1, wx: 0, wz: 0, wind: 0, low: false, hidden: false, fire: false, fx: 0, fz: 1, head: new Vector3() };
     this.scan = 0;
     this.water = this.shores();
@@ -29,6 +29,9 @@ export class Wildlife {
     this.birds = new Birds(g, this);
     this.wire();
     g.inter.register(this, this.birds);
+  }
+  get range() {
+    return RANGE[this.g.reach];
   }
   capsule(l, r) {
     return RAPIER.ColliderDesc.capsule(l, r).setFriction(0.3);

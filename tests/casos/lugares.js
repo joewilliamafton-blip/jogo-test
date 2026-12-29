@@ -5,8 +5,8 @@ const busca = async (H, g) => {
   g.god = true;
   const L = new URLSearchParams(location.search).get('lugares').split(',');
   for (const id of L) {
-    // O caixote afundado da gruta da maré pede mergulho: tem teste próprio em cavernas.js
-    const r = H.vasculha(id, ['c_mar:fundo']);
+    // Os tesouros afundados pedem mergulho: têm teste próprio em cavernas.js
+    const r = H.vasculha(id, ['c_mar:fundo', 'c_sombra:fundo']);
     H.ok(`${id}: ${r.total} caixas e anotações alcançadas a pé e usadas`, r.total > 0 && r.certo === r.total, r.falhas.length ? r.falhas : { passos: Math.round(r.passos), nos: r.nos });
   }
 };
@@ -17,7 +17,7 @@ export default [
   ['a pé: castelo', busca, { query: Q + 'castelo' }],
   ['a pé: cidadela, templo, altar e santuário', busca, { query: Q + 'cidadela,templo,altar,santuario' }],
   ['a pé: navio, acampamento, estação, agulhas e mirante', busca, { query: Q + 'naufragio,acampamento,estacao,agulhas,mirante' }],
-  ['a pé: as quatro cavernas', busca, { query: Q + 'c_mar,c_violeta,c_gelo,c_fogo' }],
+  ['a pé: as cinco cavernas', busca, { query: Q + 'c_mar,c_violeta,c_gelo,c_fogo,c_sombra' }],
   ['trancas pedem a ferramenta certa', async (H, g) => {
     g.wild.blind = true;
     g.god = true;
@@ -51,7 +51,7 @@ export default [
     g.god = true;
     const B = g.build, F = B.list.filter((b) => b.fixed), conta = {};
     for (const b of F) conta[b.k] = (conta[b.k] || 0) + 1;
-    H.ok('camas, fornos, bancadas, fogueiras e caixa estão na ilha', conta.cama === 3 && conta.forno === 3 && conta.bancada === 2 && conta.fogueira === 4 && conta.caixa === 1, conta);
+    H.ok('camas, fornos, bancadas, fogueiras e caixa estão na ilha', conta.cama === 4 && conta.forno === 3 && conta.bancada === 2 && conta.fogueira === 5 && conta.caixa === 1, conta);
     const txt = () => [g.inter.cur, g.inter.alt].filter(Boolean).map((t) => t.text).join(' | ');
     for (const b of F) {
       const site = [...g.pois.sites.keys()].find((k) => String(b.id).startsWith(k)) || '';

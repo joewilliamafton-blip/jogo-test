@@ -25,7 +25,7 @@ async function start(hot) {
   const rest = () => new Promise((r) => setTimeout(r, 0));
   try {
     const cfg = new Settings(detectQuality()), q = Q.has('q') ? +Q.get('q') : cfg.base;
-    if (Q.has('q')) cfg.v.preset = String(q), ['sombras', 'vegetacao', 'relevo', 'efeitos', 'agua'].forEach((k) => (cfg.v[k] = q));
+    if (Q.has('q')) cfg.v.preset = String(q), ['sombras', 'vegetacao', 'distancia', 'relevo', 'efeitos', 'agua'].forEach((k) => (cfg.v[k] = q));
     const saves = new Saves(), si = saves.init(), ctx = await boot(canvas, q, bar);
     if (Q.has('quente')) ctx.veg.warm = true;
     bar(0.93, 'Fotografando as ferramentas');
@@ -77,7 +77,10 @@ async function start(hot) {
       if (document.hidden) return;
       try {
         ui.frame(Math.min(0.066, ms / 1000));
-        if (ms < 400 && !ui.tuning) g.eng.adapt(ms);
+        if (ms < 400 && !ui.tuning) {
+          g.eng.adapt(ms);
+          ui.watch(ms);
+        }
         bad = 0;
       } catch (e) {
         console.error(e);

@@ -207,6 +207,15 @@ Brincadeira. Não apaga. Ele puxa ar da garganta e nunca esfria.
 Ferro pede carvão. Cobre derrete sozinho.
 
 A pedra riscada fica no fundo, depois da ponte. Atravesse pelo meio e não olhe para baixo com a boca aberta.` },
+  sombra: { title: 'Água debaixo da areia', who: C, text: `Segui um graxaim no pior calor da tarde. No deserto, focinho molhado é endereço.
+
+A fenda fica no paredão ao sul do templo. Lá de cima só se vê um buraco na areia com umas pedras em volta. Do mirante a Irene contou quatro bocas de caverna e jurou que eram todas. Esta não se vê de lugar nenhum.
+
+A água é doce e não acaba. Deixei um saco de dormir e o meu chapéu para quem vier de fora. O sol e eu já somos parentes.
+
+No fundo do poço tem um pote inteiro. Nunca tive fôlego.
+
+Pela galeria se chega embaixo do templo. Ande devagar: a areia ainda está caindo.` },
   // Registro que o próprio jogador vai completando
   gravuras: { title: 'As pedras riscadas', who: 'Suas anotações', text: '' },
 };

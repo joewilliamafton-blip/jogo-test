@@ -67,7 +67,7 @@ export class Body {
   }
   // Distância escolhe a malha; sombra só perto
   pick(d, vis) {
-    const n = d < (this.g.quality === 2 ? 30 : 20) * Math.max(1, this.cy * 1.3);
+    const n = d < (this.g.reach === 2 ? 30 : 20) * Math.max(1, this.cy * 1.3);
     this.near.visible = vis && (n || this.near === this.far);
     if (this.near !== this.far) this.far.visible = vis && !n;
     this.shade.visible = d < 44;

@@ -54,7 +54,7 @@ async function bake(id) {
       v = smin(v, (k - 1) * p.d * 0.9 + gnoise3(X * 0.6, Y * 0.6, Z * 0.6, seed + 9) * 0.12, 0.35);
     }
     for (const s of d.shafts || []) {
-      const wob = gnoise3(X * 0.35, Y * 0.35, Z * 0.35, seed + 11) * 0.7;
+      const wob = gnoise3(X * 0.35, Y * 0.35, Z * 0.35, seed + 11) * (s.wob ?? 0.7);
       v = smin(v, Math.max(Math.hypot(x - s.x, z - s.z) - s.r - wob - ss(s.y0 + 4, s.y0 - 1, y) * 1.4, s.y0 - 1.5 - y, y - s.y1), 1.2);
     }
     if (d.trench) {
@@ -332,7 +332,7 @@ async function bake(id) {
     }
     if (up) forms.push([X, Y, Z, r, h]);
   };
-  const dens = [0.05, 0.075, 0.13, 0.05][kind], near = (x, z) => {
+  const dens = [0.05, 0.075, 0.13, 0.05, 0][kind], near = (x, z) => {
     let m = 9;
     for (const [a, b] of segs) {
       const dx = b[0] - a[0], dz = b[1] - a[1], t = cl(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz));
@@ -346,7 +346,7 @@ async function bake(id) {
     const X = bb[0] + (i + R.range(-0.8, 0.8)) * fs, Z = bb[2] + (k + R.range(-0.8, 0.8)) * fs, y0 = d.y + floor[q] / 100, y1 = ceil[q], hgt = y1 - y0, [x, z] = toLocal(d, X, Z);
     if (hgt < 2.7 || H(X, Z) - y1 < 1.5 || hn(X, y0 + 1, Z)[0] < 1.35) continue;
     if ((d.shafts || []).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 1.4)) continue;
-    const nr = near(x, z), free = Math.hypot(x - d.stele.x, z - d.stele.z) > 3.4 && (d.glow || []).every((c) => Math.hypot(x - c.x, z - c.z) > (c.s || 0) * 0.9 + 0.9) && d.ores.every((o) => Math.hypot(x - o[1], z - o[2]) > 1.6);
+    const nr = near(x, z), free = (!d.stele || Math.hypot(x - d.stele.x, z - d.stele.z) > 3.4) && (d.glow || []).every((c) => Math.hypot(x - c.x, z - c.z) > (c.s || 0) * 0.9 + 0.9) && d.ores.every((o) => Math.hypot(x - o[1], z - o[2]) > 1.6);
     const wetF = d.water && !d.water.ice && Math.hypot(x - d.water.x, z - d.water.z) < d.water.r && y0 < d.y + d.water.y + 0.1, hot = d.trench && y0 < d.y - 4.8, b = [R.range(-0.05, 0.05), R.range(-0.05, 0.05)];
     const c = kind === 2 ? R.int(2, 5) : R.int(1, 3);
     for (let e = 0; e < c; e++) {
@@ -568,7 +568,7 @@ async function bake(id) {
     const [a, b] = snap(x, z), [X, , Z] = toWorld(d, a, b);
     return [k, +X.toFixed(2), +(d.y + floorAt(a, b)).toFixed(2), +Z.toFixed(2), s];
   });
-  if (floorAt(d.stele.x, d.stele.z) === null) throw new Error(`${id}: estela fora da caverna`);
+  if (d.stele && floorAt(d.stele.x, d.stele.z) === null) throw new Error(`${id}: estela fora da caverna`);
   // Espessura mínima do teto: denuncia túnel furando o relevo onde não devia
   let thin = 1e9;
   for (let k = 0; k < fh; k++) for (let i = 0; i < fw; i++) if (floor[k * fw + i] !== -32768) {
@@ -588,7 +588,7 @@ async function bake(id) {
     for (let z = Math.ceil(z1); z >= -6; z -= 2) {
       s += String(z).padStart(4) + '|';
       for (let x = Math.floor(x0); x <= x1; x += 1) {
-        const f = floorAt(x, z), mk = d.ores.some((o) => Math.hypot(o[1] - x, o[2] - z) < 0.9) ? 'o' : d.glow.some((o) => o.s && Math.hypot(o.x - x, o.z - z) < 0.9) ? '*' : Math.hypot(d.stele.x - x, d.stele.z - z) < 0.9 ? '#' : null;
+        const f = floorAt(x, z), mk = d.ores.some((o) => Math.hypot(o[1] - x, o[2] - z) < 0.9) ? 'o' : d.glow.some((o) => o.s && Math.hypot(o.x - x, o.z - z) < 0.9) ? '*' : d.stele && Math.hypot(d.stele.x - x, d.stele.z - z) < 0.9 ? '#' : null;
         s += f === null ? ' .' : mk ? ' ' + mk : String(Math.round(Math.abs(f))).padStart(2);
       }
       s += '\n';

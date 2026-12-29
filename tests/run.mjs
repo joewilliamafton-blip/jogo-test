@@ -1,13 +1,15 @@
 // Testes automáticos: abrem o jogo de verdade num Chromium sem tela e jogam por código.
 // uso: npm test                 roda tudo
 //      node tests/run.mjs cavernas fogo   só os casos cujo nome combina
+//      --tudo mostra cada verificação, --jobs=N navegadores ao mesmo tempo, --pronto não remonta a página,
+//      --pagina=/caminho/index.html testa outra página, por exemplo a versão final em dist
 import { createRequire } from 'node:module';
 import { readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { kit } from './kit.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const root = new URL('../', import.meta.url).pathname, args = process.argv.slice(2), only = args.filter((a) => !a.startsWith('--')), JOBS = +(args.find((a) => a.startsWith('--jobs='))?.slice(7) || 3);
-if (!args.includes('--pronto') || !existsSync(root + '.dev/index.html')) execFileSync('node', [root + 'tools/build.mjs', '--dev'], { stdio: ['ignore', 'ignore', 'inherit'] });
+const root = new URL('../', import.meta.url).pathname, args = process.argv.slice(2), only = args.filter((a) => !a.startsWith('--')), JOBS = +(args.find((a) => a.startsWith('--jobs='))?.slice(7) || 3), PAG = args.find((a) => a.startsWith('--pagina='))?.slice(9);
+if (!PAG && (!args.includes('--pronto') || !existsSync(root + '.dev/index.html'))) execFileSync('node', [root + 'tools/build.mjs', '--dev'], { stdio: ['ignore', 'ignore', 'inherit'] });
 const casos = [];
 for (const f of readdirSync(new URL('./casos/', import.meta.url)).sort()) {
   const m = (await import(`./casos/${f}`)).default;
@@ -24,7 +26,7 @@ async function um(c, b) {
   p.on('pageerror', (e) => erros.push(String(e.stack || e).slice(0, 500)));
   let res = [];
   try {
-    await p.goto('file://' + root + '.dev/index.html' + (c.o.query ?? '?q=0&quente&res=0.4'));
+    await p.goto('file://' + (PAG || root + '.dev/index.html') + (c.o.query ?? '?q=0&quente&res=0.4'));
     await p.waitForFunction(() => window.__ready, null, { timeout: 240000 });
     await p.evaluate(kit);
     if (c.o.fora) res = await c.fn(p);

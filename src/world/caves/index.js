@@ -11,7 +11,7 @@ import { bus } from '../../utils/events.js';
 import { clamp, damp, lerp, smoothstep } from '../../utils/math.js';
 
 const RANGE = 430, FLOOR = { 0: 'sand', 6: 'snow', 8: 'ash', 11: 'gravel' };
-const TEMP = { c_mar: 20, c_violeta: 17, c_gelo: -3, c_fogo: 41 }, MIST = { c_mar: 0.0055, c_violeta: 0.0065, c_gelo: 0.006, c_fogo: 0.009 };
+const TEMP = { c_mar: 20, c_violeta: 17, c_gelo: -3, c_fogo: 41, c_sombra: 19 }, MIST = { c_mar: 0.0055, c_violeta: 0.0065, c_gelo: 0.006, c_fogo: 0.009, c_sombra: 0.010 };
 
 export class Caves {
   constructor(g) {
@@ -70,7 +70,7 @@ export class Caves {
     for (const h of c.holes) {
       if (!h.mouth) {
         W[4] = [h.x, H.heightAt(h.x, h.z), h.z, 1];
-        W[5] = [0, 0, d.shafts[0].r, 6.5];
+        W[5] = [0, 0, d.shafts[0].r, W[4][1] - d.y - d.shafts[0].y0 - 1.16];
         continue;
       }
       // Inclinação média do relevo em volta da abertura
@@ -198,6 +198,8 @@ export class Caves {
     shellU.uCt.value.set(...L.tint);
     shellU.uCf.value.set(...L.ftint);
     shellU.uCy.value = c.d.y;
+    if (c.pool) shellU.uCq.value.set(c.pool.x, c.pool.z, c.pool.r, c.pool.y);
+    else shellU.uCq.value.set(0, 0, 0, -99);
     U.uCvK.value.set(0, MIST[c.id], L.kind, 0);
     const F = G.floor, b = c.m.bb, [fw, fh, fs] = c.m.floor;
     U.uCvF.value = F || U.uCvF.value;
@@ -337,7 +339,7 @@ export class Caves {
     this.k = this.first ? want : damp(this.k, want, 5, dt);
     if (this.k < 0.002) this.k = 0;
     const L = c && want > 0 ? c.light(x, y, z, _l) : ((_l[0] = _l[1] = _l[2] = 0), (_l[3] = 1), _l);
-    if (c) this.own = c.d.water?.sea ? lerp(0.10, 1, clamp(1 - (g.sky.night || 0))) : 1;
+    if (c) this.own = c.d.water?.sea || c.d.day ? lerp(0.10, 1, clamp(1 - (g.sky.night || 0))) : 1;
     for (let i = 0; i < 4; i++) this.eye[i] = this.first ? L[i] : damp(this.eye[i], L[i] * (i < 3 ? this.own : 1), 2.2, dt);
     if (want > 0) this.gaze(c, x, y, z, e, dt);
     this.first = false;

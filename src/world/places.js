@@ -22,6 +22,7 @@ export const CAVES = {
   c_mar: { name: 'Gruta da Maré', sub: 'O mar entra e sai pela boca da caverna.', g: 'caverna', r: 14 },
   c_gelo: { name: 'Fenda do Assobio', sub: 'O vento canta lá dentro.', g: 'caverna', r: 14 },
   c_fogo: { name: 'Garganta de Fogo', sub: 'O ar queima a garganta.', g: 'caverna', r: 14 },
+  c_sombra: { name: 'Poço da Sombra', sub: 'Água fresca debaixo da areia.', g: 'caverna', r: 12 },
 };
 // Regiões anunciadas na primeira visita
 export const REGIONS = {

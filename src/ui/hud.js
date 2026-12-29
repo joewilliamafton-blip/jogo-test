@@ -219,7 +219,7 @@ export class Hud {
           v = clamp(v / 60) * 100;
         } else {
           low = v < 22;
-          show = m.k !== 'rest' || v < 60;
+          show = v < 50 || this.ui.cfg.v.medidores === 'sempre';
         }
         sty(m.el, 'display', show ? '' : 'none');
         cls(m.el, 'baixo', low);

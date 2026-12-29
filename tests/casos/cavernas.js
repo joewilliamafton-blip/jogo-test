@@ -1,4 +1,4 @@
-// As quatro cavernas: andar por todas, usar o que existe dentro e sair de volta.
+// As cavernas: andar por todas, usar o que existe dentro e sair de volta.
 // Cada caso roda dentro da página; por isso repete a pequena função que converte para o referencial da caverna.
 export default [
   ['gruta da maré', async (H, g) => {
@@ -45,6 +45,91 @@ export default [
     H.run(300);
     H.key('jump', 0);
     H.ok('volta à superfície para respirar', !g.player.ctrl.under, p.y);
+  }],
+  ['poço da sombra', async (H, g) => {
+    const c = g.caveData.c_sombra, W = (l) => l.map((q) => { const [X, , Z] = c.world(q[0], q[1]); return q.length > 2 ? [X, Z, c.d.y + q[2]] : [X, Z]; }), k = g.player.ctrl, p = k.pos;
+    g.wild.blind = true;
+    H.hora(13);
+    const [a] = W([[0.2, -9]]);
+    H.at(a[0], a[1], 0);
+    g.explore.seen.delete('c_sombra');
+    for (let i = 0; i < 30; i++) H.run(20, 0.05);
+    const fora = g.surv.feel;
+    H.ok('lá fora o deserto do meio-dia passa do conforto', fora > 33, fora);
+    let r = H.walk(null, W([[0, -4], [0, 3, 0], [0.6, 11, -0.9], [-0.4, 20, -2.8], [-4.3, 27.4, -4.4], [-11.6, 32, -5.9], [-18.4, 34.2, -7.0]]), { tol: 0.45 });
+    H.ok('desce a fenda pelos degraus até o salão', r.ok, r);
+    const nota = () => { g.explore.update(1); return k.inCave && g.caves.cur?.id === 'c_sombra' && g.explore.seen.has('c_sombra'); };
+    H.ok('o jogo sabe onde está e registra o lugar', nota(), g.caves.cur?.id);
+    for (let i = 0; i < 40; i++) H.run(20, 0.05);
+    H.ok('dentro da pedra o corpo volta ao conforto', g.surv.feel < 30 && g.surv.feel > 13, { fora, dentro: g.surv.feel });
+    // Água doce na escada
+    r = H.walk(null, W([[-20.9, 36], [-22.3, 36]]), { tol: 0.35 });
+    const [m] = W([[-28, 36]]);
+    H.face(m[0], m[1]);
+    H.run(5);
+    g.surv.water = 20;
+    g.surv.sick = 0;
+    const b = H.use(/beber/i);
+    H.ok('bebe na escada e a água é limpa', g.surv.water > 40 && !(g.surv.sick > 0), { texto: b, sede: g.surv.water, enjoo: g.surv.sick, r });
+    H.give('cantil', 1);
+    H.run(3);
+    const e = H.use(/encher/i), h = g.inv.held;
+    H.ok('enche o cantil com água limpa', h?.id === 'cantil' && h.w === 8 && !h.q, { texto: e, w: h?.w, q: h?.q });
+    // Volta no poço, portal e sala sob o templo
+    r = H.walk(null, W([[-20.9, 38.6], [-21.9, 40.6], [-23.4, 41.7], [-25.8, 42.7], [-28.6, 43.0], [-32.4, 42.3], [-34.9, 40.4], [-36.4, 39.4, -7.45], [-38.8, 40.6, -7.4], [-42.3, 42, -7.0], [-47.4, 45.3, -6.5], [-50.2, 46.6], [-51.6, 48.9], [-53.2, 51.0], [-55.9, 50.4]]), { tol: 0.45 });
+    H.ok('dá a volta, passa sob o portal e chega à sala do templo', r.ok, r);
+    const T = g.pois.sites.get('templo').s;
+    H.ok('a sala fica mesmo debaixo do templo', Math.hypot(p.x - T.x, p.z - T.z) < 12 && T.y - p.y > 9, { longe: Math.hypot(p.x - T.x, p.z - T.z), abaixo: T.y - p.y });
+    const u = H.use(/abrir|baú/i);
+    H.ok('abre o baú do sol', g.pois.opened.has('c_sombra:bau'), u || [g.inter.cur?.text, g.inter.alt?.text]);
+    // Queda pelo poço, ao lado do templo
+    const [cx, cz] = m, H0 = g.world.heightAt(cx, cz), vazio = () => [0, 1, 2, 3, 4, 5].filter((i) => !g.phys.floor(cx + Math.cos(i * 1.05) * 1.3, H0 + 0.6, cz + Math.sin(i * 1.05) * 1.3, 8)).length;
+    H.at(cx + Math.cos(0.85) * 6.2, cz + Math.sin(0.85) * 6.2, 0);
+    g.caves.reset();
+    H.run(60);
+    g.explore.seen.delete('c_sombra');
+    H.ok('em cima o poço é um buraco na areia', !k.inCave && Math.abs(p.y - g.world.heightAt(p.x, p.z)) < 0.4 && vazio() >= 4, { y: p.y, chao: g.world.heightAt(p.x, p.z), vazio: vazio(), dentro: k.inCave });
+    g.surv.hp = 90;
+    g.god = false;
+    H.key('up', 1);
+    let n = 0, top = p.y;
+    while (!k.swim && n++ < 500) {
+      H.face(cx, cz);
+      H.run(1);
+    }
+    H.key('up', 0);
+    H.run(40);
+    H.ok('cai pelo poço e a água segura a queda', k.swim && top - p.y > 10 && g.surv.hp > 85, { queda: top - p.y, hp: g.surv.hp, swim: k.swim, n });
+    H.ok('quem cai também descobre a caverna', nota(), g.caves.cur?.id);
+    // Mergulho até o pote do fundo
+    const L = g.pois.loot.find((q) => q.id === 'c_sombra:fundo');
+    g.surv.o2 = 100;
+    H.key('up', 1);
+    for (n = 0; Math.hypot(L.x - p.x, L.z - p.z) > 0.7 && n < 600; n++) {
+      H.face(L.x, L.z);
+      H.run(1);
+    }
+    H.key('up', 0);
+    H.key('crouch', 1);
+    H.run(110);
+    H.face(L.x, L.z);
+    H.run(4);
+    const v = H.use(/laje|abrir/i);
+    H.key('crouch', 0);
+    H.ok('mergulha e abre o pote do fundo', g.pois.opened.has('c_sombra:fundo'), { texto: v, y: p.y - c.d.y, alvo: [g.inter.cur?.text, g.inter.alt?.text] });
+    // Sai da água pela escada
+    const [s] = W([[-20.6, 36]]);
+    H.key('jump', 1);
+    H.run(240);
+    H.key('jump', 0);
+    H.key('up', 1);
+    for (n = 0; Math.hypot(s[0] - p.x, s[1] - p.z) > 0.6 && n < 700; n++) {
+      H.face(s[0], s[1]);
+      H.run(1);
+    }
+    H.key('up', 0);
+    H.run(20);
+    H.ok('sai da água andando pela escada', !k.swim && p.y - c.d.y > -7.7, { y: p.y - c.d.y, n, swim: k.swim });
   }],
   ['gruta violeta', async (H, g) => {
     const c = g.caveData.c_violeta, W = (l) => l.map((q) => { const [X, , Z] = c.world(q[0], q[1]); return q.length > 2 ? [X, Z, c.d.y + q[2]] : [X, Z]; });

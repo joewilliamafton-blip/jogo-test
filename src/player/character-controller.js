@@ -31,6 +31,7 @@ export class Controller {
     this.jumpMul = 1;
     this.grounded = false;
     this.swim = false;
+    this.edge = 0;
     this.under = false;
     this.slide = false;
     this.climb = null;
@@ -359,6 +360,12 @@ export class Controller {
         v.set(ax * q, 0, az * q);
         return;
       }
+    }
+    // Nadando contra uma beirada baixa: apoia as mãos e sai da água
+    this.edge = this.swim && !this.under && !this.crouch && m > 0.5 && rx * ax + rz * az < sp * 0.3 ? this.edge + dt : 0;
+    if (this.edge > 0.3) {
+      this.edge = 0;
+      if (this.tryClimb()) return;
     }
     if (Math.hypot(rx - v.x, rz - v.z) > 0.4) {
       v.x += (rx - v.x) * 0.55;

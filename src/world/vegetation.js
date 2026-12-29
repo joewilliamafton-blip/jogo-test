@@ -91,6 +91,7 @@ export class Vegetation {
     this.buildImpostors();
     this.chunks = new Map();
     this.setQuality(q);
+    this.setReach(q);
   }
 
   blocked(x, z, pad = 0) {
@@ -414,8 +415,8 @@ export class Vegetation {
     });
   }
 
-  setQuality(q) {
-    this.q = q;
+  // Até onde árvores e plantas aparecem com volume; mais longe as árvores viram painéis e as plantas somem
+  setReach(q) {
     this.D0 = [20, 30, 42][q];
     this.D1 = [66, 104, 150][q];
     this.L0.uLod.value.set(-2, -1, this.D0 - 5, this.D0);
@@ -424,6 +425,11 @@ export class Vegetation {
     this.PK = [0.55, 0.8, 1.05][q];
     this.pl0.uLod.value.set(-2, -1, [6, 12, 17][q], [8, 15, 21][q]);
     PLANTS.forEach((p, i) => this.pl1[i].uLod.value.set(this.pl0.uLod.value.z, this.pl0.uLod.value.w, p.far * this.PK * 0.78, p.far * this.PK));
+    this.stamp = -1;
+  }
+  // Quantidade de plantas e quais delas fazem sombra
+  setQuality(q) {
+    this.q = q;
     this.PD = [0.6, 0.85, 1][q];
     this.p0.forEach((m, i) => {
       if (q > 0 && !PLANTS[i].item && !PLANTS[i].sea) m.mesh.layers.enable(LAYER_NEAR);

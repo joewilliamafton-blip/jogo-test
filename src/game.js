@@ -68,6 +68,7 @@ export class Game {
     this.blur = 0;
     this.hz = 0;
     const s = this.scene, q = this.quality;
+    this.reach = q;
     this.itemMat = propMat();
     this.parts = new Particles(s, q);
     this.flames = new Flames(this, s);
@@ -437,6 +438,7 @@ export class Game {
       c.jumpBuf = 0.16;
     }
     for (let i = 0; i < HOT; i++) if (P['slot' + i]) this.select(i);
+    if (P.slotNext || P.slotPrev) this.select((Math.max(0, this.inv.sel) + (P.slotNext ? 1 : HOT - 1)) % HOT);
     if (P.dodge) this.combat.dodge();
 
     // Modo construção troca o sentido dos botões
@@ -514,6 +516,12 @@ export class Game {
     }
   }
 
+  // Até onde a ilha aparece inteira: árvores, plantas, construções e bichos
+  setReach(k) {
+    this.reach = k;
+    this.veg.setReach(k);
+  }
+
   // Meio subaquático, reflexo planar e exposição
   optics(dt) {
     const e = this.camera.matrixWorld.elements, x = e[12], y = e[13], z = e[14], c = this.player.ctrl, l = this.waterY(x, z), un = y < l - 0.005, V = U.uUnder.value;
@@ -529,7 +537,7 @@ export class Game {
       this.camUnder = un;
       bus.emit('camUnder', { on: un });
     }
-    if (this.quality >= 1) this.reflect(dt, x, y, z);
+    if (this.eng.rq >= 1) this.reflect(dt, x, y, z);
     // Cavernas: a luz assada já escurece a cena; a pupila abre conforme o que sobra dela
     const ck = this.caves.k, lum = this.caves.lum;
     // Sob a copa fechada chega luz rebatida pelas folhas
@@ -554,7 +562,7 @@ export class Game {
     if (F) D.set(damp(D.x, F.k, 5, dt), damp(D.y, F.d, 6, dt), F.r, F.near || 0);
     else {
       const t = this.menu ? 1 : this.sitting ? 0.55 : this.combat.charging || this.fish.state ? 0.35 : 0.16;
-      D.x = damp(D.x, this.quality ? t : this.menu ? 1 : 0, 5, dt);
+      D.x = damp(D.x, P.q ? t : this.menu ? 1 : 0, 5, dt);
       D.y = damp(D.y, this.menu ? 1.6 : Math.max(2.5, this.player.cam.dist + 1.5), 5, dt);
       D.z = damp(D.z, this.menu ? 3 : 70, 5, dt);
       D.w = 0;
