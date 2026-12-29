@@ -97,7 +97,7 @@ export default [
   ['mãos ao acaso: soltou tudo, ficam livres', caso(async (H, g, S, sadio) => {
     const C = g.combat, c = g.player.ctrl, I = g.inv, segura = ['attack', 'attack', 'block', 'up', 'left', 'sprint'], toca = ['slot0', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'use', 'drop', 'dodge', 'jump', 'crouch', 'interact', 'view'];
     const itens = Object.keys(__I).filter((k) => __I[k].tool || __I[k].food || __I[k].use || __I[k].seed), presos = [], conta = {}, estados = new Set();
-    for (const e of ['swing', 'chop', 'mine', 'dodge', 'blocked', 'hurt', 'eat', 'drink', 'cast', 'till', 'sow']) __bus.on(e, () => (conta[e] = (conta[e] || 0) + 1));
+    for (const e of ['swing', 'chop', 'mine', 'dodge', 'blocked', 'hurt', 'eat', 'drink', 'cast', 'till', 'sow']) __bus.on(e, (d) => ((conta[e] = (conta[e] || 0) + 1), d?.heavy && (conta.forte = (conta.forte || 0) + 1)));
     const P = [[-600, 215], [-60, 372], [240, 20], [-250, -600], [600, -150]];
     let invalido = 0;
     for (let n = 0; n < 60; n++) {
@@ -124,7 +124,7 @@ export default [
       if (!sadio(g)) invalido++;
       if (g.busy || g.action || C.blocking || C.charging || C.holding !== null || c.lock !== 1) presos.push([n, g.busy, C.blocking, C.charging, c.lock]);
     }
-    H.ok('passou por todos os tipos de ação', ['light', 'charge', 'heavy', 'block', 'act'].every((k) => estados.has(k)) && conta.swing > 40 && conta.hurt > 10 && conta.dodge > 5, { ...conta, estados: [...estados] });
+    H.ok('passou por todos os tipos de ação', ['light', 'charge', 'block', 'act'].every((k) => estados.has(k)) && conta.swing > 40 && conta.forte > 2 && conta.hurt > 10 && conta.dodge > 5, { ...conta, estados: [...estados] });
     H.ok('soltou tudo, as mãos ficam livres', !presos.length, presos);
     H.ok('nada virou número inválido', !invalido, invalido);
   }), { query: '?q=0&quente&res=0.15' }],

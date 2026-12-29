@@ -197,7 +197,7 @@ export class Trees {
     const x = v.tx[t], y = v.ty[t], z = v.tz[t], ya = v.ta[t], seed = v.te[t], snow = v.tw[t];
     this.unhero(t, 1);
     this.hp.delete(t);
-    this.cutDay.set(t, g.time.total);
+    this.cutDay.set(t, g.time.total / 24);
     this.stT = 0;
     // A parte de cima vira um corpo rígido preso por uma dobradiça na altura do corte
     const geo = clipTree(v.geo[k][0], c, 1e4), m = this.add(geo, this.mat(), true);
@@ -418,14 +418,14 @@ export class Trees {
   // Sacudir para derrubar frutas (uma vez por dia)
   canShake(t) {
     const s = SHAKE[this.sp(t).id];
-    return s && this.v.tst[t] !== 1 && this.v.ts[t] > 0.5 && (this.shook.get(t) ?? -9) < Math.floor(this.g.time.total) ? s : null;
+    return s && this.v.tst[t] !== 1 && this.v.ts[t] > 0.5 && (this.shook.get(t) ?? -9) < Math.floor(this.g.time.total / 24) ? s : null;
   }
   shake(t) {
     const f = this.canShake(t);
     if (!f) return;
     const v = this.v, s = this.sp(t), h = this.hero(t), n = roll(f[1], f[2]);
     h.shake = 1;
-    this.shook.set(t, Math.floor(this.g.time.total));
+    this.shook.set(t, Math.floor(this.g.time.total / 24)); // cada árvore dá frutos uma vez por dia
     const pr = this.profile(v.tk[t]).at(-1), ca = Math.cos(v.ta[t]), sa = Math.sin(v.ta[t]), tx = v.tx[t] + (ca * pr.x + sa * pr.z) * v.ts[t], tz = v.tz[t] + (-sa * pr.x + ca * pr.z) * v.ts[t], y = v.ty[t] + pr.y * v.ts[t] - 0.4;
     for (let i = 0; i < n; i++) {
       const a = rnd(TAU), r = 0.35 + v.treeRadius(t) + rnd(0.4);
@@ -510,11 +510,11 @@ export class Trees {
       for (const [t, r] of this.hp) if (!this.heroes.has(t) && v.tst[t] === 0 && (v.tx[t] - p.x) ** 2 + (v.tz[t] - p.z) ** 2 < 32 * 32) this.notch(this.hero(t), r);
     }
   }
-  // Rebrota: depois de alguns dias o toco vira muda e cresce
-  daily(total) {
+  // Rebrota: depois de cinco dias o toco vira muda e cresce até o décimo primeiro
+  daily(day) {
     const v = this.v, p = this.g.player.ctrl.pos;
     for (const [t, d] of [...this.cutDay]) {
-      const age = total - d;
+      const age = day - d;
       if (age < 5) continue;
       if (v.tst[t] === 1 && (v.tx[t] - p.x) ** 2 + (v.tz[t] - p.z) ** 2 < 1600 && age < 9) continue;
       if (this.stumps.has(t)) {
@@ -522,7 +522,11 @@ export class Trees {
         this.stumps.delete(t);
       }
       const full = v.grown.get(t) ?? v.ts[t], f = clamp((age - 4) / 7);
-      if (f >= 1) this.cutDay.delete(t);
+      if (f >= 1) {
+        this.cutDay.delete(t);
+        // O tronco esquecido na mata já virou terra
+        for (const L of [...this.logs]) if (L.t === t && L.rest && this.away(L, p) > 60) this.vanish(L);
+      }
       v.setTreeScale(t, full * (f >= 1 ? 1 : 0.25 + 0.75 * f));
       this.g.phys.refresh();
     }
@@ -556,9 +560,9 @@ export class Trees {
     // Só entram registros feitos inteiramente de números e que apontam para uma árvore que existe
     const v = this.v, nt = v.nt, linha = (n, m = nt) => (q) => Array.isArray(q) && q.length >= n && q.every((e) => typeof e === 'boolean' || Number.isFinite(e)) && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < m && q.slice(1).every((e) => Math.abs(e) < 1e5);
     for (const [t, d0] of list(d.cut, linha(2))) {
-      this.cutDay.set(t, d0);
-      const f = clamp((this.g.time.total - d0 - 4) / 7);
-      if (this.g.time.total - d0 < 5) v.setTree(t, 1);
+      const age = Math.max(0, this.g.time.total / 24 - d0), f = clamp((age - 4) / 7);
+      this.cutDay.set(t, this.g.time.total / 24 - age);
+      if (age < 5) v.setTree(t, 1);
       else v.setTreeScale(t, v.ts[t] * (0.25 + 0.75 * f));
     }
     for (const [t, h, a, b, a2] of list(d.hp, linha(3))) this.hp.set(t, a2 === undefined ? [h, a, 0] : [h, a, Math.max(0, b), a2]);

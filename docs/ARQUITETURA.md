@@ -124,6 +124,8 @@ node tests/run.mjs acaso --semente=7   repete a mesma sequência de sorteios
 npm run lint                           confere nomes e variáveis no código
 ```
 
+Ao terminar, todo caso confere também se algo que saiu do mundo ficou preso na lista de sombras (`lost`, em `render/shadows.js`): uma malha esquecida ali segura a memória do lugar inteiro.
+
 `tests/kit.js` tem os ajudantes. Um deles explora cada lugar com as mesmas regras do jogador e só aprova se todas as caixas e anotações puderem ser alcançadas a pé.
 
 O Chromium de teste desenha por software. Ele prova a lógica e a imagem, mas não a velocidade em um celular de verdade.

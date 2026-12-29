@@ -527,21 +527,34 @@ export class Vegetation {
     this.rst[k] = gone ? 1 : 0;
     this.stamp = -1;
   }
+  // Posição e bloco de uma planta, pelo seu número
+  spot(id) {
+    const n = SIZE / PC, i = id % n, j = (id - i) / n;
+    return { x: -HALF + (i + 0.5) * PC, z: -HALF + (j + 0.5) * PC, k: ((j / PPC) | 0) * CN + ((i / PPC) | 0) };
+  }
   takePlant(p) {
     this.taken.set(p.id, this.day);
-    p.empty = true;
-    if (PLANTS[p.k].item || SMALL.has(PLANTS[p.k].id)) p.gone = true;
+    // O bloco pode ter sido refeito enquanto a mão descia: vale também a planta que está na tela
+    const now = this.chunks.get(this.spot(p.id).k)?.list.find((q) => q.id === p.id);
+    for (const q of [p, now]) if (q) {
+      q.empty = true;
+      if (PLANTS[p.k].item || SMALL.has(PLANTS[p.k].id)) q.gone = true;
+    }
     this.stamp = -1;
   }
-  // Rebrota: itens soltos reaparecem devagar; plantas em alguns dias
-  regrow(day) {
+  // Rebrota em quatro dias, nunca diante da câmera (yaw). Só o bloco da planta é refeito: a mata em volta não pisca
+  regrow(day, at, yaw) {
     this.day = day;
-    let ch = false;
-    for (const [id, d] of this.taken) if (day - d > 4) {
-      this.taken.delete(id);
-      ch = true;
+    for (const [id, d] of this.taken) {
+      if (!(d <= day)) this.taken.set(id, day);
+      else if (day - d > 4) {
+        const s = this.spot(id), dx = s.x - at.x, dz = s.z - at.z, far = Math.hypot(dx, dz);
+        if (far < 16 || (far < 50 && -dx * Math.sin(yaw) - dz * Math.cos(yaw) > far * 0.3)) continue;
+        this.taken.delete(id);
+        this.chunks.delete(s.k);
+        this.stamp = -1;
+      }
     }
-    if (ch) this.chunks.clear();
   }
   saveTaken() {
     return [...this.taken].map(([k, d]) => [k, +d.toFixed(2)]);

@@ -48,7 +48,7 @@ export class Mining {
       return { left: b / max, stage: Math.floor(f1 * 4) };
     }
     this.hp.delete(k);
-    this.gone.set(k, g.time.total);
+    this.gone.set(k, g.time.total / 24);
     v.setRock(k, 1, true);
     g.phys.unlive('R' + k);
     const c = { x: v.rx[k], y: v.ry[k] + 0.35 * v.rs[k], z: v.rz[k] };
@@ -105,9 +105,10 @@ export class Mining {
       }
     }
   }
-  daily(total) {
+  // Outra pedra aflora depois de nove dias, longe dos olhos do jogador
+  daily(day) {
     const p = this.g.player.ctrl.pos, v = this.v;
-    for (const [k, d] of [...this.gone]) if (total - d > 9 && (v.rx[k] - p.x) ** 2 + (v.rz[k] - p.z) ** 2 > 3600) {
+    for (const [k, d] of [...this.gone]) if (day - d > 9 && (v.rx[k] - p.x) ** 2 + (v.rz[k] - p.z) ** 2 > 3600) {
       this.gone.delete(k);
       v.setRock(k, 0, false);
       this.g.phys.refresh();

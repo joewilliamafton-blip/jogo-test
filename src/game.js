@@ -302,9 +302,11 @@ export class Game {
     this.hz += h;
     if (this.hz > 0.5) {
       this.hz = 0;
-      this.trees.daily(t.total);
-      this.mining.daily(t.total);
-      this.veg.regrow(t.total / 24);
+      // A natureza conta em dias, não em horas
+      const day = t.total / 24;
+      this.trees.daily(day);
+      this.mining.daily(day);
+      this.veg.regrow(day, this.player.ctrl.pos, this.player.cam.yaw);
     }
     if (t.day !== d0) bus.emit('day', { day: t.day });
   }

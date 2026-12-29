@@ -5,6 +5,7 @@ const kit = async (p) => {
   const K = {
     p, E, L,
     ok: (nome, ok, info) => L.push({ nome, ok: !!ok, info: info === undefined ? '' : typeof info === 'string' ? info : JSON.stringify(info) }),
+    // touchEnd com pontos levanta só aqueles dedos; sem pontos, levanta todos
     async toque(type, pts) {
       await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id: id ?? 0 })) });
       if (type === 'touchMove') await p.waitForTimeout(35);
@@ -189,6 +190,42 @@ export default [
     }
     await E(() => (__game.control = __game.__ctl));
   }), cel],
+  ['pinça aproxima, afasta e devolve a câmera', caso(async ({ E, ok, toque, q, jogo }) => {
+    await jogo();
+    const cam = () => E(() => ({ zoom: +__game.player.cam.zoom.toFixed(3), yaw: +__game.player.cam.yaw.toFixed(3) })), X = [560, 640], par = () => X.map((x, i) => [x, 170, i + 1]);
+    const abre = async (d) => {
+      for (let k = 0; k < 6; k++) {
+        X[0] -= d;
+        X[1] += d;
+        await toque('touchMove', par());
+        await q(1, 1 / 30);
+      }
+    };
+    await q(4, 1 / 30);
+    const A = await cam();
+    await toque('touchStart', [par()[0]]);
+    await toque('touchStart', par());
+    await q(1, 1 / 30);
+    await abre(12);
+    const B = await cam();
+    ok('abrir os dedos aproxima', B.zoom < A.zoom - 0.3, [A, B]);
+    await abre(-11);
+    const C = await cam();
+    ok('fechar os dedos afasta', C.zoom > B.zoom + 0.3, [B, C]);
+    ok('a pinça não gira a câmera', Math.abs(C.yaw - A.yaw) < 0.02, [A.yaw, C.yaw]);
+    // O primeiro dedo sai; o segundo continua na tela e passa a girar
+    await toque('touchEnd', [par()[0]]);
+    await q(2, 1 / 30);
+    const D = await cam();
+    for (let k = 1; k <= 6; k++) {
+      await toque('touchMove', [[X[1] - k * 14, 170, 2]]);
+      await q(1, 1 / 30);
+    }
+    const F = await cam();
+    ok('ao soltar um dedo a câmera não salta', Math.abs(D.yaw - C.yaw) < 0.02, [C.yaw, D.yaw]);
+    ok('o dedo que sobra continua girando', Math.abs(F.yaw - D.yaw) > 0.1 && F.zoom === D.zoom, [D, F]);
+    await toque('touchEnd', []);
+  }), cel],
   ['mochila com o dedo', caso(mochila), cel],
   ['mochila com o dedo, celular em pé', caso(mochila), emPe],
   ['criar, construir, caixa e carregar', caso(async ({ p, E, L, ok, toque, q, meio, tap, bt, cortina, jogo }) => {
@@ -299,6 +336,88 @@ export default [
     await vale('item arrastado: a aba seguinte abre de primeira', '.trilha button:nth-of-type(2)', () => __ui.panel.tab === 'criar');
     await p.locator('.fecha').tap();
   }), cel],
+  // Até quatro dedos descendo, arrastando e subindo em qualquer ordem, com telas abrindo no meio, ligação chegando e a tela mudando de tamanho.
+  // Soltou tudo: nada pode continuar apertado, e o personagem para.
+  ['dedos ao acaso: soltou tudo, nada fica apertado', caso(async ({ p, E, ok, toque, q, jogo }) => {
+    await jogo();
+    let s = (await E(() => window.__semente || 1)) * 7919;
+    const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), de = (l) => l[(r() * l.length) | 0], F = p.viewportSize();
+    await E(() => {
+      window.__dd = { down: 0, up: 0, cancel: 0, max: 0, sozinho: 0, vivos: new Set(), telas: new Set() };
+      const D = window.__dd, abre = __ui.open;
+      __ui.open = (t, ...z) => (D.telas.add(t), abre.call(__ui, t, ...z));
+      addEventListener('pointerdown', (e) => (D.down++, D.vivos.add(e.pointerId), (D.max = Math.max(D.max, D.vivos.size))), true);
+      for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => (D[t === 'pointerup' ? 'up' : 'cancel']++, D.vivos.delete(e.pointerId), D.vivos.size && D.sozinho++), true);
+    });
+    const alvos = () => E(() => {
+      return [...document.querySelectorAll('button, #painel [data-i]')].filter((b) => b.getClientRects().length && !b.disabled && !b.closest('#menus')).map((b) => { const c = b.getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2]; }).filter(([x, y]) => x > 2 && y > 2 && x < innerWidth - 2 && y < innerHeight - 2);
+    });
+    const presos = [], andando = [];
+    for (let n = 0; n < 18; n++) {
+      const D = new Map(), pts = () => [...D].map(([id, c]) => [...c, id]);
+      let T = await alvos();
+      for (let k = 0; k < 15; k++) {
+        if (k % 4 === 3) T = await alvos();
+        const a = r();
+        if (D.size < 4 && (a < 0.5 || !D.size)) {
+          let id = 1;
+          while (D.has(id)) id++;
+          const onde = r();
+          D.set(id, onde < 0.5 && T.length ? de(T) : onde < 0.75 ? [40 + r() * 160, F.height - 40 - r() * 130] : [F.width * (0.45 + r() * 0.5), F.height * (0.15 + r() * 0.7)]);
+          await toque('touchStart', pts());
+        } else if (a < 0.76) {
+          const [id, c] = de([...D]);
+          D.set(id, [Math.min(F.width - 2, Math.max(2, c[0] + (r() - 0.5) * 240)), Math.min(F.height - 2, Math.max(2, c[1] + (r() - 0.5) * 160))]);
+          await toque('touchMove', pts());
+        } else if (a < 0.95) {
+          const id = de([...D.keys()]);
+          await toque('touchEnd', [[...D.get(id), id]]);
+          D.delete(id);
+        } else if (a < 0.975) {
+          D.clear();
+          await toque('touchCancel', []);
+        } else await E(() => dispatchEvent(new Event('blur')));
+        await q(1 + ((r() * 5) | 0), 1 / 30);
+      }
+      if (n % 6 === 5) await p.setViewportSize(n % 12 === 5 ? { width: 780, height: 360 } : F);
+      if (D.size) await toque('touchEnd', []);
+      await p.waitForTimeout(40);
+      await q(4, 1 / 30);
+      const e = await E(() => {
+        const I = __game.input, t = __ui.touch, l = [];
+        for (const k in I.held) if (I.held[k]) l.push('apertado ' + k);
+        if (I.stick.x || I.stick.y) l.push(`manche ${I.stick.x},${I.stick.y}`);
+        if (t.ptr.size) l.push(`${t.ptr.size} dedos no botão`);
+        for (const k of ['sid', 'lid', 'pid']) if (t[k] != null) l.push(`${k} ${t[k]}`);
+        for (const b of document.querySelectorAll('#toque .ap')) l.push('marcado ' + b.getAttribute('aria-label'));
+        return l;
+      });
+      if (e.length) presos.push([n, ...e]);
+      // Volta ao jogo para a próxima rodada e confere que o personagem parou
+      await E(() => {
+        // Um dedo pode ter acertado "Sair" na pausa: começa outra partida
+        if (__ui.state !== 'jogo') {
+          __ui.menus.clear();
+          __save.restore(__game, null);
+          __ui.enter();
+        }
+        if (__ui.menus.at) __ui.menus.clear();
+        if (__ui.paused) __ui.resume();
+        if (__ui.panel.tab) __ui.close();
+        if (__game.dead) __game.revive();
+        __game.surv.hp = 100;
+        if (__game.fish.state) __game.fish.stop();
+        if (__game.build.mode) __game.build.cancel();
+      });
+      await q(45, 1 / 30);
+      const v = await E(() => [__game.player.ctrl.vel.x, __game.player.ctrl.vel.z, __game.combat.blocking, __game.combat.charging, __ui.state, __ui.menus.at]);
+      if (Math.hypot(v[0], v[1]) > 0.15 || v[2] || v[3]) andando.push([n, ...v]);
+    }
+    const d = await E(() => { const D = window.__dd; return { desceu: D.down, subiu: D.up, cancelou: D.cancel, juntos: D.max, saiuAntes: D.sozinho, telas: [...D.telas] }; });
+    ok('muitos toques, vários ao mesmo tempo, com telas abertas', d.desceu > 80 && d.juntos >= 3 && d.telas.length >= 2 && d.saiuAntes > 20 && d.desceu === d.subiu + d.cancelou, d);
+    ok('nada fica apertado depois de soltar', !presos.length, presos.slice(0, 6));
+    ok('o personagem para e baixa a guarda', !andando.length, andando.slice(0, 6));
+  }), { ...cel, query: '?q=0&quente&res=0.12' }],
   ['gesto de voltar do Android e tela que não apaga', caso(async ({ p, E, ok, q, tap, bt, cortina, jogo }) => {
     await E(() => {
       window.__luz = [];

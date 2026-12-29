@@ -57,7 +57,7 @@ Com o processador forçado a rodar 4 vezes mais devagar, no nível Baixo, a lóg
 - **Velocidade em celular de verdade.** O navegador de teste desenha por software. As medidas acima indicam folga no processador, mas só um aparelho real diz quantos quadros por segundo a placa de vídeo entrega.
 - **Como o áudio soa.** Volume, espaço, repetição e falta de estalos foram medidos por análise de sinal. Ninguém ouviu ainda.
 - **Outros navegadores.** Só o Chromium foi usado. Firefox e Safari não foram testados.
-- **Partidas de muitas horas.** A memória ficou estável em voltas repetidas pela ilha, não em uma tarde inteira de jogo.
+- **Uma tarde inteira num celular.** Um robô jogou o equivalente a 15 horas, em seis partidas aceleradas: cortou, minerou, construiu, viajou, entrou em cavernas, dormiu e morreu. Não houve erro, a memória ficou estável e as 203 partidas salvas, carregadas e comparadas voltaram iguais. Isso não mede o calor nem a bateria de um aparelho real.
 
 ## 5. Limites conhecidos
 
@@ -72,7 +72,7 @@ Com o processador forçado a rodar 4 vezes mais devagar, no nível Baixo, a lóg
 
 ## 6. Defeitos corrigidos que merecem atenção
 
-Cada um tem um teste para não voltar.
+Cada um tem um teste para não voltar. Os últimos vieram de deixar um robô jogar por horas e apertar botões ao acaso.
 
 - Salvamento parcialmente estragado impedia o carregamento. Agora cada parte é lida sozinha.
 - Derrubar bananeira ou pinheiro podia travar o corte. As 13 espécies são derrubadas no teste.
@@ -91,6 +91,15 @@ Cada um tem um teste para não voltar.
 - O fim do carregamento prendia a página enquanto a placa de vídeo trabalhava. Agora a barra anda e os toques respondem.
 - Em placas de vídeo que só desenham em meia precisão, o jogo abria com a tela preta. Agora ele usa outro formato de cor, e o aparelho sem suporte nenhum recebe um aviso claro.
 - O teste de telas examinava painéis ainda transparentes e aprovava sem ver nada. Agora espera a tela assentar e recusa exame vazio.
+- Cada lugar visitado ficava preso na memória: em duas horas de jogo ela passava de 120 para mais de 400 MB. Agora tudo sai junto, e todo caso de teste confere isso ao terminar.
+- Árvores cortadas, pedras quebradas e coqueiros sacudidos se refaziam em horas do jogo, quase um recurso infinito. Agora contam em dias: a muda nasce no quinto e fica adulta no décimo primeiro; a pedra volta no nono; cada árvore dá frutos uma vez por dia.
+- Trocar de item com o golpe forte armado travava as mãos do personagem até recarregar.
+- Com a guarda erguida, pular ou trocar de arma deixava a defesa valendo sem a pose. E apertar defesa sem parar aparava tudo. Agora pose e efeito andam juntos, e aparar exige meio segundo de descanso.
+- Carregar uma partida salva na água, estando em terra seca, podia deixar a tela preta.
+- Quem salvava agachado num vão baixo voltava em pé, preso na pedra. E a partida nova podia começar agachada.
+- A semente dos testes ao acaso não mudava a sequência de botões. Agora muda, e foi assim que apareceram a tela preta e a partida nova agachada.
+- Quando uma planta colhida voltava, toda a mata em volta era refeita e piscava. Agora só o pedaço dela muda, e nada brota diante de quem joga.
+- Depois da pinça, o dedo que sobrava na tela não girava mais a câmera.
 - Textos que prometiam o que o jogo não fazia: ferver água, sombra contra o calor, cama que salva, uso para concha e enxofre. Tudo passou a funcionar de verdade.
 
 ## 7. Próximos passos sugeridos

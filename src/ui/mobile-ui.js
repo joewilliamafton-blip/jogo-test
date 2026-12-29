@@ -42,7 +42,7 @@ export class Touch {
     this.look();
     this.vib();
     document.addEventListener('gesturestart', (e) => e.preventDefault());
-    document.addEventListener('touchmove', (e) => e.touches.length > 1 && !e.target.closest?.('.rola') && e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', (e) => e.touches.length > 1 && e.cancelable && !e.target.closest?.('.rola') && e.preventDefault(), { passive: false });
     document.addEventListener('dblclick', (e) => e.preventDefault());
   }
   button(at, a, gl, x, y, d, label) {
@@ -175,8 +175,12 @@ export class Touch {
     });
     const end = (e) => {
       if (e.pointerId === this.sid) this.drop();
-      if (e.pointerId === this.lid) this.lid = null;
       if (e.pointerId === this.pid) this.pid = null;
+      if (e.pointerId !== this.lid) return;
+      // Da pinça sobrou um dedo: ele assume a câmera, sem salto
+      this.lid = this.pid ?? null;
+      if (this.pid != null) this.lp = this.pp;
+      this.pid = null;
     };
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(t, end);
     addEventListener('blur', () => this.reset());

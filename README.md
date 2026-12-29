@@ -9,7 +9,7 @@ Tudo é original e gerado por código: relevo, modelos, animações, texturas, s
 ## Como abrir no celular Android
 
 1. **Pelo link publicado:** abra no Chrome e deite o celular. É o jeito mais simples.
-2. **Pelo arquivo:** copie `dist/index.html` para o celular e abra com o Chrome.
+2. **Pelo arquivo:** copie `dist/index.html` para o celular e abra com o Chrome. Alguns aparelhos não deixam uma página aberta assim guardar o salvamento; nesse caso o jogo avisa, e o link é a melhor escolha.
 3. **Pela rede de casa:** no computador, rode `npm install` e `npm run dev`. No celular, no mesmo Wi-Fi, abra `http://IP-DO-COMPUTADOR:5173`.
 
 Se a tela não virar porque o giro automático está travado, toque em **Girar o jogo** e segure o aparelho deitado.

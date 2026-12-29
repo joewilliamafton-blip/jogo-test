@@ -77,7 +77,7 @@ export class InventoryUI {
       if (!c || this.skip) return (this.skip = false);
       this.pick(v, c.i);
     });
-    gr.addEventListener('touchmove', (e) => this.drag?.on && e.preventDefault(), { passive: false });
+    gr.addEventListener('touchmove', (e) => this.drag?.on && e.cancelable && e.preventDefault(), { passive: false });
     if (!this.bound) {
       this.bound = true;
       addEventListener('pointermove', (e) => this.move(e), { passive: false });

@@ -525,6 +525,140 @@ export default [
     H.ok('nenhuma tora voa nem afunda', [...T.toras].every((e) => Math.abs(e.m.position.y - W.heightAt(e.m.position.x, e.m.position.z)) < 3), [...T.toras].map((e) => +(e.m.position.y - W.heightAt(e.m.position.x, e.m.position.z)).toFixed(1)));
   }, { query: '?q=0&quente&res=0.15' }],
 
+  // Recurso não pode ser infinito: o que foi tirado volta em dias, e nunca na frente do jogador
+  ['a mata se refaz em dias, não em horas', async (H, g) => {
+    const v = g.veg, w = g.world, T = g.trees, dia = () => g.time.total / 24, d0 = () => dia() - D0;
+    g.wild.blind = true;
+    g.god = true;
+    const firme = (k) => {
+      g.surv.st = 100;
+      if (g.inv.held) g.inv.held.d = 99;
+      return H.ev.some((e) => e[0] === k);
+    };
+    let t = null, b = null, q = null;
+    v.treesNear(-60, 200, 90, (i) => t === null && ['jatoba', 'pau'].includes(__SP(v.tk[i]).id) && v.ts[i] > 0.7 && w.slopeAt(v.tx[i], v.tz[i]) < 0.25 && (t = i));
+    for (let k = 0; k < v.nr && b === null; k++) if (['pedra', 'pedra2', 'granito'].includes(__RK(v.rk[k]).id) && !v.rcv[k] && Math.hypot(v.rx[k] + 80, v.rz[k] - 250) < 700 && v.ry[k] > 1.2 && v.rs[k] > 0.7 && w.slopeAt(v.rx[k], v.rz[k]) < 0.3) b = k;
+    v.treesNear(-60, 330, 300, (i) => q === null && T.canShake(i) && w.slopeAt(v.tx[i], v.tz[i]) < 0.25 && (q = i));
+    if (!H.ok('achou árvore, pedra e coqueiro', t !== null && b !== null && q !== null, [t, b, q])) return;
+    const D0 = dia(), s0 = v.ts[t];
+    H.at(v.tx[t], v.tz[t] + v.treeRadius(t) + 1, Math.PI);
+    H.give('machadoF', 1);
+    H.face(v.tx[t], v.tz[t]);
+    H.pop();
+    H.key('attack', 1);
+    H.until(() => firme('treeFall'), 2600);
+    H.key('attack', 0);
+    H.run(700);
+    H.at(v.rx[b], v.rz[b] + __RK(v.rk[b]).r * v.rs[b] + 0.9, Math.PI);
+    H.give('picaretaF', 1);
+    H.face(v.rx[b], v.rz[b]);
+    H.pop();
+    H.key('attack', 1);
+    H.until(() => firme('rockBreak'), 3600);
+    H.key('attack', 0);
+    H.run(60);
+    H.ok('derrubou a árvore e quebrou a pedra', v.tst[t] === 1 && v.rst[b] === 1, [v.tst[t], v.rst[b]]);
+    // Coqueiro: uma vez por dia
+    H.at(v.tx[q], v.tz[q] + v.treeRadius(q) + 0.8, Math.PI);
+    g.inv.sel = -1;
+    H.run(10);
+    H.face(v.tx[q], v.tz[q]);
+    const f0 = g.drops.list.size, txt = H.use(/Sacudir/);
+    H.run(120);
+    H.ok('sacudir derruba frutos', !!txt && g.drops.list.size > f0, [txt, f0, g.drops.list.size]);
+    H.hora(6);
+    g.time.total += 24;
+    g.advance(0);
+    H.ok('no dia seguinte dá para sacudir de novo', !!T.canShake(q));
+    T.shake(q);
+    g.passHours(16);
+    H.ok('no mesmo dia, dezesseis horas depois, ainda não', !T.canShake(q), g.time.h);
+    // Longe dali, os dias passam
+    g.goto(-600, 215, 0);
+    const estado = () => ({ dias: +d0().toFixed(1), toco: v.tst[t] === 1, tam: +(v.ts[t] / s0).toFixed(2), pedra: v.rst[b] === 1 }), linha = [];
+    for (const n of [2, 4.5, 6, 8, 10, 13]) {
+      g.passHours((n - d0()) * 24);
+      linha.push(estado());
+      // No meio do caminho, salva e carrega: a contagem continua de onde estava
+      if (n === 4.5 || n === 8) __save.restore(g, JSON.parse(JSON.stringify(__save.collect(g))));
+    }
+    const [d2, d4, d6, d8, d10, d13] = linha;
+    H.ok('até o quinto dia só há o toco, e a pedra não volta', d2.toco && d4.toco && d2.pedra && d4.pedra && d6.pedra && d8.pedra, linha);
+    H.ok('depois nasce uma muda que cresce aos poucos', !d6.toco && d6.tam < 0.6 && d8.tam > d6.tam && d8.tam < 0.95 && d10.tam > d8.tam, linha.map((l) => l.tam));
+    H.ok('no fim está adulta, outra pedra aflorou e o tronco esquecido sumiu', d13.tam === 1 && !d13.pedra && ![...T.logs].some((L) => L.t === t), d13);
+  }],
+  ['colher plantas: dá o que promete, some e volta em quatro dias', async (H, g) => {
+    const v = g.veg, w = g.world, P = {}, lista = [], RE = /Colher|Pegar|Arrancar|Vasculhar/;
+    const DA = { fibra: ['fibra', 2, 4], folhas: ['folhas', 3, 5], galho: ['galho', 1, 1], pedra: ['pedra', 1, 1], concha: ['concha', 1, 1], cacto: ['cactoF', 1, 3], cogumelo: ['cogumelo', 1, 3], cogumeloV: ['cogumeloV', 1, 2], casca: ['casca', 1, 3], cenoura: ['cenoura', 1, 2], batata: ['batata', 1, 2] };
+    g.wild.blind = true;
+    g.god = true;
+    g.inv.s.fill(null);
+    // Uma de cada, na ilha inteira: chão seco, quase plano e sem outra ao lado
+    for (let j = 3; j < 61; j += 2) for (let i = 3; i < 61; i += 2) {
+      const L = v.genChunk(i, j).list.filter((q) => __PL(q.k).pick);
+      for (const q of L) {
+        const k = __PL(q.k).pick;
+        if (P[k] || w.waterLevel(q.x, q.z) > q.y - 0.3 || w.slopeAt(q.x, q.z) > 0.2) continue;
+        const a = (q.x + 1024) % 32, b = (q.z + 1024) % 32;
+        if (a < 4 || a > 28 || b < 4 || b > 28 || L.some((o) => o !== q && Math.hypot(o.x - q.x, o.z - q.z) < 3.2)) continue;
+        let livre = true;
+        v.treesNear(q.x, q.z, 4, () => (livre = false));
+        v.rocksNear(q.x, q.z, 4, () => (livre = false));
+        if (livre && g.pois.sites && !Object.values(w.meta.sites).some((s) => Math.hypot(s.x - q.x, s.z - q.z) < s.r + 6)) P[k] = { ...q };
+      }
+    }
+    if (!H.ok('achou as onze plantas que dão alguma coisa', Object.keys(DA).every((k) => P[k]), Object.keys(P))) return;
+    const naTela = (id) => {
+      let r = null;
+      v.plantsNear(P0.x, P0.z, 0.2, (q) => q.id === id && (r = q));
+      return r;
+    };
+    let P0;
+    const chega = (q) => {
+      P0 = q;
+      H.at(q.x, q.z + (__PL(q.k).r || 0.2) + 0.75, Math.PI);
+      H.draw(3);
+      H.face(q.x, q.z);
+      H.run(10);
+    };
+    for (const k of Object.keys(DA)) {
+      const [id, a, b] = DA[k];
+      chega(P[k]);
+      const n0 = g.inv.count(id), t = H.use(RE), n = g.inv.count(id) - n0, q = naTela(P[k].id);
+      H.draw(1);
+      const de = H.use(RE);
+      lista.push([k, t, n, t && n >= a && n <= b && v.taken.has(P[k].id) && (!q || q.empty) && !de]);
+    }
+    H.ok('cada uma dá o que promete, uma vez só', lista.every((l) => l[3]), lista);
+    // A mata em volta não é refeita quando uma planta volta, e nada brota diante de quem joga
+    const d0 = g.time.total, A = P.folhas, casa = v.spot(A.id).k;
+    H.ok('o número da planta diz onde ela está', Object.values(P).every((q) => Math.hypot(v.spot(q.id).x - q.x, v.spot(q.id).z - q.z) < 1.5));
+    chega(A);
+    g.passHours(90);
+    H.ok('em menos de quatro dias não volta', v.taken.has(A.id), v.taken.size);
+    g.passHours(24);
+    H.ok('perto do jogador também não', v.taken.has(A.id) && !!naTela(A.id)?.empty, v.taken.size);
+    H.draw(12);
+    const antes = [...v.chunks].filter(([k]) => Math.abs((k % 64) - (casa % 64)) < 3 && Math.abs((k >> 6) - (casa >> 6)) < 3);
+    H.at(A.x + 24, A.z, -Math.PI / 2);
+    g.passHours(1);
+    H.ok('nem diante da câmera', v.taken.has(A.id));
+    H.at(A.x + 24, A.z, Math.PI / 2);
+    g.passHours(1);
+    H.draw(1);
+    const mudou = antes.filter(([k, c]) => v.chunks.get(k) !== c).map(([k]) => k);
+    H.ok('longe dos olhos ela volta', !v.taken.has(A.id) && naTela(A.id)?.empty === false, +((g.time.total - d0) / 24).toFixed(1));
+    H.ok('só o pedaço de mata dela foi refeito', mudou.length === 1 && mudou[0] === casa && antes.length > 15, [antes.length, mudou.length]);
+    // O pedaço de mata pode ser refeito com a mão já a caminho
+    chega(A);
+    H.tap('interact');
+    H.run(4);
+    v.chunks.delete(casa);
+    v.stamp = -1;
+    H.draw(1);
+    H.until(() => !g.busy, 240);
+    H.ok('colher vale para a planta que está na tela', v.taken.has(A.id) && !!naTela(A.id)?.empty, naTela(A.id));
+  }],
   ['tronco e raízes são sólidos, e cada lado tem seu corte', async (H, g) => {
     g.wild.blind = true;
     g.god = true;
