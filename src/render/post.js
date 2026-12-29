@@ -51,10 +51,11 @@ export class Post {
         for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 q = uPL[i].xyz - uCP; float t0 = dot(q, rd), h = sqrt(max(dot(q, q) - t0 * t0, 0.02)); float k = 1.75; float hh = sqrt(h * h + k); float I = (atan((L - t0) / hh) - atan(-t0 / hh)) / hh; I *= smoothstep(uPL[i].w, uPL[i].w * 0.25, h); acc += uPC[i] * I * mix(0.0010 + uVolK * 0.0009 + uFog.x * 0.8, 0.0010 + uCvK.y * 0.55, uCvK.x); }
         gl_FragColor = vec4(min(acc, vec3(8.0)), 1.0);
       }`, this.uVol, { defines: { VSTEPS: 16, FAR_SHADOW: 1, SHADOW_Q: 1 } });
-    this.uAO = { ...D, uTx: { value: new Vector2() }, uPS: { value: 1 }, uFrame: this.uVol.uFrame };
+    this.uAO = { ...D, uTx: { value: new Vector2() }, uPS: { value: 1 }, uFrame: this.uVol.uFrame, uUnder: U.uUnder };
     // Meia resolução: o centro de cada ponto cai na divisa entre dois pontos da profundidade. Sem escolher um deles
     // o arredondamento muda de lado em algumas linhas da tela, e a água lisa ganhava riscos escuros.
-    this.pAO = new Pass(DEPTH + `uniform vec2 uTx; uniform float uPS; uniform float uFrame;
+    // Vista de dentro d'água, a superfície fica logo acima de quem nada: ela não recebe sombra de contato.
+    this.pAO = new Pass(DEPTH + `uniform vec2 uTx; uniform float uPS; uniform float uFrame; uniform vec4 uUnder;
       vec3 at(vec2 u) { return worldAt(u, textureLod(uDepth, u, 0.0).r); }
       void main() {
         vec2 c = (floor(gl_FragCoord.xy) * 2.0 + 0.5) * uTx, tx = vec2(uTx.x, 0.0), ty = vec2(0.0, uTx.y);
@@ -63,6 +64,7 @@ export class Post {
         vec3 B = at(c + ty) - P, B2 = P - at(c - ty); if (dot(B2, B2) < dot(B, B)) B = B2;
         vec3 N = normalize(cross(A, B)); float R = clamp(0.55 * uPS / z, 3.0 * uTx.y, 0.16); float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832; float o = 0.0;
         for (int i = 0; i < 9; i++) { float a = j + float(i) * 2.39996; float r = R * sqrt((float(i) + 0.6) / 9.0); vec2 uv = (floor((c + vec2(cos(a) * uTx.x / uTx.y, sin(a)) * r) / uTx) + 0.5) * uTx; vec3 Q = at(uv) - P; float l2 = dot(Q, Q); o += max(dot(Q, N) - 0.025 - z * 0.002, 0.0) / (l2 + 0.06) * step(l2, 1.7); }
+        if (uUnder.x > 0.5) o *= smoothstep(uUnder.z - 0.25, uUnder.z - 1.1, P.y);
         gl_FragColor = vec4(clamp(1.0 - o * 0.30, 0.0, 1.0)); }`, this.uAO);
     this.uDown = { uT: { value: null }, uTx: { value: new Vector2() }, uFirst: { value: 0 }, uEx: { value: 1 } };
     this.pDown = new Pass(`uniform sampler2D uT; uniform vec2 uTx; uniform float uFirst; uniform float uEx;

@@ -78,6 +78,7 @@ export class Eruption {
       if (f > 0.02 && !inC && W.flash < f) {
         W.flash = f;
         W.flashC = GLOW;
+        W.aim(c.x - p.x, c.z - p.z);
       }
     }
     // O tremor viaja pela rocha mais depressa que o som pelo ar

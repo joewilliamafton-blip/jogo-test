@@ -698,9 +698,12 @@ export class Game {
   ambient(dt) {
     const c = this.player.ctrl, W = this.weather, T = this.time, cam = this.camera, e = cam.matrixWorld.elements;
     if (!this.lite) {
-      if (W.flash > 0.01) this.sky.ambT = 0;
+      // O clarão soma na luz ambiente: ela é refeita a cada quadro dele e mais uma vez quando ele acaba
+      if (W.flash > 0.01 || this.lit) this.sky.ambT = 0;
+      this.lit = W.flash > 0.01;
       this.sky.update(dt, T.h, T.day, W.sky);
-      W.applyFlash();
+      W.applyFlash(this.sky.exposure);
+      this.sky.glow(W);
       this.zones.update(c.pos.x, c.pos.z);
       this.veg.update(cam, dt);
       this.grass.update(cam);

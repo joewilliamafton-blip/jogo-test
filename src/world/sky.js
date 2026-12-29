@@ -76,7 +76,26 @@ vec4 clouds(vec3 d, float jit) {
 
 const DOME = /* glsl */ `
 varying vec3 vD;
-uniform sampler2D uClear; uniform sampler2D uPanA; uniform sampler2D uPanB; uniform float uPanK; uniform vec3 uSunDisc; uniform float uStarK; uniform mat3 uStarM; uniform float uDomeK;
+uniform sampler2D uClear; uniform sampler2D uPanA; uniform sampler2D uPanB; uniform float uPanK; uniform vec3 uSunDisc; uniform float uStarK; uniform mat3 uStarM; uniform float uDomeK; uniform vec3 uFl; uniform vec4 uRa; uniform float uRt;
+// Linha quebrada: um desvio sorteado a cada trecho, ligado em reta ao seguinte
+float zig(float y, float n, float s) { float i = floor(y * n), f = y * n - i; return mix(h32(vec2(i, s)).x, h32(vec2(i + 1.0, s)).x, f) - 0.5; }
+float risco(float y, float s) { return zig(y, 5.0, s) * 0.150 + zig(y, 17.0, s + 3.0) * 0.052 + zig(y, 53.0, s + 7.0) * 0.019; }
+// Clarão nas nuvens e o risco do raio. h = rumo na horizontal, cv = nuvem ou névoa à frente, px = tamanho de um ponto da tela
+vec3 raio(vec3 d, vec2 h, float cv, float px) {
+  float l = 0.5 + 0.5 * dot(h, uRa.xy); l *= l * l; float y = max(d.y, 0.0), nz = textureLod(uNoise, d.xz / (y + 0.28) * 0.30 + uRa.z * 0.13, 0.0).r;
+  vec3 c = uFl * cv * (0.012 + 0.085 * l * exp(-y * 1.5) * (0.25 + 1.5 * nz * nz));
+  float ax = atan(uRa.x * h.y - uRa.y * h.x, dot(h, uRa.xy));
+  if (uRa.w > 0.004 && abs(ax) < 0.7 && d.y > -0.05 && d.y < uRt) {
+    // Tronco e quatro galhos que nascem dele e se abrem ao descer
+    float s = uRa.z, w = max(0.0022, px * 1.1), e = abs(ax - risco(d.y, s)), k = exp(-e * e / (w * w)) + 0.10 * exp(-e * 34.0);
+    for (int i = 0; i < 4; i++) {
+      vec3 q = h32(vec2(s + float(i) * 7.3, 5.1)); float y0 = uRt * mix(0.34, 0.92, q.x), t = y0 - d.y, len = uRt * mix(0.16, 0.42, q.y); if (t < 0.0 || t > len) continue;
+      float b = abs(ax - risco(y0, s) - (i % 2 == 0 ? 1.0 : -1.0) * t * mix(0.45, 1.0, q.z) - (risco(d.y * 1.4, s + 21.0 + float(i)) - risco(y0 * 1.4, s + 21.0 + float(i))) * 0.7), v = w * 0.62; k += (exp(-b * b / (v * v)) * 0.55 + 0.03 * exp(-b * 60.0)) * (1.0 - t / len);
+    }
+    c += vec3(0.82, 0.92, 1.25) * k * uRa.w * 9.0 * smoothstep(uRt, uRt * 0.72, d.y);
+  }
+  return c;
+}
 vec3 stars(vec3 d) {
   vec3 col = vec3(0.0);
   for (int k = 0; k < 2; k++) {
@@ -85,12 +104,13 @@ vec3 stars(vec3 d) {
     col += smoothstep(sz, 0.0, length(r)) * m * tw * mix(vec3(0.65, 0.78, 1.0), vec3(1.0, 0.82, 0.62), h.x) * (k == 0 ? 3.6 : 1.5);
   }
   vec3 gN = normalize(vec3(0.42, 0.55, -0.72)), gX = normalize(cross(gN, vec3(0.0, 1.0, 0.0))), gY = cross(gN, gX); float ac = dot(d, gN);
-  float band = exp(-pow(ac * 3.1, 2.0)); vec2 mu = vec2(atan(dot(d, gY), dot(d, gX)) * 0.42, ac * 0.62); float mw = textureLod(uNoise, mu, 0.0).r * 0.5 + textureLod(uNoise, mu * 2.7 + 0.3, 0.0).g * 0.32 + textureLod(uNoise, mu * 6.1 + 0.6, 0.0).r * 0.18;
-  float dust = smoothstep(0.50, 0.72, textureLod(uNoise, mu * vec2(1.3, 2.1) + 0.13, 0.0).g) * exp(-pow(ac * 9.0, 2.0)); col += band * smoothstep(0.34, 0.80, mw) * (1.0 - 0.75 * dust) * vec3(0.026, 0.028, 0.038);
+  // A volta completa cabe um número inteiro de vezes em cada textura: sem isso a emenda vira um risco reto no céu
+  float band = exp(-pow(ac * 3.1, 2.0)); vec2 mu = vec2(atan(dot(d, gY), dot(d, gX)) * 0.4774648, ac * 0.62); float mw = textureLod(uNoise, mu, 0.0).r * 0.5 + textureLod(uNoise, mu * vec2(8.0 / 3.0, 2.7) + 0.3, 0.0).g * 0.32 + textureLod(uNoise, mu * vec2(6.0, 6.1) + 0.6, 0.0).r * 0.18;
+  float dust = smoothstep(0.50, 0.72, textureLod(uNoise, mu * vec2(4.0 / 3.0, 2.1) + 0.13, 0.0).g) * exp(-pow(ac * 9.0, 2.0)); col += band * smoothstep(0.34, 0.80, mw) * (1.0 - 0.75 * dust) * vec3(0.026, 0.028, 0.038);
   return col;
 }
 void main() {
-  vec3 d = normalize(vD); vec3 c = texture(uClear, skyUvD(d)).rgb;
+  vec3 d = normalize(vD); float px0 = length(fwidth(d)) * 0.7; vec3 c = texture(uClear, skyUvD(d)).rgb;
   if (uStarK > 0.01 && d.y > -0.05) c += stars(uStarM * d) * uStarK * smoothstep(-0.02, 0.22, d.y);
   float m = dot(d, uMn);
   if (uAtm.w > 0.0 && m > 0.99) {
@@ -99,9 +119,10 @@ void main() {
     c += vec3(0.30, 0.36, 0.5) * exp(-(1.0 - m) * 900.0) * 0.05 * uStarK * uAtm.w;
   }
   float sd = dot(d, uS); vec3 sun = uSunDisc * (smoothstep(0.99990, 0.99996, sd) * 26.0 + pow(saturate(sd), 900.0) * 0.35 + pow(saturate(sd), 90.0) * 0.030); c += sun * smoothstep(-0.02, 0.01, d.y);
-  if (d.y > 0.0) { vec2 uv = domeUv(d); vec4 cl = vec4(0.0); vec2 px = 0.667 / vec2(textureSize(uPanA, 0)); for (int i = 0; i < 4; i++) { vec2 o = uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * px; cl += mix(texture(uPanA, o), texture(uPanB, o), uPanK) * 0.25; } float hz = smoothstep(0.0, 0.05, d.y); c = c * mix(1.0, cl.a, hz) + cl.rgb * hz; }
+  float cv = 0.0; if (d.y > 0.0) { vec2 uv = domeUv(d); vec4 cl = vec4(0.0); vec2 px = 0.667 / vec2(textureSize(uPanA, 0)); for (int i = 0; i < 4; i++) { vec2 o = uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * px; cl += mix(texture(uPanA, o), texture(uPanB, o), uPanK) * 0.25; } float hz = smoothstep(0.0, 0.05, d.y); c = c * mix(1.0, cl.a, hz) + cl.rgb * hz; cv = (1.0 - cl.a) * hz; }
   // Funde o horizonte com a mesma névoa que cobre o relevo distante
-  vec3 hzc = textureLod(uSkyLut, skyUvD(normalize(vec3(d.x, 0.035, d.z))), 1.0).rgb; hzc = mix(hzc, uFogTint.rgb * dot(hzc, vec3(0.33)), uFogTint.a); float fg = 1.0 - exp(-uFog.x * 9000.0 * exp(-max(d.y, 0.0) * 14.0)); c = mix(c, hzc, saturate(fg) * smoothstep(0.30, 0.0, d.y));
+  vec3 hzc = textureLod(uSkyLut, skyUvD(normalize(vec3(d.x, 0.035, d.z))), 1.0).rgb; hzc = mix(hzc, uFogTint.rgb * dot(hzc, vec3(0.33)), uFogTint.a); float fg = 1.0 - exp(-uFog.x * 9000.0 * exp(-max(d.y, 0.0) * 14.0)); fg = saturate(fg) * smoothstep(0.30, 0.0, d.y); c = mix(c, hzc, fg);
+  if (uFl.r + uFl.g + uFl.b + uRa.w > 0.004) c += raio(d, d.xz / max(length(d.xz), 1e-3), max(cv, fg), px0);
   if (uUnder.x > 0.5) { float up = saturate((uUnder.z - cameraPosition.y) * 0.06); c = uUnderCol * (0.55 + 0.45 * saturate(d.y * 0.7 + 0.5)) * exp(-up * 0.7); }
   gl_FragColor = vec4(min(c * uDomeK, vec3(60.0)), 1.0);
 }
@@ -174,6 +195,7 @@ export class Sky {
       uSunDisc: { value: new Vector3() }, uStarK: { value: 0 }, uStarM: { value: new Matrix3() }, uDomeK: { value: 1 },
       uN3: { value: n3 }, uCl: { value: new Vector4(0.35, 1, 0.4, 0) }, uCo: { value: new Vector4() },
       uCSun: { value: new Vector3() }, uCAmb: { value: new Vector3() }, uCGnd: { value: new Vector3() }, uSteps: { value: 24 },
+      uFl: { value: new Vector3() }, uRa: { value: new Vector4(1, 0, 0, 0) }, uRt: { value: 0.6 },
     };
     for (const k of ['uTime', 'uNoise', 'uSunDir', 'uSkyLut', 'uFog', 'uFogTint', 'uUnder', 'uUnderCol', 'uWind', 'uWeather', 'uCam', 'uPlayerPos', 'uHeightTex', 'uNormTex']) this.u[k] = U[k];
     const skyUvD = /* glsl */ `vec2 skyUvD(vec3 d) { float e = asin(clamp(d.y, -1.0, 1.0)) / 1.5707963; return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, 0.5 + 0.5 * sign(e) * sqrt(abs(e))); }\n`;
@@ -285,6 +307,14 @@ export class Sky {
     if (this.night > 0.5) cs.multiplyScalar(0.7);
     this.u.uCAmb.value.copy(A[2]).multiplyScalar(1.05 - 0.35 * over);
     this.u.uCGnd.value.copy(A[2]).multiplyScalar(0.42).addScaledVector(A[3], 0.6);
+  }
+
+  // Clarão nas nuvens e risco do raio, com a cor e o lado que o clima manda
+  glow(w) {
+    const u = this.u, v = w.flash > 0.01 ? w.flash : 0, c = w.flashC;
+    u.uFl.value.set(c[0] * v, c[1] * v, c[2] * v);
+    u.uRa.value.copy(w.ray);
+    u.uRt.value = w.rayTop;
   }
 
   update(dt, h, day, w) {

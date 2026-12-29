@@ -228,6 +228,52 @@ export default [
     }
   }), { query: '?q=1&quente&res=0.35' }],
 
+  ['quem mergulha não mancha a água em volta', caso(async (H, g, O) => {
+    g.wild.blind = true;
+    g.god = true;
+    g.weather.set('limpo', 60);
+    g.weather.settle();
+    H.hora(12);
+    const cam = g.player.cam, c = g.player.ctrl, m = g.eng.post.pFin.mat;
+    H.at(-82, 352, 0);
+    cam.yaw = Math.PI;
+    H.key('up', 1);
+    H.until(() => c.swim, 900);
+    H.run(500);
+    H.key('up', 0);
+    H.key('crouch', 1);
+    H.until(() => c.under, 400);
+    H.key('crouch', 0);
+    H.run(3);
+    // Câmera por baixo, olhando para quem nada com a superfície logo atrás
+    cam.cut = (k) => {
+      k.position.set(c.pos.x + 2.6, c.pos.y - 0.6, c.pos.z + 2.4);
+      k.lookAt(c.pos.x, c.pos.y + 0.9, c.pos.z);
+    };
+    H.run(2);
+    const nivel = g.world.waterLevel(c.pos.x, c.pos.z), tira = (ao, corpo) => {
+      if (m.defines.AO !== ao) {
+        m.defines.AO = ao;
+        m.needsUpdate = true;
+      }
+      g.player.mesh.visible = corpo;
+      return O.para();
+    };
+    const vazio = tira(0, false), limpo = tira(0, true), sombra = tira(1, true);
+    cam.cut = null;
+    // Só conta a água: onde o corpo aparece, a sombra de contato é bem-vinda
+    let corpo = 0, mancha = 0, pior = 0;
+    const W = limpo.w, l = (f, i) => f.b[i] + f.b[i + 1] + f.b[i + 2], noCorpo = (i) => Math.abs(l(limpo, i) - l(vazio, i)) > 14;
+    O.cada(limpo, [0.02, 0.5, 0.98, 0.98], (i) => {
+      if (noCorpo(i) || noCorpo(i - 4) || noCorpo(i + 4) || noCorpo(i - W * 4) || noCorpo(i + W * 4)) return void corpo++;
+      const d = l(limpo, i) - l(sombra, i);
+      pior = Math.max(pior, d);
+      if (d > 30) mancha++;
+    });
+    H.ok('a cena mostra o corpo debaixo da superfície', c.under && nivel - c.pos.y < 2.4 && corpo > 60, { fundo: nivel - c.pos.y, corpo });
+    H.ok('a superfície não escurece em volta do corpo', mancha < corpo * 0.05, { mancha, corpo, pior });
+  }), { query: '?q=2&quente&res=0.5' }],
+
   ['um dia inteiro no céu', caso(async (H, g, O) => {
     g.wild.blind = true;
     g.god = true;
@@ -250,6 +296,99 @@ export default [
     H.ok('o céu do meio-dia é muito mais claro que o da noite', em(12).ceu.l > em(0).ceu.l * 2.5, { dia: em(12).ceu, noite: em(0).ceu });
     H.ok('no fim da tarde o céu do poente esquenta', Math.max(em(17.6).ceu.r / em(17.6).ceu.b, em(18.2).ceu.r / em(18.2).ceu.b) > (em(12).ceu.r / em(12).ceu.b) * 1.35, { meioDia: em(12).ceu, tarde: em(17.6).ceu, poente: em(18.2).ceu });
     H.ok('à noite há estrelas: pontos claros sobre o céu escuro', em(0).ceu.max > em(0).ceu.l * 2.5, em(0).ceu);
+  }), { query: '?q=1&quente&res=0.35' }],
+
+  ['o céu da noite não tem emenda na Via Láctea', caso(async (H, g, O) => {
+    g.wild.blind = true;
+    g.god = true;
+    H.hora(23);
+    g.weather.set('limpo', 60);
+    g.weather.settle();
+    g.weather.s.cloud = 0;
+    H.at(-70, 366, 0);
+    __run(4, 1 / 30);
+    // A textura dá a volta no eixo da galáxia: com a câmera deitada nesse eixo, a emenda cairia bem no meio da foto
+    const V = g.camera.position.constructor, eixo = new V(0.42, 0.55, -0.72).normalize(), m = g.sky.u.uStarM.value.clone().invert();
+    const frente = eixo.clone().cross(new V(0, 1, 0)).normalize().negate().applyMatrix3(m).normalize(), cima = eixo.clone().applyMatrix3(m).normalize();
+    H.ok('a parte emendada está acima do horizonte', frente.y > 0.1, frente.y);
+    g.player.cam.cut = (c) => {
+      c.position.set(0, 900, 0);
+      c.up.copy(cima);
+      c.lookAt(frente.x * 100, 900 + frente.y * 100, frente.z * 100);
+      c.up.set(0, 1, 0);
+      c.fov = 34;
+      c.updateProjectionMatrix();
+    };
+    __run(3, 1 / 30);
+    const f = O.para(), N = 7, l = (x, y) => {
+      const i = (y * f.w + x) * 4;
+      return f.b[i] + f.b[i + 1] + f.b[i + 2];
+    };
+    // Em cada altura compara os dois lados pelo ponto mais escuro, que ignora as estrelas
+    const salto = (x) => {
+      let s = 0, n = 0;
+      for (let y = Math.floor(f.h * 0.35); y < f.h * 0.65; y++) {
+        let a = 1e9, b = 1e9;
+        for (let k = 1; k <= N; k++) {
+          a = Math.min(a, l(x - k, y));
+          b = Math.min(b, l(x + k, y));
+        }
+        s += b - a;
+        n++;
+      }
+      return Math.abs(s / n);
+    }, meio = Math.floor(f.w / 2), outros = [];
+    for (let x = Math.floor(f.w * 0.2); x < f.w * 0.8; x += 5) if (Math.abs(x - meio) > N * 2) outros.push(salto(x));
+    outros.sort((a, b) => a - b);
+    const aqui = Math.max(salto(meio - 1), salto(meio), salto(meio + 1)), comum = outros[Math.floor(outros.length * 0.95)];
+    H.ok('nenhum degrau no meio da faixa', aqui < Math.max(4, comum * 1.5), { emenda: aqui, comum });
+    g.player.cam.cut = null;
+  }), { query: '?q=1&quente&res=0.6' }],
+
+  ['o relâmpago acende as nuvens, risca o céu e não deixa resto de luz', caso(async (H, g, O) => {
+    g.wild.blind = true;
+    g.god = true;
+    const W = g.weather, U = O.U, p = g.player.ctrl.pos;
+    H.hora(22);
+    W.set('tempestade', 60);
+    W.settle();
+    H.at(-70, 366, 0);
+    W.bolt = 999;
+    // Câmera sobre o mar, olhando para o sul
+    g.player.cam.cut = (c) => {
+      c.position.set(-70, 14, 470);
+      c.lookAt(-70, 34, 570);
+      c.fov = 60;
+      c.updateProjectionMatrix();
+    };
+    __run(40, 1 / 30);
+    const ceu = [0, 0.5, 1, 1], luz = () => U.uAmb.value.reduce((s, v) => s + v.x + v.y + v.z, 0), pico = (f) => {
+      let m = 0;
+      O.cada(f, ceu, (i) => (m = Math.max(m, Math.min(f.b[i], f.b[i + 1], f.b[i + 2]))));
+      return m;
+    };
+    const f0 = O.para(), antes = O.cor(f0, ceu).l, a0 = luz(), cai = (a) => {
+      W.strike(900, a, p);
+      W.double = 0;
+      __run(1, 1 / 120);
+      return O.foto();
+    };
+    const f1 = cai(Math.PI / 2), frente = O.cor(f1, ceu).l;
+    H.ok('as nuvens acendem', frente > antes * 1.5 && frente > antes + 12, { antes, frente });
+    H.ok('o risco do raio aparece', pico(f1) > 225 && pico(f1) > pico(f0) + 60, { antes: pico(f0), raio: pico(f1) });
+    H.ok('a terra também clareia', luz() > a0 * 2, [a0, luz()]);
+    W.flash = W.ray.w = 0;
+    __run(20, 1 / 30);
+    const costas = O.cor(cai(-Math.PI / 2), ceu).l;
+    H.ok('do lado oposto o clarão é mais fraco', costas < frente * 0.85 && costas > antes, { frente, costas });
+    // O clarão se apaga em um quinto de segundo; daí em diante a luz é a de antes, sem degrau
+    for (let i = 0; i < 40 && W.flash > 0.01; i++) __run(1, 1 / 60);
+    __run(1, 1 / 60);
+    const fim = luz();
+    H.ok('quando acaba, a luz volta na hora ao que era', Math.abs(fim - a0) < a0 * 0.1, [a0, fim]);
+    __run(20, 1 / 30);
+    H.ok('e o céu escurece de novo', Math.abs(O.cor(O.para(), ceu).l - antes) < antes * 0.15 + 1, { antes, depois: O.cor(O.para(), ceu).l });
+    g.player.cam.cut = null;
   }), { query: '?q=1&quente&res=0.35' }],
 
   ['fogueira e tocha iluminam a noite', caso(async (H, g, O) => {

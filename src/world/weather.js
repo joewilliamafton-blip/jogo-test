@@ -1,4 +1,5 @@
 // Clima: estados com transição suave, efeitos por região, vento, umidade do solo, raios e temperatura.
+import { Vector4 } from 'three';
 import { U } from '../render/uniforms.js';
 import { BIOME } from './world-data.js';
 import { MAT } from './world-data.js';
@@ -38,6 +39,9 @@ export class Weather {
     this.bolt = 4;
     this.flash = 0;
     this.flashC = BOLT;
+    this.fall = 5; // rapidez com que o clarão se apaga
+    this.ray = new Vector4(1, 0, 0, 0); // lado de onde vem o clarão, sorteio do risco e brilho dele
+    this.rayTop = 0.6; // altura no céu em que o risco some nas nuvens
     this.ang = 0.55;
     this.gust = 0;
     this.sky = { cloud: 0.2, over: 0, haze: 0.1 };
@@ -49,6 +53,25 @@ export class Weather {
     this.tint = [1, 1, 1];
     this.dens = 1;
     this.wt = 0;
+  }
+  // O céu acende mais do lado de onde vem o clarão
+  aim(x, z) {
+    const d = Math.hypot(x, z) || 1;
+    this.ray.x = x / d;
+    this.ray.y = z / d;
+  }
+  // Raio a d metros na direção a: clarão, risco no céu e, dali a pouco, a segunda descarga pelo mesmo caminho
+  strike(d, a, p) {
+    const x = Math.cos(a), z = Math.sin(a);
+    this.flash = clamp(1.2 - d / 1800, 0.25, 1);
+    this.flashC = BOLT;
+    this.fall = 5;
+    this.double = 0.12;
+    this.aim(x, z);
+    this.ray.z = rnd(0, 97);
+    this.ray.w = clamp(1.25 - d / 1900, 0.4, 1);
+    this.rayTop = clamp(620 / d, 0.34, 0.9);
+    bus.emit('lightning', { d, x: p.x + x * d, z: p.z + z * d, delay: d / 340 });
   }
   set(kind, hours) {
     this.kind = kind;
@@ -127,19 +150,19 @@ export class Weather {
     T.w = damp(T.w, tk, 1, dt);
 
     // Raios
-    this.flash = Math.max(0, this.flash - dt * 5);
+    this.flash = Math.max(0, this.flash - dt * this.fall);
+    this.ray.w = Math.max(0, this.ray.w - dt * 4);
     if (s.bolt > 0.5 && o.cave === undefined) {
       this.bolt -= dt;
       if (this.bolt <= 0) {
         this.bolt = rnd(5, 17);
-        const d = rnd(180, 1500), a = rnd(6.28);
-        this.flash = clamp(1.2 - d / 1800, 0.25, 1);
-        this.flashC = BOLT;
-        this.double = 0.12;
-        bus.emit('lightning', { d, x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, delay: d / 340 });
+        this.strike(rnd(180, 1500), rnd(6.28), p);
       }
     }
-    if (this.double > 0 && (this.double -= dt) <= 0) this.flash = Math.max(this.flash, 0.7);
+    if (this.double > 0 && (this.double -= dt) <= 0) {
+      this.flash = Math.max(this.flash, 0.7);
+      this.ray.w = Math.max(this.ray.w, 0.75);
+    }
 
     // Temperatura do ar
     const sun = Math.sin(((day.h - 8) / 24) * 6.283) * 5.5;
@@ -148,10 +171,10 @@ export class Weather {
     if (o.cave !== undefined) t = lerp(t, o.cave, 0.9);
     this.temp = damp(this.temp, t, 0.25, dt);
   }
-  // Clarão somado à luz ambiente
-  applyFlash() {
-    const v = this.flash, c = this.flashC;
-    if (v <= 0.01) {
+  // Clarão somado à luz ambiente. À noite a pupila está aberta: sem descontar, ele lavaria todas as cores
+  applyFlash(exposure = 1) {
+    const v = this.flash / Math.pow(Math.max(1, exposure), 0.6), c = this.flashC;
+    if (this.flash <= 0.01) {
       this.flashC = BOLT;
       return;
     }

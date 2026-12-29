@@ -264,6 +264,8 @@ export class Story {
     if (!g.player.ctrl.inCave) {
       g.weather.flash = Math.max(g.weather.flash, 0.65 * clamp(1.15 - d / 1700, 0.2, 1));
       g.weather.flashC = VIOLET;
+      g.weather.fall = 1.1; // incha e some devagar, diferente do estalo de um raio
+      g.weather.aim(A.x - p.x, A.z - p.z);
     }
     if (d < 260) g.player.cam.shake(0.45 * (1 - d / 260));
     bus.emit('pulse', { x: A.x, y: A.y, z: A.z, d });
