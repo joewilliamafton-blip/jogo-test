@@ -172,7 +172,7 @@ export class Wildlife {
     }
   }
   update(dt, hours) {
-    const g = this.g, P = this.pl, T = g.time.total;
+    const g = this.g, T = g.time.total;
     this.player(dt);
     // Olhos acendem no escuro
     const nt = smoothstep(0.35, 0.95, g.sky.night || 0);

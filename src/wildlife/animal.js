@@ -519,7 +519,7 @@ export class Animal {
     if (!this.react()) this.calm(dt);
   }
   butt() {
-    const P = this.w.pl, D = this.D;
+    const P = this.w.pl;
     if (this.t < 0.55) {
       this.want = 0;
       this.hd = Math.atan2(P.x - this.x, P.z - this.z);

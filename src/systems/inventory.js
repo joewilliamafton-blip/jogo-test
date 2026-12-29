@@ -71,7 +71,9 @@ export class Inventory {
     return left;
   }
   count(sp) {
-    if (sp === '@agua') return this.s.reduce((a, s) => a + (s ? (s.w || 0) + (s.id === 'agua' ? s.n * 3 : 0) : 0), 0);
+    // Água para cozinhar: qualquer uma, menos a do mar. '@crua' é a que ainda pede fervura
+    if (sp === '@agua') return this.s.reduce((a, s) => a + (s ? (s.q === 'sal' ? 0 : s.w || 0) + (s.id === 'agua' ? s.n * 3 : 0) : 0), 0);
+    if (sp === '@crua') return this.s.reduce((a, s) => a + (s?.q === 'crua' ? s.w || 0 : 0), 0);
     let n = 0;
     for (const s of this.s) if (s && matches(sp, s.id)) n += s.n;
     return n;
@@ -79,7 +81,7 @@ export class Inventory {
   take(sp, n = 1) {
     if (this.count(sp) < n) return false;
     if (sp === '@agua') {
-      for (const s of this.s) if (n > 0 && s?.w > 0) {
+      for (const raw of [true, false]) for (const s of this.s) if (n > 0 && s?.w > 0 && s.q !== 'sal' && (s.q === 'crua') === raw) {
         const k = Math.min(n, s.w);
         s.w -= k;
         n -= k;
@@ -96,6 +98,14 @@ export class Inventory {
       n -= k;
       if (!s.n) this.s[i] = null;
     }
+    this.changed();
+    return true;
+  }
+  // Ferve um recipiente inteiro: o da mão ou, sem ele, o primeiro com água sem tratar
+  boil() {
+    const raw = (s) => s?.w > 0 && s.q === 'crua', s = raw(this.held) ? this.held : this.s.find(raw);
+    if (!s) return false;
+    s.q = undefined;
     this.changed();
     return true;
   }

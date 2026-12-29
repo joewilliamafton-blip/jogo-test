@@ -1,6 +1,6 @@
 // Ar, fogo e terra: ventos, folhagem, fogueira, trovão, vulcão, lava, cristais e cavernas.
-import { buf, N, SR, TAU, white, pink, brown, drift, band, bp, lp, hp, svf, env, shape, gain, mix, wrap, unit, top, modes, dense, strike, hit, puff, ping, bubble, poisson, creak, sat, lerp, clamp, loopify, mul, tail, whistle } from './dsp.mjs';
-import { thud, grains, crackle } from './passos.mjs';
+import { buf, N, SR, TAU, white, pink, brown, drift, band, lp, svf, env, shape, mix, wrap, unit, top, modes, dense, strike, hit, puff, sat, loopify, mul, tail, whistle } from './dsp.mjs';
+import { thud, grains } from './passos.mjs';
 import { glass, TOM } from './golpes.mjs';
 
 const loopNoise = (f, T, r, X = 0.8) => loopify(f(N(T + X + 0.05), r), T, X);
@@ -29,7 +29,6 @@ function howl(T, f0, f1, q, r, hz = 0.35) {
 }
 // Descarga elétrica: soma de ondas de choque vindas de um caminho tortuoso
 function bolt(out, t, T, n, k, r, o = {}) {
-  let a = 0;
   const L = [];
   for (let i = 0; i < n; i++) {
     const u = r.n() ** (o.pw || 1.7);

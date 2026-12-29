@@ -262,11 +262,9 @@ export function makeDavi() {
     const w = 0.040 + ss(1.42, 0.95, y) * 0.036 + ss(1.36, 1.46, y) * 0.012 + Math.sin(y * 21) * 0.003 * Math.sign(x);
     return smax(abs(x + 0.004) - w, -(z - 0.02), 0.01);
   };
-  const armW = (t, x) => (x > 0 ? 0 : 0);
   const sleeve = (X, y, z, s) => {
     const x = X * s; // s=1 esquerda, -1 direita
     const tu = segT(x, y, z, SH, EL), du = cap(x, y, z, SH, EL, 0.060, 0.0485);
-    const el = EL, tf = segT(x, y, z, EL, WR);
     let d;
     if (s > 0) {
       // esquerda: enrolada abaixo do cotovelo

@@ -287,7 +287,7 @@ export class Ambient {
 
   // Quem canta, de onde e quando
   life(dt, p, air, night, T) {
-    const g = this.g, A = this.A, W = g.world, V = g.veg, w = this.w, e = this.e, rain = g.weather.rain, storm = clamp(1 - rain * 1.1) * (1 - smoothstep(0.6, 0.95, g.weather.wind) * 0.7);
+    const g = this.g, A = this.A, w = this.w, e = this.e, rain = g.weather.rain, storm = clamp(1 - rain * 1.1) * (1 - smoothstep(0.6, 0.95, g.weather.wind) * 0.7);
     if (air < 0.05) return;
     this.call -= dt;
     if (this.call <= 0) {

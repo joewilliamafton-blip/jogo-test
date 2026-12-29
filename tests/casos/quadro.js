@@ -43,11 +43,12 @@ export default [
     ok('o botão de tela cheia só existe onde ela é permitida', cheia === !!tem, { cheia, tem });
     if (tem) {
       await p.locator('#pausa .btn', { hasText: 'Tela cheia' }).click();
-      await p.waitForFunction(() => document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+      // O navegador troca de tela e só depois avisa a página
+      await p.locator('#pausa .btn', { hasText: 'Sair da tela cheia' }).waitFor({ timeout: 10000 }).catch(() => {});
       ok('ele liga a tela cheia e muda de nome', (await E('!!document.fullscreenElement')) && (await p.locator('#pausa .btn', { hasText: 'Sair da tela cheia' }).count()) === 1);
       await p.locator('#pausa .btn', { hasText: 'Sair da tela cheia' }).click();
-      await p.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
-      ok('e desliga', !(await E('!!document.fullscreenElement')));
+      await p.locator('#pausa .btn', { hasText: /^Tela cheia/ }).waitFor({ timeout: 10000 }).catch(() => {});
+      ok('e desliga', !(await E('!!document.fullscreenElement')) && (await p.locator('#pausa .btn', { hasText: /^Tela cheia/ }).count()) === 1);
     }
     await p.locator('#pausa .btn', { hasText: 'Continuar' }).click();
     await q(3);

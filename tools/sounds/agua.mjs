@@ -1,6 +1,5 @@
 // Água: rio, cachoeira, lago, mar, chuva, gotas, mergulho, nado, pesca e recipientes.
-import { buf, N, SR, TAU, white, pink, brown, drift, band, bp, lp, hp, svf, env, shape, gain, mix, wrap, unit, top, modes, dense, strike, hit, puff, ping, bubble, poisson, creak, sat, lerp, clamp, loopify, mul } from './dsp.mjs';
-import { thud, grains } from './passos.mjs';
+import { buf, N, SR, TAU, white, pink, drift, band, lp, svf, env, shape, mix, wrap, unit, modes, dense, strike, hit, puff, bubble, creak, loopify, mul } from './dsp.mjs';
 
 // Borbulhar contínuo: bolhas de todos os tamanhos, em ondas de intensidade. Fecha em laço
 function gurgle(T, rate, a, b, r, o = {}) {

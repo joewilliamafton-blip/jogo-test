@@ -1,5 +1,5 @@
 // Passos por superfície, roupa, mochila, pulo, queda, rolamento e escalada.
-import { buf, N, SR, white, pink, drift, band, bp, lp, hp, svf, env, shape, gain, mix, unit, top, modes, body, hit, puff, ping, bubble, poisson, creak, sat, dense, strike } from './dsp.mjs';
+import { buf, N, white, drift, band, svf, env, shape, mix, unit, modes, body, hit, puff, bubble, creak, dense, strike } from './dsp.mjs';
 
 // Pancada grave e abafada da sola: o tom cai um pouco, como todo impacto macio
 export const thud = (o, t, f, T, k) => modes(o, t, [[f, T, k], [f * 1.9, T * 0.6, k * 0.42], [f * 3.2, T * 0.38, k * 0.2]], 1, { bend: 0.7, at: 0.002 });

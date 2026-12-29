@@ -10,6 +10,19 @@ export function el(tag, cls = '', html = '', at) {
   at?.append(e);
   return e;
 }
+// Fileira de fichas que rola para o lado: a roda do mouse também move, e a borda esmaecida avisa que há mais
+export function chips(f) {
+  const see = () => {
+    f.classList.toggle('antes', f.scrollLeft > 3);
+    f.classList.toggle('mais', f.scrollLeft < f.scrollWidth - f.clientWidth - 3);
+  };
+  f.addEventListener('scroll', see, { passive: true });
+  f.addEventListener('wheel', (e) => Math.abs(e.deltaY) > Math.abs(e.deltaX) && (f.scrollLeft += e.deltaY), { passive: true });
+  f.addEventListener('click', (e) => e.target.closest('button')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }));
+  new ResizeObserver(see).observe(f);
+  new MutationObserver(see).observe(f, { childList: true });
+  return f;
+}
 // Só escreve no DOM quando o valor muda
 const mem = new WeakMap();
 const slot = (e) => mem.get(e) || (mem.set(e, {}), mem.get(e));

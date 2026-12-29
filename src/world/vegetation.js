@@ -693,7 +693,7 @@ export class Vegetation {
     const far = layer === LAYER_FAR, T = far ? this.tf : this.tn, K = far ? this.rf : this.rn;
     for (const l of T) l.begin();
     for (const l of K) l.begin();
-    const M = cam.matrixWorldInverse.elements, hw = cam.right, e = cam.matrixWorld.elements;
+    const M = cam.matrixWorldInverse.elements, hw = cam.right;
     // Centro da cascata sobre o terreno
     const cx = this.lx ?? 0, cz = this.lz ?? 0, reach = hw * 1.5 + 40, ci = Math.floor((cx + HALF) / CH), cj = Math.floor((cz + HALF) / CH);
     const inside = (x, y, z, r) => Math.abs(M[0] * x + M[4] * y + M[8] * z + M[12]) < hw + r && Math.abs(M[1] * x + M[5] * y + M[9] * z + M[13]) < hw + r;

@@ -153,7 +153,7 @@ export const ITEM_GEO = {
     g.set(C.woodD, L.SMOOTH, 1).tube(curve(10, (t) => [Math.sin(t * 4) * 0.010, -0.14 + t * 0.70, Math.cos(t * 3) * 0.008]), (t, a) => (0.0165 + Math.pow(t, 2.2) * 0.040) * (1 + 0.10 * gnoise3(Math.cos(a) * 1.6, t * 9, Math.sin(a) * 1.6)) * (t > 0.96 ? 0.8 : 1), 10, { us: 0.8, vs: 2.4, cap0: true, cap1: true, capMat: [C.wood, L.RINGS, 1] });
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4, y = 0.36 + (i % 3) * 0.055, r = 0.046;
-      g.set(C.bone, L.SMOOTH, 0.8).tube([[Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(a) * (r + 0.028), y + 0.006, Math.sin(a) * (r + 0.028)]], [0.007, 0.0012], 5, { us: 0.4, vs: 4, cap1: true });
+      g.set(C.wood, L.SMOOTH, 0.8).tube([[Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(a) * (r + 0.028), y + 0.006, Math.sin(a) * (r + 0.028)]], [0.007, 0.0012], 5, { us: 0.4, vs: 4, cap1: true });
     }
     wrap(g, 0.0, 0.0205, 9, C.leather, 0.012);
     return g;

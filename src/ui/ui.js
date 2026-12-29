@@ -72,6 +72,7 @@ export class UI {
     });
     addEventListener('resize', () => {
       this.g.eng.resize();
+      this.touch.fit();
       this.frozen = 3;
     });
     this.g.eng.onLost = () => this.gone();
@@ -118,8 +119,8 @@ export class UI {
   }
   style() {
     const v = this.cfg.v, r = document.documentElement.style;
-    r.setProperty('--kb', v.tamanho / 100);
     r.setProperty('--op', v.opacidade / 100);
+    this.touch?.fit();
     this.g.eng.cap = v.fps;
   }
   confirm(t, y, f, no) {
@@ -159,6 +160,7 @@ export class UI {
     this.g.menu = true;
     this.lockInput(true);
     this.show(false);
+    this.hud.hush();
     this.menus.ending();
   }
   stay() {
@@ -180,6 +182,7 @@ export class UI {
     this.g.cine = 'capa';
     this.g.menu = false;
     this.show(false);
+    this.hud.hush();
     this.menus.title();
     this.tt = 0;
     bus.emit('scene', { k: 'capa' });
@@ -188,6 +191,7 @@ export class UI {
     $('#hud').classList.toggle('off', !on);
     $('#toque').style.visibility = on ? '' : 'hidden';
     $('#hud').style.visibility = on ? '' : 'hidden';
+    $('#notas').className = on ? '' : this.panel.tab ? 'painel' : 'menu';
   }
   // Sem tela cheia no navegador, o botão nem aparece
   get canFull() {
@@ -236,7 +240,6 @@ export class UI {
     const r = await this.saves.read(s);
     if (!r) {
       this.busy = false;
-      this.hud.toast('Este salvamento está danificado e não pôde ser recuperado.', 'bad');
       return this.menus.confirm('Este salvamento está danificado e não pôde ser recuperado.', 'Entendi', () => {});
     }
     this.fade(async () => {
@@ -317,7 +320,6 @@ export class UI {
     this.frozen = 24;
     this.lockInput(true);
     this.show(false);
-    $('.avisos').style.visibility = $('.ganhos').style.visibility = 'visible';
     this.sfx('abrir');
   }
   close() {
@@ -385,6 +387,7 @@ export class UI {
   }
   frame(dt) {
     if (this.tuning) return;
+    this.hud.notes();
     const g = this.g, I = g.input, P = I.press;
     if (this.state === 'capa') {
       this.fly(dt);
@@ -443,6 +446,7 @@ export class UI {
       this.close();
       this.lockInput(true);
       this.show(false);
+      this.hud.hush();
       this.menus.over(g.dead.cause);
     }
     if (!g.dead) this.over = false;

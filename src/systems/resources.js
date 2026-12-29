@@ -77,7 +77,7 @@ export class Resources {
   }
   drink(w) {
     const g = this.g;
-    g.surv.drink(22, w.pure ? 0 : 0.07);
+    g.surv.drink(22, w.pure ? 0 : 0.1);
     g.parts.splash(w.x, w.y, w.z, 0.06);
     bus.emit('drink', {});
   }

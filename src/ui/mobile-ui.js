@@ -117,6 +117,26 @@ export class Touch {
     this.I.look.y += dy * k * 0.82;
   }
   // Toques livres: lado do manche move, o resto da tela gira a câmera
+  // A barra de atalhos ocupa o vão entre o manche e os botões, do tamanho que couber. Se nem assim couber, os botões encolhem
+  fit() {
+    const at = this.nav.inventory.parentElement, D = this.b.dodge.style, hid = D.display, page = document.documentElement.style;
+    let kb = this.ui.cfg.v.tamanho / 100;
+    at.style.cssText = '';
+    page.setProperty('--kb', kb);
+    if (this.root.hidden) return;
+    D.display = '';
+    const n = at.querySelectorAll('.casa, .bt').length, w = at.offsetWidth, g = parseFloat(getComputedStyle(at).columnGap) || 0, m = g * 1.6;
+    for (;;) {
+      const a = this.stick.getBoundingClientRect(), b = this.b.dodge.getBoundingClientRect(), [x0, x1] = a.left < b.left ? [a.right + m, b.left - m] : [b.right + m, a.left - m], q = Math.min(w, x1 - x0);
+      if (q >= n * 31 + (n - 1) * g || kb <= 0.66) {
+        if (q < w) at.style.setProperty('--q', `${((q - (n - 1) * g) / n).toFixed(2)}px`);
+        at.style.left = `${clamp(innerWidth / 2, x0 + q / 2, x1 - q / 2).toFixed(1)}px`;
+        break;
+      }
+      page.setProperty('--kb', (kb -= 0.04).toFixed(2));
+    }
+    D.display = hid;
+  }
   look() {
     const cv = this.I.el;
     cv.addEventListener('pointerdown', (e) => {
@@ -231,9 +251,13 @@ export class Touch {
     const g = this.g, I = this.I, touch = I.lastTouch, B = g.build.mode, c = g.player.ctrl, v = this.ui.cfg.v;
     cls(document.body, 'mouse', !touch);
     cls(document.body, 'canhoto', v.canhoto);
-    if (this.root.hidden === touch) this.root.hidden = !touch;
+    cls(this.root, 'canhoto', v.canhoto);
+    if (this.root.hidden === touch || this.left !== v.canhoto) {
+      this.root.hidden = !touch;
+      this.left = v.canhoto;
+      this.fit();
+    }
     if (touch) {
-      cls(this.root, 'canhoto', v.canhoto);
       const it = g.held, k = it?.tool?.kind, l = g.equip.label();
       gly(this.b.attack, B ? 'sim' : l);
       gly(this.b.block, B ? 'nao' : g.fish.state ? 'nao' : 'bloquear');

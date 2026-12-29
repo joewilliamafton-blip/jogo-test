@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { MAIN, ISLES, PEAKS, RIVERS, LAKES, LAVA, TRAILS, BEACHES, SITES, POLY, toWorld, SX, SZ } from './geo.mjs';
 import { chaikin, catmull, fillPoly, sdf, sampleGrid, blur, writePNG } from './lib/raster.mjs';
 import { writePack, encode16, encode8 } from './lib/pack.mjs';
-import { fbm2, ridged2, gnoise2, worley2, vnoise2, smoothstep, clamp, lerp, smax, smin, Rng, rand2 } from '../src/utils/noise.js';
+import { fbm2, ridged2, gnoise2, smoothstep, clamp, lerp, smax, Rng } from '../src/utils/noise.js';
 
 const N = 1024, SIZE = 2048, HALF = 1024, CELL = SIZE / N, NN = N * N;
 const t0 = Date.now();
@@ -594,7 +594,7 @@ for (let j = 0; j < Q; j++) {
   for (let i = 0; i < Q; i++) {
     const x = -HALF + (i + 0.5) * 4, z = -HALF + (j + 0.5) * 4, q = j * Q + i;
     const h = S(H, x, z), d = S(coast, x, z), sl = S(slope, x, z);
-    const sn = S(wSnow, x, z), vo = S(wVolc, x, z), de = S(wDes, x, z), re = S(wRed, x, z), da = S(wDark, x, z), me = S(wMead, x, z), cr = S(wCry, x, z), bw = S(beachW, x, z), rd = S(riverD, x, z), tr = S(trail, x, z), lk = S(lakeMask, x, z), mt = S(M, x, z);
+    const sn = S(wSnow, x, z), vo = S(wVolc, x, z), de = S(wDes, x, z), re = S(wRed, x, z), da = S(wDark, x, z), me = S(wMead, x, z), cr = S(wCry, x, z), bw = S(beachW, x, z), rd = S(riverD, x, z), tr = S(trail, x, z), lk = S(lakeMask, x, z);
     const id = isleId[Math.floor((z + HALF) / 2) * N + Math.floor((x + HALF) / 2)];
     const kind = id ? ISLES[id - 1].kind : 'main';
     const n1 = fbm2(x / 40, z / 40, 3, 501), n2 = fbm2(x / 16, z / 16, 2, 502);

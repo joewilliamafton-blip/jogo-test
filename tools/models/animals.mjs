@@ -5,7 +5,6 @@ import { gnoise3 } from '../../src/utils/noise.js';
 import { Model, sq, abs, mn, mx, cl, ss, mix, smin, smax, sph, ell, cap, chain, add, sub, dot, cross, norm, srgb, mc, mul, fb } from '../lib/sdf.mjs';
 
 const mir = (p) => [-p[0], p[1], p[2]];
-const TAU = Math.PI * 2;
 // Folha achatada (orelhas, nadadeiras): eixo a→b, largura w ao longo de U, espessura t
 const leaf = (x, y, z, a, b, U, w, t) => {
   const A = sub(b, a), l = sq(dot(A, A)), Y = mul(A, 1 / l), X = norm(sub(U, mul(Y, dot(U, Y)))), Z = cross(X, Y), q = [x - (a[0] + b[0]) / 2, y - (a[1] + b[1]) / 2, z - (a[2] + b[2]) / 2];
@@ -373,7 +372,7 @@ export const ANIMALS = {
     bb: [-0.20, 0.02, -1.13, 0.20, 0.82, 0.80],
     coat: ([x, y, z], n) => {
       const ink = srgb(0x1a1613), ros = srgb(0x40332a), soft = srgb(0x2b241f);
-      const X = abs(x), [d, id, d2] = cell(z * 10 + 0.2, y * 10, X * 7 + (x > 0 ? 0 : 3));
+      const X = abs(x), [d, , d2] = cell(z * 10 + 0.2, y * 10, X * 7 + (x > 0 ? 0 : 3));
       let c = mc(ink, soft, ss(-0.2, 0.7, fb(x * 8, y * 8, z * 8)) * 0.7);
       // Rosetas: anel claro ao redor de miolo escuro
       const body = ss(0.30, 0.45, y) * ss(0.58, 0.50, z);

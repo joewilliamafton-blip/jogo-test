@@ -38,8 +38,6 @@ export class Hud {
       </div>
       <div class="bussola"><div class="fita"></div></div>
       <div class="meta"><span>${glyph('alfinete')}</span><span id="hmeta"></span></div>
-      <div class="avisos" role="status" aria-live="polite"></div>
-      <div class="ganhos"></div>
       <div class="mira"></div><div class="ponto"></div><div class="golpeDir"></div><div class="perigoDir"></div>
       <div class="alvoB"><span></span><div class="trilho"><i></i></div></div>
       <div class="pescaria" hidden><div><span id="pnome"></span><span id="pdist"></span></div><div class="tensao"><i></i></div><div><span>Resistência da linha</span><span id="plinha"></span></div></div>
@@ -50,7 +48,7 @@ export class Hud {
     const q = (s) => $(s, r);
     this.e = {
       vida: q('#hvida'), vI: q('#hvida i:last-child'), vE: q('#hvida .eco'), vN: q('#hvida b'), ener: q('#hener'), eI: q('#hener i'), eT: q('#hener .teto'), eN: q('#hener b'),
-      ceu: q('#hceu'), hora: q('#hhora'), grau: q('#hgrau'), fita: q('.fita'), bus: q('.bussola'), meta: q('.meta'), metaT: q('#hmeta'), av: q('.avisos'), gan: q('.ganhos'), mira: q('.mira'), ponto: q('.ponto'), dir: q('.golpeDir'), per: q('.perigoDir'),
+      ceu: q('#hceu'), hora: q('#hhora'), grau: q('#hgrau'), fita: q('.fita'), bus: q('.bussola'), meta: q('.meta'), metaT: q('#hmeta'), av: $('#notas .avisos'), gan: $('#notas .ganhos'), mira: q('.mira'), ponto: q('.ponto'), dir: q('.golpeDir'), per: q('.perigoDir'),
       alvo: q('.alvoB'), alvoT: q('.alvoB span'), alvoI: q('.alvoB i'), pesca: q('.pescaria'), pN: q('#pnome'), pD: q('#pdist'), pT: q('.tensao i'), pL: q('#plinha'), faixa: q('.faixa'), leg: q('.legenda'), fps: q('.fps'), at: q('.atalhos'), nome: q('.nomeH'),
     };
     this.med = MED.map((m) => ({ k: m[1], id: m[0], el: q(`[data-m=${m[0]}]`), ring: q(`[data-m=${m[0]}] circle + circle`), g: q(`[data-m=${m[0]}] span`) }));
@@ -120,7 +118,7 @@ export class Hud {
     on('buildDeny', (e) => this.toast(e.why, 'warn'));
     on('craftFail', () => this.toast('Os ingredientes sumiram antes de terminar.', 'warn'));
     on('day', (e) => this.banner(`Dia ${e.day}`, 'Você passou mais uma noite na ilha.'));
-    on('weather', (e) => ['tempestade', 'chuva', 'nevoa', 'vento'].includes(e.kind) && this.toast({ tempestade: 'Uma tempestade se aproxima.', chuva: 'Vem chuva forte.', nevoa: 'A névoa está subindo.', vento: 'O vento ficou mais forte.' }[e.kind], 'info'));
+    on('weather', (e) => this.ui.state === 'jogo' && ['tempestade', 'chuva', 'nevoa', 'vento'].includes(e.kind) && this.toast({ tempestade: 'Uma tempestade se aproxima.', chuva: 'Vem chuva forte.', nevoa: 'A névoa está subindo.', vento: 'O vento ficou mais forte.' }[e.kind], 'info'));
   }
   slots() {
     const v = this.g.inv;
@@ -132,6 +130,25 @@ export class Hud {
       }
       cls(b, 'sel', v.sel === i);
     });
+  }
+  // Avisos vivem numa camada própria: valem no jogo, com painel aberto, na pausa e na capa
+  notes() {
+    const now = performance.now();
+    for (const e of [...this.e.av.children]) if (e.until < now) {
+      if (!e.dataset.fim) {
+        e.dataset.fim = 1;
+        e.style.opacity = 0;
+        e.until = now + 420;
+      } else e.remove();
+    }
+    for (const [k, o] of this.gains) if (o.until < now) this.drop(k);
+    // A placa do lugar desce para não ficar atrás dos avisos
+    const n = this.e.av.children.length;
+    if (n !== this.avN) this.root.style.setProperty('--avisos', (this.avN = n));
+  }
+  hush() {
+    this.e.av.innerHTML = this.e.gan.innerHTML = '';
+    this.gains.clear();
   }
   toast(t, k = 'info') {
     if (!t) return;
@@ -157,7 +174,12 @@ export class Hud {
     }
     const e = el('div', 'ganho', `${ico(id)}<b>+${n}</b><span>${esc(ITEMS[id].name)}</span>${first ? '<em>novo</em>' : ''}`, this.e.gan);
     this.gains.set(id, { e, n, b: $('b', e), until: performance.now() + (first ? 3600 : 2400) });
-    if (this.gains.size > 5) this.drop(this.gains.keys().next().value);
+    // Pegou muita coisa de uma vez: a linha mais velha sai na hora, sem empilhar para fora da tela
+    if (this.gains.size > 5) {
+      const [k, q] = this.gains.entries().next().value;
+      q.e.remove();
+      this.gains.delete(k);
+    }
   }
   drop(id) {
     const o = this.gains.get(id);
@@ -186,7 +208,7 @@ export class Hud {
     this.metaUntil = 9;
   }
   update(dt) {
-    const g = this.g, s = g.surv, E = this.e, now = performance.now(), c = g.player.ctrl, cam = g.player.cam;
+    const g = this.g, s = g.surv, E = this.e, c = g.player.ctrl, cam = g.player.cam;
     // Barras a cada quadro só por transform
     const hp = clamp(s.hp / 100), st = clamp(s.st / 100);
     this.eco = this.eco > hp ? hp : hp;
@@ -284,14 +306,6 @@ export class Hud {
     end('faixaT', E.faixa);
     end('legT', E.leg);
     if (this.metaUntil > 0 && (this.metaUntil -= dt) <= 0) sty(E.meta, 'opacity', '.0');
-    for (const e of [...E.av.children]) if (e.until < now) {
-      if (!e.dataset.fim) {
-        e.dataset.fim = 1;
-        e.style.opacity = 0;
-        e.until = now + 420;
-      } else e.remove();
-    }
-    for (const [k, o] of this.gains) if (o.until < now) this.drop(k);
     if (this.ui.cfg.v.mostrarFps) {
       this.fT = (this.fT || 0) - dt;
       if (this.fT <= 0) {

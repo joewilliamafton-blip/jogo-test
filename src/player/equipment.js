@@ -139,7 +139,7 @@ export class Equipment {
   }
   // Golpe de trabalho em árvore, tronco ou rocha
   work(kind, t) {
-    const g = this.g, c = g.player.ctrl, tool = g.held.tool;
+    const g = this.g, tool = g.held.tool;
     if (g.busy) {
       if (g.busy === 'work') this.again = true;
       return;

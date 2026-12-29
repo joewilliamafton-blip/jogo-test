@@ -300,7 +300,7 @@ const crossed = (tile, W, H, n = 3, o = {}) => (lod) => {
 };
 function cactus(kind) {
   return (lod) => {
-    const g = new Geo(), r = new Rng(17 + kind), ribs = 9, seg = lod ? 9 : 27, col = srgb(kind ? 0x63803f : 0x557a45);
+    const g = new Geo(), ribs = 9, seg = lod ? 9 : 27, col = srgb(kind ? 0x63803f : 0x557a45);
     const rib = (R, H) => (t, a) => R * (1 + (lod ? 0 : 0.13 * Math.cos(a * ribs))) * Math.pow(Math.sin(Math.PI * Math.min(0.995, 0.16 + t * 0.835)), 0.36);
     g.set(col, LAYER.PLASTIC, 1.6, 0, 0);
     if (kind === 0) {

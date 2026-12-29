@@ -3,7 +3,7 @@ import { ITEMS, CATS, CROPS } from '../systems/items.js';
 import { HOT } from '../systems/inventory.js';
 import { bus } from '../utils/events.js';
 import { clamp } from '../utils/math.js';
-import { $, $$, el, glyph, esc } from './dom.js';
+import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { ico } from './icons.js';
 import { slotHTML } from './hud.js';
 
@@ -24,7 +24,7 @@ export class InventoryUI {
     this.sel = null;
     if (!box && g.inv.held) this.sel = { v: g.inv, i: g.inv.sel };
     $('h2', head).textContent = box ? 'Caixa de madeira' : 'Mochila';
-    this.fic = el('div', 'fichas', '', head);
+    this.fic = chips(el('div', 'fichas', '', head));
     if (!box) for (const [k, n] of CATS) {
       const b = el('button', k === this.cat ? 'on' : '', n, this.fic);
       b.onclick = () => {

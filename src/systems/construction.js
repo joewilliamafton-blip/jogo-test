@@ -6,7 +6,7 @@ import { makeMat, propMat } from '../render/materials.js';
 import { vegMat, vegU } from '../world/veg-material.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { buildGeo } from './build-models.js';
-import { BUILDS, ITEMS } from './items.js';
+import { BUILDS, ITEMS, RECIPES } from './items.js';
 import { Inventory } from './inventory.js';
 import { FX } from '../world/particles.js';
 import { bus } from '../utils/events.js';
@@ -332,15 +332,21 @@ export class Construction {
   nearFire(x, z, r) {
     return this.list.some((b) => b.lit && (b.x - x) ** 2 + (b.z - z) ** 2 < r * r);
   }
-  stationsNear(p, r) {
-    const s = new Set();
-    for (const b of this.list) {
-      if (Math.hypot(b.x - p.x, b.z - p.z) > r || Math.abs(b.y - p.y) > 2.5) continue;
-      if (b.k === 'bancada') s.add('bancada');
-      if (b.k === 'fogueira' && b.lit) s.add('fogo');
-      if (b.k === 'forno' && b.lit) s.add('forno').add('fogo');
+  // O que cada obra oferece agora: bancada sempre, fogo e forno só acesos
+  offers(b, st) {
+    return st === 'bancada' ? b.k === st : b.lit && (b.k === 'forno' || (st === 'fogo' && b.k === 'fogueira'));
+  }
+  // Estação mais próxima de um tipo
+  station(st, p, r) {
+    let o = null;
+    for (const b of this.list) if (this.offers(b, st) && Math.abs(b.y - p.y) < 2.5) {
+      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      if (d <= r) r = d, o = b;
     }
-    return s;
+    return o;
+  }
+  stationsNear(p, r) {
+    return new Set(['bancada', 'fogo', 'forno'].filter((st) => this.station(st, p, r)));
   }
   // Ponto protegido da chuva por abrigo ou telhado de estrutura
   covered(x, y, z) {
@@ -377,7 +383,8 @@ export class Construction {
         else if (!b.lit) add({ ...base, text: `Acender ${N.toLowerCase()}`, item: 'tocha', clip: 'ignite', pr: 0.1, fn: () => this.ignite(b) });
         else if (b.k !== 'poste') {
           add({ ...base, text: b.k === 'forno' ? 'Usar o forno' : 'Cozinhar', item: b.k === 'forno' ? 'lingote' : 'peixeA', fn: () => bus.emit('open', { menu: 'craft', st: b.k === 'forno' ? 'forno' : 'fogo' }) });
-          if (low && this.hasFuel()) add({ ...base, key: 'use', text: 'Colocar lenha', clip: 'pick', fn: () => this.addFuel(b) });
+          if (h?.tool?.cap && s.w > 0 && s.q) add({ ...base, key: 'use', text: 'Ferver a água', item: h.id, off: s.q === 'sal' ? 'Ferver não tira o sal da água do mar.' : null, fn: () => this.boil() });
+          else if (low && this.hasFuel()) add({ ...base, key: 'use', text: 'Colocar lenha', clip: 'pick', fn: () => this.addFuel(b) });
           else if (b.k === 'fogueira') add({ ...base, key: 'use', text: 'Sentar', fn: () => g.sit(b) });
         } else add({ ...base, text: low ? 'Alimentar tocha' : 'Apagar tocha', clip: 'pick', fn: () => (low && this.hasFuel() ? this.addFuel(b) : this.light(b, false)) });
       } else if (b.k === 'cama') {
@@ -402,6 +409,11 @@ export class Construction {
         } });
       }
     }
+  }
+  // Com o recipiente na mão, ferve direto no fogo, sem abrir a tela de criação
+  boil() {
+    const e = this.g.craft.craft(RECIPES.find((r) => r.boil));
+    if (e) bus.emit('toast', { t: e, k: 'warn' });
   }
   openBox(b) {
     b.opened = true;

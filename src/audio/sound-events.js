@@ -334,7 +334,8 @@ export function body(A, dt) {
     S.w -= dt;
     if (S.w <= 0) {
       S.w = rnd(0.95, 1.25);
-      A.play('trabalho', me(A, 1, { v: 0.9, wait: 0.4 }));
+      if (g.craft.busy.r.boil) A.play('bolhas', me(A, 0.5, { v: 0.5, rate: 1.25, wait: 0.2 }));
+      else A.play('trabalho', me(A, 1, { v: 0.9, wait: 0.4 }));
     }
   } else S.w = 0.9;
 }

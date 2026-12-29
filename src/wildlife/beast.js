@@ -114,7 +114,7 @@ export class Body {
 
   // Passos: cada pata fica parada no mundo até a hora de avançar
   walk(dt, A, G) {
-    const S = this.S, h = this.hip * S, v = Math.abs(A.v), D = this.D, sy = Math.sin(A.yaw), cy = Math.cos(A.yaw), W = this.g.world;
+    const S = this.S, h = this.hip * S, v = Math.abs(A.v), D = this.D, sy = Math.sin(A.yaw), cy = Math.cos(A.yaw);
     const u = v / Math.sqrt(9.81 * h), L = Math.max(0.55 * h, h * 2.3 * (D.stride || 1) * Math.pow(Math.max(u, 0.02), 0.6)), f = v / L;
     const k1 = D.hop ? 1 : smoothstep(D.walk * 1.3, D.trot * 0.9, v), k2 = D.hop ? 1 : smoothstep(D.trot * 1.2, D.run * 0.72, v);
     this.k1 = k1;
@@ -202,7 +202,7 @@ export class Beast extends Body {
 
   // A: estado vindo da IA. Tudo em suavização aqui para não haver trancos.
   update(dt, A) {
-    const { D, rig: r, p: P, S } = this, W = this.g.world, h = this.hip * S, dead = A.dead >= 0;
+    const { D, rig: r, p: P, S } = this, W = this.g.world, dead = A.dead >= 0;
     this.t += dt;
     const T = this.t, to = (k, v, s) => (P[k] = damp(P[k], v, s, dt));
     to('graze', dead ? 0 : A.graze || 0, A.graze ? 2.6 : 5);
@@ -232,7 +232,7 @@ export class Beast extends Body {
     for (let i = 0; i < r.n; i++) r.gs[i] = 1;
 
     if (dead) return this.fall(dt, A);
-    const mv = smoothstep(0.05, 0.4, st.v), c1 = Math.cos(TAU * ph), s1 = Math.sin(TAU * ph), c2 = Math.cos(TAU * 2 * ph), kw = mv * (1 - k1), kt = mv * k1 * (1 - k2), kr = mv * k2, cw = (a) => Math.cos(TAU * (ph - a));
+    const mv = smoothstep(0.05, 0.4, st.v), s1 = Math.sin(TAU * ph), c2 = Math.cos(TAU * 2 * ph), kw = mv * (1 - k1), kt = mv * k1 * (1 - k2), kr = mv * k2, cw = (a) => Math.cos(TAU * (ph - a));
     // Sobe e desce, arfa e dobra a coluna conforme a marcha
     const bob = this.hip * (kw * 0.013 * c2 + kt * 0.036 * Math.cos(TAU * 2 * (ph - 0.32)) + kr * (D.hop ? D.bound * (0.42 + 0.58 * cw(0.36)) - 0.07 : (D.bound || 0.085) * cw(0.36) - 0.035)), amp = D.pit ?? (D.bound ? D.bound * 1.7 : 0.13);
     const pit = kr * -amp * cw(0.10) + kw * 0.012 * s1, flex = kr * (D.flex || 0.24) * cw(0.92), leap = A.leap || 0;

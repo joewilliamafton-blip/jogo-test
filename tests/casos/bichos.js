@@ -261,6 +261,17 @@ export default [
     H.pop();
     H.until(() => H.ev.some((e) => e[0] === 'nibble'), 2400);
     H.ok('coelho come a plantação madura', H.pop(['nibble']).length > 0, a.st);
+    // Oito cercas em volta: os bichos perdem o interesse. Abrindo três lados, voltam a enxergar
+    q.dead = 0;
+    q.k = 'milho';
+    q.g = 999;
+    const cercas = [...Array(8)].map((_, i) => g.build.spawn('cerca', q.x + Math.sin(i * 0.7854) * 3, g.world.heightAt(q.x + Math.sin(i * 0.7854) * 3, q.z + Math.cos(i * 0.7854) * 3), q.z + Math.cos(i * 0.7854) * 3, i * 0.7854, {}));
+    H.run(4);
+    const fechada = g.farm.bait(q.x + 12, q.z, 34);
+    cercas.slice(0, 4).forEach((b) => g.build.remove(b));
+    H.run(4);
+    H.ok('horta cercada não atrai; com quatro lados abertos volta a atrair', !fechada && g.farm.bait(q.x + 12, q.z, 34) === q, { fechada: !!fechada });
+    cercas.slice(4).forEach((b) => g.build.remove(b));
     W.blind = false;
     // Graxaim leva comida esquecida
     H.at(P.x, P.z, 0);

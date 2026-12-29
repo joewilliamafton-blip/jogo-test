@@ -1,5 +1,5 @@
 // Céu dinâmico: dispersão atmosférica, sol, lua, estrelas, nuvens volumétricas em panorama e luz ambiente.
-import { Mesh, SphereGeometry, BackSide, ShaderMaterial, HalfFloatType, RGBAFormat, RedFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ClampToEdgeWrapping, Vector3, Vector4, Matrix3, NoBlending } from 'three';
+import { Mesh, SphereGeometry, BackSide, ShaderMaterial, RedFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ClampToEdgeWrapping, Vector3, Vector4, Matrix3, NoBlending } from 'three';
 import { Pass, makeRT } from '../render/gpu.js';
 import { U } from '../render/uniforms.js';
 import { PARS } from '../render/glsl.js';

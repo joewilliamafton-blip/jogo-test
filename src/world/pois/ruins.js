@@ -1,5 +1,5 @@
 // O que os antigos deixaram: fortaleza de anéis, cidadela, templo, santuário das águas, agulhas e altar de cristal.
-import { C, L, TAU, pol, srgb, vnoise2, gnoise2, smoothstep } from './parts.js';
+import { C, L, TAU, pol, srgb, vnoise2, gnoise2 } from './parts.js';
 import { CAVES, toWorld } from '../caves/defs.js';
 
 const HALF = Math.PI / 2, cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));

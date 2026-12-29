@@ -1,5 +1,5 @@
 // Ferramentas e materiais: machado, picareta, enxada, martelo, armas, árvores, rochas, cristal, objetos e recipientes.
-import { buf, N, SR, TAU, white, pink, drift, band, bp, lp, hp, svf, env, shape, gain, mix, unit, top, modes, body, hit, puff, ping, bubble, poisson, creak, sat, lerp, dense, strike, air } from './dsp.mjs';
+import { buf, N, white, pink, svf, env, shape, gain, mix, unit, modes, body, hit, puff, bubble, poisson, creak, lerp, dense, strike } from './dsp.mjs';
 import { thud, grains, crackle, twig } from './passos.mjs';
 
 // Tronco: tom grave da massa, corpo da madeira e lascas

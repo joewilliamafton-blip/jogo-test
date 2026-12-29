@@ -1,5 +1,5 @@
 // O litoral de quem veio antes: o farol desligado do Cabo Só e o casco partido do Albatroz.
-import { C, L, TAU, pol, srgb, gnoise2 } from './parts.js';
+import { C, L, TAU, srgb, gnoise2 } from './parts.js';
 
 const HALF = Math.PI / 2, cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const out = (a) => Math.atan2(Math.cos(a), Math.sin(a)); // giro que aponta +z local para fora, no ângulo a

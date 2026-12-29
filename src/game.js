@@ -396,6 +396,8 @@ export class Game {
       return;
     }
     cam.look(I.look.x, I.look.y);
+    // Trabalho iniciado fora da tela de criação: andar interrompe
+    if (this.craft.busy && Math.hypot(I.move.x, I.move.y) > 0.4) this.craft.cancel();
     if (I.zoomD) cam.zoom = clamp(cam.zoom + I.zoomD * 0.35, 1.7, 6);
     if (P.view) {
       cam.first = !cam.first;

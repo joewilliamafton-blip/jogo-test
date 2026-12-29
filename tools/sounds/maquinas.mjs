@@ -1,5 +1,5 @@
 // Máquinas: o voo 417 por dentro e por fora, a queda, o navio, o bote, o farol e as peças do rádio.
-import { buf, N, SR, TAU, white, pink, brown, drift, band, bp, lp, hp, svf, env, shape, gain, mix, wrap, unit, top, modes, body, dense, strike, hit, puff, bubble, poisson, creak, sat, lerp, clamp, loopify, mul, tail, whistle } from './dsp.mjs';
+import { buf, N, SR, TAU, white, pink, brown, drift, band, bp, lp, svf, env, shape, mix, wrap, unit, top, modes, dense, strike, hit, puff, bubble, creak, sat, loopify, mul, tail, whistle } from './dsp.mjs';
 import { thud, grains, crackle } from './passos.mjs';
 
 const loopNoise = (T, a, b, r, src = pink) => loopify(band(src(N(T + 0.9), r), a, b), T, 0.8);

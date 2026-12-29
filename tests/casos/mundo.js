@@ -157,7 +157,7 @@ export default [
   ['vento mexe árvores e grama', caso(async (H, g, O) => {
     g.wild.blind = true;
     H.hora(12);
-    const V = g.veg, W = g.weather, U = O.U, P = H.plano(-600, 215, 6), p = g.player.ctrl.pos;
+    const V = g.veg, W = g.weather, U = O.U, P = H.plano(-600, 215, 6);
     let t = null, bd = 1e9;
     V.treesNear(P.x, P.z, 90, (i, d) => {
       if (!V.tst[i] && V.ts[i] > 0.8 && d < bd) {
@@ -257,7 +257,7 @@ export default [
     g.weather.set('limpo', 60);
     g.weather.settle();
     H.hora(23);
-    const P = H.plano(-600, 215, 7), p = g.player.ctrl.pos;
+    const P = H.plano(-600, 215, 7);
     H.at(P.x, P.z + 4.2, 0);
     H.face(P.x, P.z);
     const b = g.build.spawn('fogueira', P.x, P.y, P.z, 0, {});

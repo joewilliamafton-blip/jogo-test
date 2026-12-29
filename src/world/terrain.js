@@ -1,5 +1,5 @@
 // Terreno: LOD contínuo por quadtree (CDLOD), um único draw instanciado, 12 solos + 4 rochas com mistura por altura.
-import { BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, DynamicDrawUsage, Mesh, DataTexture, DataArrayTexture, RGFormat, RGBAFormat, RedFormat, HalfFloatType, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping, DataUtils, Vector2, Frustum, Matrix4, Box3, Sphere, Vector3 } from 'three';
+import { BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, DynamicDrawUsage, Mesh, DataTexture, DataArrayTexture, RGFormat, RGBAFormat, HalfFloatType, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping, DataUtils, Vector2, Frustum, Matrix4, Box3 } from 'three';
 import { N, NC, Q, HALF } from './world-data.js';
 import { makeMat, U } from '../render/materials.js';
 

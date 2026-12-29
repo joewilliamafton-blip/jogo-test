@@ -47,7 +47,7 @@ export const FAUNA = {
     loot: [['couro', 4], ['carne', 3]], print: [PRINT.PAW, 0.075], tail: [0.35, 0.6], up: 0.04, stretch: 0.16, bound: 0.08, flex: 0.36, tailRun: 0.25,
   },
   tartaruga: {
-    name: 'Tartaruga-verde', desc: 'Sobe a praia para descansar e volta ao mar com a maré. O casco aguenta tudo; deixe ela em paz.',
+    name: 'Tartaruga-verde', desc: 'Sobe a praia para tomar sol e depois volta ao mar. O casco aguenta tudo; deixe ela em paz.',
     kind: Turtle, model: 'tartaruga', mind: 'tartaruga', hp: 999, walk: 0.32, trot: 0.4, run: 0.6, acc: 2, turn: 0.6, r: 0.34, len: 0.14, h: 0.3,
     see: 9, fov: 2, hear: 0.6, smell: 0, flee: 10, range: 30, day: [0, 24], slope: 0.7, safe: true,
     groups: 9, herd: [1, 1], start: [70, 190], shore: true, loot: [], print: [PRINT.DRAG, 0.2],

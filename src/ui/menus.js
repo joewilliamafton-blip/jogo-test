@@ -1,6 +1,6 @@
 // Menus de tela inteira: capa, pausa, configurações, salvamentos, fim de jogo e confirmação.
 import { SLOTS } from '../systems/save.js';
-import { $, $$, el, glyph, esc } from './dom.js';
+import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { clock } from './hud.js';
 
 const Q3 = [[0, 'Baixo'], [1, 'Médio'], [2, 'Alto']], YN = [[true, 'Sim'], [false, 'Não']];
@@ -18,7 +18,7 @@ const OPS = {
   Som: [['musica', 'Música', '', 'r', 0, 100, 5, ''], ['ambiente', 'Ambiente', 'Vento, mar, rios e bichos', 'r', 0, 100, 5, ''], ['efeitosSom', 'Efeitos', 'Passos, ferramentas e golpes', 'r', 0, 100, 5, ''], ['interface', 'Interface', '', 'r', 0, 100, 5, '']],
   Controles: [
     ['sens', 'Sensibilidade da câmera', '', 'r', 30, 220, 5, '%'], ['sensMira', 'Sensibilidade ao mirar', '', 'r', 30, 150, 5, '%'], ['inverterY', 'Inverter eixo vertical', '', YN],
-    ['manche', 'Manche', 'Livre aparece onde o dedo encostar', [['fixo', 'Fixo'], ['livre', 'Livre']]], ['mancheSens', 'Sensibilidade do manche', 'Mais alta corre com menos movimento do dedo', 'r', 60, 160, 5, '%'], ['tamanho', 'Tamanho dos botões', '', 'r', 75, 135, 5, '%'], ['opacidade', 'Opacidade dos botões', '', 'r', 25, 100, 5, '%'],
+    ['manche', 'Manche', 'Livre aparece onde o dedo encostar', [['fixo', 'Fixo'], ['livre', 'Livre']]], ['mancheSens', 'Sensibilidade do manche', 'Mais alta corre com menos movimento do dedo', 'r', 60, 160, 5, '%'], ['tamanho', 'Tamanho dos botões', 'Em tela pequena, crescem até onde couber', 'r', 75, 135, 5, '%'], ['opacidade', 'Opacidade dos botões', '', 'r', 25, 100, 5, '%'],
     ['canhoto', 'Trocar os lados', 'Manche à direita, botões à esquerda', YN], ['vibrar', 'Vibração', 'Nos aparelhos que permitem', YN],
   ],
   Jogo: [
@@ -29,7 +29,7 @@ const OPS = {
 };
 const HELP = [
   ['mao', 'Interagir', 'Botão amarelo que surge perto de algo útil. No teclado, E.'], ['soco', 'Atacar e trabalhar', 'O mesmo botão corta, minera, ara, pesca e golpeia, conforme o item da mão. Segure para um golpe forte.'],
-  ['bloquear', 'Bloquear', 'Segure pouco antes do golpe para aparar.'], ['correr', 'Correr', 'Toque no corredor ou puxe o manche bem para cima.'], ['mochila', 'Mochila', 'Arraste itens para os seis atalhos.'],
+  ['bloquear', 'Bloquear', 'Segure pouco antes do golpe para aparar.'], ['correr', 'Correr', 'Toque no corredor ou puxe o manche bem para cima.'], ['mochila', 'Mochila', 'Arraste itens para os seis atalhos.'], ['sede', 'Água', 'A de rio e lago pode fazer mal. Ferva na fogueira com a cuia na mão, ou junte água da chuva. A do mar nunca serve.'],
   ['construir', 'Construir', 'Abra a mochila e vá em Construir. Escolha o lugar, gire e confirme.'], ['mapa', 'Mapa', 'Toque para marcar um ponto. Ele aparece na bússola.'], ['olho', 'Câmera', 'Alterna entre terceira e primeira pessoa.'],
 ];
 
@@ -115,7 +115,7 @@ export class Menus {
     el('div', 'rola', `<ul class="metas" style="grid-template-columns:repeat(2,minmax(0,1fr));padding-top:calc(var(--u)*12)">${HELP.map(([g, t, d]) => `<li>${glyph(g)}<div>${t}<small>${d}</small></div></li>`).join('')}</ul>`, p);
   }
   settings(back) {
-    const ui = this.ui, p = this.frame('cfg', 'Configurações', back), f = $('.fichas', p), at = el('div', 'opcoes rola', '', p);
+    const ui = this.ui, p = this.frame('cfg', 'Configurações', back), f = chips($('.fichas', p)), at = el('div', 'opcoes rola', '', p);
     this.at = 'cfg';
     this.tab ??= 'Gráficos';
     const draw = () => {

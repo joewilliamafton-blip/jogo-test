@@ -1,6 +1,6 @@
 // Trilha adaptativa: escolhe a peça pelo lugar, pela hora e pelo que acontece, respeita longos silêncios
 // e sobrepõe uma percussão de perigo que cresce com a ameaça.
-import { SCORES, compile, midi } from './scores.js';
+import { compile, midi } from './scores.js';
 import { BIOME as B } from '../world/world-data.js';
 import { bus } from '../utils/events.js';
 import { clamp, damp, lerp, rnd } from '../utils/math.js';

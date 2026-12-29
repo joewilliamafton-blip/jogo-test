@@ -274,7 +274,6 @@ export default [
     const P = H.plano(), W = g.world;
     H.at(P.x, P.z, 0);
     const L = ['pedra', 'galho', 'coco', 'machado', 'ferro'].map((id, i) => g.drops.spawn(id, 1, P.x + 1.5 + i * 0.5, P.y + 2.2, P.z + 1, [0, 0, 0]));
-    const y0 = L.map((d) => d.body.pos?.y ?? d.body.rb.translation().y);
     H.run(20);
     const v = L.map((d) => d.body.rb.linvel().y);
     H.ok('caem com a gravidade', v.every((q) => q < -2 && q > -3.6), v.map((q) => q.toFixed(1)).join(' '));

@@ -9,7 +9,7 @@ import { Site } from '../world/pois/parts.js';
 import { glowMat, glassMat } from '../world/pois/site-mats.js';
 import { decalMat } from '../world/pois/decals.js';
 import { flareMesh } from '../world/beams.js';
-import { plane, screens, screenRect, seatZ, winZ, BINS, ROWS, ROW, FL, PITCH, Z0, Z1, NOSE, CARD } from '../world/pois/plane-set.js';
+import { plane, screens, screenRect, seatZ, winZ, BINS, ROWS, ROW, FL, Z0, Z1, NOSE, CARD } from '../world/pois/plane-set.js';
 import { Geo, srgb } from '../utils/geo.js';
 import { Rng } from '../utils/noise.js';
 import { LAYER as L } from '../render/textures.js';

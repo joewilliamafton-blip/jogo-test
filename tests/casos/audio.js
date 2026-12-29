@@ -61,7 +61,7 @@ export default [
   }, Q],
 
   ['espaço, estados e vozes', async (H, g) => {
-    const A = g.audio, c = g.player.ctrl;
+    const A = g.audio;
     A.unlock();
     H.hora(12);
     H.at(-600, 215, 0);

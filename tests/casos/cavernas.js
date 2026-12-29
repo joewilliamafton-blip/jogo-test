@@ -217,7 +217,7 @@ export default [
     H.ok('perto do fogo o corpo esquenta', g.surv.body > b0, { antes: b0, depois: g.surv.body, t: g.surv.temp });
   }],
   ['garganta de fogo', async (H, g) => {
-    const c = g.caveData.c_fogo, W = (l) => l.map((q) => { const [X, , Z] = c.world(q[0], q[1]); return q.length > 2 ? [X, Z, c.d.y + q[2]] : [X, Z]; }), k = g.player.ctrl;
+    const c = g.caveData.c_fogo, W = (l) => l.map((q) => { const [X, , Z] = c.world(q[0], q[1]); return q.length > 2 ? [X, Z, c.d.y + q[2]] : [X, Z]; });
     const [a] = W([[0.4, -8]]);
     H.at(a[0], a[1], 0);
     let r = H.walk(null, W([[0.4, -4], [0.4, 4], [0.4, 12, -1], [3, 20, -2.4], [1.6, 28, -3.6], [0, 35, -4.2], [-1.2, 40]]), { tol: 0.45 });

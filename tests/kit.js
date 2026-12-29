@@ -321,7 +321,7 @@ export function kit() {
     },
     // Vai a pé até cada caixa e papel de um lugar e usa de verdade. Devolve o que deu certo e o que falhou.
     vasculha(id, fora = []) {
-      const M = this.lugar(id), { o, s } = M, P = g.pois, res = { certo: 0, falhas: [], agachado: [], passos: 0, nos: M.m.nos.length };
+      const M = this.lugar(id), { o } = M, P = g.pois, res = { certo: 0, falhas: [], agachado: [], passos: 0, nos: M.m.nos.length };
       const A = [...P.loot.filter((l) => l.o === o).map((L) => ({ id: L.id, L, x: L.x, y: L.y + (L.T?.y || 0.05), z: L.z })), ...P.papers.filter((n) => n.o === o).map((n) => ({ id: n.id, n, x: n.x, y: n.y + 0.05, z: n.z }))].filter((a) => !fora.includes(a.id));
       for (const a of A) {
         const r = this.visita(M, a);

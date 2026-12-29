@@ -24,13 +24,15 @@ export class Crafting {
     if (!s.station) return `Precisa de ${STATION[r.st]} por perto.`;
     if (!s.ok) return 'Faltam ingredientes.';
     const it = ITEMS[r.out];
-    if (g.inv.s.every(Boolean) && !g.inv.s.some((q) => q.id === r.out && it.max > q.n)) {
+    if (!r.boil && g.inv.s.every(Boolean) && !g.inv.s.some((q) => q.id === r.out && it.max > q.n)) {
       // Verifica se algum ingrediente libera espaço
       if (!r.need.some(([id, n]) => g.inv.s.some((q) => q.id === id && q.n <= n))) return 'Mochila cheia.';
     }
     this.busy = { r, t: 0 };
     const clip = r.st === 'fogo' || r.st === 'forno' ? 'warm' : 'craft';
-    g.act(clip, { loop: true, force: true });
+    // Vira para a bancada ou para o fogo em que vai trabalhar
+    const at = r.st && g.build.station(r.st, g.player.ctrl.pos, 4.2);
+    g.act(clip, { loop: true, force: true, face: at ? { x: at.x, z: at.z } : undefined });
     bus.emit('craftStart', { r });
     return null;
   }
@@ -48,6 +50,11 @@ export class Crafting {
     const g = this.g, r = b.r;
     g.stopAct();
     if (!this.status(r).ok) return bus.emit('craftFail', { r });
+    if (r.boil) {
+      g.inv.boil();
+      bus.emit('toast', { t: 'Água fervida. Agora é segura para beber.', k: 'good' });
+      return bus.emit('craft', { r });
+    }
     for (const [id, n] of r.need) g.inv.take(id, n);
     const left = g.inv.add(r.out, r.n);
     if (left) g.drops.toss(r.out, left);

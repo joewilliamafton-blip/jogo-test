@@ -89,6 +89,9 @@ export class Ambience {
       const a = rnd(TAU), d = Math.sqrt(Math.random()) * l.r;
       P.spawn(l.x + Math.cos(a) * d, l.level + 0.1, l.z + Math.sin(a) * d, rnd(-0.1, 0.1), rnd(0.4, 0.8), rnd(-0.1, 0.1), { ...FX.steam, s1: 3.4 });
     });
+    // Panela no fogo: o vapor sobe da fogueira enquanto algo cozinha
+    const pot = g.craft.busy?.r.st === 'fogo' && g.build.station('fogo', p, 4.2);
+    if (pot) this.every('panela', 5, dt, () => P.spawn(pot.x + rnd(-0.12, 0.12), pot.y + 0.55, pot.z + rnd(-0.12, 0.12), rnd(-0.08, 0.08), rnd(0.5, 0.9), rnd(-0.08, 0.08), { ...FX.steam, s0: 0.12, s1: 0.75, life: 1.6, a: 0.3 }));
     this.body(dt);
   }
   // Efeitos presos ao corpo do personagem

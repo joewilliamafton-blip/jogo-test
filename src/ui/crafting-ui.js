@@ -1,10 +1,10 @@
 // Criação e construção: lista filtrável, materiais disponíveis e motivo claro quando falta algo.
 import { RECIPES, BUILDS, ITEMS, STATION } from '../systems/items.js';
 import { bus } from '../utils/events.js';
-import { $, $$, el, glyph, esc } from './dom.js';
+import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { ico } from './icons.js';
 
-const need = (sp) => sp === '@peixe' ? { id: 'tilapia', n: 'Peixe' } : sp === '@agua' ? { id: 'cuia', n: 'Goles de água' } : { id: sp.split('|')[0], n: sp.split('|').map((k) => (k === '@peixe' ? 'peixe' : ITEMS[k].name)).join(' ou ') };
+const need = (sp) => sp === '@peixe' ? { id: 'tilapia', n: 'Peixe' } : sp === '@agua' ? { id: 'cuia', n: 'Goles de água doce' } : sp === '@crua' ? { id: 'cuia', n: 'Goles de água sem tratar' } : { id: sp.split('|')[0], n: sp.split('|').map((k) => (k === '@peixe' ? 'peixe' : ITEMS[k].name)).join(' ou ') };
 
 class ListUI {
   constructor(g, ui) {
@@ -16,7 +16,7 @@ class ListUI {
   base(at, head, title, cats) {
     $('h2', head).textContent = title;
     if (cats) {
-      const f = el('div', 'fichas', '', head);
+      const f = chips(el('div', 'fichas', '', head));
       for (const c of cats) {
         const b = el('button', c === (this.cat || cats[0]) ? 'on' : '', c, f);
         b.onclick = () => {
@@ -68,7 +68,7 @@ export class CraftUI extends ListUI {
       const y = this.l.scrollTop;
       this.l.innerHTML = L.length ? '' : '<p class="vazio">Nada para fazer com o que você tem agora. Junte galhos, pedras e fibras.</p>';
       for (const { r, s } of L) {
-        const b = el('button', s.ok ? '' : 'nao', `${ico(r.out)}<span>${esc(ITEMS[r.out].name)}${r.n > 1 ? ` (${r.n})` : ''}${r.st ? `<small>${esc(STATION[r.st][0].toUpperCase() + STATION[r.st].slice(1))}</small>` : ''}</span>${s.ok ? glyph('sim') : ''}`, this.l);
+        const b = el('button', s.ok ? '' : 'nao', `${ico(r.out)}<span>${esc(r.name || ITEMS[r.out].name)}${r.n > 1 ? ` (${r.n})` : ''}${r.st ? `<small>${esc(STATION[r.st][0].toUpperCase() + STATION[r.st].slice(1))}</small>` : ''}</span>${s.ok ? glyph('sim') : ''}`, this.l);
         b.r = r;
         b.onclick = () => {
           this.cur = r;
@@ -86,10 +86,10 @@ export class CraftUI extends ListUI {
     D.innerHTML = '';
     if (!r) return;
     const it = ITEMS[r.out], s = g.craft.status(r);
-    el('div', 'cab', `${ico(r.out)}<div><h3>${esc(it.name)}${r.n > 1 ? `, ${r.n} unidades` : ''}</h3><p>${esc(it.desc)}</p></div>`, D);
+    el('div', 'cab', `${ico(r.out)}<div><h3>${esc(r.name || it.name)}${r.n > 1 ? `, ${r.n} unidades` : ''}</h3><p>${esc(r.desc || it.desc)}</p></div>`, D);
     this.mats(r.need, D);
     if (r.st && !s.station) el('p', 'fraco', `Fique perto de: ${STATION[r.st]}.`, D);
-    const b = (this.btn = el('button', 'btn larga forte', `<i style="transform:scaleX(0)"></i>${glyph('criar')}<span>${s.ok ? 'Criar' : !s.station ? `Precisa de ${STATION[r.st]}` : 'Faltam materiais'}</span>`, D));
+    const b = (this.btn = el('button', 'btn larga forte', `<i style="transform:scaleX(0)"></i>${glyph('criar')}<span>${s.ok ? (r.boil ? 'Ferver' : 'Criar') : !s.station ? `Precisa de ${STATION[r.st]}` : 'Faltam materiais'}</span>`, D));
     b.style.marginTop = 'auto';
     b.disabled = !s.ok;
     b.onclick = () => {

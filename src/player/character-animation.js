@@ -355,7 +355,6 @@ export class Animator {
     if (cl) {
       if (cl.hold > 0) cl.hold -= dt;
       else {
-        const t0 = cl.t;
         cl.t += dt * cl.sp;
         if (C.hit && !cl.done && cl.t >= C.hit) {
           cl.done = true;
@@ -610,7 +609,7 @@ export class Animator {
     this.rootM.makeRotationY(yaw).setPosition(root.x, root.y, root.z);
     for (let i = 0; i < 2; i++) {
       const L = this.leg[i], f = this.foot[i], s = L.s;
-      let fyaw = 0, fp = 0, tilt = 0;
+      let fyaw = 0, fp = 0;
       // Alvo do tornozelo no espaço do modelo
       if (!free || this.airK < 1) {
         const X = f.p.x - root.x, Z = f.p.z - root.z;

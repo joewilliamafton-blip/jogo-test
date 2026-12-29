@@ -1,7 +1,7 @@
 // Diário (objetivos, anotações, descobertas, números) e estado do corpo.
 import { ITEMS, FISH } from '../systems/items.js';
 import { clamp } from '../utils/math.js';
-import { $, $$, el, glyph, esc } from './dom.js';
+import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { ico } from './icons.js';
 
 const PAGES = ['Objetivos', 'Anotações', 'Descobertas', 'Números'];
@@ -19,7 +19,7 @@ export class JournalUI {
       this.cur = arg.note;
     }
     $('h2', head).textContent = 'Diário';
-    const f = el('div', 'fichas', '', head);
+    const f = chips(el('div', 'fichas', '', head));
     PAGES.forEach((n, i) => {
       const b = el('button', i === this.pg ? 'on' : '', n, f);
       b.onclick = () => {

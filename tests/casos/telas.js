@@ -18,8 +18,11 @@ const roteiro = async (H, g) => {
     }
     return null;
   };
+  // Termina transições em andamento: elemento a meio caminho de aparecer escaparia do exame
+  const assenta = () => document.getAnimations().forEach((a) => a.effect.getComputedTiming().endTime < 1e6 && a.finish());
   // Junta os defeitos da tela que está aberta agora
   const exame = () => {
+    assenta();
     const o = [], nome = (e) => (e.getAttribute('aria-label') || e.textContent || e.id || e.className).trim().replace(/\s+/g, ' ').slice(0, 34), R = (r) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
     const dlg = document.querySelector('.confirma'), camada = (e) => (dlg ? dlg.contains(e) : true), bts = [...document.querySelectorAll('button, input')].filter((e) => camada(e) && vis(e));
     const caixas = [];
@@ -41,23 +44,27 @@ const roteiro = async (H, g) => {
       const w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
       if (w > 2 && h > 2 && w * h > 0.06 * Math.min((r.right - r.left) * (r.bottom - r.top), (q.right - q.left) * (q.bottom - q.top))) o.push(`botões sobrepostos: ${n} e ${m} (${Math.round(w)}x${Math.round(h)})`);
     }
+    let lidos = 0;
     const it = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let t = it.nextNode(); t; t = it.nextNode()) {
       const e = t.parentElement;
       if (/^(SCRIPT|STYLE)$/.test(e.tagName)) continue;
       const s = t.data.trim();
       if (!s || !camada(e) || !vis(e)) continue;
+      lidos++;
       if (/undefined|NaN|\[object|Infinity|\bnull\b/.test(s)) o.push(`texto quebrado: ${s.slice(0, 60)}`);
       if (e.closest('.fita, .bussola, .mapa')) continue;
       const g0 = document.createRange();
       g0.selectNodeContents(t);
-      const r = g0.getBoundingClientRect(), sc = rola(e);
+      const r = g0.getBoundingClientRect(), sc = /auto|scroll/.test(getComputedStyle(e).overflowY) ? e : rola(e);
       if (!sc && (r.left < -2 || r.right > W + 2 || r.top < -2 || r.bottom > A + 2)) o.push(`texto fora da tela: ${s.slice(0, 40)} ${R(r)}`);
-      if (sc && sc.scrollWidth > sc.clientWidth + 3) o.push(`folha rola para o lado: ${s.slice(0, 30)}`);
+      if (sc && !sc.classList.contains('fichas') && sc.scrollWidth > sc.clientWidth + 3) o.push(`folha rola para o lado: ${s.slice(0, 30)}`);
       const cs = getComputedStyle(e);
       if (cs.overflow === 'hidden' && cs.textOverflow !== 'ellipsis' && (r.width > e.clientWidth + 3 || r.height > e.clientHeight + 4)) o.push(`texto cortado: ${s.slice(0, 40)}`);
       if (parseFloat(cs.fontSize) < 9) o.push(`letra miúda ${cs.fontSize}: ${s.slice(0, 30)}`);
     }
+    // Tela vazia aos olhos do exame quer dizer exame furado, não tela perfeita
+    if (lidos < 2 || !caixas.length) o.push(`nada visível para examinar: ${lidos} textos, ${caixas.length} botões`);
     return [...new Set(o)];
   };
   const ve = (nome, f = exame()) => H.ok(nome, !f.length, f.slice(0, 7).join(' | '));
@@ -67,12 +74,35 @@ const roteiro = async (H, g) => {
     __frame(n, 1 / 30);
   };
 
+  // Aviso e ganho têm de ser lidos em qualquer tela: visíveis, por cima de tudo, dentro da janela e sem tampar o fechar
+  const avisa = (onde) => {
+    ui.hud.hush();
+    __bus.emit('toast', { t: 'O navegador bloqueou o armazenamento. O progresso vale só até fechar a página.', k: 'warn' });
+    __bus.emit('gain', { id: 'corda', n: 3, first: true });
+    q(1);
+    assenta();
+    const L = [...document.querySelectorAll('.aviso, .ganho')], x = document.querySelector('.fecha')?.getBoundingClientRect(), f = [];
+    for (const e of L) {
+      const r = e.getBoundingClientRect(), k = e.className.split(' ')[0];
+      e.style.pointerEvents = 'auto';
+      const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      e.style.pointerEvents = '';
+      if (!vis(e)) f.push(k + ' invisível');
+      else if (!e.contains(t)) f.push(`${k} coberto por ${t?.id || t?.className}`);
+      if (r.left < 0 || r.top < 0 || r.right > W || r.bottom > A) f.push(k + ' fora da tela');
+      if (x && r.right > x.left + 2 && r.left < x.right - 2 && r.top < x.bottom - 2 && r.bottom > x.top + 2) f.push(k + ' tampa o botão de fechar');
+    }
+    H.ok('avisos legíveis: ' + onde, L.length === 2 && !f.length, f.join(' | ') || L.length);
+    ui.hud.hush();
+  };
+
   // Capa sem e com salvamentos
   await ui.saves.remove('s1');
   await ui.saves.remove('auto');
   ui.title();
   q();
   ve('capa sem salvamento');
+  avisa('capa');
   for (const f of ['help', 'settings']) {
     ui.menus[f](() => ui.menus.title());
     if (f === 'settings') for (const b of [...document.querySelectorAll('.fichas button')].map((x) => x.textContent)) {
@@ -91,6 +121,20 @@ const roteiro = async (H, g) => {
   g.input.lastTouch = toque;
   q(20);
   ve('jogo recém-começado');
+  avisa('jogo');
+  // Tamanho dos botões nos extremos, para destros e canhotos
+  if (toque) {
+    const V = ui.cfg.v, t0 = V.tamanho, c0 = V.canhoto;
+    for (const [t, c] of [[135, false], [135, true], [75, false], [100, true]]) {
+      ui.set('tamanho', t);
+      ui.set('canhoto', c);
+      q(2);
+      ve(`botões a ${t} %${c ? ', canhoto' : ''}`);
+    }
+    ui.set('tamanho', t0);
+    ui.set('canhoto', c0);
+    q(2);
+  }
   Object.assign(g.surv, { hp: 21, food: 9, water: 11, rest: 14, body: -62, sick: 40 });
   g.inv.add('machado', 1);
   g.inv.add('tocha', 2);
@@ -100,11 +144,15 @@ const roteiro = async (H, g) => {
   __bus.emit('place', { id: 'x', name: 'Estação Boreal', sub: 'Expedição de 1978' });
   q(14);
   ve('jogo com tudo aceso: avisos, legenda, placa e medidores');
+  assenta();
+  const pl = document.querySelector('.faixa h2').getBoundingClientRect(), av = [...document.querySelectorAll('.aviso')].map((e) => e.getBoundingClientRect().bottom);
+  H.ok('três avisos e a placa do lugar não se cobrem', av.length === 3 && Math.max(...av) <= pl.top + 1, [av.map(Math.round), Math.round(pl.top)]);
   for (const k of Object.keys(__I).slice(0, 30)) if (__I[k].cat !== 'diverso') g.inv.add(k, 3);
   for (const t of ['mochila', 'criar', 'construir', 'mapa', 'diario', 'estado']) {
     ui.open(t);
     q(3);
     ve('painel ' + t);
+    avisa('painel ' + t);
     if (t === 'mochila') for (const i of [0, 3, 9]) {
       document.querySelectorAll('.grade .casa')[i]?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9, clientX: 1, clientY: 1 }));
       document.querySelectorAll('.grade .casa')[i]?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 9, clientX: 1, clientY: 1 }));
@@ -120,6 +168,16 @@ const roteiro = async (H, g) => {
         if (f.length) ve(`${t}: receita ${i}`, f);
       }
       H.ok(`${t}: há receitas na lista`, n >= 6, n);
+      // Ficha escondida à direita: tem aviso na borda e dá para chegar até ela
+      const F = document.querySelector('.fichas'), sobra = F ? F.scrollWidth - F.clientWidth : 0;
+      if (sobra > 3) {
+        await new Promise((r) => setTimeout(r, 60));
+        const tinha = F.classList.contains('mais');
+        F.scrollLeft = 9999;
+        const u = F.lastElementChild.getBoundingClientRect(), k = F.getBoundingClientRect();
+        H.ok(`${t}: a última ficha fica ao alcance`, tinha && u.right <= k.right + 1 && u.left >= k.left - 1, { tinha, sobra });
+        F.scrollLeft = 0;
+      }
     }
     if (t === 'diario') {
       for (const k of Object.keys(__NOTES)) g.story.read.add(k);
@@ -156,6 +214,7 @@ const roteiro = async (H, g) => {
   ui.pause();
   q();
   ve('pausa');
+  avisa('pausa');
   await ui.saves.write('s1', __save.collect(g), { day: 12, h: 21.5, place: 'Ruínas do Lago', when: Date.now(), foto: '' });
   ui.menus.saves('salvar', () => ui.menus.pause());
   q();

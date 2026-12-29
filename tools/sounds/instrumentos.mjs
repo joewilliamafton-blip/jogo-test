@@ -1,6 +1,6 @@
 // Instrumentos da trilha: cordas dedilhadas por linha de atraso, sopro, arco, vidro e percussão de mão.
 // Os que têm ataque já trazem a sala gravada na cauda; os contínuos fecham em laço.
-import { buf, N, SR, TAU, white, pink, drift, band, bp, lp, hp, svf, env, shape, gain, mix, wrap, unit, top, modes, dense, strike, hit, puff, bubble, sat, lerp, clamp, loopify, conv, room, Rng, creak } from './dsp.mjs';
+import { buf, N, SR, TAU, white, pink, drift, band, bp, lp, hp, svf, shape, gain, mix, unit, modes, dense, strike, hit, lerp, clamp, loopify, conv, room, Rng } from './dsp.mjs';
 import { thud, grains } from './passos.mjs';
 import { kalimba } from './interface.mjs';
 

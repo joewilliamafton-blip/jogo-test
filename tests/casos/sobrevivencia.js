@@ -1,7 +1,7 @@
 // Recursos, fabricação, fogo, comida, plantio, pesca, corpo e clima.
 export default [
   ['minerar uma pedra até quebrar', async (H, g) => {
-    const v = g.veg, c = g.player.ctrl;
+    const v = g.veg;
     let b = null;
     for (let k = 0; k < v.nr && b === null; k++) if (['pedra', 'pedra2', 'granito'].includes(__RK(v.rk[k]).id) && !v.rcv[k] && Math.hypot(v.rx[k] + 80, v.rz[k] - 250) < 700 && v.ry[k] > 1.2 && v.rs[k] > 0.7 && g.world.slopeAt(v.rx[k], v.rz[k]) < 0.2) b = k;
     if (!H.ok('achou uma pedra', b !== null)) return;
@@ -78,9 +78,16 @@ export default [
     H.run(30);
     H.ok('com o forno apagado ela bloqueia de novo', !g.craft.status(lg).ok);
     // Todas as receitas podem ser feitas: os ingredientes existem e o resultado é um item de verdade
-    const existe = (q) => q === '@agua' || (q === '@peixe' ? Object.values(__I).some((k) => k.fish) : !!__I[q]);
+    const existe = (q) => q === '@agua' || q === '@crua' || (q === '@peixe' ? Object.values(__I).some((k) => k.fish) : !!__I[q]);
     const ruins = __RC.filter((r) => !__I[r.out] || r.need.some(([ids]) => ids.split('|').some((q) => !existe(q))));
     H.ok(`as ${__RC.length} receitas só usam itens que existem`, !ruins.length, ruins.map((r) => r.out));
+    // Nada de enfeite: todo item entra em receita, obra, conserto do farol, ou tem uso próprio
+    const usa = new Set(['fio']), junta = (need) => need.forEach(([ids]) => (ids === '@peixe' ? Object.keys(__I).filter((k) => __I[k].fish) : ids.split('|')).forEach((k) => usa.add(k)));
+    __RC.forEach((r) => junta(r.need));
+    Object.values(__B).forEach((b) => junta(b.need));
+    const parados = Object.keys(__I).filter((k) => !usa.has(k) && !['food', 'use', 'tool', 'wear', 'seed', 'bait', 'key'].some((p) => __I[k][p]));
+    H.ok('todo item serve para alguma coisa', !parados.length, parados);
+    H.ok('cada receita tem identidade própria', new Set(__RC.map((r) => r.id)).size === __RC.length);
   }],
   ['fogueira, comida e chuva', async (H, g) => {
     const P = H.plano(-600, 215, 6), I = g.inv, c = g.player.ctrl;
@@ -141,6 +148,72 @@ export default [
     H.pop();
     H.run(80);
     H.ok('sem lenha o fogo morre', !C.lit && H.pop(['fireOff', 'toast']).length > 0);
+  }],
+  ['água do lago faz mal, água fervida não', async (H, g) => {
+    // Lago de verdade: margem com água rasa
+    const L = g.world.meta.lakes.find((l) => l.id === 'castelo') || g.world.meta.lakes[0], I = g.inv, S = g.surv;
+    let m = null;
+    for (let a = 0; a < 6.28 && !m; a += 0.2) for (let r = L.r * 1.4; r > 2; r -= 0.5) {
+      const x = L.x + Math.cos(a) * r, z = L.z + Math.sin(a) * r, d = g.world.waterLevel(x, z) - g.world.heightAt(x, z);
+      if (d > 0.15 && d < 0.4) {
+        m = { x, z };
+        break;
+      }
+    }
+    H.at(m.x, m.z, 0);
+    I.add('cuia', 1);
+    I.sel = I.s.findIndex((s) => s?.id === 'cuia');
+    H.run(20);
+    H.face(L.x, L.z);
+    const e = H.use(/Encher/), cuia = I.held;
+    H.ok('a cuia enche no lago com água sem tratar', cuia.w === 4 && cuia.q === 'crua', { e, w: cuia.w, q: cuia.q });
+    // Com o azar forçado, a crua adoece e diz o remédio
+    const R0 = Math.random;
+    Math.random = () => 0;
+    H.pop();
+    S.sick = 0;
+    S.consume(I.sel);
+    Math.random = R0;
+    H.ok('água crua pode adoecer e o aviso ensina a ferver', S.sick > 0 && H.pop(['toast']).some((q) => /[Ff]erva/.test(q[1].t)));
+    S.sick = 0;
+    const P = H.plano(-600, 215, 6);
+    H.at(P.x, P.z, 0);
+    const B = g.build.spawn('fogueira', P.x, P.y, P.z + 1.3, 0, {}), rf = __RC.find((r) => r.boil);
+    B.fuel = 850;
+    H.run(12);
+    H.ok('sem fogo aceso não ferve', !g.craft.status(rf).ok);
+    g.build.light(B, true);
+    H.run(12);
+    H.face(B.x, B.z);
+    H.run(8);
+    H.ok('com a cuia na mão, o fogo oferece ferver', /Ferver/.test(g.inter.alt?.text || ''), g.inter.alt?.text);
+    // Andar no meio interrompe e a água continua crua
+    g.inter.press('alt');
+    H.run(30);
+    const meio = !!g.craft.busy;
+    g.input.stick.x = 1;
+    H.run(12);
+    g.input.stick.x = 0;
+    H.run(12);
+    H.ok('andar interrompe a fervura sem tratar a água', meio && !g.craft.busy && !g.busy && cuia.q === 'crua', { meio, q: cuia.q });
+    H.at(P.x, P.z, 0);
+    H.face(B.x, B.z);
+    H.run(12);
+    H.pop();
+    g.inter.press('alt');
+    const n = H.until(() => !g.craft.busy, 400);
+    H.ok('depois de uns segundos a água fica potável, sem gastar goles', !cuia.q && cuia.w === 3 && n >= 200, { q: cuia.q, w: cuia.w, n });
+    H.ok('a fervura termina com aviso', H.pop(['toast']).some((q) => /fervida/.test(q[1].t)));
+    Math.random = () => 0;
+    S.consume(I.sel);
+    Math.random = R0;
+    H.ok('água fervida nunca adoece', S.sick === 0);
+    // Água do mar
+    cuia.w = 4;
+    cuia.q = 'sal';
+    H.run(12);
+    H.ok('água do mar não ferve e explica por quê', /sal/.test(g.inter.alt?.off || '') && !g.craft.status(rf).ok, g.inter.alt?.off);
+    H.ok('nem serve para ensopado', I.count('@agua') === 0);
   }],
   ['plantar, regar, crescer e colher', async (H, g) => {
     const P = H.plano(-600, 215, 6), I = g.inv;

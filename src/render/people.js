@@ -33,7 +33,7 @@ export class People {
     };
     const KEY = { [L.SKIN]: 'pele', [L.HAIR]: 'cabelo', [L.CANVAS]: 'jaqueta', [L.CLOTH]: 'camisa', [L.DENIM]: 'calca', [L.LEATHER]: 'couro' };
     for (let i = 0; i < n; i++) {
-      const l = M[i * 4], y = P[i * 3 + 1], z = P[i * 3 + 2], v = [C.getX(i), C.getY(i), C.getZ(i)];
+      const l = M[i * 4], v = [C.getX(i), C.getY(i), C.getZ(i)];
       let b = 0;
       for (let k = 1; k < 4; k++) if (W[i * 4 + k] > W[i * 4 + b]) b = k;
       if (!o.mochila && (J[i * 4 + b] === id.pack || (l === L.CANVAS && v[1] > v[0] * 0.97))) drop[i] = 1;

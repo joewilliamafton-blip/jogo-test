@@ -60,7 +60,7 @@ export class Survival {
   }
   drink(n, risk = 0) {
     this.water = clamp(this.water + n, 0, 100);
-    if (Math.random() < risk) this.infect(45);
+    if (Math.random() < risk) this.infect(45, 'A água sem tratar não caiu bem. Ferva no fogo antes de beber.');
   }
   // Água que cicatriza: vida aos poucos e o mal-estar passa mais depressa
   soak(dt) {
@@ -69,9 +69,9 @@ export class Survival {
     if (!this.soaked && this.hp < 99) bus.emit('toast', { t: 'A água morna fecha os cortes aos poucos.' });
     this.soaked = true;
   }
-  infect(t) {
+  infect(t, why = 'Estômago embrulhado. Algo não caiu bem.') {
     this.sick = Math.max(this.sick, t);
-    bus.emit('toast', { t: 'Estômago embrulhado. Algo não caiu bem.', k: 'warn' });
+    bus.emit('toast', { t: why, k: 'warn' });
   }
   // Consome um item da mochila. Devolve null ou o motivo da recusa.
   consume(i) {
@@ -87,7 +87,7 @@ export class Survival {
         return null;
       }
       s.w--;
-      this.drink(24, s.q === 'crua' ? 0.06 : 0);
+      this.drink(24, s.q === 'crua' ? 0.1 : 0);
       inv.changed();
       bus.emit('drink', {});
       return null;

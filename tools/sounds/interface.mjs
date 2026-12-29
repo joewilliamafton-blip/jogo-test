@@ -1,6 +1,6 @@
 // Interface: chaves de painel, trincos, mapa de papel e notas curtas do mesmo instrumento da música.
-import { buf, N, SR, TAU, white, pink, drift, band, svf, env, shape, mix, unit, top, modes, dense, strike, hit, puff } from './dsp.mjs';
-import { thud, grains, crackle } from './passos.mjs';
+import { buf, mix, modes, dense, strike, hit, puff } from './dsp.mjs';
+import { thud, grains } from './passos.mjs';
 
 // Kalimba: lingueta de metal sobre caixa de madeira
 export function kalimba(o, t, f, k, r, T = 0.34) {

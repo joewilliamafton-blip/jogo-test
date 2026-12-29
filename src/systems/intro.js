@@ -109,7 +109,7 @@ export class Intro {
 
   // ---- Filme ----
   film(cam, dt) {
-    const g = this.g, P = this.P;
+    const P = this.P;
     if (!this.on || !P) return;
     this.t += dt;
     const t = this.t, S = this.shot, first = S !== this.last, u = clamp((t - CUT[S]) / (CUT[ORDER[ORDER.indexOf(S) + 1]] - CUT[S])), s = t - CUT[S];
@@ -160,7 +160,7 @@ export class Intro {
 
   // ---- Energia, clarão e luzes da cabine ----
   power(t, flash, dt) {
-    const g = this.g, P = this.P, L = this.L, F = P.u.uCaF.value, V = P.u.uCaV.value, D = P.u.uCaD.value, cock = t >= CUT.telas && t < CUT.fora;
+    const P = this.P, L = this.L, F = P.u.uCaF.value, V = P.u.uCaV.value, D = P.u.uCaD.value, cock = t >= CUT.telas && t < CUT.fora;
     const dead = smoothstep(20.1, 20.25, t), fl = t > 19.7 && t < 20.9 ? (Math.sin(t * 61) * Math.sin(t * 37 + 1) > 0.15 ? 1 : 0.1) : 1;
     const on = t < 20.2 ? fl : t < 20.9 ? fl * 0.35 * (1 - dead * 0.3) : 0, em = smoothstep(21.0, 21.25, t) * (t < 21.7 ? (Math.sin(t * 53) > -0.2 ? 1 : 0.2) : 1) * (t > 46.4 ? 0.2 : 1);
     const beat = 0.5 + 0.5 * Math.sin(t * 4.6), red = em * (0.45 + 0.55 * beat * beat);

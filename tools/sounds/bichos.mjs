@@ -1,5 +1,5 @@
 // Vozes da fauna: insetos, sapos, aves de dia e de noite, morcegos e os animais da ilha.
-import { buf, N, SR, TAU, white, pink, drift, band, bp, lp, hp, svf, env, shape, gain, mix, wrap, unit, top, modes, body, dense, strike, hit, puff, ping, bubble, poisson, sat, lerp, clamp, loopify, mul, tail, whistle, voice } from './dsp.mjs';
+import { buf, N, SR, TAU, white, drift, band, bp, lp, svf, env, shape, mix, wrap, unit, top, modes, dense, strike, hit, puff, bubble, sat, lerp, loopify, tail, whistle, voice } from './dsp.mjs';
 import { thud, grains, crackle } from './passos.mjs';
 
 // Um grilo: canto de alguns pulsos, repetido em ritmo quase constante
