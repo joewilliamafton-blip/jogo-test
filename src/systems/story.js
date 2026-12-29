@@ -162,7 +162,8 @@ export class Story {
   }
   // told: a abertura já mostrou o despertar
   begin(told) {
-    if (!told) this.say('Fumaça. Gosto de sangue na boca. Estou vivo.', 4, 1.2);
+    if (told) return;
+    this.say('Fumaça. Gosto de sangue na boca. Estou vivo.', 4, 1.2);
     this.say('O corredor fechou. Preciso sair daqui.', 3.4, 0.6);
   }
 

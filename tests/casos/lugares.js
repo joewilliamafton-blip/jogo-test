@@ -3,11 +3,6 @@
 const busca = async (H, g) => {
   g.wild.blind = true;
   g.god = true;
-  // A frente do avião só abre a golpes: isso tem caso próprio
-  for (const Q of g.pois.quebras) {
-    g.pois.broken.add(Q.id);
-    g.pois.setQ(Q);
-  }
   const L = new URLSearchParams(location.search).get('lugares').split(',');
   for (const id of L) {
     // Os tesouros afundados pedem mergulho: têm teste próprio em cavernas.js
@@ -209,7 +204,7 @@ export default [
     const anda = (a, n) => {
       H.face(a.x, a.z);
       H.key('up', 1);
-      H.run(n);
+      H.until(() => d(a) < 0.6, n);
       H.key('up', 0);
       H.run(4);
     };
@@ -224,7 +219,7 @@ export default [
     H.ok('de mãos vazias a chapa cede devagar', Q.hp < h0 && Q.hp > h0 - 0.5, Q.hp);
     const m = P.loot.find((l) => l.id === 'queda:machado');
     H.at(s.x, s.z, 0, s.y);
-    anda({ x: s.x + (s.x - fora.x) * 0.9, z: s.z + (s.z - fora.z) * 0.9 }, 330);
+    anda({ x: s.x + (s.x - fora.x) * 1.42, z: s.z + (s.z - fora.z) * 1.42 }, 330);
     H.run(6);
     H.ok('anda pelo corredor até o cockpit', d(m) < 2.3, [d(m), d(s)]);
     H.faz(H.ir(m, [1.0, 1.3, 1.5]) || H.ir(m, [0.8]));

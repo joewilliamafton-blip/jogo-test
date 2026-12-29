@@ -303,6 +303,11 @@ export function kit() {
       const o = g.pois.sites.get(id), ruim = [], cv = o.d.cave && g.caveData[id];
       const s = cv ? { x: cv.d.x, y: cv.d.y, z: cv.d.z } : o.s, R = Math.max(o.R || 0, o.s.r || 0) + 7;
       const op = { ruim };
+      // A frente do avião só abre a golpes: isso tem caso próprio
+      for (const Q of g.pois.quebras) {
+        g.pois.broken.add(Q.id);
+        g.pois.setQ(Q);
+      }
       if (cv) {
         // Caverna: parte de fora da boca e só entra na malha o que fica dentro dela ou na entrada
         const [X, , Z] = cv.world(0, -8), b = o.s.bb;

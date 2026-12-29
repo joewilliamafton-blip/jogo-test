@@ -29,7 +29,7 @@ export function* wreck(S) {
       s0: ST.bico, s1: 13.25, torn0: true, seed: 3, broken: 0.22, soot: 0.6,
       rows: (r, q) => (r === 8 || (r === 3 && q < 0) ? null : r === 7 ? { ...torto(0.05), ry: q * 0.05 } : torto()),
       bins: (k, q) => (k === 1 && q < 0) || (k === 2 && q > 0) ? 'aberto' : true,
-      cortina: (k, q) => [0, 0.45, 0, 1, 0, 0.3, 0.8][(k * 3 + (q > 0 ? 1 : 4)) % 7],
+      cortina: (k, q) => (k === 7 && q > 0 ? 0 : [0, 0.45, 0, 1, 0, 0.3, 0.8][(k * 3 + (q > 0 ? 1 : 4)) % 7]),
     }), zs = c.zs;
     yield;
     letreiro(S, 'rotasul', 61, 35, zs(12.5), zs(7.1), c.z0 + 13.25);

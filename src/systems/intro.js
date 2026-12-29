@@ -1,5 +1,5 @@
-// Abertura: a última noite do voo 417, a queda na água rasa e o despertar de Davi na areia.
-import { Matrix4, Quaternion, Vector3 } from 'three';
+// Abertura: a última noite do voo 417, a queda e o despertar de Davi preso à poltrona, dentro dos destroços.
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { Plane, seatZ, winZ, FL, ROW, Z0, Z1, NOSE, CARD } from './intro-plane.js';
 import { bus } from '../utils/events.js';
 import { frameShot, ease, mix3 } from '../utils/shot.js';
@@ -8,19 +8,27 @@ import { clamp, lerp, smoothstep, damp } from '../utils/math.js';
 
 const NIGHT = 3.15, MORNING = 8.4;
 // Cortes da cena, em segundos
-const CUT = { corredor: 0, conversa: 7.6, janela: 13.2, apaga: 19.6, telas: 23.4, bussola: 26.3, terra: 28.7, fora: 33.9, impacto: 38.1, batida: 43.6, preto: 47.2, olhos: 49.8, levanta: 55.9, fim: 62.6 };
+const CUT = { corredor: 0, conversa: 7.6, janela: 13.2, apaga: 19.6, telas: 23.4, bussola: 26.3, terra: 28.7, fora: 33.9, impacto: 38.1, batida: 43.6, preto: 47.2, olhos: 49.8, levanta: 59.0, fim: 61.8 };
 const ORDER = Object.keys(CUT);
 const LINES = [
   [0.9, '— Sessenta e um… sessenta e dois…', 3.4], [4.9, '— Sessenta e três. Fechou a conta.', 2.7], [8.0, '— E o quatorze C, não dorme?', 2.2], [10.6, '— Só quando pousar.', 2.3],
   [16.1, '— Que luz é aquela?', 1.7], [18.0, '— Relâmpago.', 1.3], [19.6, '— Relâmpago não é roxo.', 2.4],
   [23.7, '— Perdi as duas telas. A bússola está girando.', 3.2], [27.1, '— Controle, Rotasul quatro um sete. Controle?', 3.1], [30.6, '— Terra. Tem terra embaixo.', 1.9], [32.6, '— Então vai ser na água rasa. Avisa a cabine.', 3.0],
   [38.4, '— Posição de impacto! Cabeça baixa!', 2.7], [41.4, '— Cabeça baixa! Ninguém levanta!', 2.2], [44.7, '— Marina! Me dá a mão!', 1.8],
-  [52.4, 'Areia. Sal na boca. Estou vivo.', 3.4],
+  [52.4, 'Fumaça. Gosto de sangue na boca. Estou vivo.', 3.4], [57.0, 'O corredor fechou. Preciso sair daqui.', 3.2],
 ];
 // Deixas de som, disparadas uma vez quando o relógio passa por elas
 const CUES = [[0, 'cabine'], [15.5, 'clarao'], [16.6, 'clarao'], [20.2, 'apaga'], [21.0, 'sino'], [21.5, 'mascaras'], [23.4, 'cockpit'], [33.9, 'fora'], [38.1, 'alarme'], [43.9, 'batida'], [46.4, 'batida2'], [47.2, 'agua'], [49.8, 'praia']];
 const X = -0.895, ZD = seatZ(ROW) - 0.03, ZW = winZ(ROW);
-const _m = new Matrix4(), _l = new Matrix4(), _a = new Vector3(), _b = new Vector3(), _up = new Vector3(0, 1, 0), _q = new Quaternion(), _z = new Vector3(0, 0, 1);
+const _m = new Matrix4(), _l = new Matrix4(), _a = new Vector3(), _b = new Vector3(), _up = new Vector3(0, 1, 0), _q = new Quaternion(), _e = new Euler(), _z = new Vector3(0, 0, 1);
+// Para onde Davi olha ao acordar: [segundo, giro para a esquerda, para cima, inclinação da cabeça]
+const OLHAR = [[0, 0.10, -0.92, 0.12], [2.3, 0.08, -0.88, 0.09], [3.7, 0.02, -0.16, 0.03], [4.7, 0.0, -0.06, 0], [5.6, 0.70, -0.40, -0.04], [6.5, 0.74, -0.36, -0.04], [7.5, -2.02, -0.06, 0.03], [8.5, -2.08, -0.10, 0.03], [9.4, -0.35, -0.72, 0], [10.2, -0.55, -0.30, -0.02], [11.4, -0.10, -0.06, 0], [12.0, 0, -0.05, 0]];
+function keys(K, t) {
+  let i = 0;
+  while (i < K.length - 2 && t > K[i + 1][0]) i++;
+  const a = K[i], b = K[i + 1], u = smoothstep(a[0], b[0], t);
+  return [1, 2, 3].map((j) => lerp(a[j], b[j], u));
+}
 const pulse = (t, a, b, c) => smoothstep(a, b, t) * (1 - smoothstep(b, c, t));
 const wob = (t, s) => Math.sin(t * 7.1 + s) * 0.5 + Math.sin(t * 13.7 + s * 2.3) * 0.32 + Math.sin(t * 23.9 + s * 4.1) * 0.18;
 
@@ -344,49 +352,53 @@ export class Intro {
     }
   }
 
-  // ---- Despertar ----
+  // ---- Despertar: preso ao cinto na poltrona 6A, dentro do que sobrou da frente do avião ----
   morning(cam, dt, S, s, u, first) {
-    const g = this.g, c = g.player.ctrl, an = g.player.anim;
-    if (!this.wake) this.beach();
+    const g = this.g, c = g.player.ctrl, an = g.player.anim, m = g.player.cam;
+    if (!this.wake) this.desperta();
     this.last = S;
     if (S === 'fim') return this.finish(false);
-    const p = c.view, yaw = c.viewYaw, f = [Math.sin(yaw), Math.cos(yaw)], r = [-f[1], f[0]], at = (a, b, h) => [p.x + f[0] * a + r[0] * b, p.y + h, p.z + f[1] * a + r[1] * b];
-    this.focus.set(p.x, p.y, p.z);
+    const A = this.seat, B = g.spawn;
     if (S === 'olhos') {
-      // Rosto na areia: abre, pisca duas vezes, o foco demora a chegar
+      // As pálpebras pesam: abre, pisca duas vezes, o foco demora a chegar
       const o = smoothstep(0.5, 1.3, s) * 0.45 - pulse(s, 1.4, 1.75, 2.2) * 0.5 + smoothstep(2.1, 3.2, s) * 0.45 - pulse(s, 3.5, 3.7, 4.05) * 0.95 + smoothstep(4.0, 4.5, s) * 0.2;
       this.lid = clamp(1 - o);
-      const h = 0.13 + 0.05 * smoothstep(4.0, 6, s), b = Math.sin(s * 1.9) * 0.006;
-      frameShot(cam, at(1.75, 0.10, h + b), at(6.0, -0.5 + 0.35 * smoothstep(1, 5, s), 0.42), 52, lerp(1.05, 0.72, smoothstep(3.6, 6, s)), 0.04);
-      const k = smoothstep(2.6, 5.2, s);
-      this.pull(lerp(1, 0.45, k), lerp(0.35, 22, k), lerp(0.5, 26, k), lerp(0, 0.8, k));
+      if (s > 2.4 && this.up < 1) this.rise(1);
     } else {
       this.lid = damp(this.lid, 0, 8, dt);
-      if (first) {
-        g.player.visible = true;
-        an.setPose('prone');
-        an.poseK = 1;
+      if (this.up < 2) this.rise(2); // solta o cinto
+      if (s > 0.55 && this.up < 3) {
+        this.rise(3);
+        an.setPose(null);
       }
-      if (s > 1.0 && this.up < 1) this.rise(1, 'allfours', 1.3);
-      if (s > 2.7 && this.up < 2) {
-        this.rise(2, 'kneel', 1.0);
-      }
-      if (s > 4.1 && this.up < 3) this.rise(3, null);
-      const e = ease(clamp(s / 6.2)), A = at(-2.6, 1.9, 0.42), B = at(-3.1, 0.5, 1.72);
-      const q = mix3(A, B, e), h = g.world.heightAt(q[0], q[2]);
-      q[1] = Math.max(q[1], h + 0.32);
-      frameShot(cam, q, mix3(at(1.1, -0.6, 0.45), at(3.2, -0.3, 1.45), e), lerp(50, 60, e), 0, 0.1);
-      this.pull(lerp(0.5, 0.16, e), 3.4, lerp(5, 60, e), 0.2);
+      // Passa curvado por baixo do bagageiro e só endireita o corpo no corredor
+      const k = smoothstep(0.6, 1.9, s);
+      c.low = k < 0.72;
+      for (const q of [c.prev, c.pos]) q.set(lerp(A.x, B.x, k), lerp(A.y, B.y, k), lerp(A.z, B.z, k));
     }
+    const [ya, pi, ro] = keys(OLHAR, this.t - CUT.olhos), b = Math.sin(s * 1.9) * 0.006, y0 = B.yaw || 0;
+    this.focus.set(c.pos.x, c.pos.y, c.pos.z);
+    this.eyeP = this.eyeP ? this.eyeP.lerp(g.player.eye, 1 - Math.exp(-14 * dt)) : g.player.eye.clone();
+    m.yaw = y0 + Math.PI + ya * 0.92;
+    m.pitch = clamp(pi, -1.2, 1);
+    _q.setFromEuler(_e.set(pi + b, y0 + Math.PI + ya, ro, 'YXZ'));
+    cam.quaternion.copy(_q);
+    cam.position.copy(this.eyeP).add(_a.set(0, 0, -0.03).applyQuaternion(_q));
+    if (cam.fov !== 66 || first) {
+      cam.fov = 66;
+      cam.near = 0.05;
+      cam.updateProjectionMatrix();
+    }
+    const T = this.t - CUT.olhos, k = smoothstep(2.6, 5.0, T);
+    this.pull(lerp(1, 0.1, k), lerp(0.35, 3, k), lerp(0.5, 30, k), 0);
   }
-  rise(n, pose, T) {
+  rise(n) {
     this.up = n;
-    this.g.player.anim.setPose(pose, T);
     bus.emit('filmMove', { n });
   }
   // Troca a noite pela manhã com a tela preta
-  beach() {
-    const g = this.g, a = g.spawn, c = g.player.ctrl, U = g.eng.post.uFin;
+  desperta() {
+    const g = this.g, a = g.spawn, c = g.player.ctrl, m = g.player.cam, U = g.eng.post.uFin;
     this.wake = true;
     this.up = 0;
     this.lid = 1;
@@ -395,23 +407,34 @@ export class Intro {
     g.lights.film = null;
     this.clock(MORNING);
     g.weather.load({ kind: 'limpo', left: 6, wet: 0 });
-    g.goto(a.x, a.z, a.yaw || 0, a.y);
-    g.player.wet.set(2.2, 1, 0, 0);
-    g.player.anim.setPose('prone');
-    g.player.anim.poseK = 1;
+    this.seat = g.pois.spot('queda', 'poltrona') || a;
+    g.goto(this.seat.x, this.seat.z, a.yaw || 0, this.seat.y);
+    c.teleport(this.seat.x, this.seat.y, this.seat.z, a.yaw || 0);
+    c.fly = true; // sentado entre as almofadas, a colisão não pode empurrá-lo para fora
     c.lock = 0;
+    m.first = true;
+    m.k1 = 1;
+    m.yaw = (a.yaw || 0) + Math.PI;
+    m.pitch = 0;
+    this.eyeP = null;
+    g.player.visible = true;
+    g.player.anim.setPose('seat');
+    g.player.anim.poseK = 1;
     U.uFade.value = 0;
     U.uFadeC.value.setScalar(0);
-    g.eng.post.exposure = 3.4;
+    g.eng.post.exposure = 3.0;
   }
   finish(skip) {
     const g = this.g, ui = g.ui;
     if (!this.on || this.ending) return;
     const go = () => {
-      const m = g.player.cam, U = g.eng.post.uFin;
-      if (!this.wake) this.beach();
+      const m = g.player.cam, U = g.eng.post.uFin, a = g.spawn;
+      if (!this.wake) this.desperta();
       this.on = this.ending = false;
       g.player.anim.setPose(null);
+      g.player.ctrl.fly = false;
+      g.player.ctrl.posture(false);
+      g.goto(a.x, a.z, a.yaw || 0, a.y);
       g.player.visible = true;
       g.free();
       g.focus = g.focusPull = g.lens = null;
@@ -420,7 +443,7 @@ export class Intro {
         m.release(0);
         g.player.anim.poseK = 0;
         m.snap(g.player.ctrl);
-      } else m.release(1.4);
+      } else m.release(0.8);
       g.cine = null;
       this.P = this.bg = null;
       this.pose = this.hand = this.fall = this.brk = undefined;

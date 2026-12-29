@@ -33,28 +33,27 @@ export default [
     H.ok('a câmera nunca perde o rumo', !ruins.length, ruins.slice(0, 3));
     H.ok('o avião fica fora d’água e longe da terra até a batida', minY > 1.5 && !seco, [+minY.toFixed(1), seco]);
     const ev = H.pop(), leg = ev.filter((e) => e[0] === 'filmLine').map((e) => e[1].i), dx = ev.filter((e) => e[0] === 'film').map((e) => e[1].k);
-    H.ok('quinze falas, em ordem', leg.length === 15 && leg.every((v, i) => v === i), leg);
+    H.ok('dezesseis falas, em ordem', leg.length === 16 && leg.every((v, i) => v === i), leg);
     H.ok('todas as deixas de som', dx.join(' ') === 'cabine clarao clarao apaga sino mascaras cockpit fora alarme batida batida2 agua praia', dx);
-    H.ok('três movimentos para ficar de pé', ev.filter((e) => e[0] === 'filmMove').length === 3);
+    H.ok('ergue a cabeça, solta o cinto e levanta', ev.filter((e) => e[0] === 'filmMove').length === 3);
     // Estado depois da cena
     H.ok('devolve o controle', !g.cine && !I.on && !I.P && P.visible, g.cine);
     H.run(90);
     const p = P.ctrl.pos;
-    H.ok('acorda na praia, perto dos destroços', Math.hypot(p.x - S0.x, p.z - S0.z) < 1.5 && Math.abs(p.y - g.world.heightAt(p.x, p.z)) < 0.35, [p.x, p.y, p.z].map((v) => +v.toFixed(1)));
+    H.ok('acorda no corredor do avião, em primeira pessoa', Math.hypot(p.x - S0.x, p.z - S0.z) < 0.4 && Math.abs(p.y - S0.y) < 0.15 && P.cam.first && P.cam.k1 === 1 && !P.ctrl.fly, [p.x, p.y, p.z].map((v) => +v.toFixed(1)));
     H.ok('de pé, sem postura presa', !P.anim.pose && P.anim.poseK < 0.01, P.anim.poseK);
     H.ok('sem luz, lente nem pálpebra da cena', !g.lights.film && !g.lens && !g.focus && !g.focusPull && U.uLid.value === 0 && U.uFade.value === 0);
     H.ok('de manhã, no primeiro dia', g.time.h > 8.3 && g.time.h < 8.8 && g.time.day === dia, [g.time.h, g.time.day]);
     H.ok('a cena não machuca', Math.abs(g.surv.hp - hp) < 2, [hp, g.surv.hp]);
-    H.ok('roupa ainda molhada', P.wet.y > 0.3, P.wet.y);
     const z = p.z, x = p.x;
     H.key('up', 1);
-    H.run(60);
+    H.run(80);
     H.key('up', 0);
     H.ok('anda logo depois', Math.hypot(p.x - x, p.z - z) > 1, +Math.hypot(p.x - x, p.z - z).toFixed(2));
     H.ok('salva normalmente', __save.valid(__save.collect(g)), '');
     __ui.tick?.(0.1);
     H.run(120);
-    H.ok('a primeira fala depois da cena não repete a da areia', !H.pop(['legend']).some((e) => /Sal na boca/.test(e[1].t)));
+    H.ok('não repete as falas do despertar', !H.pop(['legend']).some((e) => /sangue na boca|corredor fechou/.test(e[1].t)));
   }],
   ['pular em qualquer momento', async (H, g) => {
     const I = g.intro, P = g.player, U = g.eng.post.uFin;
@@ -63,7 +62,7 @@ export default [
       // Espera a tela clarear antes da próxima cena
       for (let i = 0; i < 80 && (g.cine || __ui.sh.on); i++) await new Promise((r) => setTimeout(r, 50));
     };
-    for (const T of [1, 21, 30, 45, 48.5, 52, 58]) {
+    for (const T of [1, 21, 30, 45, 48.5, 52, 60.3]) {
       __save.restore(g, null);
       await I.start();
       H.until(() => I.t >= T, 2400, 1 / 30);
@@ -78,7 +77,7 @@ export default [
       if (g.cine || I.on || I.P) no.push('cena ainda ligada');
       if (n !== 1) no.push('fim emitido ' + n + 'x');
       if (!P.visible) no.push('jogador invisível');
-      if (Math.hypot(p.x - g.spawn.x, p.z - g.spawn.z) > 1.5 || Math.abs(p.y - g.world.heightAt(p.x, p.z)) > 0.35) no.push('fora do lugar');
+      if (Math.hypot(p.x - g.spawn.x, p.z - g.spawn.z) > 0.4 || Math.abs(p.y - g.spawn.y) > 0.15 || P.ctrl.fly) no.push('fora do lugar');
       if (P.anim.pose || P.anim.poseK > 0.01) no.push('postura presa');
       if (U.uLid.value || U.uFade.value || U.uFadeC.value.r) no.push('tela tapada');
       if (g.lights.film || g.lens || g.focus || g.focusPull) no.push('sobra de luz ou lente');
