@@ -329,7 +329,7 @@ export class Rescue {
     this.beam.position.copy(_p);
     this.beam.quaternion.setFromUnitVectors(_z, _d);
     this.beam.updateMatrix();
-    this.beam.userData.u.uK.value = 0.34 * on;
+    this.beam.userData.u.uK.value = 0.11 * on;
     L.x = T.x - _d.x * 5;
     L.y = T.y + 4.5;
     L.z = T.z - _d.z * 5;

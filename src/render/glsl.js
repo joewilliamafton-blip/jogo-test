@@ -117,6 +117,8 @@ vec4 caveL(vec3 p, vec3 n) {
 }
 // Sol que atravessa a abertura: elipse no plano do relevo (boca), depois a entrada do túnel; e o poço da claraboia
 float cvIn(float r, float t) { float s = 0.12 + min(max(t, 0.0) * 0.012, 0.35); return 1.0 - smoothstep(1.0 - s, 1.0 + s * 0.4, r); }
+// A abertura é um arco: abóbada redonda em cima e lados retos até o chão (y para baixo é negativo)
+float cvArch(vec2 q) { if (q.y > 0.0) return length(q); q.y *= 0.8; q = abs(q); q = q * q * q; return pow(dot(q, q), 1.0 / 6.0); }
 float caveSun(vec3 p) {
   float v = 0.0;
   if (uCvW[0].w > 0.5) {
@@ -125,13 +127,13 @@ float caveSun(vec3 p) {
     float dn = dot(uSunDir, N), t = dot(c.xyz - p, N) / max(dn, 0.03);
     if (dn > 0.03 && t > -0.6) {
       vec3 q = p + uSunDir * t - c.xyz, T = normalize(vec3(N.z, 0.0, -N.x)), B = cross(T, N);
-      v = cvIn(length(vec2(dot(q, T) / n.z, dot(q, B) / n.w)), t);
+      v = cvIn(cvArch(vec2(dot(q, T) / n.z, -dot(q, B) / n.w)), t);
       c = uCvW[2]; n = uCvW[3];
       float bk = dot(c.xz - p.xz, n.xy), d2 = dot(uSunDir.xz, n.xy);
       if (bk > 0.0 && v > 0.0) {
         t = bk / max(d2, 0.03);
         q = p + uSunDir * t - c.xyz;
-        v = d2 > 0.03 ? v * cvIn(length(vec2((q.x * n.y - q.z * n.x) / n.z, q.y / n.w)), t) : 0.0;
+        v = d2 > 0.03 ? v * cvIn(cvArch(vec2((q.x * n.y - q.z * n.x) / n.z, q.y / n.w)), t) : 0.0;
       }
     }
   }

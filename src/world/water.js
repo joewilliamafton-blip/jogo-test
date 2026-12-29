@@ -100,14 +100,16 @@ export class Water {
           for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 pd; vec3 pl = pointLight(i, vWP, N, 0.2, pd); vec3 ph = normalize(pd + V); spec += pl * min(ggx(saturate(dot(N, ph)), saturate(dot(N, pd)), nv, 0.12), 30.0) * 0.06; }
           // Espuma: beira, arrebentação e cristas
           float ft = foamTex(vWP.xz + vW.xy * 1.5, uTime), edge = 0.0, band = 0.0;
-          if (dep < 3.2) {
+          // No canal que entra na gruta a onda segue o fundo da praia e não quebra na parte escavada
+          float fora = smoothstep(-0.05, 0.25, d0), fd = mix(dep, d0, fora), cava = 1.0 - fora * smoothstep(0.15, 0.7, dep - d0);
+          if (fd < 3.2) {
             // Distância horizontal até a beira: em praia quase plana a espuma continua sendo uma faixa, não um lençol
-            vec2 gr = vec2(terrainH(vWP.xz + vec2(3.0, 0.0)) - terrainH(vWP.xz - vec2(3.0, 0.0)), terrainH(vWP.xz + vec2(0.0, 3.0)) - terrainH(vWP.xz - vec2(0.0, 3.0))) / 6.0; float hd = max(dep, 0.0) / max(length(gr), 0.012);
-            float ph = uTime * 0.62 + texture(uNoise, vBase * 0.0021).r * 14.0, sw = sin(ph), run = 3.0 + 1.5 * sw, ed = saturate(1.0 - hd / run) * step(-0.6, dep) * smoothstep(1.5, 0.6, dep);
+            vec2 gr = vec2(terrainH(vWP.xz + vec2(3.0, 0.0)) - terrainH(vWP.xz - vec2(3.0, 0.0)), terrainH(vWP.xz + vec2(0.0, 3.0)) - terrainH(vWP.xz - vec2(0.0, 3.0))) / 6.0; float hd = max(fd, 0.0) / max(length(gr), 0.012);
+            float ph = uTime * 0.62 + texture(uNoise, vBase * 0.0021).r * 14.0, sw = sin(ph), run = 3.0 + 1.5 * sw, ed = saturate(1.0 - hd / run) * step(-0.6, fd) * smoothstep(1.5, 0.6, fd) * cava;
             // A onda sobe com a beira cheia e deixa para trás uma renda que afina até sumir
             float lip = smoothstep(0.76, 0.97, ed + (ft - 0.5) * 0.16) * (0.5 + 0.5 * saturate(0.7 - cos(ph) * 0.5)); edge = max(lip, lace(vWP.xz + vW.xy, uTime, ed * 0.75) * smoothstep(0.0, 0.3, ed));
             // Linhas de arrebentação que andam para a praia
-            float b = fract(hd * 0.105 + uTime * 0.12 + texture(uNoise, vWP.xz * 0.011).r * 3.0); band = cl.a * smoothstep(0.62, 0.97, b) * smoothstep(1.0, 0.975, b) * smoothstep(26.0, 7.0, hd) * smoothstep(0.08, 0.4, dep) * smoothstep(3.0, 1.6, dep); band *= max(smoothstep(0.90, 0.97, b), lace(vWP.xz * 1.3, uTime, b * 0.8));
+            float b = fract(hd * 0.105 + uTime * 0.12 + texture(uNoise, vWP.xz * 0.011).r * 3.0); band = cl.a * smoothstep(0.62, 0.97, b) * smoothstep(1.0, 0.975, b) * smoothstep(26.0, 7.0, hd) * smoothstep(0.08, 0.4, fd) * smoothstep(3.0, 1.6, fd) * cava; band *= max(smoothstep(0.90, 0.97, b), lace(vWP.xz * 1.3, uTime, b * 0.8));
           }
           float cap = smoothstep(0.30, 0.62, vW.z * 1.15 + (ft - 0.5) * 0.15) * smoothstep(1.0, 3.5, dep) * smoothstep(0.7, 1.5, uSea); float foam = saturate(edge * 0.92 + band * 0.9 + cap * ft); foam *= smoothstep(400.0, 60.0, dist) * 0.75 + 0.25;
           float soft = smoothstep(0.0, 0.10, dep + foam * 0.05); al = mix(1.0 - trn, 1.0, F); wc = body * (1.0 - F) + rf * F + spec; vec3 fc = vec3(0.80, 0.85, 0.86) * light * (0.82 + 0.18 * ft); wc = mix(wc, fc, foam * 0.92); al = mix(al, 1.0, foam * 0.9); s.emis = wc * soft; s.alpha = al * soft;

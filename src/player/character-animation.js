@@ -204,10 +204,12 @@ export class Animator {
   poseLeg(P, s, L, at, q, knee, root, sy, cy) {
     const rig = this.rig, h = rig.gq[this.B.hips];
     if (P.free) {
-      const bend = s > 0 ? 0.20 : 0.05;
-      at.set(s * 0.12, -0.79 + bend * 0.45, P.hip[2] > 0 ? -bend * 0.3 : bend).applyQuaternion(h).add(rig.gp[L.t]);
-      q.copy(h).multiply(_q3.setFromEuler(_e.set(P.hip[2] > 0 ? 1.2 : 0.55, s * 0.4, 0)));
-      knee.set(s * 0.25, 0, 1).applyQuaternion(h);
+      // Deitado: uma perna quase esticada, a outra dobrada para o lado; os dois pés encostam no chão
+      const de = P.hip[2] > 0, len = rig.rest[L.t].y - rig.rest[L.a].y;
+      at.set(s > 0 ? (de ? 0.17 : 0.12) : -0.10, -len * (s > 0 ? 0.92 : 0.98), 0).applyQuaternion(h).add(rig.gp[L.t]);
+      at.y = P.chao ? this.gnd(root.x + at.x * cy + at.z * sy, root.z - at.x * sy + at.z * cy, root.y) - root.y + 0.075 : rig.gp[L.t].y - 0.055;
+      q.copy(h).multiply(_q3.setFromEuler(_e.set(de ? 1.2 : 0.55, s * 0.4, 0)));
+      knee.set(s, 0, de ? 0.12 : 0.55).applyQuaternion(h);
     } else {
       const K = s > 0 ? P.legs.L : P.legs.R;
       at.set(K[0], 0, K[1]);

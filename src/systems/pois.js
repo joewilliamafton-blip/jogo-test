@@ -357,7 +357,7 @@ export class Pois {
       if (best && !this.job) this.start(best);
     }
     if (this.job) {
-      const t0 = performance.now(), lim = this.dist(this.job.o, p.x, p.z) < 25 ? 14 : 4;
+      const t0 = performance.now(), lim = this.dist(this.job.o, p.x, p.z) < 25 ? 10 : 3;
       let r;
       do r = this.job?.it.next();
       while (r && !r.done && performance.now() - t0 < lim);

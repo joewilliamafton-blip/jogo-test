@@ -72,7 +72,14 @@ export class UI {
       this.g.eng.resize();
       this.frozen = 3;
     });
-    this.g.eng.onLost = () => this.menus.confirm('O navegador descarregou os gráficos. Recarregue a página para continuar do último salvamento.', 'Recarregar', () => location.reload());
+    this.g.eng.onLost = () => this.gone();
+  }
+  // O Android pode descarregar os gráficos de uma aba parada: guarda a partida e avisa, porque só recarregar refaz tudo
+  async gone() {
+    this.paused = this.g.menu = true;
+    this.lockInput(true);
+    const ok = await this.save('auto').catch(() => false);
+    this.menus.confirm(ok ? 'O navegador descarregou os gráficos do jogo. A partida foi salva: recarregue a página e toque em Continuar.' : 'O navegador descarregou os gráficos do jogo. Recarregue a página para voltar.', 'Recarregar', () => location.reload(), null);
   }
   set(k, v, own) {
     // Escolher “Automática” de propósito faz o aparelho ser medido de novo
@@ -265,8 +272,8 @@ export class UI {
     const g = this.g, x = g.player.ctrl.pos;
     if (this.state !== 'jogo' || g.cine || g.dead) return false;
     const near = g.explore.places.find((p) => g.explore.seen.has(p.id) && Math.hypot(p.x - x.x, p.z - x.z) < p.r + 30), reg = REGIONS[g.world.biomeAt(x.x, x.z)];
-    let foto = '';
-    try {
+    let foto = this.saves.meta[slot]?.foto || '';
+    if (!g.eng.lost) try {
       g.render(0);
       const c = document.createElement('canvas'), s = g.eng.canvas, a = s.width / s.height;
       c.width = 200;

@@ -58,7 +58,7 @@ export class Menus {
     this.at = null;
   }
   title() {
-    const ui = this.ui, p = this.page('capa', '<h1>Island<br>Survival 3D</h1><div class="menu"></div><p class="pe"></p>'), m = $('.menu', p), L = ui.saves.last, i = L && ui.saves.meta[L];
+    const ui = this.ui, p = this.page('capa', '<h1>Island <br>Survival 3D</h1><div class="menu"></div><p class="pe"></p>'), m = $('.menu', p), L = ui.saves.last, i = L && ui.saves.meta[L];
     this.at = 'capa';
     if (i) this.btn(m, 'Continuar', 'tocar', 'forte', () => ui.load(L), `Dia ${i.day}, ${clock(i.h)}`);
     this.btn(m, 'Novo jogo', 'aviao', i ? '' : 'forte', () => ui.newGame());
@@ -192,7 +192,8 @@ export class Menus {
   }
   confirm(t, yes, f, no) {
     const c = el('div', 'confirma', `<div role="alertdialog"><p>${esc(t)}</p><div class="acoes"></div></div>`, document.body), a = $('.acoes', c);
-    this.btn(a, 'Voltar', '', '', () => {
+    // no = null: não há para onde voltar, só um caminho
+    if (no !== null) this.btn(a, 'Voltar', '', '', () => {
       c.remove();
       no?.();
     });

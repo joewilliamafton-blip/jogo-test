@@ -302,6 +302,74 @@ export default [
     localStorage.removeItem('ilha-config');
     cfg.auto = ini.auto;
   }, { query: '?q=1&quente&res=0.25' }],
+  ['cabe nos limites mínimos do WebGL 2', async (H, g) => {
+    // O navegador de teste tem limites folgados; celulares podem ter só o mínimo garantido pelo padrão
+    const gl = g.eng.renderer.getContext(), V = { [gl.FLOAT_MAT3]: 3, [gl.FLOAT_MAT4]: 4 }, S = new Set([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_CUBE, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY_SHADOW]), T = { float: 1, vec2: 2, vec3: 3, vec4: 4, mat3: 9 };
+    const mais = { uniformes: [0], amostradores: [0], atributos: [0], varyings: [0], componentes: [0] }, vê = (k, v, n) => v > mais[k][0] && (mais[k] = [v, n]), L = g.eng.renderer.info.programs, semPrec = [];
+    for (const p of L) {
+      const q = p.program, nome = p.name || p.type;
+      let u = 0, s = 0;
+      for (let i = 0; i < gl.getProgramParameter(q, gl.ACTIVE_UNIFORMS); i++) {
+        const a = gl.getActiveUniform(q, i);
+        if (S.has(a.type)) s += a.size;
+        else u += (V[a.type] || 1) * a.size;
+      }
+      const fs = gl.getAttachedShaders(q).map((x) => gl.getShaderSource(x)).find((x) => !/gl_Position/.test(x));
+      let n = 0, c = 0;
+      for (const m of fs.matchAll(/^\s*(?:flat\s+|centroid\s+)*(?:varying|in)\s+(?:highp\s+|mediump\s+)?(float|vec2|vec3|vec4|mat3)\s+([^;]+);/gm)) {
+        const k = m[2].split(',').length;
+        c += T[m[1]] * k;
+        n += k * (m[1] === 'mat3' ? 3 : 1);
+      }
+      if (!/precision highp sampler2D;/.test(fs) || !/precision highp float;/.test(fs)) semPrec.push(nome);
+      vê('uniformes', u, nome);
+      vê('amostradores', s, nome);
+      vê('atributos', gl.getProgramParameter(q, gl.ACTIVE_ATTRIBUTES), nome);
+      vê('varyings', n, nome);
+      vê('componentes', c, nome);
+    }
+    H.ok('todos os materiais foram examinados', L.length >= 60, L.length);
+    H.ok('uniformes até 224 vetores', mais.uniformes[0] <= 224, mais.uniformes);
+    H.ok('até 16 texturas por material', mais.amostradores[0] <= 16, mais.amostradores);
+    H.ok('até 16 atributos de vértice', mais.atributos[0] <= 16, mais.atributos);
+    H.ok('até 15 varyings e 60 componentes', mais.varyings[0] <= 15 && mais.componentes[0] <= 60, [mais.varyings, mais.componentes]);
+    H.ok('precisão alta declarada em todos', !semPrec.length, semPrec);
+  }, { query: '?q=2&quente&aquece&res=0.15' }],
+  ['Android descarrega os gráficos: salva, avisa e volta', async (p) => {
+    const L = [], ok = (nome, c, info) => L.push({ nome, ok: !!c, info: info === undefined ? '' : JSON.stringify(info) });
+    await p.evaluate(async () => {
+      const ui = __ui, g = __game;
+      ui.menus.clear();
+      __save.restore(g, null);
+      ui.enter();
+      __run(5, 1 / 60, false);
+      g.goto(-600, 215, 0);
+      g.inv.add('galho', 7);
+      await ui.saves.remove('auto');
+      __run(30, 1 / 60, false);
+      g.eng.renderer.getContext().getExtension('WEBGL_lose_context').loseContext();
+    });
+    await p.waitForFunction(() => document.querySelector('.confirma'), null, { timeout: 20000 });
+    const d = await p.evaluate(async () => ({ t: document.querySelector('.confirma p').textContent, b: [...document.querySelectorAll('.confirma button')].map((b) => b.textContent), s: (await __ui.saves.read('auto'))?.data?.inv, parado: __ui.paused }));
+    ok('avisa e diz que a partida foi salva', /partida foi salva/.test(d.t), d.t);
+    ok('só há um caminho: recarregar', d.b.length === 1 && d.b[0] === 'Recarregar', d.b);
+    ok('o jogo espera parado', d.parado);
+    ok('o salvamento tem o que a pessoa carregava', JSON.stringify(d.s || '').includes('galho'));
+    await Promise.all([p.waitForNavigation({ timeout: 60000 }), p.click('.confirma button')]);
+    await p.waitForFunction(() => window.__ready, null, { timeout: 240000 });
+    const v = await p.evaluate(async () => {
+      await __ui.load('auto');
+      for (let i = 0; i < 200 && __ui.state !== 'jogo'; i++) {
+        __game.lite = true;
+        __frame(1, 1 / 30);
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      const q = __game.player.ctrl.pos;
+      return [__ui.state, Math.hypot(q.x + 600, q.z - 215), __game.inv.count('galho')];
+    });
+    ok('depois de recarregar a partida continua do mesmo ponto', v[0] === 'jogo' && v[1] < 3 && v[2] === 7, v);
+    return L;
+  }, { fora: true, query: '?q=0&quente&res=0.2' }],
   ['memória estável depois de muitas voltas pela ilha', async (p) => {
     const L = [], ok = (nome, c, info) => L.push({ nome, ok: !!c, info: info === undefined ? '' : JSON.stringify(info) });
     const c = await p.context().newCDPSession(p);
