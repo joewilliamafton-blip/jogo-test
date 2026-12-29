@@ -24,6 +24,7 @@ const SEM = +(args.find((a) => a.startsWith('--semente='))?.slice(10) || 417);
 const sorte = (s) => {
   let a = s;
   window.__sorte = () => (a = s);
+  window.__semente = s;
   Math.random = () => {
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -53,6 +54,9 @@ async function um(c, b) {
     const parcial = await p.evaluate(() => window.H?.res || []).catch(() => []);
     res = [...parcial, { nome: 'o caso rodou até o fim', ok: false, info: String(e).slice(0, 500) }];
   }
+  // Vale para todos: o que saiu do mundo não pode ficar preso na lista de sombras, que seguraria a memória dele
+  const presos = await p.evaluate(() => window.__LOST?.() || []).catch(() => []);
+  if (presos.length) res.push({ nome: 'nada que saiu do mundo ficou preso na memória', ok: false, info: `${presos.length} malhas: ${JSON.stringify(presos.slice(0, 4))}` });
   if (erros.length) res.push({ nome: 'sem erros no console', ok: false, info: erros.slice(0, 3).join(' | ') });
   await ctx.close();
   const ruins = res.filter((r) => !r.ok);

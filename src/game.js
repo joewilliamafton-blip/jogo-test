@@ -124,12 +124,13 @@ export class Game {
   // ---- Ações do personagem: uma de cada vez, sempre sincronizadas com a animação ----
   act(name, o = {}) {
     if (this.busy && !o.force) return false;
-    const c = this.player.ctrl, C = CLIPS[name], old = this.action;
+    // Lido antes de tudo: nome errado falha aqui, sem deixar as mãos ocupadas para sempre
+    const c = this.player.ctrl, lock = CLIPS[name].lock ?? 0, old = this.action;
     this.action = null;
     old?.cancel?.();
     const a = (this.action = { name, ...o });
     this.busy = o.tag || 'act';
-    c.lock = 1 - (C.lock ?? 0);
+    c.lock = 1 - lock;
     const f = o.face ? Math.atan2(o.face.x - c.pos.x, o.face.z - c.pos.z) : o.faceYaw;
     c.face = f ?? null;
     let aim = o.aimY ?? (o.touch ? o.touch.y - c.pos.y : undefined);
@@ -153,7 +154,14 @@ export class Game {
     c.face = null;
   }
   stopAct() {
-    const a = this.action;
+    const a = this.action, f = this.combat;
+    // Golpe em preparo some junto: soltar o botão depois não pode bater com o que veio parar na mão
+    if (this.busy === 'charge') {
+      f.holding = null;
+      f.charging = false;
+    }
+    // A guarda também: defender sem a pose seria invisível. Com o botão ainda apertado ela volta sozinha
+    if (this.busy === 'block') f.lower();
     this.player.anim.stop();
     this.free();
     a?.cancel?.();

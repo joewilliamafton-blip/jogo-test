@@ -1,7 +1,7 @@
 // Uso ao acaso, sempre com a mesma semente: viagens por toda a ilha e centenas de botões apertados sem lógica nenhuma.
 // Qualquer erro no console derruba o caso; aqui também se confere se nada virou número inválido.
 const sorte = () => {
-  let s = +(new URLSearchParams(location.search).get('semente') || 1) * 7919;
+  let s = (window.__semente || 1) * 7919;
   const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   return { r, de: (l) => l[(r() * l.length) | 0], ate: (a, b) => a + (b - a) * r() };
 };
@@ -91,4 +91,41 @@ export default [
     H.key('up', 0);
     H.ok('no fim, uma partida nova ainda funciona', g.player.ctrl.pos.z - z0 > 3 && g.surv.hp > 0 && !g.dead, { andou: g.player.ctrl.pos.z - z0, estado: ui.state, tela: ui.panel.tab, menu: ui.menus.at });
   }), { query: '?q=0&quente&res=0.15', touch: true }],
+
+  // Dedos rápidos: golpes, guarda, atalhos, esquiva, pulo, pesca e pancadas em qualquer ordem.
+  // Quem solta tudo e espera precisa ficar com as mãos livres, sempre.
+  ['mãos ao acaso: soltou tudo, ficam livres', caso(async (H, g, S, sadio) => {
+    const C = g.combat, c = g.player.ctrl, I = g.inv, segura = ['attack', 'attack', 'block', 'up', 'left', 'sprint'], toca = ['slot0', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'use', 'drop', 'dodge', 'jump', 'crouch', 'interact', 'view'];
+    const itens = Object.keys(__I).filter((k) => __I[k].tool || __I[k].food || __I[k].use || __I[k].seed), presos = [], conta = {}, estados = new Set();
+    for (const e of ['swing', 'chop', 'mine', 'dodge', 'blocked', 'hurt', 'eat', 'drink', 'cast', 'till', 'sow']) __bus.on(e, () => (conta[e] = (conta[e] || 0) + 1));
+    const P = [[-600, 215], [-60, 372], [240, 20], [-250, -600], [600, -150]];
+    let invalido = 0;
+    for (let n = 0; n < 60; n++) {
+      const [x, z] = P[n % P.length];
+      if (g.dead) g.revive();
+      g.goto(x + S.ate(-14, 14), z + S.ate(-14, 14), S.ate(0, 6.28));
+      I.s.fill(null);
+      for (let k = 0; k < 6; k++) I.add(S.de(itens), 1);
+      I.sel = S.r() < 0.8 ? (S.r() * 6) | 0 : -1;
+      I.changed();
+      for (let k = 0; k < 26; k++) {
+        g.surv.hp = 100;
+        g.surv.st = Math.max(g.surv.st, 45);
+        for (const t of segura) if (S.r() < 0.3) H.key(t, S.r() < 0.55);
+        if (S.r() < 0.45) g.input.tap(S.de(toca));
+        if (S.r() < 0.06) C.hurt(8, c.pos.x + S.ate(-1, 1), c.pos.z + S.ate(-1, 1), {});
+        H.run(1 + ((S.r() * 24) | 0), S.de([1 / 60, 1 / 30, 1 / 20]));
+        if (g.busy) estados.add(g.busy);
+      }
+      for (const t of segura) H.key(t, 0);
+      if (g.fish.state) g.fish.stop();
+      g.surv.hp = 100;
+      H.run(150, 1 / 30);
+      if (!sadio(g)) invalido++;
+      if (g.busy || g.action || C.blocking || C.charging || C.holding !== null || c.lock !== 1) presos.push([n, g.busy, C.blocking, C.charging, c.lock]);
+    }
+    H.ok('passou por todos os tipos de ação', ['light', 'charge', 'heavy', 'block', 'act'].every((k) => estados.has(k)) && conta.swing > 40 && conta.hurt > 10 && conta.dodge > 5, { ...conta, estados: [...estados] });
+    H.ok('soltou tudo, as mãos ficam livres', !presos.length, presos);
+    H.ok('nada virou número inválido', !invalido, invalido);
+  }), { query: '?q=0&quente&res=0.15' }],
 ];

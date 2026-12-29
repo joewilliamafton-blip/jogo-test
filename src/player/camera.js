@@ -120,7 +120,7 @@ export class CameraRig {
       // Acomoda sem saltos quando a cabeça cruza a superfície
       this.wy = damp(this.wy ?? _c.y - wl, y - wl, 14, dt);
       _c.y = wl + (Math.abs(this.wy) < 0.1 ? Math.sign(y - wl) * 0.1 : this.wy);
-    } else this.wy = _c.y - wl;
+    } else this.wy = Number.isFinite(wl) ? _c.y - wl : null; // sem água embaixo não há altura para guardar
 
     // Primeira pessoa: olhos do personagem com balanço suavizado
     if (o.head) {

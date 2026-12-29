@@ -193,7 +193,11 @@ export class Pois {
       uncast(m);
       m.geometry.dispose();
     }
-    if (o.grp) g.scene.remove(o.grp);
+    if (o.grp) {
+      // Tudo sai junto da lista de sombras: um papel esquecido nela seguraria o lugar inteiro na memória
+      o.grp.traverse(uncast);
+      g.scene.remove(o.grp);
+    }
     for (const id of o.cells || []) g.phys.removeStatic(id);
     for (const b of this.loot) if (b.o === o) this.dropLoot(b);
     this.loot = this.loot.filter((b) => b.o !== o);

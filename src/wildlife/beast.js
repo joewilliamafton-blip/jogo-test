@@ -1,8 +1,7 @@
 // Corpo animado de um animal: marcha calculada pela velocidade, patas presas ao chão por IK, pescoço, cauda, poses e queda.
 import { Euler, Matrix4, Quaternion, Vector3, Vector4 } from 'three';
 import { Rig, unpackModel, charMat } from '../render/rig.js';
-import { dropMat } from '../render/materials.js';
-import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
+import { cast, uncast, LAYER_NEAR, LAYER_REFL } from '../render/shadows.js';
 import { angDiff, clamp, damp, lerp, smoothstep, TAU, rnd } from '../utils/math.js';
 
 const models = {}, model = (g, k) => (models[k] ??= unpackModel(g.models, k));
@@ -45,7 +44,7 @@ class Body {
     this.near = this.rig.mesh(a.geo, this.mat);
     this.far = q === 0 ? this.near : this.rig.mesh(b.geo, this.mat);
     this.shade = this.rig.mesh(b.geo, this.mat);
-    cast(this.shade, true, false, true);
+    this.shade.layers.set(LAYER_NEAR);
     this.shade.layers.enable(LAYER_REFL);
     this.root = new Matrix4();
     this.inv = new Matrix4();
@@ -64,6 +63,7 @@ class Body {
     if (on === this.on) return;
     this.on = on;
     for (const m of this.meshes()) on ? this.g.scene.add(m) : this.g.scene.remove(m);
+    on ? cast(this.shade) : uncast(this.shade);
   }
   // Distância escolhe a malha; sombra só perto
   pick(d, vis) {
@@ -93,12 +93,6 @@ class Body {
   rot(b, x = 0, y = 0, z = 0) {
     const i = this.rig.id[b];
     if (i !== undefined) this.rig.l[i].setFromEuler(_e.set(x, y, z, 'YXZ'));
-  }
-  dispose() {
-    uncast(this.shade);
-    this.show(false);
-    this.near.skeleton.dispose(); // textura dos ossos, a mesma para as três malhas
-    dropMat(this.mat);
   }
   place() {
     for (const m of this.meshes()) {

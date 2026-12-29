@@ -224,6 +224,65 @@ export default [
     H.run(60);
     H.ok('volta à terceira pessoa', !K.first && K.k1 < 0.02);
   }],
+  // A câmera baixa sai da areia seca e chega rente à água: a altura dela não pode virar número inválido (tela preta)
+  ['na beira da água a câmera nunca some', async (H, g) => {
+    const w = g.world, cam = g.player.cam, e = g.camera.matrixWorld.elements, ruim = [];
+    g.wild.blind = true;
+    g.god = true;
+    let pontos = 0, quadros = 0, rente = 0;
+    const lagos = w.meta.lakes.filter((l) => !l.hot).map((l) => [l.x, l.z, l.r * 1.6, -1]);
+    for (const [cx, cz, R, dir] of [[0, 0, 1000, 1], ...lagos]) for (let a = 0; a < 6.28; a += dir > 0 ? 0.16 : 0.8) {
+      // Da água para a terra até a margem: o último ponto molhado
+      let r = R, m = null;
+      const X = (q) => cx + Math.sin(a) * q, Z = (q) => cz + Math.cos(a) * q, molhado = (q) => Number.isFinite(g.waterY(X(q), Z(q))) && w.waterLevel(X(q), Z(q)) > w.heightAt(X(q), Z(q));
+      for (; r > 0; r -= 0.5) if (molhado(r) !== molhado(r - 0.5)) {
+        m = r;
+        break;
+      }
+      if (m === null || w.slopeAt(X(m), Z(m)) > 0.5) continue;
+      pontos++;
+      // O jogador fica em terra, de costas para a água, com a câmera baixa atrás dele, e recua
+      const mar = molhado(m) ? 1 : -1, px = X(m - mar * 2.2), pz = Z(m - mar * 2.2), y0 = Math.atan2(X(m) - px, Z(m) - pz);
+      g.goto(px, pz, y0 + Math.PI);
+      cam.yaw = y0;
+      cam.pitch = 0.42;
+      H.key('down', 1);
+      for (let k = 0; k < 75; k++) {
+        cam.pitch = 0.42 + 0.2 * Math.sin(k * 0.3);
+        H.run(1, 1 / 30);
+        quadros++;
+        const wl = g.waterY(e[12], e[14]);
+        if (Number.isFinite(wl) && Math.abs(e[13] - wl) < 0.3) rente++;
+        if (!Number.isFinite(e[12] + e[13] + e[14])) {
+          ruim.push([X(m) | 0, Z(m) | 0, k]);
+          break;
+        }
+      }
+      H.key('down', 0);
+    }
+    // Carregar uma partida salva nadando, estando em terra seca: a câmera cai direto na linha da água
+    let saltos = 0;
+    for (let k = 0; k < 60; k++) {
+      g.goto(-600, 215, 0);
+      cam.pitch = 0;
+      H.run(3);
+      const a = k * 0.35, R = 860 + (k % 5) * 14;
+      if (w.heightAt(Math.sin(a) * R, Math.cos(a) * R) > -3) continue;
+      saltos++;
+      g.goto(Math.sin(a) * R, Math.cos(a) * R, a);
+      cam.pitch = -0.3 + (k % 13) * 0.06;
+      for (let q = 0; q < 20; q++) {
+        H.run(1);
+        if (!Number.isFinite(e[12] + e[13] + e[14])) {
+          ruim.push(['salto', k, q]);
+          break;
+        }
+      }
+    }
+    H.ok('andou por muitas margens com a câmera rente à água', pontos > 20 && rente > 60, { pontos, quadros, rente });
+    H.ok('foi da terra seca direto para o mar', saltos > 20, saltos);
+    H.ok('a câmera sempre tem um lugar válido', !ruim.length, ruim.slice(0, 8));
+  }],
   ['nadar, mergulhar e voltar à tona', async (H, g) => {
     const c = g.player.ctrl, W = g.world, S = g.surv;
     H.at(-82, 352, 0);
@@ -354,6 +413,100 @@ export default [
     H.run(120);
     const M = [...g.trees.logs].map((q) => q.m.position).filter((q) => Math.hypot(q.x - v.tx[t2], q.z - v.tz[t2]) < 25);
     H.ok('ao voltar, o tronco está deitado lá', M.length >= 1 && M.every((q) => q.y > g.world.heightAt(q.x, q.z) - 1.5), M.length);
+  }],
+  // Dois polegares: um segura o golpe forte, o outro mexe nos atalhos. As mãos não podem ficar presas
+  ['golpe forte interrompido não trava as mãos', async (H, g) => {
+    const P = H.plano(-600, 215, 8), I = g.inv, R = [], presos = [];
+    g.wild.blind = true;
+    const itens = ['clava', 'lanca', 'machado', 'tocha', 'cantil', 'vara', 'banana', 'galho', 's_milho', 'sinalizador'];
+    H.at(P.x, P.z, 0);
+    for (const arma of ['clava', 'lanca', 'machado']) for (const outro of [...itens.filter((k) => k !== arma), null]) {
+      I.s.fill(null);
+      I.s[0] = null;
+      I.add(arma, 1);
+      if (outro) I.add(outro, 1);
+      const a = I.s.findIndex((s) => s?.id === arma), b = outro ? I.s.findIndex((s) => s?.id === outro) : a;
+      I.sel = a;
+      g.surv.st = 100;
+      H.run(5);
+      H.key('attack', 1);
+      H.run(45);
+      R.push(g.combat.charging);
+      H.tap('slot' + b);
+      H.run(20);
+      H.key('attack', 0);
+      H.run(150);
+      if (g.busy || g.combat.charging || g.combat.holding !== null) presos.push([arma, outro, g.busy]);
+    }
+    H.ok('o golpe forte estava armado em todas as trocas', R.length === 30 && R.every(Boolean), R.length);
+    H.ok('trocar de item solta as mãos', !presos.length, presos);
+    // Pular e cair na água também desistem do golpe
+    const arma = () => {
+      I.s.fill(null);
+      I.add('clava', 1);
+      I.sel = 0;
+      g.surv.st = 100;
+      H.run(5);
+      H.key('attack', 1);
+      H.run(45);
+    };
+    arma();
+    H.pop();
+    H.tap('jump');
+    H.run(10);
+    H.key('attack', 0);
+    H.run(90);
+    H.ok('pular desiste do golpe, sem bater no ar', !H.pop(['swing']).length && !g.busy);
+    arma();
+    H.pop();
+    H.key('attack', 0);
+    H.run(90);
+    const e = H.pop(['swing']);
+    H.ok('sem interrupção, sai um golpe forte e as mãos ficam livres', e.length === 1 && e[0][1].heavy && !g.busy, e.map((x) => x[1]));
+    // Guarda erguida: a pose e o efeito andam sempre juntos
+    const C = g.combat, junto = () => C.blocking === (g.busy === 'block');
+    I.add('lanca', 1);
+    H.key('block', 1);
+    H.run(20);
+    const g1 = C.blocking && junto();
+    H.tap('slot1');
+    H.run(3);
+    H.ok('trocar de arma com a guarda erguida mantém a guarda na arma nova', g1 && C.blocking && junto() && g.held.id === 'lanca', [g1, C.blocking, g.busy, g.held?.id]);
+    H.tap('jump');
+    let ar = 0, ok = 0;
+    for (let k = 0; k < 90; k++) {
+      H.run(1);
+      if (!g.player.ctrl.grounded) {
+        ar++;
+        ok += !C.blocking && junto();
+      }
+    }
+    H.ok('no pulo a guarda baixa e volta ao pousar', ar > 10 && ok === ar && C.blocking && junto(), [ar, ok, C.blocking]);
+    // Aparo: só com a guarda erguida na hora certa, não apertando sem parar
+    const c = g.player.ctrl, bate = () => {
+      g.surv.hp = 100;
+      C.iframe = 0;
+      return C.hurt(20, c.pos.x + Math.sin(c.yaw), c.pos.z + Math.cos(c.yaw), {});
+    };
+    H.key('block', 0);
+    H.run(60);
+    H.key('block', 1);
+    H.run(4);
+    const limpo = bate();
+    H.run(40);
+    const tarde = bate();
+    let aparos = 0;
+    for (let k = 0; k < 6; k++) {
+      H.key('block', 0);
+      H.run(6);
+      H.key('block', 1);
+      H.run(4);
+      aparos += bate() === -1;
+    }
+    H.key('block', 0);
+    H.run(30);
+    H.ok('erguer a guarda na hora do golpe apara; segurar só reduz', limpo === -1 && tarde > 0 && tarde < 20, [limpo, tarde]);
+    H.ok('apertar defesa sem parar não apara', aparos === 0, aparos);
   }],
   ['controle de videogame joga de verdade', async (H, g) => {
     g.wild.blind = true;

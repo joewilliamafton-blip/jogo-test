@@ -17,6 +17,14 @@ export function cast(mesh, near = true, far = false, only = false) {
 export function uncast(mesh) {
   casters.delete(mesh);
 }
+// Quem está na lista e não pertence mais à cena (deve ser sempre ninguém; os testes conferem)
+export function lost(scene) {
+  return [...casters].filter((m) => {
+    let o = m;
+    while (o.parent) o = o.parent;
+    return o !== scene;
+  });
+}
 
 class Cascade {
   constructor(size, half, depth, layer) {

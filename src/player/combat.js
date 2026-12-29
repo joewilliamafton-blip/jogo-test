@@ -23,6 +23,7 @@ export class Combat {
     this.holding = null;
     this.blocking = false;
     this.blockT = 0;
+    this.rest = 9; // tempo com a guarda baixa
     this.iframe = 0;
     this.cool = 0;
     this.queue = false;
@@ -53,6 +54,7 @@ export class Combat {
     this.comboT -= dt;
     this.cool -= dt;
     this.iframe -= dt;
+    this.rest += dt;
     if (this.holding !== null) {
       this.holding += dt;
       if (this.holding > 0.24 && S.h && held && !this.charging) {
@@ -131,18 +133,23 @@ export class Combat {
     return 0;
   }
   block(on) {
-    const g = this.g;
-    if (on && !this.blocking && (!g.busy || g.busy === 'charge') && !g.player.ctrl.swim && !g.player.ctrl.climb) {
+    const g = this.g, c = g.player.ctrl;
+    if (on && !this.blocking && (!g.busy || g.busy === 'charge') && c.grounded && !(c.jumpBuf > 0) && !c.swim && !c.climb) {
       this.blocking = true;
       this.holding = null;
       this.charging = false;
-      this.blockT = 0;
+      // Aparar exige descanso: apertar defesa sem parar não apara tudo
+      this.blockT = this.rest > 0.5 ? 0 : 1;
       const t = g.held?.tool?.kind;
       g.act(t && t !== 'water' && t !== 'torch' && t !== 'rod' && t !== 'flare' ? 'block' : 'blockArm', { loop: true, force: true, tag: 'block' });
     } else if (!on && this.blocking) this.unblock();
   }
-  unblock() {
+  lower() {
+    if (this.blocking) this.rest = 0;
     this.blocking = false;
+  }
+  unblock() {
+    this.lower();
     if (this.g.busy === 'block') this.g.stopAct();
     this.g.player.ctrl.face = null;
   }

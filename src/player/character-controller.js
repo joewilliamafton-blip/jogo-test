@@ -87,6 +87,11 @@ export class Controller {
     // Sem isto a forma nova ficaria um passo inteiro na posição antiga, enterrando os pés
     this.ph.rw.propagateModifiedBodyPositionsToColliders();
   }
+  // Em pé ou agachado na hora, sem transição: usado ao carregar uma partida
+  posture(low) {
+    this.crouch = this.low = low;
+    this.setHeight(low ? LOW : TALL);
+  }
   headroom(h) {
     return !this.ph.cast(this.pos.x, this.pos.y + 0.5, this.pos.z, 0, 1, 0, h - 0.5 + 0.06);
   }

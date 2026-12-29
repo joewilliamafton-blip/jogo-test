@@ -137,6 +137,34 @@ export default [
     await V.remove('s2');
     H.ok('apagar limpa as duas cópias', !(await V.raw('s1')).length && !(await V.raw('s1.ant')).length && !V.meta.s1);
   }],
+  ['salvar agachado num vão baixo', async (H, g) => {
+    const P = H.plano(-600, 215, 9), c = g.player.ctrl, m = (v) => +v.toFixed(2);
+    // Laje com 1,4 m de vão: cabe agachado, não cabe em pé
+    H.bloco('laje', P.x, P.y + 1.4, P.z, 1.6, 0.3, 1.6);
+    H.at(P.x, P.z + 3.2, Math.PI);
+    H.low(true);
+    H.key('up', 1);
+    H.until(() => c.pos.z < P.z + 0.1, 400);
+    H.key('up', 0);
+    H.run(30);
+    H.ok('entrou agachado embaixo da laje', c.low && Math.hypot(c.pos.x - P.x, c.pos.z - P.z) < 0.6, [c.low, m(c.pos.x - P.x), m(c.pos.z - P.z)]);
+    const S = JSON.parse(JSON.stringify(__save.collect(g))), a = c.pos.clone();
+    // Partida nova começa em pé, mesmo que a pessoa estivesse agachada
+    __save.restore(g, null);
+    H.run(20);
+    H.ok('partida nova começa em pé', !c.crouch && !c.low && c.h > 1.7 && !g.run, [c.crouch, c.low, c.h]);
+    __save.restore(g, S);
+    H.run(60);
+    H.ok('carregar volta agachado, no mesmo lugar', c.low && c.pos.distanceTo(a) < 0.12, [c.low, m(c.pos.distanceTo(a))]);
+    H.tap('crouch');
+    H.run(20);
+    H.ok('sem espaço, continua abaixado', c.low);
+    H.key('up', 1);
+    H.until(() => c.pos.z < P.z - 2.6, 500);
+    H.key('up', 0);
+    H.run(20);
+    H.ok('sai andando e levanta sozinho do outro lado', !c.low && c.pos.z < P.z - 2.4, [c.low, m(c.pos.z - P.z)]);
+  }],
   ['partes faltando ou trocadas não travam o carregamento', async (H, g) => {
     __save.restore(g, null);
     H.at(-600, 215, 0);

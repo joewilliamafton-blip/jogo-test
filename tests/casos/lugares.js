@@ -96,6 +96,29 @@ export default [
     H.ir({ x: cx.x, y: cx.y + 0.25, z: cx.z }, [1.3, 1.6]);
     H.ok('não dá para desmontar os móveis da ilha', !/Desmontar/.test(txt()), txt());
   }],
+  ['passear pela ilha inteira não acumula memória', async (H, g) => {
+    g.wild.blind = true;
+    g.god = true;
+    const P = g.pois, I = g.eng.renderer.info.memory, volta = () => {
+      let presos = 0, montados = 0;
+      for (const o of P.sites.values()) {
+        g.goto(o.s.x + 4, o.s.z + 9, 0);
+        H.until(() => o.st === 2 && !P.job, 400);
+        montados += o.st === 2;
+        if (o.st === 2) H.ok(`${o.id}: tem o que descarregar`, o.mesh.length > 0);
+      }
+      g.goto(-300, 60, 0);
+      H.until(() => !P.job && ![...P.sites.values()].some((o) => o.st === 2 && P.dist(o, -300, 60) > 130), 900);
+      H.run(60);
+      H.draw(3);
+      presos = window.__LOST().length;
+      return { presos, montados, geo: I.geometries, tex: I.textures, papeis: P.papers.length, caixas: P.loot.length, corpos: g.phys.rw.bodies.len(), colis: g.phys.rw.colliders.len() };
+    };
+    const a = volta(), b = volta();
+    H.ok('todos os lugares de superfície foram montados nas duas voltas', a.montados >= 14 && b.montados === a.montados, [a.montados, b.montados]);
+    H.ok('nenhum lugar visitado fica preso na memória', !a.presos && !b.presos, [a.presos, b.presos]);
+    H.ok('a segunda volta não custa mais que a primeira', b.geo - a.geo <= 6 && b.tex - a.tex <= 2 && b.papeis === a.papeis && b.caixas === a.caixas && b.corpos === a.corpos && Math.abs(b.colis - a.colis) <= 4, [a, b]);
+  }],
   ['ir embora e voltar', async (H, g) => {
     g.wild.blind = true;
     g.god = true;
