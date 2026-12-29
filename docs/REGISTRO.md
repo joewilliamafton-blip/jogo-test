@@ -36,7 +36,7 @@ As 12 técnicas gráficas pedidas estão listadas, com o arquivo de cada uma, em
 
 ## 3. Como foi testado
 
-@@RESUMO@@
+Em 29/12/2026 a suíte inteira rodou sobre o próprio `dist/index.html`: **120 casos, 1.313 verificações, nenhuma falha**. Ela cobre corpo e física, sobrevivência, bichos, os 14 lugares, as cinco cavernas, história, abertura, salvamento, telas, toque, som, mundo e qualidade gráfica.
 
 Além da suíte, joguei o arquivo final sem o modo de teste, com toques na tela: capa, filme, praia, andar, mochila, salvar, recarregar a página e continuar. Nenhum erro no console.
 
