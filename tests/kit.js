@@ -180,6 +180,232 @@ export function kit() {
       }
       return null;
     },
+    // Mapa de tudo que se alcança a pé partindo de fora de um lugar: mesma cápsula, degraus, escaladas e quedas do personagem.
+    // Os colisores só existem perto do jogador, então a busca trabalha por quadras de 24 m.
+    malha(x0, z0, R, o = {}) {
+      const ph = g.phys, W = g.world, P = 0.4, T = 24, nos = [], visto = new Map(), quadras = new Map(), rot = { x: 0, y: 0, z: 0, w: 1 };
+      const cap = (r, a, b) => ({ s: new __RAPIER.Capsule((b - a) / 2 - r, r), y: (a + b) / 2 }), LARGO = cap(0.36, 0.44, 1.76), ALTO = cap(0.29, 0.44, 1.74), BAIXO = cap(0.29, 0.44, 1.18), Q = 0xffff0000 | (1 | 128 | 32);
+      const livre = (c, x, y, z) => !ph.rw.intersectionWithShape({ x, y: y + c.y, z }, rot, c.s, undefined, Q >>> 0);
+      // Trechos em que o personagem já empacou de verdade: evita na próxima tentativa
+      const ruim = (x, y, z) => (o.ruim || []).some((q) => Math.hypot(q[0] - x, q[2] - z) < 0.55 && Math.abs(q[1] - y) < 0.9);
+      const poe = (x, y, z, pai, custo, modo) => {
+        if (Math.hypot(x - x0, z - z0) > R || ruim(x, y, z) || (o.cabe && !o.cabe(x, y, z))) return;
+        const k = `${Math.round(x / P)},${Math.round(z / P)},${Math.round(y / 0.5)}`;
+        if (visto.has(k)) return;
+        const wl = o.agua ? o.agua(x, y, z) : W.waterLevel(x, z), nada = wl - y > 1.35, yy = nada ? wl - 1.35 : y;
+        let t = 0;
+        if (!livre(LARGO, x, yy, z)) {
+          if (livre(ALTO, x, yy, z)) t = 1;
+          else if (livre(BAIXO, x, yy, z)) t = 2;
+          else return;
+        }
+        const n = { x, y: yy, z, pai, c: custo + t * 2, t, modo };
+        visto.set(k, n);
+        nos.push(n);
+        const q = `${Math.floor(x / T)},${Math.floor(z / T)}`;
+        (quadras.get(q) || quadras.set(q, []).get(q)).push(n);
+      };
+      const vai = (q) => {
+        const [i, j] = q.split(',').map(Number);
+        ph.refresh();
+        ph.stream((i + 0.5) * T, (j + 0.5) * T);
+        ph.rw.step();
+      };
+      // Partida: pontos secos do lado de fora, sobre o terreno
+      const ini = [];
+      for (let L = R - 1; L > R * 0.6 && !ini.length; L -= 2) for (let a = 0; a < 6.28; a += 0.2) {
+        const x = x0 + Math.cos(a) * L, z = z0 + Math.sin(a) * L, y = W.heightAt(x, z);
+        if (W.waterLevel(x, z) < y + 0.6 && W.slopeAt(x, z) < 0.6 && y > 0.1) ini.push([x, y, z]);
+      }
+      for (const [x, y, z] of o.ini || ini) {
+        vai(`${Math.floor(x / T)},${Math.floor(z / T)}`);
+        poe(x, ph.floor(x, y + 1, z, 3)?.y ?? y, z, null, 0, 'inicio');
+      }
+      const D = [[1, 0], [0, 1], [-1, 0], [0, -1], [0.707, 0.707], [-0.707, 0.707], [0.707, -0.707], [-0.707, -0.707]];
+      for (let volta = 0; volta < 4000; volta++) {
+        let q = null, m = 0;
+        for (const [k, l] of quadras) if (l.length > m) m = l.length, q = k;
+        if (!q) break;
+        vai(q);
+        const F = quadras.get(q);
+        while (F.length) {
+          F.sort((a, b) => b.c - a.c);
+          const lote = F.splice(Math.max(0, F.length - 400));
+          for (let i = lote.length - 1; i >= 0; i--) {
+            const n = lote[i];
+            for (const [dx, dz] of D) {
+              const X = n.x + dx * P, Z = n.z + dz * P, f = ph.floor(X, n.y + 0.5, Z, 4.1);
+              let foi = false;
+              if (f && f.ny > (f.y > n.y + 0.02 ? 0.7 : 0.6) && f.y - n.y < 0.44) {
+                const h = f.y - n.y, m0 = nos.length;
+                // Queda ou descida: o corpo precisa caber também na altura de onde sai
+                if (h > -0.5 || livre(BAIXO, X, n.y, Z)) poe(X, f.y, Z, n, n.c + 1 + (h < -0.5 ? 4 : 0), h < -0.5 ? 'cai' : 'anda');
+                foi = nos.length > m0 || h > -0.5;
+              }
+              if (foi && !(f && ph.cast(n.x, n.y + 0.5, n.z, dx, 0, dz, P))) continue;
+              // Beirada à frente: mesma regra de escalada do personagem
+              let w = null;
+              for (const y of [0.5, 0.95, 1.35]) {
+                const h = ph.cast(n.x, n.y + y, n.z, dx, 0, dz, 0.85);
+                if (h && h.ny < 0.55 && (!w || h.d < w.d)) w = h;
+              }
+              if (!w || w.info?.type === 'tree') continue;
+              const tx = n.x + dx * (w.d + 0.34), tz = n.z + dz * (w.d + 0.34), top = ph.cast(tx, n.y + 2.15, tz, 0, -1, 0, 1.85);
+              if (!top || top.ny < 0.66) continue;
+              const h = top.y - n.y;
+              if (h < 0.5 || h > 1.7 || ph.cast(tx, top.y + 0.1, tz, 0, 1, 0, 1.15) || ph.cast(n.x, n.y + 1.2, n.z, 0, 1, 0, h + 0.5)) continue;
+              poe(tx, top.y, tz, n, n.c + 7, 'sobe');
+            }
+          }
+          if (nos.length > (o.max || 260000)) return { nos, cheio: true };
+        }
+        quadras.delete(q);
+      }
+      ph.refresh();
+      return { nos };
+    },
+    // Nós da malha de onde a mão alcança o alvo, do mais barato ao mais caro, espalhados ao redor dele
+    alcanca(M, s, r = 1.85) {
+      const L = M.nos.filter((n) => {
+        const d = Math.hypot(n.x - s.x, n.z - s.z);
+        return d < r && d > 0.3 && Math.abs(s.y - n.y - 1) < 2.2;
+      }).sort((a, b) => a.c - b.c), o = [];
+      for (const n of L) if (o.length < 6 && o.every((q) => Math.hypot(q.x - n.x, q.z - n.z) > 0.7)) o.push(n);
+      return o;
+    },
+    // Sai de fora do lugar e caminha até o alvo de verdade. Se empacar, procura outro caminho, como faria uma pessoa.
+    visita(M, s) {
+      const o = { ruim: [], por: 'sem caminho' };
+      for (let tenta = 0; tenta < 5; tenta++) {
+        const N = this.alcanca(M.m, s);
+        if (!N.length) break;
+        for (const n of N) {
+          const r = this.trilha(this.rota(n));
+          if (!r.ok) {
+            o.por = `empacou em ${r.em} indo para ${r.quer}`;
+            M.ruim.push(r.em, r.quer);
+            o.ruim.push(r.em);
+            M.m = M.faz();
+            break;
+          }
+          this.face(s.x, s.z);
+          this.run(14);
+          const t = [g.inter.cur, g.inter.alt].find((q) => q && Math.hypot(q.x - s.x, q.z - s.z) < 0.06 && Math.abs(q.y - s.y) < 0.8);
+          if (t) return { ...o, ok: true, t, s: r.s, c: n.c, n };
+          o.por = `chegou, mas nada foi oferecido (${[g.inter.cur, g.inter.alt].map((q) => q?.text)})`;
+        }
+        if (/^chegou/.test(o.por)) break;
+      }
+      return { ...o, ok: false };
+    },
+    // Malha de um lugar da ilha, refeita quando um trecho se mostra intransitável
+    lugar(id) {
+      const o = g.pois.sites.get(id), ruim = [], cv = o.d.cave && g.caveData[id];
+      const s = cv ? { x: cv.d.x, y: cv.d.y, z: cv.d.z } : o.s, R = Math.max(o.R || 0, o.s.r || 0) + 7;
+      const op = { ruim };
+      if (cv) {
+        // Caverna: parte de fora da boca e só entra na malha o que fica dentro dela ou na entrada
+        const [X, , Z] = cv.world(0, -8), b = o.s.bb;
+        op.ini = [[X, g.world.heightAt(X, Z), Z]];
+        op.cabe = (x, y, z) => x > b[0] - 9 && x < b[3] + 9 && z > b[2] - 9 && z < b[5] + 9 && y > b[1] - 2 && y < b[4] + 6 && (g.world.heightAt(x, z) - y > 0.6 || Math.hypot(x - X, z - Z) < 13);
+        op.agua = (x, y, z) => (g.caves.at(x, y + 0.9, z) ? g.caves.waterAt(x, z, true) ?? -1e9 : g.world.waterLevel(x, z));
+        this.at(X, Z, 0);
+        g.caves.pick(X, Z);
+        g.pois.sync(X, Z);
+      } else {
+        this.at(s.x, s.z, 0);
+        g.pois.sync(s.x, s.z);
+      }
+      const faz = () => this.malha(s.x, s.z, cv ? 120 : R, op);
+      return { o, s, ruim, faz, m: faz() };
+    },
+    // Vai a pé até cada caixa e papel de um lugar e usa de verdade. Devolve o que deu certo e o que falhou.
+    vasculha(id, fora = []) {
+      const M = this.lugar(id), { o, s } = M, P = g.pois, res = { certo: 0, falhas: [], agachado: [], passos: 0, nos: M.m.nos.length };
+      const A = [...P.loot.filter((l) => l.o === o).map((L) => ({ id: L.id, L, x: L.x, y: L.y + (L.T?.y || 0.05), z: L.z })), ...P.papers.filter((n) => n.o === o).map((n) => ({ id: n.id, n, x: n.x, y: n.y + 0.05, z: n.z }))].filter((a) => !fora.includes(a.id));
+      for (const a of A) {
+        const r = this.visita(M, a);
+        if (!r.ok) {
+          res.falhas.push(`${a.id}: ${r.por}`);
+          continue;
+        }
+        res.passos += r.s;
+        if (this.rota(r.n).some((q) => q.t === 2)) res.agachado.push(a.id);
+        g.inv.clear();
+        if (a.L?.lock) this.give(a.L.lock, 1);
+        this.run(8);
+        const alvo = [g.inter.cur, g.inter.alt].find((q) => q && Math.hypot(q.x - a.x, q.z - a.z) < 0.06), t = alvo?.text;
+        if (alvo) this.tap(alvo === g.inter.cur ? 'interact' : 'use');
+        this.run(4);
+        for (let k = 0; k < 90 && g.busy; k++) this.run(1);
+        if (a.L ? !P.opened.has(a.id) : !g.story.read.has(a.id)) res.falhas.push(`${a.id}: chegou, mas “${t}” não teve efeito`);
+        else if (a.L && a.L.items.some(([i]) => !g.inv.count(i) && ![...g.drops.list].some((d) => d.id === i))) res.falhas.push(`${a.id}: abriu sem entregar ${a.L.items.map((q) => q[0])}`);
+        else res.certo++;
+        if (g.ui?.scene || g.menu) g.ui.close?.();
+      }
+      res.total = A.length;
+      return res;
+    },
+    rota(n) {
+      const L = [];
+      for (let q = n; q; q = q.pai) L.unshift(q);
+      // Junta trechos retos sem mudar o que cada passo exige
+      const R = [L[0]];
+      for (let i = 0; i < L.length - 1; ) {
+        let j = i + 1;
+        const reto = (k) => {
+          const A = L[i], B = L[k], dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz) || 1;
+          if (l > 6) return false;
+          for (let m = i + 1; m <= k; m++) if (L[m].modo !== 'anda' || L[m].t || L[i].t || Math.abs((L[m].x - A.x) * dz - (L[m].z - A.z) * dx) / l > 0.07) return false;
+          return true;
+        };
+        while (j + 1 < L.length && reto(j + 1)) j++;
+        R.push(L[j]);
+        i = j;
+      }
+      return R;
+    },
+    // Percorre a rota com os controles do jogador: anda, agacha, pula para escalar e se deixa cair
+    trilha(L) {
+      const c = g.player.ctrl, p = c.pos, r2 = (v) => +v.toFixed(2);
+      this.at(L[0].x, L[0].z, 0, L[0].y);
+      let n = 0;
+      const fim = (ok, i, por) => {
+        this.key('up', 0);
+        this.low(false);
+        this.run(2);
+        return { ok, i, por, de: L.length, em: [r2(p.x), r2(p.y), r2(p.z)], quer: L[i] && [r2(L[i].x), r2(L[i].y), r2(L[i].z), L[i].modo, L[i].t], s: r2(n / 60) };
+      };
+      for (let i = 1; i < L.length; i++) {
+        const q = L[i], sobe = q.modo === 'sobe';
+        if ((q.t === 2) !== c.low) this.low(q.t === 2);
+        let best = 1e9, par = 0, pulos = 0;
+        this.key('up', 1);
+        for (let k = 0; ; k++) {
+          const d = Math.hypot(q.x - p.x, q.z - p.z), dy = q.y - p.y;
+          if (d < (q.t || sobe ? 0.22 : 0.3) && Math.abs(dy) < 0.75 && !c.climb) break;
+          g.player.cam.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z));
+          g.surv.st = 100;
+          this.run(1);
+          n++;
+          if (g.dead) return fim(false, i, 'morreu');
+          if (d < best - 0.015) {
+            best = d;
+            par = 0;
+          } else par++;
+          if (sobe && dy > 0.4 && !c.climb && par > 6 && pulos < 5) {
+            c.yaw = Math.atan2(q.x - p.x, q.z - p.z);
+            this.tap('jump');
+            this.run(6);
+            pulos++;
+            par = 0;
+            best = 1e9;
+          }
+          if (par > 80 || k > 900) return fim(false, i, 'travou');
+        }
+      }
+      return fim(true, L.length - 1);
+    },
     faz(t, max = 300) {
       if (!t) return null;
       this.tap(t === g.inter.cur ? 'interact' : 'use');

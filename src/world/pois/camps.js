@@ -100,6 +100,7 @@ export function* camp(S) {
     S.sacks(-0.1, 0, 1.0, 0.05, 2, 2);
   });
   line(S, [-1.8, 6.4], [2.4, 7.4], 4);
+  yield;
   // Volumes de equipamento
   S.on(-3.4, 5.6, 0.5, () => {
     S.crate(0, 0, 0, 0.8, { yaw: 0 }).crate(0.95, 0, 0.05, 0.72, { yaw: 0.1 }).crate(0.4, 0.72, 0, 0.66, { yaw: -0.2 });
@@ -107,6 +108,7 @@ export function* camp(S) {
     S.sign('exp', 0.95, 0.34, 0.44, 0.5, { ry: 0.1 });
     S.box('caixote', -1.05, 0, 0.1, -0.15, [['corda', 2], ['fio', 1], ['lamina', 1]], { id: 'equip' });
   });
+  yield;
   post(S, -9.6, 1.4, -HALF - 0.1, [['exp', 0.95, 1.62], ['farol', 0.95, 1.15, 0.12, { h: 0.26 }], ['seta', 0.34, 0.8, 0, { h: 0.24 }]]);
   S.drums(8.6, 3.4, 3, { fallen: [2], cols: [C.rust, C.olive] });
   S.on(-0.9, 0.95, 0.4, () => S.g.set(C.black, L.RUST, 0.8, 0.6).push(0, 0.12, 0, 0.5, 0, 0.8).lathe([[0.001, 0], [0.11, 0.01], [0.13, 0.06], [0.11, 0.14], [0.105, 0.14], [0.12, 0.06], [0.001, 0.02]], 14).pop());
@@ -135,9 +137,13 @@ export function* station(S) {
     S.noSolid(() => S.boards(x0 + (dx / l) * k, z0 + (dz / l) * k, x1 + (dx / l) * k, z1 + (dz / l) * k, F, H, { bw: 0.17, th: 0.02, col: C.cream, gaps, far: false }));
   };
   const hw = W / 2, hd = D / 2;
+  yield;
   wall(-hw, hd, hw, hd, [[1.0, 1.98, 0, 2.05], [3.5, 4.7, 1.0, 1.9]], 1);
+  yield;
   wall(hw, -hd, -hw, -hd, [[2.2, 3.4, 1.0, 1.9]], 1);
+  yield;
   wall(-hw, -hd, -hw, hd, [[1.9, 3.1, 1.0, 1.9]], 1);
+  yield;
   wall(hw, hd, hw, -hd, [], 1);
   for (const [x, z, a] of [[0.5, hd, 0], [hw - 2.8, -hd, 0]]) S.pane(x, F + 1.45, z, a, 1.16, 0.86, { col: C.whiteD, op: 0.3 });
   S.pane(-hw, F + 1.45, 0, HALF, 1.16, 0.86, { col: C.whiteD, broken: true });
@@ -156,6 +162,7 @@ export function* station(S) {
   S.push(0, F + 0.03, 0);
   S.fix('cama', 'cama', 2.5, 0, -1.55, HALF);
   S.fix('forno', 'forno', 2.75, 0, 1.45, -HALF - 0.4, { fuel: 0 });
+  yield;
   S.table(-1.2, 0, -1.95, 2.5, 0.8, 0.76, { col: C.woodG });
   // Rádio de campanha, aberto na lateral
   S.push(-1.6, 0.78, -2.05, 0, 0.12, 0);
@@ -193,6 +200,7 @@ export function* station(S) {
     S.push(0, 0.9, 0).cb(0.34, 0.95, 0.3, { mat: 'wood' }).pop();
     S.f.set(C.white, L.PAINT, 1).push(0, 1.3, 0).box(0.66, 0.7, 0.56, { bevel: 0 }).pop();
   });
+  yield;
   // Mastro com cata-vento
   S.mast(5.6, -6.4, 9.5, { w: 0.42, ga: 0.9 });
   S.push(5.6, S.h(5.6, -6.4) + 9.3, -6.4);
@@ -237,6 +245,7 @@ export function* station(S) {
     S.sign('exp', 0.884, 1.02, 0.6, 0.9, { ry: HALF });
   }, 0.02);
   S.drums(3.6, 5.0, 4, { cols: [C.red, C.rust], fallen: [3] });
+  yield;
   S.crate(-3.4, S.h(-3.4, 3.4), 3.4, 0.7);
   // Trenó
   S.lay(-1.2, 7.2, 0.9, 2, () => {
@@ -259,6 +268,7 @@ export function* post3(S) {
     S.boards(x0, z0, x1, z1, F, H, { layer: L.RUST, col: srgb(0x8f8a80), bw: 0.36, th: 0.06, us: 0.7, rough: 0.8, metal: 0.4, gaps, mat: 'metal', rails: [0.1, 1.15, 2.2], railCol: C.metalD });
   };
   Z(-hw, hd, hw, hd, [[3.9, 4.85, 0, 2.0], [0.8, 2.6, 1.0, 1.8]]);
+  yield;
   Z(hw, -hd, -hw, -hd, [[2.3, 3.5, 1.1, 1.8]]);
   Z(-hw, -hd, -hw, hd, []);
   Z(hw, hd, hw, -hd, []);
@@ -268,6 +278,7 @@ export function* post3(S) {
   S.gable(-hw, 0.1, 0, W * 2, D, 0.001, { only: 1, kind: 'zinco', col: srgb(0x7d7a74), over: 0.4, rafters: false });
   S.pop();
   S.roof(0, F, 0, hw, hd, 2.5, 0, 0.7, 2.28);
+  yield;
   S.door(hw - 2.1, F, hd, 0, 0.94, 1.98, 2.3, { metal: true, col: C.metalD });
   S.push(0, F, 0);
   S.table(-1.2, 0, -0.85, 2.6, 0.75, 0.78, { col: C.metalD });
@@ -321,6 +332,7 @@ export function* post3(S) {
   });
   S.box('caixote', -3.2, S.h(-3.2, 1.0), 1.0, 0.2, [['corda', 1], ['sucata', 3], ['fio', 1]], { id: 'fora' });
   S.box('solto', 0.4, S.h(0.4, 3.2) + 0.01, 3.2, 0.5, [['sucata', 2]], { id: 's1' });
+  yield;
   S.rubble(5.4, -4.6, 3.2, 16, { rock: true, s: 0.6 });
 }
 
@@ -364,11 +376,19 @@ export function* lookout(S) {
     S.push((p[0] + q[0]) / 2, H + 0.55, (p[1] + q[1]) / 2, 0, Math.atan2(-(q[1] - p[1]), q[0] - p[0]), 0).cb(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2, 0.55, 0.05, { mat: 'wood', thin: true }).pop();
   };
   S.push(0, 0, 0, 0, (nf - 1) * HALF, 0);
+  // Passarela do último patamar até a abertura: sem ela seria preciso contornar a quina no vazio
+  const bx = 1.9, oz = a + 0.6;
+  S.planks(bx, H - 0.035, -a, 1.12, 1.35, { col: C.woodG, th: 0.07, far: true });
+  S.beam([1.42, H - 0.12, -oz], [1.42, H - 0.12, -w], 0.08, 0.14, { col: C.woodG }).beam([1.5, H - 0.16, -oz + 0.1], [1.5, H - 1.3, -w], 0.09, 0.09, { col: C.woodG });
+  S.beam([2.5, H + 0.95, -oz + 0.1], [1.38, H + 0.95, -oz + 0.1], 0.05, 0.08, { col: C.woodG }).beam([1.38, H + 0.95, -oz + 0.1], [1.38, H + 0.95, -w], 0.05, 0.08, { col: C.woodG });
+  S.beam([1.38, H - 0.1, -oz + 0.1], [1.38, H + 1, -oz + 0.1], 0.08, 0.08, { col: C.woodG });
+  S.push(bx, H + 0.5, -oz + 0.05).cb(0.56, 0.5, 0.04, { mat: 'wood', thin: true }).pop().push(1.38, H + 0.5, -a).cb(0.04, 0.5, 0.62, { mat: 'wood', thin: true }).pop();
   rail([-w, w], [w, w]);
   rail([w, w], [w, -w + 0.2]);
   rail([-w, -w], [-w, w]);
   rail([w - 1.05, -w], [-w, -w]);
   S.pop();
+  yield;
   S.gable(0, H + 2.4, 0, w * 2, w * 2, 1.35, { kind: 'palha', over: 0.5 });
   S.roof(0, H, 0, w, w, 2.6, 0, 0.15, 2.2);
   // Luneta sobre tripé
@@ -384,6 +404,7 @@ export function* lookout(S) {
   S.spot('luneta', 0, 1.2, 0, 0);
   S.pop();
   S.box('mochila', -1.8, H + 0.04, 1.8, 2.2, [['barra', 1], ['corda', 1], ['tocha', 1]], { id: 'moc', col: 0 });
+  yield;
   S.crate(1.75, H, -1.75, 0.6, { yaw: 0.1 });
   S.note('mirante', 1.75, H + 0.57, -1.75, 0.8, 'diario');
   S.g.set(C.woodG, L.PLANK, 1).push(-w + 0.16, H + 1.45, 0).box(0.03, 0.7, 1.05, { bevel: 0.006 }).pop();
@@ -408,6 +429,7 @@ export function* cabin(S) {
   S.logs(-hw, hd, hw, hd, F, H, { col: lc, gaps: [[2.5, 3.5, -1, 2.02], [4.4, 5.4, 0.95, 1.75]] });
   S.logs(hw, -hd, -hw, -hd, F, H, { col: lc, gaps: [[1.2, 2.2, 0.95, 1.75]] });
   S.logs(-hw, -hd, -hw, hd, F, H, { col: lc, off: 0.5, gaps: [[2.1, 3.1, 0.95, 1.75]] });
+  yield;
   S.logs(hw, hd, hw, -hd, F, H, { col: lc, off: 0.5 });
   S.pane(-hw + 4.9, F + 1.35, hd, 0, 0.98, 0.78, { t: 0.09, d: 0.3 });
   S.pane(hw - 1.7, F + 1.35, -hd, 0, 0.98, 0.78, { t: 0.09, d: 0.3 });
@@ -416,11 +438,13 @@ export function* cabin(S) {
   // Telhado e oitões
   S.push(0, F + H, 0, 0, HALF, 0);
   S.gable(0, 0, 0, D, W, 1.55, { kind: 'tabua', over: 0.55, lost: 0.02 });
+  yield;
   for (const s of [-1, 1]) S.boards(-hd, (s * (W - 0.1)) / 2, hd, (s * (W - 0.1)) / 2, 0, (t) => 0.02 + 1.5 * (1 - Math.abs(t * 2 - 1)), { bw: 0.22, th: 0.05, col: C.woodG });
   S.pop();
   for (const x of [-1.6, 1.6]) S.beam([x, F + H + 0.02, -hd], [x, F + H + 0.02, hd], 0.16, 0.18, { col: lc });
   S.roof(0, F, 0, hw - 0.02, hd - 0.02, 3.6, 0, 0.7, H);
   S.door(-hw + 2.5, F + 0.02, hd, 0, 0.98, 1.98, 1.4, { col: C.wood });
+  yield;
   // Varanda
   S.planks(0, F - 0.05, hd + 0.95, W, 1.8, { along: 'x', bw: 0.2, th: 0.06, col: C.woodG, far: true });
   S.push(0, F / 2 - 0.35, hd + 0.95).cb(hw, F / 2 + 0.3, 0.9, { mat: 'wood' }).pop();
@@ -437,6 +461,7 @@ export function* cabin(S) {
   S.fix('caixa', 'caixa', 2.6, 0, 1.6, -HALF, { items: [['corda', 1], ['anzol', 2], ['tabua', 4]] });
   S.table(-0.3, 0, -1.85, 1.7, 0.85, 0.76, { col: C.wood });
   S.chair(-0.6, 0, -1.05, Math.PI + 0.2);
+  yield;
   S.chair(0.75, 0, -1.5, -HALF - 0.3);
   S.lantern(-0.9, 0.785, -2.0);
   S.note('caetano2', -0.1, 0.79, -1.8, 0.25, 'diario');
@@ -462,6 +487,7 @@ export function* cabin(S) {
   S.fence([[-9.5, 2.2], [-5.4, 2.2]], { lost: 0.3 });
   S.ground(-7.05, 4.9, 2.6, 2.7, 0, srgb(0x4a3626), { k: 0.95, rect: true, edge: 5, bump: 0.05, n: 14 });
   S.zone(-7.05, 4.9, 2.9);
+  yield;
   // Espantalho
   S.on(-7.1, 3.0, 0.2, () => {
     S.beam([0, -0.3, 0], [0, 1.75, 0], 0.07, 0.07, { col: C.woodG, solid: true, thin: true }).beam([-0.7, 1.35, 0], [0.7, 1.38, 0], 0.055, 0.055, { col: C.woodG });

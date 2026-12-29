@@ -11,6 +11,35 @@ const norm = (a) => {
 };
 export const xf = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(E.set(rx, ry, rz, 'YXZ')), Array.isArray(s) ? new Vector3(...s) : new Vector3(s, s, s));
 
+// Vértices da caixa chanfrada: sinal e recuo por eixo, normal e a regra da textura. Faces (24), arestas (48) e cantos (24).
+const CAIXA = (() => {
+  const v = [], i = [], R = Math.SQRT1_2, add = (s, k, n, a, c) => (v.push(...s, ...k, ...n, a, c), v.length / 11 - 1);
+  const at = (l) => {
+    const r = [0, 0, 0];
+    for (const [k, q] of l) r[k] = q;
+    return r;
+  };
+  const quad = (a, b, c, d) => i.push(a, b, c, a, c, d);
+  for (let ax = 0; ax < 3; ax++) for (const s of [1, -1]) {
+    const U = (ax + 1) % 3, V1 = (ax + 2) % 3, f = (u, w) => add(at([[ax, s], [U, u], [V1, w]]), at([[U, 1], [V1, 1]]), at([[ax, s]]), ax === 0 ? 2 : 0, ax === 1 ? 2 : 1);
+    const a = f(-1, -1), c = f(1, -1), e = f(1, 1), g = f(-1, 1);
+    if (s > 0) quad(a, c, e, g);
+    else quad(a, g, e, c);
+  }
+  for (let ax = 0; ax < 3; ax++) for (const su of [1, -1]) for (const sv of [1, -1]) {
+    const U = (ax + 1) % 3, V1 = (ax + 2) % 3, f = (t, k) => add(at([[ax, t], [U, su], [V1, sv]]), at([[ax, 1], [U, k], [V1, 1 - k]]), at([[U, su * R], [V1, sv * R]]), ax, k);
+    const a = f(-1, 0), c = f(1, 0), e = f(1, 1), g = f(-1, 1);
+    if (su * sv > 0) quad(a, g, e, c);
+    else quad(a, c, e, g);
+  }
+  for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
+    const f = (k) => add([sx, sy, sz], [1, 1, 1].map((_, q) => (q === k ? 0 : 1)), [sx * 0.577, sy * 0.577, sz * 0.577], 0, 0), a = f(0), c = f(1), e = f(2);
+    if (sx * sy * sz > 0) i.push(a, c, e);
+    else i.push(a, e, c);
+  }
+  return { v: new Float32Array(v), i };
+})();
+
 export class Geo {
   constructor() {
     this.p = [];
@@ -41,15 +70,13 @@ export class Geo {
   get count() {
     return this.p.length / 3;
   }
-  v(x, y, z, nx, ny, nz, u, v, ao = 1, tint) {
-    V.set(x, y, z).applyMatrix4(this.M);
-    VN.set(nx, ny, nz).transformDirection(this.M);
-    this.p.push(V.x, V.y, V.z);
-    this.n.push(VN.x, VN.y, VN.z);
+  v(x, y, z, nx, ny, nz, u, v, ao = 1, tint = 1) {
+    const e = this.M.elements, c = this.col, m = this.mat, X = e[0] * nx + e[4] * ny + e[8] * nz, Y = e[1] * nx + e[5] * ny + e[9] * nz, Z = e[2] * nx + e[6] * ny + e[10] * nz, l = Math.sqrt(X * X + Y * Y + Z * Z) || 1;
+    this.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+    this.n.push(X / l, Y / l, Z / l);
     this.u.push(u, v);
-    const t = tint ?? 1;
-    this.c.push(this.col[0] * t, this.col[1] * t, this.col[2] * t, ao);
-    this.m.push(...this.mat);
+    this.c.push(c[0] * tint, c[1] * tint, c[2] * tint, ao);
+    this.m.push(m[0], m[1], m[2], m[3]);
     return this.p.length / 3 - 1;
   }
   tri(a, b, c) {
@@ -108,52 +135,24 @@ export class Geo {
   }
   // Caixa com chanfro: o chanfro quebra a luz e evita aparência de bloco
   box(w, h, d, o = {}) {
-    const b = Math.min(o.bevel ?? 0.012, w / 2.01, h / 2.01, d / 2.01), us = o.us ?? 1, x = w / 2, y = h / 2, z = d / 2, ao = o.ao ?? 1;
-    const face = (ax, s, A, B, Cx) => {
-      // ax: eixo normal, A/B: meias dimensões
-      const f = (u, v, k) => {
-        const q = [0, 0, 0], n = [0, 0, 0];
-        q[ax] = s * (Cx - (k ? 0 : 0));
-        const U1 = (ax + 1) % 3, V1 = (ax + 2) % 3;
-        q[U1] = u;
-        q[V1] = v;
-        n[ax] = s;
-        const uv = ax === 1 ? [q[0], q[2]] : ax === 0 ? [q[2], q[1]] : [q[0], q[1]];
-        return this.v(...q, ...n, (uv[0] + (o.ou || 0)) * us, (uv[1] + (o.ov || 0)) * us, ao);
-      };
-      const a = f(-A, -B), c = f(A, -B), e = f(A, B), g = f(-A, B);
-      if (s > 0) this.quad(a, c, e, g);
-      else this.quad(a, g, e, c);
-      return [a, c, e, g];
-    };
-    const dim = [x, y, z], F = {};
-    for (let ax = 0; ax < 3; ax++) for (const s of [1, -1]) F[ax + (s > 0 ? '+' : '-')] = face(ax, s, dim[(ax + 1) % 3] - b, dim[(ax + 2) % 3] - b, dim[ax]);
-    if (b <= 0) return this;
-    // Arestas chanfradas
-    for (let ax = 0; ax < 3; ax++) {
-      const U1 = (ax + 1) % 3, V1 = (ax + 2) % 3;
-      for (const su of [1, -1]) for (const sv of [1, -1]) {
-        const n = [0, 0, 0];
-        n[U1] = su * 0.7071;
-        n[V1] = sv * 0.7071;
-        const P = (t, k) => {
-          const q = [0, 0, 0];
-          q[ax] = t * (dim[ax] - b);
-          q[U1] = su * (dim[U1] - (k ? b : 0));
-          q[V1] = sv * (dim[V1] - (k ? 0 : b));
-          return this.v(...q, ...n, q[ax] * us, k * b * us * 2, ao);
-        };
-        const a = P(-1, 0), c = P(1, 0), e = P(1, 1), g = P(-1, 1);
-        if (su * sv > 0) this.quad(a, g, e, c);
-        else this.quad(a, c, e, g);
-      }
+    const b = Math.min(o.bevel ?? 0.012, w / 2.01, h / 2.01, d / 2.01), us = o.us ?? 1, ou = o.ou || 0, ov = o.ov || 0, x = w / 2, y = h / 2, z = d / 2;
+    const base = this.count, e = this.M.elements, [cr, cg, cb] = this.col, [m0, m1, m2, m3] = this.mat, ao = o.ao ?? 1, nv = b > 0 ? 96 : 24, T = CAIXA.v, I = CAIXA.i, q = [0, 0, 0];
+    for (let k = 0; k < nv; k++) {
+      const t = k * 11, nx = T[t + 6], ny = T[t + 7], nz = T[t + 8], a = T[t + 9], c = T[t + 10];
+      q[0] = T[t] * (x - T[t + 3] * b);
+      q[1] = T[t + 1] * (y - T[t + 4] * b);
+      q[2] = T[t + 2] * (z - T[t + 5] * b);
+      this.p.push(e[0] * q[0] + e[4] * q[1] + e[8] * q[2] + e[12], e[1] * q[0] + e[5] * q[1] + e[9] * q[2] + e[13], e[2] * q[0] + e[6] * q[1] + e[10] * q[2] + e[14]);
+      const X = e[0] * nx + e[4] * ny + e[8] * nz, Y = e[1] * nx + e[5] * ny + e[9] * nz, Z = e[2] * nx + e[6] * ny + e[10] * nz, l = Math.sqrt(X * X + Y * Y + Z * Z) || 1;
+      this.n.push(X / l, Y / l, Z / l);
+      // Faces usam os dois eixos do plano; arestas, o comprimento e a largura do chanfro
+      if (k < 24) this.u.push((q[a] + ou) * us, (q[c] + ov) * us);
+      else if (k < 72) this.u.push(q[a] * us, c * b * us * 2);
+      else this.u.push(0, 0);
+      this.c.push(cr, cg, cb, ao);
+      this.m.push(m0, m1, m2, m3);
     }
-    for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
-      const n = [sx * 0.577, sy * 0.577, sz * 0.577];
-      const a = this.v(sx * x, sy * (y - b), sz * (z - b), ...n, 0, 0, ao), c = this.v(sx * (x - b), sy * y, sz * (z - b), ...n, 0, 0, ao), e = this.v(sx * (x - b), sy * (y - b), sz * z, ...n, 0, 0, ao);
-      if (sx * sy * sz > 0) this.tri(a, c, e);
-      else this.tri(a, e, c);
-    }
+    for (let k = 0, n = b > 0 ? I.length : 36; k < n; k++) this.i.push(base + I[k]);
     return this;
   }
   // Superfície de revolução: perfil [[raio, y], ...]

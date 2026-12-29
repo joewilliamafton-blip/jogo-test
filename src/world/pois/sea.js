@@ -280,7 +280,9 @@ export function* lighthouse(S) {
     S.box('caixote', -0.8, 0.12, -0.55, 0.15, [['sucata', 3], ['fio', 1]], { id: 'ger' });
   });
   S.wire([8.0, S.h(8.0, -5) + 2.1, -4.4], [LAMP.x + 2.4, 3.4, LAMP.z - 2.2], 0.35, 0.014, C.black);
+  yield;
   S.drums(10.0, -2.6, 4, { cols: [C.rust, C.teal, C.metalD], fallen: [3] });
+  yield;
   S.fence([[-10.2, -8.6], [-6.4, -9.2], [-2.6, -9.0]], { lost: 0.3 });
   S.ground(1.0, -5.4, 2.4, 5.4, -0.1, srgb(0x8f8468), { k: 0.7, n: 14 });
   S.ground(-1.6, -2.0, 3.0, 1.0, 0.1, srgb(0x8f8468), { k: 0.65, n: 10 });
@@ -289,7 +291,9 @@ export function* lighthouse(S) {
   // Escada de madeira do terreiro até a praia, em dois lances com patamar
   deck(S, 3.1, -0.36, 10.0, 1.5, 2.1, [[-0.75, -1.0, -0.75, 1.05], [-0.75, 1.05, 0.05, 1.05]]);
   flight(S, [3.95, -0.36, 10.55], [12.2, -7.8, 15.7], 1.15);
+  yield;
   deck(S, 12.95, -7.8, 16.65, 2.1, 2.3, [[1.05, -1.15, 1.05, 1.15], [0.2, -1.15, 1.05, -1.15], [0.1, 1.15, 1.05, 1.15]]);
+  yield;
   flight(S, [12.0, -7.8, 17.35], [4.0, S.h(4.0, 23.6) + 0.02, 23.6], 1.15);
   S.on(5.0, 24.9, -0.45, () => {
     S.beam([0, -0.5, 0], [0, 1.45, 0], 0.09, 0.09, { col: C.wood });
@@ -441,6 +445,7 @@ export function* ship(S) {
   for (const z of [29.15, 33.75]) S.bx(0, dk(z / LS) - 0.02, z, 3.2, 0.42, 0.09, { bevel: 0.01, mat: 'metal' });
   // Escada de tábuas do porão ao convés
   gang(S, [0.75, y, 28.0], [0.75, dk(0.725) + 0.38, 33.6], 0.95);
+  yield;
   S.crate(-2.1, y, 27.6, 0.8, { yaw: 0.2 }).crate(-2.0, y, 28.6, 0.66, { yaw: -0.3 }).crate(2.4, y, 30.6, 0.7, { yaw: 0.1 });
   S.barrel(2.2, y, 32.4, { wood: true, r: 0.32, h: 0.8 }).barrel(1.75, y, 33.1, { wood: true, r: 0.32, h: 0.8 });
   S.cot(-1.9, y, 34.4, 0, C.khaki);
@@ -479,6 +484,7 @@ export function* ship(S) {
   // Popa, afundando de ré
   STERN();
   half(S, 0, 14, { lost: (i, j, e) => (i === 13 && j !== 1) || (i === 12 && j === 3 && e > 0) || (i === 11 && j === 2 && e < 0), bones: [0, 1], dk1: 1, open: (i) => i === 12 });
+  yield;
   S.g.set(BLUE, L.PAINT, 0.85, 0.3).sheet(6, 5, (u, v) => {
     const p = sec(0, v, 1);
     return [(u * 2 - 1) * Math.max(0.02, p[0]), p[1], -0.25 * (1 - (u * 2 - 1) ** 2) * v];
@@ -499,6 +505,7 @@ export function* ship(S) {
   S.roof(0, D, (z0 + z1) / 2, hW, (z1 - z0) / 2, hh, 0, 0.6, hh - 0.05);
   const Y = D + hh + 0.1, w0 = 9.0, w1 = 12.8, wW = 2.2;
   S.boards(-wW, w1, wW, w1, Y, 2.3, { ...P, gaps: [[0.35, 1.45, 0.95, 1.85], [1.65, 2.75, 0.95, 1.85], [2.95, 4.05, 0.95, 1.85]] });
+  yield;
   S.boards(wW, w1, wW, w0, Y, 2.3, { ...P, gaps: [[0.4, 1.5, 0.95, 1.85], [2.2, 3.1, 0.0, 2.0]] });
   S.boards(wW, w0, -wW, w0, Y, 2.3, P);
   S.boards(-wW, w0, -wW, w1, Y, 2.3, { ...P, gaps: [[0.7, 1.6, 0.0, 2.0], [2.3, 3.4, 0.95, 1.85]] });
@@ -525,6 +532,7 @@ export function* ship(S) {
   S.box('caixote', -1.9, D - 0.02, 5.2, 0.1, [['racao', 2], ['agua', 1], ['tecido', 2]], { id: 'camb' });
   S.box('mochila', 2.0, D, 8.0, 0.6, [['couro', 2], ['anzol', 2], ['bandagem', 1]], { id: 'moc', col: 2 });
   S.cot(2.1, D, 10.6, 0, C.olive).cot(-2.1, D, 8.6, 0, C.khaki);
+  yield;
   // Escada da casaria, balaústres, chaminé, turcos vazios
   S.set(C.metalD, L.RUST, 0.7, 0.5).stairs(1.75, D, z1 + 0.2 + 2.86, 0, 0.95, 11, (hh + 0.1) / 11, 0.26, { th: 0.05, mat: 'metal' });
   for (const s of [-1, 1]) S.rod([1.75 + s * 0.5, D + 0.95, z1 + 3.0], [1.75 + s * 0.5, Y + 0.95, z1 + 0.3], 0.022, { col: WT });
@@ -564,10 +572,12 @@ export function* ship(S) {
   });
   const c1 = [9.2, S.h(9.2, -8) + 0.05, -8];
   for (let i = 0; i < 2; i++) S.wire(i ? c1 : hawse, i ? [9.35, S.h(9.35, -7.7) + 0.2, -7.8] : c1, i ? 0.05 : 0.6, 0.045, C.iron);
+  yield;
   S.on(13.6, -2.4, 0.5, () => {
     S.crate(0, 0, 0, 0.85).crate(1.15, 0, 0.35, 0.7, { yaw: 0.5 }).crate(0.25, 0.85, 0.05, 0.6, { yaw: 0.3 });
     S.box('caixote', -1.2, 0, 0.5, -0.4, [['corda', 1], ['tabua', 3]], { id: 'praia' });
   });
+  yield;
   S.barrel(7.2, S.h(7.2, 1.6), 1.6, { wood: true, r: 0.32, h: 0.8, rx: HALF, yaw: 0.7 });
   S.barrel(16.2, S.h(16.2, 1.0) + 0.24, 1.0, { r: 0.29, col: C.rust, rx: HALF, yaw: 1.4 });
   S.ground(-1, -7, 5, 4, 0.2, C.sandL, { k: 0.8, bump: 0.5, n: 14, kind: 0 });

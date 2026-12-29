@@ -106,16 +106,18 @@ export function suitcase(g, w, h, d, col, o = {}) {
 }
 
 // Seção cilíndrica. o: { n: fileiras, torn0, torn1, seats, noWin, noBin, seed, whole: intacta, como antes do acidente }
-export function cabin(S, o) {
+export function* cabin(S, o) {
   const len = o.n * PITCH, z0 = -len / 2, z1 = len / 2, Z = [z0], R = S.r, g = S.g;
   for (let i = 0; i < o.n; i++) Z.push(z0 + i * PITCH + 0.305, z0 + i * PITCH + 0.555, z0 + (i + 1) * PITCH);
   const wz = (j) => j % 3 === 1, noWin = o.noWin || [], j0 = o.torn0 ? jag(o.seed, 0.5) : null, j1 = o.torn1 ? jag(o.seed + 7, 0.5) : null;
   const door = o.door, hole = (i, j) => (isWin(i) && wz(j) && !noWin.includes((j / 3) | 0)) || (door && j >= door[1] * 3 && j < door[1] * 3 + 3 && (door[0] > 0 ? i >= 4 && i <= 9 : i >= 14 && i <= 19)) || o.gone?.(i, j);
   shell(S, { Z, rad: cyl(R0), col: skinCol, skip: hole, j0, j1, soot: o.whole ? 0 : o.soot ?? 0.75 });
+  yield;
   // Forro interno: termina antes do rasgo e deixa cavernas à mostra
   const a = o.torn0 ? 0.55 : 0, b = o.torn1 ? 0.55 : 0, Zi = Z.filter((z) => z >= z0 + a && z <= z1 - b), off = Z.indexOf(Zi[0]);
   shell(S, { Z: Zi, rad: cyl(1.82), dir: -1, i0: 4, i1: 20, col: (i) => (i >= 9 && i <= 14 ? C.white : PANEL), layer: o.whole ? L.PLASTIC : L.PAINT, rough: 0.95, metal: 0, us: o.whole ? 1.3 : 0.62, skip: (i, j) => hole(i, j + off), soot: o.whole ? 0 : 0.55 });
   shell(S, { Z: [z0, ...Z.filter((z) => z > z0 && z < z1), z1], rad: cyl(1.925), dir: -1, col: () => PRIMER, layer: L.PAINT, rough: 0.9, metal: 0.1, skip: (i, j) => hole(i, j) || (Z[j] > z0 + a + 0.9 && Z[j] < z1 - b - 0.9), j0, j1 });
+  yield;
   // Molduras e vidros das janelas
   for (let r = 0; r < o.n; r++) if (!noWin.includes(r)) for (const s of [1, -1]) {
     if (door && door[1] === r && door[0] === s) continue;
@@ -134,6 +136,7 @@ export function cabin(S, o) {
       for (const q of [1, -1]) face(G, ...c.map(([y, z], k) => G.v(X(1.9, y), y * 1.9, zc + z, s * q, 0.1, 0, k > 1 ? 1 : 0, k % 3 ? 1 : 0)));
     }
   }
+  yield;
   // Cavernas e longarinas expostas
   for (const [e, on] of [[z0, o.torn0], [z1, o.torn1]]) if (on) for (let q = 0; q < 2; q++) {
     const z = e + (e < 0 ? 1 : -1) * (0.12 + q * 0.40), arc = [];
@@ -147,6 +150,7 @@ export function cabin(S, o) {
     const t = (-10 + i * 28) * D, d = e < 0 ? 1 : -1;
     g.set(PRIMER, L.PAINT, 0.8, 0.3).tube([[Math.cos(t) * 1.89, Math.sin(t) * 1.89, e + d * 0.85], [Math.cos(t) * 1.88, Math.sin(t) * 1.88, e + d * 0.1], [Math.cos(t) * (1.86 - R.next() * 0.35), Math.sin(t) * (1.86 - R.next() * 0.3), e - d * R.range(0.1, 0.5)]], 0.017, 5);
   }
+  yield;
   // Chapas arrancadas e fiação solta
   for (const [e, on] of [[z0, o.torn0], [z1, o.torn1]]) if (on) {
     const d = e < 0 ? -1 : 1;
@@ -169,6 +173,7 @@ export function cabin(S, o) {
       g.set(srgb(0xc9bd8f), L.CLOTH, 1).push(Math.cos(t) * 1.83, Math.sin(t) * 1.83, e - d * 0.35, 0, 0, t).ball(0.05, 0.26, 0.3, 9, 6, (n) => 1 + 0.25 * gnoise2(n[1] * 4 + i, n[2] * 4, 3)).pop();
     }
   }
+  yield;
   // Piso com carpete, faixa central e vigas
   const f0 = z0 + (o.torn0 ? -0.15 : 0), f1 = z1 + (o.torn1 ? 0.15 : 0);
   g.set(CARPET, L.CLOTH, 1).push(0, FL - 0.03, (f0 + f1) / 2).box(3.62, 0.06, f1 - f0, { bevel: 0.01, us: 3 }).pop();
@@ -189,7 +194,12 @@ export function cabin(S, o) {
     g.set(C.white, L.PLASTIC, 0.7).push(0, 1.76 - hang * 0.4, z0 + (r + 1) * PITCH, hang, 0, hang * 0.5).box(0.34, 0.05, PITCH * 1.5, { bevel: 0.015 }).pop();
   }
   // Poltronas
-  for (const [r, s, q] of o.seats || []) seat(S, s * 1.14, z0 + (r + 0.42) * PITCH, q);
+  let k = 0;
+  for (const [r, s, q] of o.seats || []) {
+    if (k++ % 3 === 0) yield;
+    seat(S, s * 1.14, z0 + (r + 0.42) * PITCH, q);
+  }
+  yield;
   // Colisão da casca (octógono) e do piso
   const zc = (z0 + z1) / 2, hz = len / 2, m = { mat: 'metal' };
   S.push(0, FL - 0.06, zc).cb(1.86, 0.06, hz + 0.1, { mat: 'metal' }).pop();
@@ -360,10 +370,12 @@ export function* wreck(S) {
     return l;
   };
   // ---- Proa: bico na linha das árvores ----
-  S.lay(-6, -13, Math.PI + 0.32, 9, () => {
-    const c = cabin(S, { n: 6, torn0: true, seed: 3, door: [1, 5], seats: seatsFrom(6, ['5e', '5d', '0e', '3d', '4d']), noWin: [5], broken: 0.3, binOpen: 0.4 });
+  yield* S.layBy(-6, -13, Math.PI + 0.32, 9, function* () {
+    const c = yield* cabin(S, { n: 6, torn0: true, seed: 3, door: [1, 5], seats: seatsFrom(6, ['5e', '5d', '0e', '3d', '4d']), noWin: [5], broken: 0.3, binOpen: 0.4 });
+    yield;
     S.push(0, 0, c.z1);
     nose(S);
+    yield;
     S.box('escotilha', 0, FL + 0.006, -0.52, 0, [['bateria', 1]], { id: 'bateria', lock: 'martelo', text: 'Forçar a escotilha' });
     S.box('maleta', -1.34, FL, 0.45, 1.5, [['bandagem', 2], ['remedio', 1]], { id: 'kit1' });
     S.em.set(srgb(0xff6a50), 0, 1, 0, 7).push(0, 1.44, 0.06).box(0.16, 0.05, 0.05, { bevel: 0.01 }).pop();
@@ -381,17 +393,19 @@ export function* wreck(S) {
     S.push(2.35, FL - 0.29, c.z1 - 0.43, 0, 0, -0.52).cb(0.72, 0.05, 0.42, { mat: 'metal' }).pop();
     ramp(S, c.z0, -1);
   }, 1.0, 0.05);
+  yield;
   S.part();
   yield;
   // ---- Meio: raiz das asas, onde estava o 14C ----
-  S.lay(3, 7, Math.PI - 0.16, 9, () => {
-    const c = cabin(S, { n: 9, torn0: true, torn1: true, seed: 8, seats: seatsFrom(9, ['0d', '2e', '5e', '6d', '8e', '4d']), broken: 0.5, binOpen: 0.5, gone: (i, j) => i >= 12 && i <= 16 && j >= 14 && j <= 20 && !(i === 12 && j < 16) && !(i === 16 && j > 18), noBin: (r, s) => r === 4 && s < 0, soot: 0.9 });
+  yield* S.layBy(3, 7, Math.PI - 0.16, 9, function* () {
+    const c = yield* cabin(S, { n: 9, torn0: true, torn1: true, seed: 8, seats: seatsFrom(9, ['0d', '2e', '5e', '6d', '8e', '4d']), broken: 0.5, binOpen: 0.5, gone: (i, j) => i >= 12 && i <= 16 && j >= 14 && j <= 20 && !(i === 12 && j < 16) && !(i === 16 && j > 18), noBin: (r, s) => r === 4 && s < 0, soot: 0.9 });
     seat(S, 1.12, c.z0 + 5.5 * PITCH, { ry: 1.25, rx: -0.42, dy: 0.08 });
     hullDecal(S, 'rotasul', 58, 24, c.z0 + 0.7, c.z1 - 0.9);
     hullDecal(S, 'rotasul', 122, 156, c.z1 - 0.9, c.z0 + 0.7);
     S.box('mala', -1.05, FL + 0.01, c.z0 + 4.4 * PITCH, -0.3, [['barra', 2], ['agua', 1]], { id: 'm2', col: 1 });
     S.box('mochila', 0.2, FL + 0.01, c.z1 - 1.1, 0.9, [['corda', 1], ['linha', 2], ['tecido', 1]], { id: 'm3' });
     S.note('assento', -1.62, 0.1, c.z0 + 3.4 * PITCH, 1.2, 'bilhete');
+    yield;
     // Cotos das asas
     for (const q of [1, -1]) {
       S.push(q * 1.75, -0.95, 0.4, 0, 0, q * 0.05);
@@ -402,11 +416,13 @@ export function* wreck(S) {
     ramp(S, c.z1, 1);
     S.smoke(0.4, 1.9, 0.6, { k: 1.2, r: 0.5 });
   }, 0.98, -0.04);
+  yield;
   S.part();
   yield;
   // ---- Cauda: perto da água, tombada ----
-  S.lay(-13, 27, Math.PI + 0.55, 8, () => {
-    const c = cabin(S, { n: 5, torn1: true, seed: 5, seats: seatsFrom(5, ['4e', '3d', '1e', '1d', '0e', '0d']), noWin: [0, 1], broken: 0.4, binOpen: 0.6 });
+  yield* S.layBy(-13, 27, Math.PI + 0.55, 8, function* () {
+    const c = yield* cabin(S, { n: 5, torn1: true, seed: 5, seats: seatsFrom(5, ['4e', '3d', '1e', '1d', '0e', '0d']), noWin: [0, 1], broken: 0.4, binOpen: 0.6 });
+    yield;
     // Cone de cauda
     const LT = 6.2, Z = Array.from({ length: 9 }, (_, i) => -LT + (LT * i) / 8), rad = (z) => {
       const t = -z / LT;
@@ -423,6 +439,7 @@ export function* wreck(S) {
     S.box('carrinho', 0.42, FL, 1.35, 1.2, [['agua', 2], ['racao', 2]], { id: 'carrinho' });
     foil(S, [[0, 1.2, -2.2, 3.9, 0.42], [0, 3.4, -3.4, 3.0, 0.32], [0, 5.9, -4.8, 2.0, 0.2]], { up: true });
     for (const q of [1, -1]) foil(S, [[q * 0.6, 0.75, -4.0, 2.4, 0.3], [q * 2.2, 0.85, -4.7, 1.9, 0.24], [q * (q > 0 ? 4.4 : 2.9), 0.97, -5.6, 1.3, 0.18]], {});
+    yield;
     // Logotipo da deriva
     for (const q of [1, -1]) {
       const [u0, v0, u1, v1] = dRect('logo');
@@ -439,6 +456,7 @@ export function* wreck(S) {
     S.box('mala', 1.1, FL + 0.01, c.z1 - 1.5, 2.6, [['tecido', 1], ['cantil', 1]], { id: 'm4', col: 2 });
     ramp(S, c.z1, 1);
   }, 0.92, 0.10);
+  yield;
   S.part();
   yield;
   // ---- Asa esquerda com motor, arrancada na areia ----
@@ -481,6 +499,7 @@ export function* wreck(S) {
   const BAG = [srgb(0x7c2f2a), srgb(0x2f5a73), srgb(0x3b3f3c), srgb(0xb9823a), srgb(0x5c4a6b), srgb(0x3f6b4f)];
   for (let i = 0; i < 15; i++) {
     const t = i / 15, x = -10 + R.range(-9, 20) * (0.5 + t * 0.6), z = -6 + t * 36 + R.range(-3, 3);
+    yield;
     S.lie(x, z, R.range(0, 6), () => {
       S.push(0, 0, 0, R.range(-0.15, 0.15), 0, R.range(-0.2, 0.2));
       const big = R.next() < 0.55, W = big ? 0.68 : 0.5, H = big ? 0.27 : 0.21, Dd = big ? 0.46 : 0.36;
@@ -508,11 +527,13 @@ export function* wreck(S) {
   // Areia queimada, óleo e ferragens onde a fuselagem se partiu
   const BURN = srgb(0x2a2420), OIL = srgb(0x17140f);
   S.ground(1.5, 13, 5.2, 4.2, 0.4, BURN, { k: 0.86, n: 16 }).ground(4, 0.5, 4.2, 3.0, 0.1, BURN, { k: 0.8, n: 14 }).ground(13, -6, 3.6, 4.6, -0.7, OIL, { k: 0.9, n: 14, rough: 0.5 }).ground(-6, -8, 3.6, 2.8, 0.2, BURN, { k: 0.72 }).ground(-14, 20.5, 4.0, 2.8, 0.7, BURN, { k: 0.66 }).ground(-13, 8, 2.4, 3.6, 0.9, OIL, { k: 0.75, rough: 0.5 });
+  yield;
   pile(S, 2.2, 12.6, 3.4, 26);
   pile(S, 4.4, 1.2, 2.8, 20);
   pile(S, -4.6, -8.0, 2.6, 16);
   pile(S, -15.8, 21.8, 2.6, 16);
   pile(S, 12, -4.5, 3, 10);
+  yield;
   pile(S, -17, 9, 2.4, 9);
   deadPalm(S, -11, -14, 0.5, 5.5);
   deadPalm(S, 0.5, -19, -0.35, 6.2);

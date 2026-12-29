@@ -57,6 +57,7 @@ export function* castle(S) {
   const TW = [[-2.62, 3.5, 9.5, 2.4], [-0.62, 3.7, 11, 1.0], [0.0, 3.3, 7.4, 3.0], [1.95, 3.6, 8.2, 2.8], [-2.05, 3.2, 6.4, 2.2]]; // ângulo, raio, altura, desabamento
   const hf = (a) => 6.2 * cl(0.18 + 1.55 * vnoise2(Math.cos(a) * 3.3 + 5, Math.sin(a) * 3.3 + 2, 4), 0.14, 1);
   S.ring(0, 0, RO, -Math.PI, Math.PI, hf, 1.7, { rag: 1.1, merlon: true, lost: 0.4, far: true, step: 1.7, gaps: [...GA.map((a) => [a - 0.043, a + 0.043, -3, 4.6]), ...TW.map(([a, r]) => [a - (r - 1.2) / RO, a + (r - 1.2) / RO, -9, 99]), [1.27 - 3.2 / RO, 1.27 + 3.2 / RO, -9, 99]] });
+  yield;
   for (const a of [-2.95, -2.2, -0.9, 0.05, 1.55, 2.05]) S.rubble(...pol(RO + 1.5, a), 4.5, 12, { s: 0.62 });
   yield;
   for (const a of GA) {
@@ -105,6 +106,7 @@ export function* castle(S) {
   }
   gm.push([GA[0] - 0.07, GA[0] + 0.07, -3, 9], [-2.75 - 0.06, -2.75 + 0.06, -3, 9]);
   S.ring(0, 0, RM, -Math.PI, Math.PI, (a) => 7.4 * cl(0.30 + 1.3 * vnoise2(Math.cos(a) * 2.6 + 9, Math.sin(a) * 2.6 + 4, 6), 0.2, 1), 1.35, { rag: 1.0, far: true, step: 1.5, gaps: gm });
+  yield;
   for (const a of [-1.4, 1.4, 2.9, -0.4]) S.rubble(...pol(RM + 1, a), 3.5, 10, { s: 0.55 });
   yield;
   // Guardiões do portão interno e avenida de colunas
@@ -112,12 +114,14 @@ export function* castle(S) {
     const [x, z] = pol(RM + 3.2, GA[0] + k * 0.15);
     S.face(x, S.h(x, z) - 0.5, z, out(GA[0]) - k * 0.12, 1.75, { col: C.stone, seed: 3 + k, rz: k > 0 ? 0.1 : -0.03 });
   }
+  yield;
   st();
   for (let i = 0; i < 4; i++) for (const k of [-1, 1]) {
     const r = 46 + i * 5, [x, z] = pol(r, GA[0] + (k * 4.3) / r), b = vnoise2(i * 3.1, k, 5);
     S.column(x, z, 0.46, 5.4, { broken: b > 0.42 ? 0.2 + b * 0.6 : 0 });
   }
   fallen(S, ...pol(50, GA[0] + 0.17), 0.4, 0.44, 4.6);
+  yield;
   pave(S, ...pol(37, GA[0]), 26, 3.2, -GA[0], ST, { rect: true, n: 36, edge: 3.2 });
   yield;
   // Pátio interno: colunata circular com arquitraves
@@ -181,6 +185,7 @@ export function* castle(S) {
       for (let q = 0; q <= 6; q++) P.push([-0.8 - q * 1.12, 7.4 + 5.4 * Math.sin((q / 6) * HALF)]);
       for (let q = 0; q < 6; q++) S.beam([P[q][0], P[q][1], 0], [P[q + 1][0] - 0.06, P[q + 1][1] + 0.04, 0], 0.95, 0.85, { col: ST, layer: L.BRICK, far: q % 2 === 0, bevel: 0.04 });
     } else S.rubble(-3, 0.5, 3, 12, { s: 0.6 });
+    yield;
     S.pop();
   }
   yield;
@@ -196,6 +201,7 @@ export function* castle(S) {
       if (i === 5) S.box('urna', -w / 2 + 1, 0, -d / 2 + 0.9, 0.3, [['s_roseta', 3], ['enxofre', 2]], { id: 'u4' });
       S.ivy(0, 2.4, d / 2 + 0.32, 0, w * 0.5, 2.0, 34);
     });
+    yield;
     if (i % 3 === 1) yield;
   }
   // Heras nos anéis
@@ -222,22 +228,29 @@ export function* citadel(S) {
   const ST = C.stoneW, CL = srgb(0xa59c8b), q = 18.5, st = (c = ST) => S.set(c, L.BRICK, 1);
   st();
   const hf = (k) => (t) => 5.4 * cl(0.2 + 1.35 * vnoise2(t * 5 + k * 9, k, 3), 0.16, 1);
-  S.wall(-q, q, q, q, hf(1), 1.5, { rag: 0.8, merlon: true, lost: 0.4, far: true, step: 1.6, gaps: [[q - 2.2, q + 2.2, -4, 4.4]] });
-  S.wall(q, q, q, -q, hf(2), 1.5, { rag: 0.8, merlon: true, lost: 0.4, far: true, step: 1.6, gaps: [[8, 9.6, 1.2, 3.2], [15, 16.6, 1.2, 3.2], [22, 23.6, -3, 3]] });
-  S.wall(q, -q, -q, -q, hf(3), 1.5, { rag: 0.8, merlon: true, lost: 0.5, far: true, step: 1.6 });
-  S.wall(-q, -q, -q, q, hf(5), 1.5, { rag: 0.8, merlon: true, lost: 0.4, far: true, step: 1.6, gaps: [[12, 13.6, 1.2, 3.2], [24, 25.6, -3, 3]] });
+  // As muralhas terminam nas faces das torres: por dentro cada torre é uma sala
+  const e = q - 2.4;
+  S.wall(-e, q, e, q, hf(1), 1.5, { rag: 0.8, merlon: true, lost: 0.4, far: true, step: 1.6, gaps: [[e - 2.2, e + 2.2, -4, 4.4]] });
+  S.wall(q, e, q, -e, hf(2), 1.5, { rag: 0.8, merlon: true, lost: 0.4, far: true, step: 1.6, gaps: [[5.6, 7.2, 1.2, 3.2], [12.6, 14.2, 1.2, 3.2], [19.6, 21.2, -3, 3]] });
+  S.wall(e, -q, -e, -q, hf(3), 1.5, { rag: 0.8, merlon: true, lost: 0.5, far: true, step: 1.6 });
+  yield;
+  S.wall(-q, -e, -q, e, hf(5), 1.5, { rag: 0.8, merlon: true, lost: 0.4, far: true, step: 1.6, gaps: [[9.6, 11.2, 1.2, 3.2], [21.6, 23.2, -3, 3]] });
   S.arch(0, q, 0, 4.4, 2.6, 1.9, { t: 0.8, far: true });
   yield;
   for (const [x, z, h, k] of [[-q, q, 9.5, 1.6], [q, q, 7.0, 2.6], [q, -q, 11, 0.8], [-q, -q, 5.4, 2.4]]) {
     const w = 2.7, t = (s) => (u) => h - k * (1 + Math.sin(u * 3 + s * 2 + x));
     st();
     S.on(x, z, 0, () => {
-      S.wall(-w, w, w, w, t(0), 0.9, { rag: 0.6, merlon: true, far: true, gaps: z < 0 ? [[2.0, 3.3, -3, 2.3]] : [] });
-      S.wall(w, w, w, -w, t(1), 0.9, { rag: 0.6, merlon: true, far: true, gaps: x < 0 && z > 0 ? [[2.0, 3.3, -3, 2.3]] : [[2.3, 2.8, 2.6, 4.2]] });
-      S.wall(w, -w, -w, -w, t(2), 0.9, { rag: 0.6, merlon: true, far: true, gaps: z > 0 ? [[2.0, 3.3, -3, 2.3]] : [] });
+      // Porta na face voltada para a praça, do lado de dentro da muralha que encosta no meio dela
+      // e com a verga acima do chão mais alto da soleira
+      const k0 = x < 0 === z < 0 ? 3.55 : 0.55, dz = z < 0 ? w : -w, dx = (u) => (z < 0 ? u - w : w - u);
+      const alto = Math.max(0, S.h(dx(k0), dz), S.h(dx(k0 + 1.3), dz), S.h(dx(k0 + 0.65), dz * 1.2)), porta = [[k0, k0 + 1.3, -3, alto + 2.3]];
+      S.wall(-w, w, w, w, t(0), 0.9, { rag: 0.6, merlon: true, far: true, gaps: z < 0 ? porta : [] });
+      S.wall(w, w, w, -w, t(1), 0.9, { rag: 0.6, merlon: true, far: true, gaps: [[2.3, 2.8, 2.6, 4.2]] });
+      S.wall(w, -w, -w, -w, t(2), 0.9, { rag: 0.6, merlon: true, far: true, gaps: z > 0 ? porta : [] });
       S.wall(-w, -w, -w, w, t(3), 0.9, { rag: 0.6, merlon: true, far: true, gaps: [[2.3, 2.8, 2.6, 4.2]] });
     });
-    S.rubble(x * 0.82, z * 0.82, 3, 9, { s: 0.55 });
+    S.rubble(x - Math.sign(x) * 5.4, z - Math.sign(z) * 0.6, 2.2, 9, { s: 0.55 });
   }
   yield;
   // Praça e plataforma das colunas
@@ -266,6 +279,7 @@ export function* citadel(S) {
   S.face(0, 0.6, 0, 0, 2.5, { col: CL, seed: 8 });
   S.ivy(-1.7, 5.2, 1.7, -0.3, 1.2, 2.6, 26);
   S.pop();
+  yield;
   S.face(-12.6, S.h(-12.6, 10.6) - 0.9, 10.6, 0.9, 1.9, { rx: -1.1, rz: 0.3, col: C.stone, seed: 5 });
   // Mesa dos quatro sinais
   S.push(0, PY, -4.4);
@@ -317,6 +331,7 @@ export function* temple(S) {
     S.set(C.sandL, L.ROCK, 1);
     S.column(x, 4.3, 0.58, H, { y: PY, broken: bk[i] || 0 });
   });
+  yield;
   for (let i = 0; i < sd.length; i++) for (const s of [-1, 1]) {
     S.set(C.sandL, L.ROCK, 1);
     S.column(s * 8.2, sd[i], 0.52, H, { y: PY, broken: bs[`${s},${i}`] || 0 });
@@ -372,6 +387,7 @@ export function* temple(S) {
   S.box('urna', -5.0, 0, -12.5, 0.5, [['cobre', 4], ['cristal', 1]], { id: 'u1' });
   S.box('urna', 5.0, 0, -12.5, -0.5, [['s_pimenta', 3], ['remedio', 1]], { id: 'u2' });
   S.box('bau', -1.7, 0.8, -11.9, 0.35, [['lingoteC', 2], ['couro', 2], ['obsidiana', 3]], { id: 'bau' });
+  yield;
   S.drift(-4.6, 0, -0.6, 1.8, 0.6, 1.6, C.sandL).drift(4.8, 0, -5.4, 1.5, 0.8, 2.0, C.sandL).drift(0, 0, -7.4, 2.2, 0.35, 1.6, C.sandL, { solid: false });
   S.pop();
   yield;
@@ -439,6 +455,7 @@ export function* spring(S) {
     S.bx(0, -0.4, 1.9, 1.5, 0.95, 0.8, { bevel: 0.05, us: 0.4 });
     S.note('fonte', 0, 0.56, 1.9, 0, 'placa');
   });
+  yield;
   S.box('urna', -2.9, S.h(-2.9, -8.4), -8.4, 0.3, [['s_roseta', 4], ['cristal', 1]], { id: 'u1' });
   S.box('urna', 2.9, S.h(2.9, -8.4), -8.4, -0.3, [['remedio', 2], ['obsidiana', 1]], { id: 'u2' });
   for (const [x, z, h] of [[-10, 3.5, 1.5], [9.6, 4.4, 1.2], [4.6, -10.8, 1.7]]) S.cluster(x, z, 5, h * 0.17, h, { col: C.violet });
@@ -455,6 +472,7 @@ export function* needles(S) {
   }
   S.set(C.stoneD, L.ROCK, 1);
   for (const [r, a] of [[7, 1.3], [8, 2.9], [7.4, 4.1], [11, 5.6]]) S.rubble(...pol(r, a), 2.6, 9, { rock: true, s: 0.7 });
+  yield;
   S.tent(-0.6, -1.6, 0.5, { w: 2.2, l: 2.9, h: 1.7, col: C.orange, ruin: 0.3, in: () => S.box('mochila', 0.5, 0, -0.5, 0.4, [['corda', 2], ['anzol', 1], ['barra', 1]], { id: 'moc', col: 1 }) });
   S.fix('fogueira', 'fogueira', 1.8, S.h(1.8, 1.9), 1.9, 0, { fuel: 0 });
   S.note('escalador', 0.8, S.h(0.8, 0.9) + 0.02, 0.9, 0.7, 'diario');

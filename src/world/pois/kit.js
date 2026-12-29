@@ -69,14 +69,19 @@ export class Site {
       for (const k of CH) this[k] = mute;
       return this;
     }
-    if (this.g && CH.some((k) => this[k].count)) this.parts.push(this.chans());
-    for (const k of CH) this[k] = new Geo();
+    const old = this.g && this.chans();
+    if (old && CH.some((k) => old[k].count)) this.parts.push(old);
+    // A cor e o material escolhidos continuam valendo na malha seguinte
+    for (const k of CH) {
+      this[k] = new Geo();
+      if (old) [this[k].col, this[k].mat] = [old[k].col, old[k].mat];
+    }
     this.setM(this.M);
     return this;
   }
   // Marca os vértices abrigados somando uma fração ao número da camada
-  shelter() {
-    for (const c of [...this.parts, ...(this.g ? [this.chans()] : [])]) for (const r of this.roofs) {
+  shelter(c) {
+    for (const r of this.roofs) {
       const g = c.g, cs = Math.cos(r.yaw), sn = Math.sin(r.yaw), rx = r.x - this.x, ry = r.y - this.y, rz = r.z - this.z;
       for (let i = 0; i < g.count; i++) {
         const y = g.p[i * 3 + 1] - ry;
@@ -145,6 +150,16 @@ export class Site {
     this.pop();
     this.pop();
     return this;
+  }
+
+  // Igual a lay(), para corpos pesados: fn é um gerador que devolve o controle entre as partes
+  *layBy(x, z, yaw, len, fn, dy = 0, roll = 0) {
+    let M;
+    this.lay(x, z, yaw, len, () => (M = this.M), dy, roll);
+    this.stk.push(this.M);
+    this.setM(M);
+    yield* fn(this);
+    this.pop();
   }
 
   // Mancha colada ao relevo: queimado, óleo, terra pisada, lajes gastas. k: opacidade; bump: altura no centro

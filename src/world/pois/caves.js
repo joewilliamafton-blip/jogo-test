@@ -106,6 +106,7 @@ export function* tide(S) {
   // O que a maré trouxe
   S.on(-4.75, 40.3, 0.7, () => S.barrel(0, 0.26, 0, { wood: true, rx: HALF }));
   S.on(-4.35, 37.1, 0.5, () => S.crate(0, -0.12, 0, 0.62, { rx: 0.14, rz: -0.1 }));
+  yield;
   S.on(3.75, 11.6, 0.25, () => S.crate(0, 0, 0, 0.5));
   yield;
   // No leito, à luz da claraboia: âncora e uma carga que nunca subiu

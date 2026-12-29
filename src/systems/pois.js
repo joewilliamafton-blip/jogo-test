@@ -73,15 +73,19 @@ export class Pois {
 
   // ---- Montagem gradual ----
   *make(o) {
-    const g = this.g, S = new Site(o.w, o.id, o.s, o.d.o), M = [], cave = !!o.d.cave;
-    for (const _ of o.d.f(S, g)) yield;
+    const P = this, g = this.g, S = new Site(o.w, o.id, o.s, o.d.o), M = [], cave = !!o.d.cave;
+    for (const _ of o.d.f(S, g)) {
+      // Malhas de tamanho parecido: sobem rápido para a placa de vídeo e somem da conta quando ficam atrás da câmera
+      if (S.g.count > 12000) S.part();
+      yield;
+    }
     S.part();
-    S.shelter();
     const G = (o.grp = new Group());
     G.position.set(o.s.x, o.s.y, o.s.z);
     G.updateMatrixWorld(true);
     G.visible = false;
     g.scene.add(G);
+    let livre = false;
     const put = (geo, mat, sh, order = 0, par = G) => {
       const m = new Mesh(geo.build(), mat);
       m.matrixAutoUpdate = false;
@@ -95,23 +99,26 @@ export class Pois {
       else if (sh) cast(m, true, false);
       par.add(m);
       M.push(m);
+      // Desenha zero triângulos por enquanto: assim cada malha sobe para a placa de vídeo num quadro diferente, sem aparecer pela metade
+      m.geometry.setDrawRange(0, 0);
+      m.frustumCulled = false;
+      if (!livre && !cave) livre = G.visible = true;
       return m;
     };
     // Materiais acesos ficam guardados: descartá-los obrigaria a recompilar o shader na próxima visita
     o.own ??= {};
     [o.glow, o.crys] = o.own._ ??= [glowMat(), crystalMat()];
-    const all = (c, par, em, cr) => {
-      if (c.g.count) put(c.g, o.mat, true, 0, par);
-      if (c.cr.count) put(c.cr, cr, true, 0, par);
-      if (c.gd.count) put(c.gd, this.stain, false, -2, par);
-      if (c.wa.count) put(c.wa, this.water, false, 5, par);
-      if (c.gl.count) put(c.gl, this.glass, false, ORDER.VIDRO, par);
-      if (c.em.count) put(c.em, em, false, 0, par);
-      if (c.dc.count) put(c.dc, (this.decal ??= decalMat()), false, 1, par);
+    const all = function* (c, par, em, cr) {
+      const L = [[c.g, o.mat, true, 0], [c.cr, cr, true, 0], [c.gd, P.stain, false, -2], [c.wa, P.water, false, 5], [c.gl, P.glass, false, ORDER.VIDRO], [c.em, em, false, 0], [c.dc, null, false, 1]];
+      for (const [geo, mat, sh, order] of L) if (geo.count) {
+        put(geo, mat || (P.decal ??= decalMat()), sh, order, par);
+        yield;
+      }
     };
     for (const p of S.parts) {
-      all(p, G, o.glow, o.crys);
+      S.shelter(p);
       yield;
+      yield* all(p, G, o.glow, o.crys);
     }
     // Peças móveis: grupo próprio, com brilho independente quando pedido
     o.dyn = {};
@@ -121,9 +128,8 @@ export class Pois {
       q.matrix.copy(d.M);
       q.matrixWorldNeedsUpdate = true;
       G.add(q);
-      all(d.c, q, own ? own[0] : o.glow, own ? own[1] : o.crys);
+      yield* all(d.c, q, own ? own[0] : o.glow, own ? own[1] : o.crys);
       o.dyn[d.id] = { q, M: d.M, M0: d.M.clone(), glow: own?.[0].userData.u, crys: own?.[1].userData.u };
-      yield;
     }
     o.pools = S.pools;
     o.mesh = M;
@@ -136,6 +142,10 @@ export class Pois {
     o.smokes = S.smokes.map((l) => ({ ...l, x: o.s.x + l.p[0], y: o.s.y + l.p[1], z: o.s.z + l.p[2], t: rnd(0.4) }));
     o.S = S;
     S.parts = S.cols = S.dyns = null;
+    for (const m of M) {
+      m.geometry.setDrawRange(0, Infinity);
+      m.frustumCulled = true;
+    }
     G.visible = !cave || this.inView(o);
     o.far?.layers.disable(0);
     o.st = 2;

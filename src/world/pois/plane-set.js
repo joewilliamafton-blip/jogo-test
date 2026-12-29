@@ -38,7 +38,7 @@ export function* plane(S) {
   const g = S.g;
   // ---- Cabine ----
   const open = (r, s) => BINS.some(([a, b]) => a === s && b === r);
-  cabin(S, { n: ROWS, seed: 21, whole: true, seats: [], noBin: open });
+  yield* cabin(S, { n: ROWS, seed: 21, whole: true, seats: [], noBin: open });
   yield;
   for (const [s, r] of BINS) {
     const z0 = Z0 + r * PITCH, z1 = z0 + PITCH * 2, t = 0.02, P = [[0.90, 0.98], [1.58, 0.90], [1.52, 1.06], [1.28, 1.34], [0.86, 1.40]].map(([x, y]) => [x * s, y]);
