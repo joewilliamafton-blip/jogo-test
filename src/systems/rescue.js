@@ -21,7 +21,7 @@ const HOME = [[LAND.x, LAND.z], [-506, 850], [-452, 868], [-448, 934]], LEAVE = 
 // O rádio fica na torre; quem fala é o operador do rebocador e, no fim, Marina
 const CALL = [
   ['— Cabo Só, Cabo Só, aqui é o rebocador Estrela do Sul. Esse farol não acende desde 1979. Quem está aí? Câmbio.', 6.4],
-  ['— Davi. Passageiro do voo 417, poltrona 14C.', 3.8],
+  ['— Davi. Passageiro do voo 417, poltrona 6A.', 3.8],
   ['— Quatorze C? Tem uma comissária que liga para nós toda noite. Ela garantiu que você ia fazer luz.', 6],
   ['— E os outros? Chegaram?', 2.8],
   ['— Os sessenta e dois. Achamos as balsas no segundo dia.', 4.2],

@@ -268,7 +268,9 @@ export class Game {
     this.surv.reset();
     Object.assign(this.surv, { hp: 45, food: 42, water: 42, rest: 60 });
     this.player.wet.set(0, 0, 0, 0);
-    this.goto(s.x + 1, s.z + 0.6, s.yaw || 0);
+    // Ao lado da cama; sem cama, de volta ao corredor do avião
+    if (this.bed) this.goto(s.x + 1, s.z + 0.6, s.yaw || 0);
+    else this.goto(s.x, s.z, s.yaw || 0, s.y);
     this.passHours(5);
     // Parte dos recursos soltos se perde
     this.inv.s.forEach((q, i) => {

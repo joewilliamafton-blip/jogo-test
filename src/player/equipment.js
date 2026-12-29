@@ -1,6 +1,7 @@
 // Uso do item na mão: escolhe a ação certa para a ferramenta e o alvo, com desgaste e custo de fôlego.
 import { Vector3 } from 'three';
 import { ITEMS } from '../systems/items.js';
+import { HOT } from '../systems/inventory.js';
 import { SPECIES, ROCKS } from '../world/tree-models.js';
 import { CUT } from '../systems/trees.js';
 import { bus } from '../utils/events.js';
@@ -50,6 +51,7 @@ export class Equipment {
         const u = clamp(((p.x - _a.x) * _c.x + (p.z - _a.z) * _c.z) / (_c.x * _c.x + _c.z * _c.z + 1e-6), 0.02, 0.98);
         test(_a.x + _c.x * u, _a.y + _c.y * u, _a.z + _c.z * u, SPECIES[L.k].r * L.sc * 0.9, 1.7, { type: 'log', L });
       }
+      g.pois.alvos(p, (x, y, z, surf, o) => test(x, y, z, surf, 1.5, o));
     } else if (kind === 'pick') {
       v.rocksNear(p.x, p.z, 6, (k) => {
         if (v.rst[k]) return;
@@ -71,7 +73,7 @@ export class Equipment {
   label() {
     const g = this.g, it = g.held, k = it?.tool?.kind;
     if (g.fish.state) return g.fish.label();
-    if (k === 'axe') return this.tgt ? (this.tgt.type === 'tree' ? 'machado' : 'tronco') : 'golpe';
+    if (k === 'axe') return this.tgt ? (this.tgt.type === 'log' ? 'tronco' : 'machado') : 'golpe';
     if (k === 'pick') return this.tgt ? 'picareta' : 'golpe';
     if (k === 'hoe') return 'enxada';
     if (k === 'rod') return 'pesca';
@@ -98,6 +100,33 @@ export class Equipment {
     if (it && !it.tool && (it.food || it.use)) return this.consume(g.inv.sel);
     g.combat.begin();
   }
+  // Põe na mão a melhor ferramenta desse tipo que houver na mochila. Devolve se conseguiu
+  arma(kind) {
+    const g = this.g, inv = g.inv;
+    if (g.busy) return g.held?.tool?.kind === kind;
+    if (g.held?.tool?.kind !== kind) {
+      let b = -1;
+      inv.s.forEach((s, i) => {
+        const t = s && ITEMS[s.id].tool;
+        if (t?.kind === kind && (b < 0 || t.pow > ITEMS[inv.s[b].id].tool.pow)) b = i;
+      });
+      if (b < 0) return false;
+      // Fora dos atalhos: troca de lugar com o que está selecionado
+      if (b >= HOT) {
+        [inv.s[inv.sel], inv.s[b]] = [inv.s[b], inv.s[inv.sel]];
+        b = inv.sel;
+      }
+      inv.sel = b;
+      inv.changed();
+      this.update(0);
+    }
+    return true;
+  }
+  // Golpe num alvo escolhido pelo botão de contexto, sem precisar mirar
+  golpeia(t) {
+    const g = this.g, p = g.player.ctrl.pos, dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
+    this.work('axe', { ...t, d, a: Math.atan2(dx, dz), surf: 0.05, gap: d - 0.05 });
+  }
   // Botão segurado enquanto outra ação terminava: começa a trabalhar assim que as mãos ficam livres
   keep() {
     const g = this.g, c = g.player.ctrl, k = g.held?.tool?.kind;
@@ -114,6 +143,8 @@ export class Equipment {
       return new Vector3(x + s * d, g.veg.ty[t.i] + CUT, z + k * d);
     }
     const at = (x, y, z, up) => Object.assign(new Vector3(x, y, z), { up: clamp(up) });
+    if (t.type === 'quebra') return at(t.x - s * 0.03, t.y, t.z - k * 0.03, 0);
+    if (t.type === 'cadeado') return at(t.x, t.y + 0.02, t.z, 1);
     if (t.type === 'log') return at(t.x - s * t.surf * 0.55, t.y + t.surf * 0.8, t.z - k * t.surf * 0.55, 0.85);
     // Rocha: raios em várias alturas; vale o ponto mais perto do corpo e do golpe natural
     const so = (c) => {
@@ -148,14 +179,17 @@ export class Equipment {
     this.again = false;
     // Ajusta a distância para a lâmina encostar no alvo
     const p = this.touch(t);
-    this.near(p, REACH[t.type === 'log' ? 'log' : kind]);
+    const baixo = t.type === 'log' || t.type === 'cadeado';
+    this.near(p, REACH[baixo ? 'log' : kind]);
     const i = g.inv.sel;
-    g.act(t.type === 'log' ? 'mine' : kind === 'axe' ? 'chop' : 'mine', {
+    g.act(baixo ? 'mine' : kind === 'axe' ? 'chop' : 'mine', {
       tag: 'work', faceYaw: t.a, speed: g.surv.tired ? 0.72 : 1, touch: p,
       hit: () => {
         const dx = Math.sin(t.a), dz = Math.cos(t.a);
         let r;
         if (t.type === 'tree') r = { left: g.trees.chop(t.i, { x: dx, z: dz }, p, tool.pow) };
+        else if (t.type === 'quebra') r = g.pois.hitQ(t.Q, tool.pow, p, { x: dx, z: dz });
+        else if (t.type === 'cadeado') r = g.pois.hitCad(t.L, tool.pow, p);
         else if (t.type === 'log') r = g.trees.cutLog(t.L, { x: t.x, y: t.y + 0.1, z: t.z }, { x: dx, z: dz }, tool.pow);
         else r = g.mining.hit(t.i, { x: dx, z: dz }, p, null, tool.pow, tool.tier);
         g.player.cam.kick = -0.012;
@@ -164,7 +198,7 @@ export class Equipment {
           bus.emit('toast', { t: 'Duro demais. Precisa de uma picareta de ferro.', k: 'warn' });
         }
         g.inv.use(i, r?.hard ? 3 : 1);
-        bus.emit('progress', { left: r?.left ?? null, name: t.type === 'tree' ? SPECIES[g.veg.tk[t.i]].name : t.type === 'log' ? (r?.what === 'copa' ? 'Limpando a copa' : 'Cortando tora') : ROCKS[g.veg.rk[t.i]].name });
+        bus.emit('progress', { left: r?.left ?? null, name: t.type === 'tree' ? SPECIES[g.veg.tk[t.i]].name : t.type === 'quebra' ? t.Q.nome : t.type === 'cadeado' ? 'Cadeado' : t.type === 'log' ? (r?.what === 'copa' ? 'Limpando a copa' : 'Cortando tora') : ROCKS[g.veg.rk[t.i]].name });
         return 0.07;
       },
       end: () => {

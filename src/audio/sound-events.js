@@ -116,6 +116,15 @@ export const SOUNDS = {
     const n = { ice: 'gelo', gelo: 'gelo', madeira: 'machado', metal: 'tine', cristal: 'vidro' }[e.mat] || 'picaretaPedra';
     A.play(n, at(e, 4, 120, { v: 0.75, pri: 2 }));
   },
+  arromba: (e, A) => {
+    A.play(e.mat === 'metal' ? 'tine' : 'machado', at(e, 5, 150, { v: 1, rate: 0.72, pri: 2 }));
+    A.play('chapa', at(e, 5, 130, { v: e.fim ? 1.2 : 0.7, rate: e.fim ? 0.8 : 1.1, delay: 0.03, pri: 2 }));
+    if (e.fim) A.play('caiMetal', at(e, 6, 150, { v: 1.2, rate: 0.7, delay: 0.62, pri: 3 }));
+  },
+  cadeado: (e, A) => {
+    A.play('tine', at(e, 4, 120, { v: 0.9, rate: 1.25, pri: 2 }));
+    if (e.fim) A.play('trinco', at(e, 4, 90, { v: 1.2, rate: 0.8, delay: 0.05, pri: 2 }));
+  },
   impact: (e, A) => {
     const k = clamp(Math.sqrt(e.F || 0) / 16, 0, 1.3), big = e.kind === 'log' || e.kind === 'tree';
     if (k < 0.12) return;
@@ -284,7 +293,7 @@ export const SOUNDS = {
   ui: (e, A) => A.play('ui_' + e.k, { bus: 'ui', dr: 0.02 }),
 };
 // Eventos que não têm som de propósito: estado interno, texto na tela ou assunto da trilha
-export const SILENT = new Set(['toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
+export const SILENT = new Set(['rompeu', 'toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
 
 export function wire(A) {
   for (const k in SOUNDS) bus.on(k, (e) => SOUNDS[k](e || {}, A));

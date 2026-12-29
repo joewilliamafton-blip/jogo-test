@@ -3,6 +3,11 @@
 const busca = async (H, g) => {
   g.wild.blind = true;
   g.god = true;
+  // A frente do avião só abre a golpes: isso tem caso próprio
+  for (const Q of g.pois.quebras) {
+    g.pois.broken.add(Q.id);
+    g.pois.setQ(Q);
+  }
   const L = new URLSearchParams(location.search).get('lugares').split(',');
   for (const id of L) {
     // Os tesouros afundados pedem mergulho: têm teste próprio em cavernas.js
@@ -193,11 +198,80 @@ export default [
     H.draw(2);
     H.ok('retoma e termina a montagem', o.st === 2 && o.grp.visible && P.loot.filter((l) => l.o === o).length === 8, [o.st, P.loot.filter((l) => l.o === o).length]);
   }],
-  ['acordar na praia: o começo é seguro e tem o que fazer', async (H, g) => {
+  ['acordar dentro do avião: machado, passagem emperrada e saída', async (H, g) => {
+    g.wild.blind = true;
     __save.restore(g, null);
     H.run(60);
-    const p = g.player.ctrl.pos, s = g.pois.spot('queda', 'acordar'), livre = [];
-    H.ok('acorda no lugar marcado, em pé no chão', Math.hypot(p.x - s.x, p.z - s.z) < 1.2 && g.player.ctrl.grounded && !g.player.ctrl.swim, [p.x - s.x, p.z - s.z]);
+    const P = g.pois, p = g.player.ctrl.pos, s = P.spot('queda', 'acordar'), fora = P.spot('queda', 'saida'), Q = P.quebras.find((q) => q.id === 'queda:saida'), d = (a) => Math.hypot(p.x - a.x, p.z - a.z);
+    H.ok('acorda no corredor, em pé no piso do avião', d(s) < 0.3 && Math.abs(p.y - s.y) < 0.12 && g.player.ctrl.grounded, [d(s), p.y - s.y]);
+    H.ok('o piso fica acima da areia', p.y - g.world.heightAt(p.x, p.z) > 0.5, p.y - g.world.heightAt(p.x, p.z));
+    H.ok('o primeiro objetivo é sair', /saída/.test(g.story.goals()[0].t), g.story.goals()[0].t);
+    const anda = (a, n) => {
+      H.face(a.x, a.z);
+      H.key('up', 1);
+      H.run(n);
+      H.key('up', 0);
+      H.run(4);
+    };
+    anda(fora, 300);
+    H.ok('a ferragem segura quem tenta passar', d(fora) > 2, d(fora));
+    // Sem ferramenta a chapa cede aos poucos
+    H.run(10);
+    const h0 = Q.hp;
+    H.ok('perto da ferragem aparece a opção de arrombar', /Arrombar/.test(g.inter.cur?.text), g.inter.cur?.text);
+    H.tap('interact');
+    H.run(60);
+    H.ok('de mãos vazias a chapa cede devagar', Q.hp < h0 && Q.hp > h0 - 0.5, Q.hp);
+    const m = P.loot.find((l) => l.id === 'queda:machado');
+    H.at(s.x, s.z, 0, s.y);
+    anda({ x: s.x + (s.x - fora.x) * 0.9, z: s.z + (s.z - fora.z) * 0.9 }, 330);
+    H.run(6);
+    H.ok('anda pelo corredor até o cockpit', d(m) < 2.3, [d(m), d(s)]);
+    H.faz(H.ir(m, [1.0, 1.3, 1.5]) || H.ir(m, [0.8]));
+    H.ok('pega o machado de emergência e já empunha', g.inv.count('machadoE') === 1 && g.held?.id === 'machadoE', g.held?.id);
+    H.at(s.x, s.z, 0, s.y);
+    anda(fora, 300);
+    let n = 0;
+    for (; n < 6 && !Q.open; n++) {
+      H.run(6);
+      H.tap('interact');
+      H.run(70);
+    }
+    H.ok('três golpes de machado abrem a passagem', Q.open && n <= 3 && P.broken.has('queda:saida'), n);
+    H.run(50);
+    anda(fora, 240);
+    H.ok('sai andando para a areia', d(fora) < 1.6 && g.player.ctrl.grounded, d(fora));
+    const v = JSON.parse(JSON.stringify(P.save()));
+    P.load(v);
+    H.ok('a passagem continua aberta depois de salvar e voltar', Q.open && !g.phys.statics.has(Q.cell));
+    P.load(undefined);
+    H.ok('jogo novo fecha a passagem de novo', !Q.open && g.phys.statics.has(Q.cell));
+    P.load({ o: [] });
+    H.ok('jogo salvo antes do avião novo encontra a passagem livre', Q.open);
+    // Mala com cadeado: pede machado, abre em dois golpes e entrega o que tem
+    const L = P.loot.find((l) => l.id === 'queda:m9');
+    H.at(s.x, s.z, 0, s.y);
+    g.inv.clear();
+    H.ir(L, [0.9, 1.1, 1.3]);
+    const t = () => [g.inter.cur, g.inter.alt].find((q) => /cadeado/.test(q?.text || ''));
+    H.ok('sem machado a mala explica o cadeado', /machado/.test(t()?.off || ''), t()?.off);
+    H.give('machado');
+    H.run(8);
+    H.ok('com qualquer machado dá para tentar', t() && !t().off, t()?.off);
+    for (let k = 0; k < 3 && !L.open; k++) {
+      H.tap(t() === g.inter.cur ? 'interact' : 'use');
+      H.run(75);
+    }
+    H.ok('o cadeado parte e a mala entrega a faca', L.open && g.inv.count('faca') === 1, [L.open, L.hp]);
+    H.run(60);
+    H.ok('a tampa termina aberta', L.k === 1, L.k);
+  }],
+  ['do lado de fora: o começo é seguro e tem o que fazer', async (H, g) => {
+    __save.restore(g, null);
+    const f = g.pois.spot('queda', 'fora');
+    H.at(f.x, f.z, 0);
+    H.run(60);
+    const p = g.player.ctrl.pos, livre = [];
     const x0 = p.x, y0 = p.y, z0 = p.z;
     for (let a = 0; a < 8; a++) {
       const q = (a / 8) * 6.283;

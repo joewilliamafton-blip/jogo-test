@@ -1,5 +1,6 @@
 // Vitrine: fotografa modelos do jogo lado a lado, sem abrir o jogo inteiro. Serve para conferir a forma de cada peça.
-// uso: node tools/vitrine.mjs saida.png id[:vista],id[:vista]... [--px=420] [--cols=4] [--fonte=item|obra|kit]
+// uso: node tools/vitrine.mjs saida.png id[:vista],id[:vista]... [--px=420] [--cols=4] [--fonte=item|obra|leve|aviao]
+// Na fonte `aviao`, `peça@nome` usa uma câmera pronta de tools/vitrine/aviao.js
 // vistas: inteiro (padrão), cabeca (30 cm do alto), lado, frente, topo, perto
 import { createRequire } from 'node:module';
 import { writeFileSync, readFileSync, mkdtempSync } from 'node:fs';
@@ -69,6 +70,14 @@ window.foto = (ids, px, cols, fonte, giro, sobe, clay) => {
     cam.far = D * 4;
     cam.up.set(0, 1, 0);
     cam.lookAt(c);
+    const V = fontes.vistas?.[id];
+    if (V) {
+      cam.fov = V.fov;
+      cam.position.set(...V.p);
+      cam.near = 0.05;
+      cam.far = 300;
+      cam.lookAt(...V.t);
+    }
     cam.updateProjectionMatrix();
     const x = (i % cols) * px, y = (rows - 1 - Math.floor(i / cols)) * px;
     R.setViewport(x, y, px, px);

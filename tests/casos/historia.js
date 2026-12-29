@@ -2,7 +2,11 @@
 export default [
   ['anotações e objetivos', async (H, g) => {
     const Y = g.story, o = g.pois, q = g.world.meta.sites.queda;
-    H.ok('começa mandando vasculhar o avião', /destroços do avião/.test(H.meta().t) && Y.target() === q, H.meta().t);
+    H.ok('começa mandando sair do avião', /saída/.test(H.meta().t) && Y.target() === q, H.meta().t);
+    o.broken.add('queda:saida');
+    for (const Q of o.quebras) o.setQ(Q);
+    H.run(40);
+    H.ok('depois manda vasculhar o avião', /destroços do avião/.test(H.meta().t) && Y.target() === q, H.meta().t);
     // Toda anotação que existe no mundo tem texto, e todo texto está em algum lugar
     const postas = new Set();
     for (const s of o.sites.values()) for (const n of s.papel || []) postas.add(n);
@@ -29,6 +33,8 @@ export default [
     H.ok('três bagagens abertas no avião', ab >= 3, `${ab} de ${cx.length}`);
     H.ok('passa para a água doce', /água doce/i.test(H.meta().t), H.meta().t);
     __bus.emit('drink', {});
+    g.inv.seen.delete('machadoE');
+    H.run(40);
     H.ok('depois pede o machado', /machado/.test(H.meta().t), H.meta().t);
     H.give('machado');
     H.ok('depois pede a fogueira', /fogueira/.test(H.meta().t), H.meta().t);

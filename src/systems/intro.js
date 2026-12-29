@@ -395,7 +395,7 @@ export class Intro {
     g.lights.film = null;
     this.clock(MORNING);
     g.weather.load({ kind: 'limpo', left: 6, wet: 0 });
-    g.goto(a.x, a.z, a.yaw || 0);
+    g.goto(a.x, a.z, a.yaw || 0, a.y);
     g.player.wet.set(2.2, 1, 0, 0);
     g.player.anim.setPose('prone');
     g.player.anim.poseK = 1;

@@ -332,12 +332,20 @@ export function kit() {
         res.passos += r.s;
         if (this.rota(r.n).some((q) => q.t === 2)) res.agachado.push(a.id);
         g.inv.clear();
-        if (a.L?.lock) this.give(a.L.lock, 1);
+        const cad = a.L?.lock === 'cadeado';
+        if (a.L?.lock) this.give(cad ? 'machadoE' : a.L.lock, 1);
         this.run(8);
         const alvo = [g.inter.cur, g.inter.alt].find((q) => q && Math.hypot(q.x - a.x, q.z - a.z) < 0.06), t = alvo?.text;
         if (alvo) this.tap(alvo === g.inter.cur ? 'interact' : 'use');
         this.run(4);
         for (let k = 0; k < 90 && g.busy; k++) this.run(1);
+        // Cadeado leva dois golpes
+        for (let n = 0; cad && n < 3 && !P.opened.has(a.id); n++) {
+          this.run(6);
+          this.tap(/cadeado/.test(g.inter.cur?.text) ? 'interact' : 'use');
+          this.run(4);
+          for (let k = 0; k < 90 && g.busy; k++) this.run(1);
+        }
         if (a.L ? !P.opened.has(a.id) : !g.story.read.has(a.id)) res.falhas.push(`${a.id}: chegou, mas “${t}” não teve efeito`);
         else if (a.L && a.L.items.some(([i]) => !g.inv.count(i) && ![...g.drops.list].some((d) => d.id === i))) res.falhas.push(`${a.id}: abriu sem entregar ${a.L.items.map((q) => q[0])}`);
         else res.certo++;

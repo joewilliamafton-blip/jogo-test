@@ -3,7 +3,7 @@
 import { CanvasTexture, SRGBColorSpace, LinearFilter } from 'three';
 import { C, L, TAU, srgb } from './kit.js';
 import { dRect } from './decals.js';
-import { cabin, seat, nose, foil, engine, shell, extrude, hullDecal, skinCol, suitcase, R0, FL, PITCH, PANEL, VINYL } from './wreck.js';
+import { cabin, seat, nose, foil, engine, shell, extrude, hullDecal, skinCol, suitcase, R0, FL, PITCH, PANEL, VINYL } from './wreck-antigo.js';
 
 export { FL };
 export const ROWS = 12, Z0 = (-ROWS * PITCH) / 2, Z1 = -Z0, NOSE = Z1 + 1.35, ROW = 3; // ROW: fileira 14, contada do fundo

@@ -195,7 +195,13 @@ export function restore(g, d) {
   part('tempo', g.weather, d?.w || { kind: 'limpo', left: 6, wet: 0 });
   part('animais', g.wild, d?.wi);
   g.player.wet.set(0, 0, 0, 0);
-  const p = d?.p || { ...g.spawn, cy: (g.spawn.yaw || 0) + Math.PI, cp: -0.1 };
+  let p = d?.p || { ...g.spawn, cy: (g.spawn.yaw || 0) + Math.PI, cp: -0.1 };
+  // Jogo de antes do avião em tamanho real: quem dormiu perto dos destroços acorda fora do casco, na areia
+  const q = g.world.meta.sites.queda;
+  if (d?.p && !Array.isArray(d.po?.q) && Math.hypot(p.x - q.x, p.z - q.z) < 50) {
+    const f = g.pois.spot('queda', 'fora');
+    if (f) p = { ...p, x: f.x, y: f.y, z: f.z, cave: 0, low: 0 };
+  }
   // Quem salvou agachado num vão baixo volta agachado: em pé, ficaria preso na pedra
   g.player.ctrl.posture(!!p.low);
   g.run = false;

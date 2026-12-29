@@ -129,10 +129,11 @@ export class Story {
     const add = (t, done, sub, to) => out.push({ t, done: !!done, sub, to });
     const n = [...g.pois.opened].filter((k) => k.startsWith('queda:')).length, why = R.has('caetano') || R.has('manual'), any = N.some((k) => this.has(k)), all = this.inst.size === 4;
     const base = R.has('marina') || X.has('acampamento'), way = base || R.has('carta') || R.has('rota') || X.has('farol');
-    add('Vasculhe os destroços do avião', n >= 3, `${Math.min(n, 3)} de 3 bagagens abertas. Ainda tem comida, remédio e tecido por ali.`, S.queda);
-    add('Procure notícias dos outros passageiros', R.has('marina'), 'A frente do avião parou na linha das árvores. Olhe na cabine de comando.', S.queda);
+    if (!g.pois.broken.has('queda:saida')) add('Encontre uma saída', false, g.inv.seen.has('machadoE') ? 'O teto fechou o corredor atrás das poltronas. Quebre a chapa com o machado.' : 'O teto fechou o corredor atrás das poltronas. Há um machado de emergência no cockpit, na parede da esquerda.', S.queda);
+    add('Vasculhe os destroços do avião', n >= 3, `${Math.min(n, 3)} de 3 bagagens abertas. Mala com cadeado abre com o machado.`, S.queda);
+    add('Procure notícias dos outros passageiros', R.has('marina'), 'Alguém deixou um recado preso numa mala, do lado de fora da passagem que você abriu.', S.queda);
     add('Beba água doce', F.has('agua'), 'Um riacho desce até a praia, a noroeste dos destroços. Fervida, a água não faz mal. Coco também mata a sede.');
-    add('Crie um machado de pedra', g.inv.seen.has('machado') || g.inv.seen.has('machadoF'), 'Uma pedra, dois galhos e três fibras. Está em Criar.');
+    add('Consiga um machado', ['machado', 'machadoF', 'machadoE'].some((k) => g.inv.seen.has(k)), 'O do cockpit serve. De pedra, leva uma pedra, dois galhos e três fibras, em Criar.');
     add('Acenda uma fogueira', F.has('fogo'), 'Monte em Construir e guarde fibra ou folhas para a faísca.');
     if (base) add('Suba a trilha até o acampamento antigo', X.has('acampamento'), 'Marina viu barracas ao norte dos destroços.', S.acampamento);
     if (X.has('acampamento')) add('Descubra quem montou o acampamento', R.has('irene1') && R.has('rota'), 'Há um diário na mesa e um quadro com os postos da expedição.', S.acampamento);
@@ -161,8 +162,8 @@ export class Story {
   }
   // told: a abertura já mostrou o despertar
   begin(told) {
-    if (!told) this.say('Areia. Sal na boca. Estou vivo.', 4, 1.2);
-    this.say('Preciso achar os outros.', 3.4, 0.6);
+    if (!told) this.say('Fumaça. Gosto de sangue na boca. Estou vivo.', 4, 1.2);
+    this.say('O corredor fechou. Preciso sair daqui.', 3.4, 0.6);
   }
 
   // ---- Altar ----

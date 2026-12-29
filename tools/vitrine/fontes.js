@@ -6,3 +6,4 @@ import { light } from '../../src/utils/simplify.js';
 export const item = (id) => itemGeo(id);
 export const obra = (id) => buildGeo(id);
 export const leve = (id) => light(itemGeo(id));
+export { aviao, vistas } from './aviao.js';

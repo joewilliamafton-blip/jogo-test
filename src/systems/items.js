@@ -43,6 +43,7 @@ const T = (kind, o) => ({ max: 1, tool: { kind, reach: 2.4, ...o } });
 add('ferramenta', [
   ['machado', 'Machado de pedra', 1.6, 1, 'Derruba árvores e racha troncos. Fraco contra pedra.', T('axe', { pow: 1, dur: 90, dmg: 14, stam: 9 })],
   ['machadoF', 'Machado de ferro', 2.0, 1, 'Corta quase o dobro a cada golpe.', T('axe', { pow: 1.9, dur: 260, dmg: 20, stam: 9 })],
+  ['machadoE', 'Machado de emergência', 1.5, 1, 'Aço vermelho do cockpit. Corta madeira e arromba chapa, porta e cadeado.', T('axe', { pow: 1.35, dur: 320, dmg: 18, stam: 8 })],
   ['picareta', 'Picareta de pedra', 1.9, 1, 'Quebra rochas e veios de minério.', T('pick', { pow: 1, tier: 1, dur: 90, dmg: 11, stam: 10 })],
   ['picaretaF', 'Picareta de ferro', 2.4, 1, 'Quebra até os cristais gigantes.', T('pick', { pow: 1.9, tier: 2, dur: 260, dmg: 16, stam: 10 })],
   ['enxada', 'Enxada', 1.4, 1, 'Prepara a terra para o plantio.', T('hoe', { pow: 1, dur: 110, dmg: 8, stam: 7 })],
@@ -55,6 +56,7 @@ add('ferramenta', [
 ]);
 add('arma', [
   ['clava', 'Clava de madeira', 1.9, 1, 'Pesada, com puas de madeira na ponta. Segure o ataque para um golpe forte.', T('club', { dur: 110, dmg: 22, stam: 11, reach: 2.2 })],
+  ['faca', 'Faca de caça', 0.3, 1, 'Leve e rápida. Aproveita melhor a carne e o couro de um animal.', T('knife', { dur: 240, dmg: 15, stam: 4, reach: 1.9 })],
   ['lanca', 'Lança de pedra', 1.3, 1, 'Alcance longo e golpe reto.', T('spear', { dur: 100, dmg: 26, stam: 9, reach: 3.0, carry: 'spear' })],
   ['lancaF', 'Lança de obsidiana', 1.4, 1, 'Ponta de vidro vulcânico. A melhor arma da ilha.', T('spear', { dur: 190, dmg: 42, stam: 9, reach: 3.1, carry: 'spear' })],
 ]);

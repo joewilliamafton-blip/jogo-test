@@ -29,7 +29,7 @@ const handle = (g, w, y, z, col = K.black) => g.set(col, L.PLASTIC, 0.6).tube([[
 // body/lid: desenham em torno da base do recipiente. hinge: eixo da dobradiça. col: meia-caixa de colisão
 export const LOOT = {
   mala: {
-    text: 'Abrir a mala', snd: 'ziper', hinge: [0, 0.135, -0.225], axis: 'x', open: -1.9, col: [0.34, 0.13, 0.23], y: 0.22,
+    text: 'Abrir a mala', snd: 'ziper', hinge: [0, 0.135, -0.225], axis: 'x', open: -1.9, col: [0.34, 0.13, 0.23], y: 0.22, cad: [0.2, 0.108, 0.252],
     body(g, c) {
       tray(g, 0.68, 0.135, 0.46, 0.022, c, K.navy, L.PLASTIC);
       for (const s of [-1, 1]) g.set(K.metalD, L.RUST, 0.4, 0.8).push(s * 0.2, 0.118, 0.235).box(0.05, 0.035, 0.012, { bevel: 0.003 }).pop();
@@ -254,4 +254,19 @@ export function noteGeo(k) {
     nc.set(k, g.build());
   }
   return nc.get(k);
+}
+
+// Cadeado de latão: 'arco' é o aro de aço, 'corpo' o bloco com a fechadura. Origem no meio do bloco
+export function cadeadoGeo(part) {
+  const k = 'cadeado|' + part;
+  if (!cache.has(k)) {
+    const g = new Geo();
+    if (part === 'arco') g.set(K.metal, L.STEEL, 0.35, 1).tube([[-0.015, 0.006, 0], [-0.015, 0.032, 0], [-0.010, 0.045, 0], [0, 0.050, 0], [0.010, 0.045, 0], [0.015, 0.032, 0], [0.015, 0.006, 0]], 0.0042, 7);
+    else {
+      g.set(K.brass, L.STEEL, 0.55, 0.9).push(0, -0.010, 0).box(0.050, 0.042, 0.020, { bevel: 0.005, us: 3 }).pop();
+      g.set(K.black, L.PLASTIC, 0.9).push(0, -0.018, 0.0102, Math.PI / 2, 0, 0).cyl(0.0052, 0.0052, 0.0012, 10).pop();
+    }
+    cache.set(k, g.build());
+  }
+  return cache.get(k);
 }

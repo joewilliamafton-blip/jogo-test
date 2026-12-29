@@ -42,6 +42,9 @@ export class Site {
     this.dyns = [];
     this.pools = [];
     this.r = new Rng(o.seed ?? 11);
+    this.quebras = [];
+    this.cam = '';
+    this.grd = {};
     this.solid = !o.lite;
     this.mat = 'stone';
     this.setM(new Matrix4());
@@ -70,13 +73,38 @@ export class Site {
       return this;
     }
     const old = this.g && this.chans();
-    if (old && CH.some((k) => old[k].count)) this.parts.push(old);
+    if (old && CH.some((k) => old[k].count)) this.parts.push(Object.assign({}, old, { miolo: this.cam === 'miolo' }));
     // A cor e o material escolhidos continuam valendo na malha seguinte
     for (const k of CH) {
       this[k] = new Geo();
       if (old) [this[k].col, this[k].mat] = [old[k].col, old[k].mat];
     }
     this.setM(this.M);
+    return this;
+  }
+  // Duas camadas de malha ao mesmo tempo: a de fora, sempre visível, e o miolo ('miolo'), que só existe com a câmera por perto
+  // e não faz sombra. Colisores, luzes e recipientes não dependem da camada
+  camada(k = '') {
+    if (this.lite || k === this.cam) return this;
+    this.grd[this.cam] = this.chans();
+    this.cam = k;
+    const q = this.grd[k];
+    for (const c of CH) this[c] = q ? q[c] : new Geo();
+    this.setM(this.M);
+    return this;
+  }
+  // Fecha as duas camadas: o que vem depois é outra seção, com caixa própria
+  secao() {
+    const k = this.cam;
+    for (const c of ['miolo', '']) this.camada(c).part();
+    return this.camada(k);
+  }
+  // Peça que se quebra a golpes. Desenhada na matriz atual por fn; col: meias medidas do colisor, com centro em o.c.
+  // o: { hp, mat, nome, texto, tomba: [x, y, z, rx, ry, rz] = como fica depois de solta, some: true = desaparece }
+  quebra(id, fn, col, o = {}) {
+    if (this.lite) return this;
+    this.dyn('q:' + id, fn);
+    this.quebras.push({ id: `${this.id}:${id}`, dyn: 'q:' + id, m: this.M.clone(), col, ...o });
     return this;
   }
   // Marca os vértices abrigados somando uma fração ao número da camada
@@ -649,7 +677,7 @@ export class Site {
   // ---- Conteúdo jogável ----
   // Recipiente: kind = modelo, items = [[id, n]], lock = ferramenta exigida
   box(kind, x, y, z, yaw, items, o = {}) {
-    this.loot.push({ ...o, kind, id: `${this.id}:${o.id ?? this.loot.length}`, p: this.pt(x, y, z), yaw: this.yawAt(yaw), items });
+    this.loot.push({ ...o, kind, id: `${this.id}:${o.id ?? this.loot.length}`, p: this.pt(x, y, z), yaw: this.yawAt(yaw), q: this.rotAt(yaw), items });
     return this;
   }
   // Objeto de leitura
@@ -673,13 +701,19 @@ export class Site {
     return this;
   }
   note(id, x, y, z, yaw, model = 'folha', o = {}) {
-    this.notes.push({ id, p: this.pt(x, y, z), yaw: this.yawAt(yaw), model, ...o });
+    this.notes.push({ id, p: this.pt(x, y, z), yaw: this.yawAt(yaw), q: this.rotAt(yaw), model, ...o });
     return this;
   }
   spot(id, x, y, z, yaw = 0) {
     const p = this.pt(x, y, z);
     this.spots[id] = { x: this.x + p[0], y: this.y + p[1], z: this.z + p[2], yaw: this.yawAt(yaw) };
     return this;
+  }
+  // Giro completo de um objeto virado para yaw, com a inclinação do piso em que ele está
+  rotAt(yaw) {
+    const q = new Quaternion();
+    this.M.decompose(new Vector3(), q, new Vector3());
+    return q.multiply(new Quaternion(0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)));
   }
   yawAt(yaw) {
     const e = this.M.elements;

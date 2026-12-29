@@ -1,7 +1,7 @@
 // Lugares da ilha: silhuetas distantes sempre presentes, versão detalhada montada aos poucos quando o jogador se aproxima,
-// colisores em blocos, recipientes que abrem, papéis que podem ser lidos, luzes, fumaça e áreas cobertas.
+// colisores em blocos, recipientes que abrem, peças que se quebram a golpes, papéis que podem ser lidos, luzes, fumaça e áreas cobertas.
 import { ORDER } from '../render/order.js';
-import { Group, Mesh, Vector3, Quaternion, Matrix4 } from 'three';
+import { Euler, Group, Mesh, Vector3, Quaternion, Matrix4 } from 'three';
 import { RAPIER, GROUP } from '../physics/physics-world.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { Site } from '../world/pois/parts.js';
@@ -9,7 +9,7 @@ import { siteMat, glassMat, glowMat, stainMat, crystalMat, poolMat } from '../wo
 import { decalMat } from '../world/pois/decals.js';
 import { moundMat } from '../world/terrain.js';
 import { SITES } from '../world/pois/index.js';
-import { LOOT, lootGeo, noteGeo } from './loot-models.js';
+import { LOOT, lootGeo, noteGeo, cadeadoGeo } from './loot-models.js';
 import { itemGeo } from './item-models.js';
 import { ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
@@ -17,15 +17,17 @@ import { damp, list, rnd } from '../utils/math.js';
 import { xf } from '../utils/geo.js';
 import { FX } from '../world/particles.js';
 
-const NEAR = [120, 165, 205], CELL = 22;
+const NEAR = [120, 165, 205], CELL = 22, MIOLO = [15, 22, 30]; // miolo: distância, além da própria caixa, em que o interior aparece
 const SURF = { metal: 'metal', wood: 'wood', stone: 'rock', cloth: 'leaves', sand: 'sand', rubber: 'dirt', dirt: 'dirt', ice: 'ice', gravel: 'gravel' };
-const _p = new Vector3(), _q = new Quaternion(), _s = new Vector3(), _m = new Matrix4(), _a = new Vector3();
+const _p = new Vector3(), _q = new Quaternion(), _s = new Vector3(), _m = new Matrix4(), _a = new Vector3(), _n = new Matrix4(), _e = new Euler();
 
 export class Pois {
   constructor(g) {
     this.g = g;
     this.sites = new Map();
     this.opened = new Set();
+    this.broken = new Set();
+    this.quebras = [];
     this.loot = [];
     this.papers = [];
     this.lamps = [];
@@ -81,7 +83,7 @@ export class Pois {
       if (S.g.count > 12000) S.part();
       yield;
     }
-    S.part();
+    S.secao();
     const G = (o.grp = new Group());
     G.position.set(o.s.x, o.s.y, o.s.z);
     G.updateMatrixWorld(true);
@@ -117,10 +119,13 @@ export class Pois {
         yield;
       }
     };
+    o.miolo = [];
     for (const p of S.parts) {
       S.shelter(p);
       yield;
+      const n = M.length;
       yield* all(p, G, o.glow, o.crys);
+      if (p.miolo) o.miolo.push(...M.slice(n).map((m) => this.interior(m)));
     }
     // Peças móveis: grupo próprio, com brilho independente quando pedido
     o.dyn = {};
@@ -139,6 +144,7 @@ export class Pois {
     yield;
     for (const b of S.loot) this.addLoot(o, b);
     for (const n of S.notes) this.addNote(o, n);
+    for (const b of S.quebras) this.addQuebra(o, b);
     o.lamps = S.lamps.map((l) => ({ x: o.s.x + l.p[0], y: o.s.y + l.p[1], z: o.s.z + l.p[2], r: l.r, c0: l.c, c: [...l.c], k: l.k, on: l.on, fl: l.fl ?? 0.12, ph: rnd(9) }));
     g.lights.extra.push(...o.lamps);
     o.smokes = S.smokes.map((l) => ({ ...l, x: o.s.x + l.p[0], y: o.s.y + l.p[1], z: o.s.z + l.p[2], t: rnd(0.4) }));
@@ -148,6 +154,7 @@ export class Pois {
       m.geometry.setDrawRange(0, Infinity);
       m.frustumCulled = true;
     }
+    this.miolos(o);
     G.visible = !cave || this.inView(o);
     o.far?.layers.disable(0);
     o.st = 2;
@@ -201,9 +208,11 @@ export class Pois {
     for (const id of o.cells || []) g.phys.removeStatic(id);
     for (const b of this.loot) if (b.o === o) this.dropLoot(b);
     this.loot = this.loot.filter((b) => b.o !== o);
+    for (const Q of this.quebras) if (Q.o === o) g.phys.removeStatic(Q.cell);
+    this.quebras = this.quebras.filter((b) => b.o !== o);
     this.papers = this.papers.filter((b) => b.o !== o);
     if (o.lamps) g.lights.extra = g.lights.extra.filter((l) => !o.lamps.includes(l));
-    o.grp = o.mesh = o.cells = o.lamps = o.smokes = o.S = o.dyn = o.pools = null;
+    o.grp = o.mesh = o.miolo = o.cells = o.lamps = o.smokes = o.S = o.dyn = o.pools = null;
     o.far?.layers.enable(0);
     o.st = 0;
   }
@@ -216,6 +225,20 @@ export class Pois {
   inView(o) {
     const c = this.g.caves.cur;
     return c?.id === o.id && !!c.gpu?.group.visible;
+  }
+  // Malha do interior de uma peça fechada: não faz sombra (a casca já faz) e só existe com a câmera por perto
+  interior(m) {
+    uncast(m);
+    const B = (m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox)), e = m.matrixWorld.elements;
+    return { m, a: B.min.clone().add(_a.set(e[12], e[13], e[14])), b: B.max.clone().add(_a) };
+  }
+  miolos(o) {
+    if (!o.miolo?.length) return;
+    const c = this.g.camera.position, R = MIOLO[this.g.reach] ** 2;
+    for (const { m, a, b } of o.miolo) {
+      const x = Math.max(a.x - c.x, 0, c.x - b.x), y = Math.max(a.y - c.y, 0, c.y - b.y), z = Math.max(a.z - c.z, 0, c.z - b.z);
+      m.visible = x * x + y * y + z * z < R;
+    }
   }
   start(o) {
     o.st = 1;
@@ -249,15 +272,29 @@ export class Pois {
       L.m.push(m);
       return m;
     };
-    add('body').matrix.compose(_p.set(...b.p), _q.setFromAxisAngle(_a.set(0, 1, 0), b.yaw), _s.set(1, 1, 1));
+    add('body').matrix.compose(_p.set(...b.p), L.q, _s.set(1, 1, 1));
     L.m[0].matrixWorldNeedsUpdate = true;
     add('lid');
+    if (L.lock === 'cadeado') {
+      // Aro preso aos trincos e corpo de latão pendurado: o corpo cai quando quebra
+      L.hp = 2;
+      L.qb = done ? 1 : 0;
+      for (const part of ['arco', 'corpo']) {
+        const m = new Mesh(cadeadoGeo(part), g.itemMat);
+        m.matrixAutoUpdate = false;
+        cast(m, true, false);
+        o.grp.add(m);
+        L.m.push(m);
+      }
+      _p.set(...T.cad).applyQuaternion(L.q);
+      Object.assign(L, { cx: x + _p.x, cy: y + _p.y, cz: z + _p.z });
+    }
     this.pose(L);
     // Bagagem de mão não atrapalha o passo; só volumes grandes colidem
     if (T.col[1] < 0.2) return;
     const c = T.col, id = `B${b.id}`;
     L.cell = id;
-    g.phys.addStatic(id, x, z, 1.5, (ph) => ph.collider(RAPIER.ColliderDesc.cuboid(...c).setTranslation(x, y + c[1], z).setRotation({ x: 0, y: Math.sin(b.yaw / 2), z: 0, w: Math.cos(b.yaw / 2) }), { type: 'site', surface: 'wood', mat: 'wood' }, GROUP.THIN));
+    g.phys.addStatic(id, x, z, 1.5, (ph) => ph.collider(RAPIER.ColliderDesc.cuboid(...c).setTranslation(x, y + c[1], z).setRotation(L.q), { type: 'site', surface: 'wood', mat: 'wood' }, GROUP.THIN));
   }
   showLoose(L) {
     const g = this.g;
@@ -267,6 +304,15 @@ export class Pois {
       const B = geo.boundingBox;
       for (let k = 0; k < Math.min(3, n); k++) {
         const m = new Mesh(geo, g.itemMat), a = L.yaw + k * 2.1 + i;
+        if (L.pose) {
+          // Pendurado num suporte: a posição vem pronta
+          m.position.set(...L.p);
+          m.quaternion.copy(L.q).multiply(_q.setFromEuler(_e.set(...L.pose)));
+          cast(m, true, false);
+          L.o.grp.add(m);
+          L.m.push(m);
+          break;
+        }
         // Deita o objeto sobre o menor lado
         const sx = B.max.x - B.min.x, sy = B.max.y - B.min.y, lie = sy > sx * 1.4;
         m.position.set(L.p[0] + Math.sin(a) * k * 0.17, L.p[1] + (lie ? -B.min.x : -B.min.y) - 0.012, L.p[2] + Math.cos(a) * k * 0.17);
@@ -287,14 +333,24 @@ export class Pois {
   }
   pose(L) {
     const T = L.T, h = T.hinge, e = 1 - (1 - L.k) ** 3;
-    _m.compose(_p.set(...L.p), _q.setFromAxisAngle(_a.set(0, 1, 0), L.yaw), _s.set(1, 1, 1));
-    L.m[1].matrix.copy(_m).multiply(_m.compose(_p.set(...h), _q.setFromAxisAngle(T.axis === 'x' ? _a.set(1, 0, 0) : _a.set(0, 1, 0), T.open * e), _s.set(1, 1, 1)));
+    _n.compose(_p.set(...L.p), L.q, _s.set(1, 1, 1));
+    L.m[1].matrix.copy(_n).multiply(_m.compose(_p.set(...h), _q.setFromAxisAngle(T.axis === 'x' ? _a.set(1, 0, 0) : _a.set(0, 1, 0), T.open * e), _s.set(1, 1, 1)));
     L.m[1].matrixWorldNeedsUpdate = true;
+    if (L.lock !== 'cadeado') return;
+    // Cadeado: balança com o golpe e, partido, cai no chão ao lado da mala
+    const q = L.qb || 0, [cx, cy, cz] = T.cad, t = q * q, s = (L.sh || 0) * Math.sin((L.sh || 0) * 21);
+    for (const [i, part] of [[2, 'arco'], [3, 'corpo']]) {
+      const c = part === 'corpo';
+      _m.compose(_p.set(cx + (c ? 0.05 : -0.04) * q, cy + (0.024 - cy) * t, cz + (c ? 0.10 : 0.05) * Math.sqrt(q)), _q.setFromEuler(_e.set(-1.45 * q, (c ? 0.9 : -0.6) * q, s * 0.5 + (c ? 0.3 : -0.5) * q)), _s.set(1, 1, 1));
+      L.m[i].matrix.copy(_n).multiply(_m);
+      L.m[i].matrixWorldNeedsUpdate = true;
+    }
   }
   addNote(o, n) {
     const m = new Mesh(noteGeo(n.model), this.g.itemMat);
     m.position.set(...n.p);
-    m.rotation.set(n.rx || 0, n.yaw, n.rz || 0, 'YXZ');
+    m.quaternion.copy(n.q).multiply(_q.setFromEuler(_e.set(n.rx || 0, 0, n.rz || 0, 'YXZ')));
+    _e.order = 'XYZ';
     cast(m, true, false);
     o.grp.add(m);
     this.papers.push({ ...n, o, m, x: o.s.x + n.p[0], y: o.s.y + n.p[1], z: o.s.z + n.p[2] });
@@ -315,14 +371,92 @@ export class Pois {
     if (L.fact) bus.emit('fact', { id: L.fact });
     bus.emit('loot', { id: L.id, site: L.o.id });
   }
+  // ---- Peças que se quebram a golpes ----
+  addQuebra(o, b) {
+    const c = b.c || [0, 0, 0], v = (q) => _p.set(...q).applyMatrix4(b.m), p = v(c).toArray(), a = v(b.alvo || c).toArray(), Q = { ...b, o, d: o.dyn[b.dyn], hp: b.hp ?? 3, hp0: b.hp ?? 3, k: 0, sh: 0, open: false, cell: `Q${b.id}`, p, x: o.s.x + a[0], y: o.s.y + a[1], z: o.s.z + a[2] };
+    b.m.decompose(_p, _q, _s);
+    Q.q = _q.clone();
+    this.quebras.push(Q);
+    this.setQ(Q);
+  }
+  // Põe a peça no estado guardado: inteira, com colisor, ou já caída
+  setQ(Q) {
+    const g = this.g, s = Q.o.s, done = this.broken.has(Q.id);
+    Object.assign(Q, { open: done, k: done ? 1 : 0, sh: 0, hp: Q.hp0 });
+    if (done) g.phys.removeStatic(Q.cell);
+    else g.phys.addStatic(Q.cell, s.x + Q.p[0], s.z + Q.p[2], Math.hypot(...Q.col), (ph) => ph.collider(RAPIER.ColliderDesc.cuboid(...Q.col).setTranslation(s.x + Q.p[0], s.y + Q.p[1], s.z + Q.p[2]).setRotation(Q.q), { type: 'quebra', i: Q.id, surface: SURF[Q.mat] || 'metal', mat: Q.mat }));
+    this.poseQ(Q);
+  }
+  poseQ(Q) {
+    const T = Q.tomba || [0, 0, 0, 0, 0, 0], k = Q.k, r = k < 0.72 ? (k / 0.72) ** 2 : 1 - 0.07 * Math.sin(((k - 0.72) / 0.28) * Math.PI), m = Math.min(1, k * 1.5), w = Q.sh * Math.sin(Q.sh * 26), g = 1 - Q.hp / Q.hp0;
+    // Cada golpe entorta mais um pouco antes de ceder
+    Q.d.q.matrix.copy(Q.d.M0).multiply(xf(T[0] * m, T[1] * m, T[2] * m, T[3] * r + Math.sign(T[3]) * 0.05 * (k ? 0 : g) + w * 0.03, T[4] * r, T[5] * r + w * 0.02));
+    Q.d.q.matrixWorldNeedsUpdate = true;
+  }
+  // Golpe numa peça: p é o ponto do contato e d a direção de quem bate
+  hitQ(Q, pow, p, d) {
+    if (Q.open) return { left: 0 };
+    const g = this.g, metal = Q.mat === 'metal';
+    Q.hp = Math.max(0, Q.hp - pow);
+    Q.sh = 1;
+    if (metal) g.parts.sparks(p.x, p.y, p.z, -d.x, -d.z, 9);
+    else g.parts.chips(p.x, p.y, p.z, -d.x, -d.z, [0.42, 0.32, 0.22], 7, p.y - 1);
+    bus.emit('arromba', { x: p.x, y: p.y, z: p.z, mat: Q.mat, fim: Q.hp <= 0.01 });
+    if (Q.hp <= 0.01) {
+      Q.hp = 0;
+      Q.open = true;
+      this.broken.add(Q.id);
+      g.phys.removeStatic(Q.cell);
+      g.parts.burst(14, p.x, p.y - 0.4, p.z, 0.5, 0.5, 1.0, { tile: 'smoke0', s0: 0.25, s1: 1.1, life: 1.3, a: 0.26, drag: 3, col: [0.62, 0.59, 0.52] });
+      bus.emit('rompeu', { id: Q.id });
+    }
+    return { left: Q.hp / Q.hp0 };
+  }
+  // Golpe num cadeado: no segundo ele parte e a mala abre
+  hitCad(L, pow, p) {
+    if (L.open) return { left: 0 };
+    L.hp -= Math.max(1, pow);
+    L.sh = 1;
+    this.g.parts.sparks(p.x, p.y, p.z, 0, 0, 8);
+    bus.emit('cadeado', { x: p.x, y: p.y, z: p.z, fim: L.hp <= 0.01 });
+    if (L.hp <= 0.01) this.take(L);
+    return { left: Math.max(0, L.hp) / 2 };
+  }
+  // Alvos do machado: peças emperradas e cadeados. fn(x, y, z, raio, alvo)
+  alvos(p, fn) {
+    for (const Q of this.quebras) if (!Q.open && (Q.x - p.x) ** 2 + (Q.z - p.z) ** 2 < 16) fn(Q.x, Q.y, Q.z, 0.05, { type: 'quebra', i: Q.id, Q });
+    for (const L of this.loot) if (L.lock === 'cadeado' && !L.open && (L.cx - p.x) ** 2 + (L.cz - p.z) ** 2 < 9) fn(L.cx, L.cy, L.cz, 0.03, { type: 'cadeado', i: L.id, L });
+  }
+  // Botão de contexto: empunha o machado que houver e golpeia. Sem machado, a chapa ainda cede aos chutes, bem mais devagar
+  bate(t) {
+    const g = this.g;
+    if (g.equip.arma('axe')) return g.equip.golpeia(t);
+    if (t.type !== 'quebra' || g.busy || !g.surv.spend(9, 5)) return;
+    const c = g.player.ctrl, a = Math.atan2(t.x - c.pos.x, t.z - c.pos.z);
+    g.act('punch', { faceYaw: a, hit: () => {
+      bus.emit('progress', { left: this.hitQ(t.Q, 0.2, _a.set(t.x, t.y, t.z), { x: Math.sin(a), z: Math.cos(a) }).left, name: t.Q.nome });
+      return 0.06;
+    } });
+  }
+
   provide(p, add) {
     const g = this.g;
+    for (const Q of this.quebras) {
+      if (Q.open || (Q.x - p.x) ** 2 + (Q.z - p.z) ** 2 > 7) continue;
+      const t = { type: 'quebra', i: Q.id, Q, x: Q.x, y: Q.y, z: Q.z };
+      add({ x: Q.x, y: Q.y, z: Q.z, r: 2.4, pr: 0.35, text: Q.texto || 'Arrombar', fn: () => this.bate(t) });
+    }
     for (const L of this.loot) {
       if (L.open) continue;
       const dx = L.x - p.x, dz = L.z - p.z;
       if (dx * dx + dz * dz > 6) continue;
+      if (L.lock === 'cadeado') {
+        const t = { type: 'cadeado', i: L.id, L, x: L.cx, y: L.cy, z: L.cz };
+        add({ x: L.x, y: L.y + L.T.y, z: L.z, r: 2.1, pr: 0.22, text: 'Quebrar o cadeado', off: g.inv.s.some((s) => s && ITEMS[s.id].tool?.kind === 'axe') ? '' : 'Trancada com cadeado. Um machado quebra a fechadura.', fn: () => this.bate(t) });
+        continue;
+      }
       const loose = L.kind === 'solto', h = loose ? 0.05 : L.T.y, y = L.y + h, it = ITEMS[L.items[0][0]];
-      const o = { x: L.x, y, z: L.z, r: 2.1, pr: 0.22, item: loose ? L.items[0][0] : undefined, clip: y - p.y > 0.55 ? 'reach' : 'pick', seq: loose, text: loose ? `Pegar ${it.name}${L.items[0][1] > 1 ? ' ×' + L.items[0][1] : ''}` : L.text || L.T.text, fn: () => this.take(L) };
+      const o = { x: L.x, y, z: L.z, r: 2.1, pr: L.pr ?? 0.22, item: loose ? L.items[0][0] : undefined, clip: y - p.y > 0.55 ? 'reach' : 'pick', seq: loose, text: loose ? `Pegar ${it.name}${L.items[0][1] > 1 ? ' ×' + L.items[0][1] : ''}` : L.text || L.T.text, fn: () => this.take(L) };
       if (L.lock && !g.inv.count(L.lock) && !(ITEMS[L.lock + 'F'] && g.inv.count(L.lock + 'F'))) o.off = L.lockText || `Emperrada. Um ${ITEMS[L.lock].name.toLowerCase()} deve abrir.`;
       else if (L.lock) {
         o.clip = 'build';
@@ -369,14 +503,27 @@ export class Pois {
       while (r && !r.done && performance.now() - t0 < lim);
       if (!r || r.done) this.job = null;
     }
-    for (const L of this.loot) if (L.open && L.k < 1 && L.T) {
-      L.k = Math.min(1, L.k + dt / (L.T.snd === 'pedra' ? 1.5 : 0.7));
+    for (const L of this.loot) {
+      if (!L.T) continue;
+      const cad = L.lock === 'cadeado', mexe = cad && (L.sh > 0 || (L.open && L.qb < 1));
+      if (mexe) {
+        L.sh = Math.max(0, (L.sh || 0) - dt / 0.35);
+        if (L.open) L.qb = Math.min(1, L.qb + dt / 0.32);
+      }
+      // A tampa espera o cadeado chegar ao chão
+      if (L.open && L.k < 1 && !(cad && L.qb < 1)) L.k = Math.min(1, L.k + dt / (L.T.snd === 'pedra' ? 1.5 : 0.7));
+      else if (!mexe) continue;
       this.pose(L);
     }
-    const n = g.sky.night || 0;
+    for (const Q of this.quebras) if (Q.sh > 0 || (Q.open && Q.k < 1)) {
+      Q.sh = Math.max(0, Q.sh - dt / 0.3);
+      if (Q.open) Q.k = Math.min(1, Q.k + dt / 0.75);
+      this.poseQ(Q);
+    }
     for (const o of this.sites.values()) {
       if (o.st !== 2) continue;
       if (o.d.cave) o.grp.visible = this.inView(o);
+      this.miolos(o);
       o.d.update?.(g, o, dt);
       for (const l of o.lamps) {
         const w = l.k * (l.on ? l.on(g) : 1) * (1 - l.fl * (0.5 + 0.5 * Math.sin(g.t * 11 + l.ph) * Math.sin(g.t * 7.3 + l.ph * 2)));
@@ -389,7 +536,6 @@ export class Pois {
         if (far < 230 && !g.lite) g.parts.smoke(s.x + rnd(-s.r, s.r) * 0.5, s.y, s.z + rnd(-s.r, s.r) * 0.5, (1.5 + rnd(0.8)) * (s.k || 1), s.col || [0.20, 0.19, 0.19]);
       }
     }
-    void n;
   }
   // Gira ou desloca uma peça móvel em relação à posição original
   turn(o, id, rx, ry, rz, x = 0, y = 0, z = 0) {
@@ -409,17 +555,21 @@ export class Pois {
 
   // ---- Persistência ----
   save() {
-    return { o: [...this.opened] };
+    return { o: [...this.opened], q: [...this.broken] };
   }
   load(d) {
     this.opened = new Set(list(d?.o, (k) => typeof k === 'string'));
+    // Quem já vivia na ilha antes de o avião ter passagem emperrada não fica trancado do lado de fora
+    this.broken = new Set(d && !Array.isArray(d.q) ? ['queda:saida'] : list(d?.q, (k) => typeof k === 'string'));
+    for (const Q of this.quebras) this.setQ(Q);
     for (const L of this.loot) {
       const done = this.opened.has(L.id);
       if (L.kind === 'solto') {
         if (done && L.m.length) this.dropLoot(L);
         else if (!done && !L.m.length) this.showLoose(L);
       } else {
-        L.k = done ? 1 : 0;
+        L.k = L.qb = done ? 1 : 0;
+        if (L.lock === 'cadeado') L.hp = 2;
         this.pose(L);
       }
       L.open = done;

@@ -40,7 +40,7 @@ async function start(hot) {
     const g = new Game(ctx, new Controls(canvas));
     for (const _ of g.pois.prepare()) await rest();
     const w = g.pois.spot('queda', 'acordar');
-    if (w) g.spawn = { x: w.x, z: w.z, yaw: w.yaw };
+    if (w) g.spawn = { x: w.x, y: w.y, z: w.z, yaw: w.yaw };
     await si;
     g.audio = new AudioManager(g);
     g.audio.bank.open();

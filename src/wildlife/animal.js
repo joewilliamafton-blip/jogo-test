@@ -978,6 +978,7 @@ export class Animal {
     this.side = side;
     this.set('dead');
     this.want = this.v = 0;
+    this.corte = false;
     this.deadAt = this.g.time.total;
     this.loot = this.D.loot.map(([id, n]) => [id, Math.max(1, Math.round(n * (this.young ? 0.5 : 1)))]);
     this.g.stats.hunted++;
@@ -994,6 +995,9 @@ export class Animal {
   skin() {
     const g = this.g, L = this.loot;
     let n = 0;
+    // Com uma faca na mochila sobra mais um pedaço de cada coisa
+    if (!this.corte && g.inv.count('faca')) for (const l of L) l[1]++;
+    this.corte = true;
     for (const l of L) n += l[1];
     const take = Math.ceil(n / Math.max(1, Math.ceil(n / 3)));
     for (let i = 0; i < take; i++) {

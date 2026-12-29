@@ -31,6 +31,26 @@ export const ARMAS = {
     punho(g, -0.125, -0.01, 0.0133, 0.0174, { cz: () => 0, seed: 3 });
     return g;
   },
+  // Machado de emergência de avião: haste de aço, punho de borracha isolante, lâmina de um lado e bico do outro
+  machadoE: () => {
+    const g = new Geo(), Y = 0.378, VERM = [srgb(0xb4231b), L.PAINT, 0.55, 0.12], BORR = srgb(0x1d1e20);
+    g.set(...VERM).push(0, 0.185, 0.001).box(0.0135, 0.40, 0.029, { bevel: 0.0045, us: 3 }).pop();
+    g.set(BORR, L.PLASTIC, 0.95).push(0, -0.088, 0.001).box(0.026, 0.186, 0.0375, { bevel: 0.0115, us: 4 }).pop();
+    for (let i = 0; i < 10; i++) g.push(0, -0.166 + i * 0.0165, 0.001).box(0.0292, 0.0072, 0.0408, { bevel: 0.0034, us: 4 }).pop();
+    g.push(0, -0.192, 0.004).box(0.029, 0.024, 0.050, { bevel: 0.010, us: 4 }).pop().push(0, 0.006, 0.001).box(0.031, 0.013, 0.047, { bevel: 0.005, us: 4 }).pop();
+    // Alça de pulso no pomo
+    g.set(srgb(0xd8b23a), L.CLOTH, 1).tube([[0, -0.196, 0.020], [0.012, -0.226, 0.030], [0.006, -0.262, 0.024], [-0.010, -0.258, 0.010], [-0.012, -0.224, 0.012], [0, -0.197, 0.017]], 0.0026, 5, { flat: 1.8 });
+    const curva = (k) => (q) => -k * q * q;
+    forja(g, olho([
+      [0.0150, 0.0300, 0.004, Y, -0.030], [0.0172, 0.0315, 0.004, Y, -0.004], [0.0158, 0.0305, 0.003, Y, 0.020], [0.0088, 0.0340, 0.002, Y - 0.002, 0.044], [0.0056, 0.0465, 0.0015, Y - 0.006, 0.074, curva(0.005)], [0.0040, 0.0560, 0.001, Y - 0.009, 0.092, curva(0.009)], [0.0005, 0.0590, 0.0002, Y - 0.010, 0.105, curva(0.013)],
+    ], 4), [VERM, VERM, VERM, VERM, ACO, FIO], { ao: (p) => (Math.abs(p[2]) < 0.02 ? 0.9 : 1) });
+    forja(g, olho([
+      [0.0142, 0.0230, 0.004, Y, -0.029], [0.0108, 0.0165, 0.003, Y - 0.001, -0.055], [0.0076, 0.0118, 0.002, Y - 0.006, -0.082], [0.0044, 0.0066, 0.0012, Y - 0.014, -0.108], [0.0007, 0.0010, 0.0002, Y - 0.025, -0.130],
+    ], 1), [VERM, VERM, ACO, FIO]);
+    g.set(...ACO);
+    for (const y of [-0.013, 0.013]) g.push(-0.0192, Y + y, -0.004, 0, 0, -Math.PI / 2).cyl(0.0048, 0.0048, 0.0384, 10).pop();
+    return g;
+  },
   machadoF: () => {
     const g = new Geo(), Y = 0.402;
     // Cabo curvo de nogueira com pé de corça
@@ -116,6 +136,17 @@ export const ARMAS = {
     const P = linha(12, (t) => [Math.sin(t * 6.283) * 0.026, -0.148 - 0.052 * (1 - Math.cos(t * 6.283)), 0.004 * Math.sin(t * 9)]);
     g.set(T.couro, L.LEATHER, 1);
     tira(g, P, P.map((p) => [p[0], p[1] + 0.2, 0.0]), 0.006, 0.002);
+    return g;
+  },
+  faca: () => {
+    const g = new Geo();
+    // Lâmina: dorso grosso atrás, fio na frente e ponta caída
+    const sec = (y, a, b, t) => [[-t, y, a], [t, y, a], [t * 0.92, y, a + (b - a) * 0.42], [0, y, b], [-t * 0.92, y, a + (b - a) * 0.42]];
+    forja(g, [sec(0.004, -0.0125, 0.0145, 0.0019), sec(0.05, -0.0130, 0.0160, 0.0018), sec(0.10, -0.0130, 0.0165, 0.0017), sec(0.135, -0.0120, 0.0155, 0.0015), sec(0.158, -0.0075, 0.0118, 0.0011), sec(0.176, 0.0012, 0.0050, 0.0004)], [ACO, ACO, ACO, FIO, FIO]);
+    g.set(...FERRO).push(0, 0.001, 0.002).box(0.020, 0.0075, 0.046, { bevel: 0.0025 }).pop();
+    cabo(g, [[0, -0.118, -0.004, 0.0118, 0.0172], [0, -0.100, -0.001, 0.0102, 0.0145], [0, -0.055, 0.003, 0.0108, 0.0152], [0, -0.004, 0.001, 0.0095, 0.0142]], { col: T.nogueira, seed: 3, seg: 10, n: 8, tosco: 0.003 });
+    g.set(...ACO);
+    for (const y of [-0.028, -0.086]) g.push(-0.0118, y, 0.002, 0, 0, -Math.PI / 2).cyl(0.0026, 0.0026, 0.0236, 8).pop();
     return g;
   },
   lanca: () => {

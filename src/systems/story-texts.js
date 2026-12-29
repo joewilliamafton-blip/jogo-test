@@ -7,14 +7,16 @@ export const NOTES = {
 
 Desenhei a costa pelo radar antes de ele apagar.
 
-03h12. Bússola girando. Os dois motores bons. A falha não é nossa, vem lá de baixo.
+03h12. Bússola girando. O motor esquerdo engoliu alguma coisa e explodiu. Não era pássaro. Veio lá de baixo, e brilhava.
 
 Tem uma torre no cabo a sudoeste. Parece um farol. Está apagado.` },
-  marina: { title: 'Recado para o 14C', who: 'Marina Teles, comissária', text: `Para o passageiro da 14C:
+  marina: { title: 'Recado para o 6A', who: 'Marina Teles, comissária', text: `Para o passageiro da 6A:
 
-Contei três vezes na praia e faltou você. Procurei na mata até a maré querer levar a segunda balsa. Já está todo mundo a bordo das duas. A corrente puxa para leste, e eu não posso deixar sessenta e duas pessoas sozinhas no mar.
+Quando voltei para buscar você, o teto da parte da frente tinha descido e fechado a passagem. Bati na chapa e chamei até perder a voz. Ninguém respondeu. O machado de emergência ficou aí dentro, no cockpit.
 
-Se você acordou: tem água e remédio nas malas. Vi barracas velhas ao norte, subindo a trilha. Alguém já viveu aqui.
+A maré quer levar a segunda balsa. Já está todo mundo a bordo das duas. A corrente puxa para leste, e eu não posso deixar sessenta e duas pessoas sozinhas no mar.
+
+Se você acordou: deixei água e remédio nesta mala. Vi barracas velhas ao norte, subindo a trilha. Alguém já viveu aqui.
 
 Faça luz. A primeira pessoa que me ouvir vai saber onde você está.` },
   assento: { title: 'Lista no bolso da poltrona', who: 'Sua própria letra', text: `Luanda, segunda-feira.
@@ -31,6 +33,8 @@ Não esquecer de ligar para a mãe.` },
 — Relâmpago não é roxo.
 
 03h11
+— Entrou alguma coisa no motor um!
+— Fogo no motor um. Não apaga.
 — Perdi as duas telas. A bússola está girando.
 — Controle, Rotasul quatro um sete. Controle?
 

@@ -12,6 +12,7 @@ const SETS = {
   club: { l: ['swing1', 'swing2'], h: 'smashHold', H: 'smash', arc: 1.05 },
   torch: { l: ['swing1', 'swing2'], h: null, arc: 0.95 },
   spear: { l: ['thrust1', 'thrust2'], h: 'lungeHold', H: 'lunge', arc: 0.42 },
+  knife: { l: ['swing1', 'swing2'], h: null, arc: 0.85, v: 1.5 },
   hand: { l: ['punch'], h: null, arc: 0.7 },
 };
 export class Combat {
@@ -100,7 +101,7 @@ export class Combat {
     const a = this.aim();
     this.queue = false;
     g.act(clip, {
-      force: true, tag: heavy ? 'heavy' : 'light', faceYaw: a, speed: g.surv.tired ? 0.8 : 1,
+      force: true, tag: heavy ? 'heavy' : 'light', faceYaw: a, speed: (g.surv.tired ? 0.8 : 1) * (this.set().v || 1),
       hit: () => this.land(w, k, heavy, a),
       end: () => {
         if (this.queue && !heavy) {
@@ -121,6 +122,14 @@ export class Combat {
     }
     // Golpe no vazio ainda encontra o mundo
     const dx = Math.sin(a), dz = Math.cos(a), r = g.phys.cast(c.pos.x, c.pos.y + 1.05, c.pos.z, dx, 0, dz, w.reach, GROUP.Q_ALL, c.col);
+    // Peça emperrada: qualquer golpe conta, e o machado muito mais
+    const Q = r?.info?.type === 'quebra' && g.pois.quebras.find((q) => q.id === r.info.i);
+    if (Q) {
+      const t = g.held?.tool, { left } = g.pois.hitQ(Q, (t?.kind === 'axe' ? t.pow : t?.kind === 'pick' ? 1 : t?.dmg ? 0.5 : 0.2) * (heavy ? 1.6 : 1), r, { x: dx, z: dz });
+      if (t) g.inv.use(i, 1);
+      bus.emit('progress', { left, name: Q.nome });
+      return 0.06;
+    }
     if (r && r.info?.type !== 'terrain') {
       const t = r.info?.type, m = t === 'tree' || t === 'stump' || t === 'log' || t === 'tora' ? 'madeira' : t === 'rock' ? 'pedra' : r.info?.mat || 'madeira';
       if (r.info?.body?.rb && r.info.body.rb.isDynamic()) r.info.body.rb.applyImpulseAtPoint({ x: dx * 6 * k, y: 1.5, z: dz * 6 * k }, { x: r.x, y: r.y, z: r.z }, true);

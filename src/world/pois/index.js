@@ -9,7 +9,7 @@ import { CAVES } from '../caves/defs.js';
 const engraved = (g, o, p, add) => g.story?.steleUse(o, p, add);
 
 export const SITES = {
-  queda: { f: wreck, cover: 'sal', age: 0.35, R: 34, o: { seed: 417 }, smoke: (g) => g.time.total < 8.4 + 40 && g.weather.rain < 0.5,
+  queda: { f: wreck, cover: 'sal', age: 0.35, R: 46, o: { seed: 417 }, smoke: (g) => g.time.total < 8.4 + 40 && g.weather.rain < 0.5,
     // As luzes de emergência morrem quando a bateria sai
     update: (g, o) => (o.glow.userData.u.uPow.value = g.pois.opened.has('queda:bateria') ? 0.02 : 0.45 + 0.75 * (g.sky.night || 0)) },
   acampamento: { f: camp, cover: 'mata', age: 0.7, R: 16, o: { seed: 79 } },
