@@ -12,6 +12,8 @@ import { UI } from './ui/ui.js';
 import { bus } from './utils/events.js';
 import { U } from './render/uniforms.js';
 import { testKit } from './testkit.js';
+import { Warm } from './render/warm.js';
+import { lateMats } from './render/late-mats.js';
 
 const Q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i), test = Q.has('q') || Q.has('teste');
 
@@ -45,6 +47,11 @@ async function start(hot) {
     await rest();
     ui.chart = await makeChart(ctx.world, rest);
     g.ui = ui;
+    if (!test || Q.has('aquece')) {
+      bar(0.975, 'Afinando a luz');
+      g.warm = new Warm(g, lateMats(g));
+      await g.warm.run((k) => bar(0.975 + k * 0.015));
+    }
     if (test) return testKit(g, ui, { U, bus, collect, restore, valid });
     ui.title();
     if (hot?.save) {
@@ -55,10 +62,10 @@ async function start(hot) {
     try {
       window.claude?.hot?.snapshot?.(() => (ui.state === 'jogo' && !g.cine && !g.dead ? { save: collect(g) } : {}));
     } catch {}
-    // Dois quadros escondidos compilam os materiais antes de abrir a cortina
+    // Dois quadros escondidos assentam céu, sombras e vegetação antes de abrir a cortina
     for (let i = 0; i < 2; i++) {
       ui.frame(1 / 60);
-      bar(0.98 + i * 0.01, 'Abrindo os olhos');
+      bar(0.99 + i * 0.01, 'Abrindo os olhos');
       await rest();
     }
     let last = performance.now(), bad = 0;
@@ -70,7 +77,7 @@ async function start(hot) {
       if (document.hidden) return;
       try {
         ui.frame(Math.min(0.066, ms / 1000));
-        if (ms < 400) g.eng.adapt(ms);
+        if (ms < 400 && !ui.tuning) g.eng.adapt(ms);
         bad = 0;
       } catch (e) {
         console.error(e);

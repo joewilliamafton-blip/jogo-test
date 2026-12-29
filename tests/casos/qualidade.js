@@ -1,0 +1,287 @@
+// Qualidade gráfica: orçamento de desenho por região, troca de nível no meio do jogo e memória estável.
+const orcamento = async (H, g) => {
+  g.wild.blind = true;
+  g.god = true;
+  const q = g.veg.q, [maxC, maxT] = [[210, 420], [275, 990], [290, 1350]][q], I = g.eng.renderer.info, pior = { c: [0], t: [0] }, tudo = {};
+  const P = { praia: [-70, 352, Math.PI], mata: [-20, 90, 0.6], riacho: [-172, 248, 2.2], castelo: [-590, 250, -2.2], cristais: [-560, -190, -1.8], neve: [-260, -560, 2.6], vulcao: [380, -480, 3.0], deserto: [600, -150, 1.0], cachoeira: [30, -196, -2.4], cabo: [-480, 745, 0.8] };
+  H.hora(10);
+  for (const [n, [x, z, y]] of Object.entries(P)) {
+    H.at(x, z, y);
+    H.draw(10);
+    const c = I.render.calls, t = Math.round(I.render.triangles / 1000);
+    tudo[n] = [c, t];
+    if (c > pior.c[0]) pior.c = [c, n];
+    if (t > pior.t[0]) pior.t = [t, n];
+  }
+  H.ok(`até ${maxC} chamadas de desenho por quadro em toda a ilha`, pior.c[0] <= maxC, pior.c);
+  H.ok(`até ${maxT} mil triângulos por quadro em toda a ilha`, pior.t[0] <= maxT, pior.t);
+  H.ok('cada região foi mesmo desenhada', Object.values(tudo).every(([c, t]) => c > 20 && t > 60), tudo);
+};
+
+export default [
+  ['orçamento no nível baixo', orcamento, { query: '?q=0&quente&res=0.2' }],
+  ['orçamento no nível médio', orcamento, { query: '?q=1&quente&res=0.2' }],
+  ['orçamento no nível alto', orcamento, { query: '?q=2&quente&res=0.2' }],
+  ['trocar os gráficos no meio do jogo', async (H, g) => {
+    g.wild.blind = true;
+    g.god = true;
+    const E = g.eng, gl = E.renderer.getContext();
+    // Cor média do que aparece na tela
+    const media = () => {
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4), s = [0, 0, 0];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b);
+      for (let i = 0; i < b.length; i += 28) for (let k = 0; k < 3; k++) s[k] += b[i + k];
+      return s.map((v) => v / (b.length / 28));
+    };
+    const cor = (a) => a.map((v) => Math.round(v)), lum = (a) => a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11;
+    const cenas = {
+      'manhã na praia': () => {
+        H.hora(9);
+        H.at(-70, 352, 2.6);
+      },
+      crepúsculo: () => {
+        H.hora(18.3);
+        H.at(-60, 365, 1.8);
+      },
+      'noite com fogueira': () => {
+        H.hora(22.5);
+        const b = g.build.list.find((q) => q.k === 'fogueira' && !q.fixed) || g.build.spawn('fogueira', -64, g.world.heightAt(-64, 351), 351, 0, {});
+        b.fuel = 200;
+        g.build.light(b, true);
+        H.at(-66.5, 353, 2.2);
+      },
+      'gruta violeta': () => {
+        H.hora(12);
+        const c = g.caveData.c_violeta, [X, Y, Z] = c.world(1, 38);
+        g.goto(X, Z, 1, Y);
+        g.caves.sync(X, Y, Z);
+        H.run(20);
+      },
+    };
+    for (const [nome, vai] of Object.entries(cenas)) {
+      const M = {};
+      for (const q of ['1', '0', '2']) {
+        __ui.set('preset', q);
+        vai();
+        H.draw(14);
+        M[q] = media();
+      }
+      const base = lum(M['1']), r = ['0', '2'].map((q) => lum(M[q]) / base);
+      H.ok(`${nome}: a imagem não escurece nem estoura ao trocar de nível`, base > 2 && r.every((v) => v > 0.72 && v < 1.4), { baixo: cor(M['0']), medio: cor(M['1']), alto: cor(M['2']) });
+    }
+    // O que cada nível muda de verdade
+    const est = {};
+    for (const q of [0, 1, 2]) {
+      __ui.set('preset', String(q));
+      H.draw(2);
+      est[q] = { sombra: E.shadows.near.size, longe: E.shadows.useFar, arvore: g.veg.D1, grama: g.grass.R, relevo: g.terrain.base, reflexo: E.refl?.width || 0, ao: !!E.post.ao, nuvem: g.sky.pans[0].width, parts: g.parts.k };
+    }
+    H.ok('subir de nível aumenta sombra, vegetação, relevo, reflexo e nuvens', est[0].sombra < est[1].sombra && est[1].sombra < est[2].sombra && est[0].arvore < est[2].arvore && est[0].grama < est[2].grama && est[0].relevo < est[2].relevo && est[0].reflexo < est[1].reflexo && est[1].reflexo < est[2].reflexo && est[0].nuvem < est[2].nuvem, est);
+    H.ok('baixo dispensa sombra distante e oclusão extra; alto liga tudo', !est[0].longe && !est[0].ao && est[2].longe && est[2].ao);
+    // Uma opção por vez, com o jogo andando
+    H.at(-70, 352, 1);
+    for (const [k, l] of Object.entries({ sombras: [0, 2, 1], vegetacao: [2, 0, 1], relevo: [0, 2, 1], efeitos: [0, 2, 1], agua: [2, 0, 1], resolucao: [60, 100], dinamica: [false, true] })) for (const v of l) {
+      __ui.set(k, v);
+      H.key('up', 1);
+      __run(4, 1 / 30);
+      H.key('up', 0);
+    }
+    const m = media();
+    H.ok('mexer em cada opção com o jogo andando mantém a imagem', lum(m) > 40, cor(m));
+    H.ok('mexer numa opção marca o nível como personalizado', __ui.cfg.v.preset === 'meu', __ui.cfg.v.preset);
+    __ui.set('preset', 'auto');
+  }, { query: '?q=1&quente&res=0.2' }],
+  // Todo material é compilado na tela de carregamento: depois dela, nenhum programa novo pode nascer
+  ['nada compila ao explorar', async (H, g) => {
+    g.wild.blind = true;
+    g.god = true;
+    const R = g.eng.renderer, P = R.info.programs, n0 = P.length, novos = [], f = R.renderBufferDirect;
+    let cena = '';
+    R.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
+      const n = P.length;
+      f.call(this, cam, sc, geo, mat, obj, grp);
+      if (P.length > n) novos.push(`${cena}: ${mat.name || mat.type}${obj.isSkinnedMesh ? ' (esqueleto)' : ''}${geo.attributes.normal ? '' : ' sem normal'}`);
+    };
+    const vai = (nome, x, z, y, n = 2) => {
+      cena = nome;
+      H.at(x, z, y);
+      H.until(() => !g.pois.job, 300);
+      H.draw(n);
+    };
+    H.ok('o carregamento compila dezenas de programas', n0 > 50, n0);
+    for (const o of g.pois.sites.values()) if (!o.d.cave) vai(o.id, o.s.x + o.R * 0.7, o.s.z + o.R * 0.7, -2.4);
+    for (const c of Object.values(g.caveData)) {
+      cena = c.d.id;
+      const [X, Y, Z] = c.world(0, 14);
+      g.goto(X, Z, 1, Y);
+      g.caves.sync(X, Y, Z);
+      H.draw(3);
+    }
+    vai('riacho', -172, 248, 2.2, 3);
+    vai('neve', -260, -560, 2.6);
+    vai('vulcão', 380, -480, 3);
+    g.eruption.blast(1);
+    H.draw(3);
+    for (const w of ['chuva', 'tempestade', 'nevoa', 'limpo']) {
+      cena = w;
+      H.at(-60, 215, 0);
+      g.weather.set(w, 5);
+      g.weather.settle();
+      H.draw(2);
+    }
+    H.ok('conhecer a ilha inteira não compila nada', !novos.length && P.length === n0, [n0, P.length, ...novos.slice(0, 12)]);
+    R.renderBufferDirect = f;
+  }, { query: '?q=1&aquece&quente&res=0.15' }],
+  ['nada compila ao agir', async (H, g) => {
+    g.wild.blind = true;
+    g.god = true;
+    const R = g.eng.renderer, P = R.info.programs, n0 = P.length, novos = [], f = R.renderBufferDirect;
+    let cena = 'árvore';
+    R.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
+      const n = P.length;
+      f.call(this, cam, sc, geo, mat, obj, grp);
+      if (P.length > n) novos.push(`${cena}: ${mat.name || mat.type}${obj.isSkinnedMesh ? ' (esqueleto)' : ''}${geo.attributes.normal ? '' : ' sem normal'}`);
+    };
+    // Derrubar uma árvore e quebrar uma pedra
+    const V = g.veg, golpeia = (x, z, raio, item, fim) => {
+      H.give(item, 1);
+      for (let a = 0; a < 6.2; a += 0.5) {
+        H.at(x + Math.sin(a) * raio, z + Math.cos(a) * raio, 0);
+        H.face(x, z);
+        H.run(20);
+        if (g.equip.tgt) break;
+      }
+      H.key('attack', 1);
+      H.run(50);
+      H.draw(1);
+      H.until(fim, 2400);
+      H.key('attack', 0);
+      H.draw(2);
+      H.run(120);
+      H.draw(1);
+    };
+    H.at(240, 20, 0);
+    let t = -1, d = 1e9;
+    V.treesNear(240, 20, 40, (i, q) => q < d && !V.tst[i] && ['ipe', 'embauba', 'jatoba'].includes(__SP(V.tk[i]).id) && ((d = q), (t = i)));
+    golpeia(V.tx[t], V.tz[t], V.treeRadius(t) + 0.95, 'machadoF', () => H.ev.some((e) => e[0] === 'treeFall'));
+    H.ok('a árvore do teste caiu', H.ev.some((e) => e[0] === 'treeFall'), [t, V.tst[t]]);
+    cena = 'pedra';
+    let r = -1;
+    d = 1e9;
+    V.rocksNear(240, 20, 160, (i, q) => q < d && !V.rst[i] && __RK(V.rk[i]).id === 'pedra' && ((d = q), (r = i)));
+    golpeia(V.rx[r], V.rz[r], 1.7, 'picaretaF', () => V.rst[r]);
+    H.ok('a pedra do teste quebrou', !!V.rst[r], [r, V.rst[r]]);
+    // Fogo, tocha, construção, plantação e pesca
+    cena = 'fogo e tocha';
+    H.at(-60, 215, 0);
+    const b = g.build.spawn('fogueira', -58, g.world.heightAt(-58, 218), 218, 0, {});
+    b.fuel = 200;
+    g.build.light(b, true);
+    H.give('tocha', 1);
+    H.tap('use');
+    H.run(60);
+    H.hora(22);
+    H.draw(3);
+    H.hora(10);
+    for (const k of ['abrigo', 'forno']) {
+      cena = 'construir ' + k;
+      g.build.start(k);
+      H.draw(1);
+      g.build.cancel();
+      g.build.spawn(k, -66, g.world.heightAt(-66, 222), 222, 0, {});
+      H.draw(1);
+    }
+    cena = 'plantação';
+    H.draw(1);
+    g.farm.load(['milho', 'cenoura', 'batata', 'roseta', null].map((k, i) => [-62, 208 + i * 1.5, 0, 0.9, k, k ? 0.6 : 0, 0, 0, 0, 1]));
+    H.draw(2);
+    g.farm.load([]);
+    cena = 'pesca';
+    H.at(-70, 366, 0);
+    H.give('varaF', 1);
+    H.tap('use');
+    H.run(80);
+    H.draw(2);
+    // Bichos, de perto
+    g.wild.blind = false;
+    for (const sp of Object.keys(__FA)) {
+      cena = sp;
+      if (sp === 'tartaruga') H.at(-60, 372, 0);
+      else H.at(-60, 215, 0);
+      H.traz(sp, 7, 0);
+      H.draw(1);
+    }
+    g.wild.blind = true;
+    cena = 'facho do farol e altar';
+    H.at(-480, 745, 0.8);
+    H.hora(23);
+    for (const m of [...g.story.beams, g.story.col]) m.visible = true;
+    H.draw(2);
+    for (const m of [...g.story.beams, g.story.col]) m.visible = false;
+    H.ok('derrubar, minerar, construir, plantar, pescar e encontrar bichos não compila nada', !novos.length && P.length === n0, [n0, P.length, ...novos.slice(0, 12)]);
+    R.renderBufferDirect = f;
+  }, { query: '?q=1&aquece&quente&res=0.15' }],
+  ['trocar de nível recompila de uma vez, com a imagem parada', async (H, g) => {
+    g.wild.blind = true;
+    g.god = true;
+    const R = g.eng.renderer, P = R.info.programs, novos = [], f = R.renderBufferDirect;
+    let cena = '';
+    R.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
+      const n = P.length;
+      f.call(this, cam, sc, geo, mat, obj, grp);
+      if (P.length > n) novos.push(`${cena}: ${mat.name || mat.type}`);
+    };
+    H.at(-70, 352, 2.6);
+    H.draw(2);
+    for (const q of ['0', '2']) {
+      __ui.set('preset', q);
+      H.ok(`nível ${q}: espera a placa de vídeo com aviso na tela`, __ui.tuning && document.body.classList.contains('afina'));
+      const quadros = R.info.render.frame;
+      __ui.frame(1 / 60);
+      for (let i = 0; i < 1200 && __ui.tuning; i++) await new Promise((r) => setTimeout(r, 50));
+      H.ok(`nível ${q}: libera sozinho quando termina`, !__ui.tuning && !document.body.classList.contains('afina'), R.info.render.frame - quadros);
+      const n1 = P.length;
+      novos.length = 0;
+      for (const [n, x, z, y] of [['praia', -70, 352, 2.6], ['riacho', -172, 248, 2.2], ['altar', -527, -190, Math.PI]]) {
+        cena = n;
+        H.at(x, z, y);
+        H.draw(2);
+      }
+      H.ok(`nível ${q}: depois disso nada mais compila`, !novos.length && P.length === n1, [n1, P.length, ...novos.slice(0, 8)]);
+    }
+    R.renderBufferDirect = f;
+  }, { query: '?q=1&aquece&quente&res=0.15' }],
+  ['memória estável depois de muitas voltas pela ilha', async (p) => {
+    const L = [], ok = (nome, c, info) => L.push({ nome, ok: !!c, info: info === undefined ? '' : JSON.stringify(info) });
+    const c = await p.context().newCDPSession(p);
+    await c.send('HeapProfiler.enable');
+    const mede = async () => {
+      await c.send('HeapProfiler.collectGarbage');
+      const { usedSize } = await c.send('Runtime.getHeapUsage');
+      const I = await p.evaluate(() => { const I = __game.eng.renderer.info, g = __game; return { geo: I.memory.geometries, tex: I.memory.textures, prog: I.programs.length, fis: g.phys.statics.size, corpos: g.phys.bodies.size, cena: g.scene.children.length, dom: document.querySelectorAll('*').length, blocos: g.veg.chunks.size }; });
+      return { ...I, js: Math.round(usedSize / 1e5) / 10 };
+    };
+    const volta = () => p.evaluate(() => {
+      const g = H.g;
+      g.god = true;
+      for (const [x, z] of [[-70, 352], [-590, 250], [-560, -190], [-190, -560], [350, -430], [560, -270], [-20, 90]]) {
+        H.at(x, z, 1);
+        H.until(() => !g.pois.job, 300);
+        H.draw(3);
+        H.run(40, 1 / 20);
+        H.draw(1);
+      }
+    });
+    const R = [];
+    for (let i = 0; i < 4; i++) {
+      await volta();
+      R.push(await mede());
+    }
+    const [, , a, b] = R;
+    ok('mesma quantidade de malhas, texturas e programas na 3ª e na 4ª volta', Math.abs(b.geo - a.geo) <= 6 && Math.abs(b.tex - a.tex) <= 2 && b.prog - a.prog <= 1, R.map((r) => [r.geo, r.tex, r.prog]));
+    ok('física e cena não acumulam sobras', Math.abs(b.fis - a.fis) <= 3 && b.corpos - a.corpos <= 6 && Math.abs(b.cena - a.cena) <= 6 && Math.abs(b.dom - a.dom) <= 20, R.map((r) => [r.fis, r.corpos, r.cena, r.dom]));
+    ok('memória do JavaScript para de crescer', b.js - a.js < 6 && b.js - R[1].js < 12, R.map((r) => r.js));
+    return L;
+  }, { fora: true, query: '?q=1&quente&res=0.2' }],
+];

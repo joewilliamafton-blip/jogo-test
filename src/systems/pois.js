@@ -7,6 +7,7 @@ import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { Site } from '../world/pois/parts.js';
 import { siteMat, glassMat, glowMat, stainMat, crystalMat, poolMat } from '../world/pois/site-mats.js';
 import { decalMat } from '../world/pois/decals.js';
+import { moundMat } from '../world/terrain.js';
 import { SITES } from '../world/pois/index.js';
 import { LOOT, lootGeo, noteGeo } from './loot-models.js';
 import { itemGeo } from './item-models.js';
@@ -35,6 +36,7 @@ export class Pois {
     this.glass = glassMat();
     this.stain = stainMat();
     this.water = poolMat();
+    this.mound = moundMat(g.terrain);
     this.decal = null;
     for (const [id, d] of Object.entries(SITES)) {
       const s = d.cave ? g.caves.site(id) : g.world.meta.sites[id];
@@ -109,7 +111,7 @@ export class Pois {
     o.own ??= {};
     [o.glow, o.crys] = o.own._ ??= [glowMat(), crystalMat()];
     const all = function* (c, par, em, cr) {
-      const L = [[c.g, o.mat, true, 0], [c.cr, cr, true, 0], [c.gd, P.stain, false, -2], [c.wa, P.water, false, 5], [c.gl, P.glass, false, ORDER.VIDRO], [c.em, em, false, 0], [c.dc, null, false, 1]];
+      const L = [[c.g, o.mat, true, 0], [c.cr, cr, true, 0], [c.mo, P.mound, true, 4], [c.gd, P.stain, false, -2], [c.wa, P.water, false, 5], [c.gl, P.glass, false, ORDER.VIDRO], [c.em, em, false, 0], [c.dc, null, false, 1]];
       for (const [geo, mat, sh, order] of L) if (geo.count) {
         put(geo, mat || (P.decal ??= decalMat()), sh, order, par);
         yield;

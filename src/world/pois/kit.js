@@ -6,8 +6,8 @@ import { LAYER as L } from '../../render/layers.js';
 import { dRect, dAspect } from './decals.js';
 
 const V = new Vector3(), Q = new Quaternion(), S1 = new Vector3();
-// Malhas de cada parte: g opaca, gl vidro, em acesa, dc decalque, gd mancha no chão, cr cristal, wa água parada
-export const CH = ['g', 'gl', 'em', 'dc', 'gd', 'cr', 'wa'];
+// Malhas de cada parte: g opaca, gl vidro, em acesa, dc decalque, gd mancha no chão, cr cristal, wa água parada, mo monte de areia ou neve
+export const CH = ['g', 'gl', 'em', 'dc', 'gd', 'cr', 'wa', 'mo'];
 export const TAU = Math.PI * 2;
 
 export const C = {
@@ -430,7 +430,7 @@ export class Site {
   // Tubo ou poste redondo entre dois pontos
   rod(a, b, r, o = {}) {
     this.set(o.col || C.metalD, o.layer ?? L.RUST, o.rough ?? 0.7, o.metal ?? 0.7);
-    this.g.tube([a, b], r, o.seg ?? 8, { cap0: true, cap1: true, vs: 1 });
+    this.g.tube([a, b], o.taper ? [r, r * o.taper] : r, o.seg ?? 8, { cap0: true, cap1: true, us: o.us ?? 1, vs: o.vs ?? 1, capMat: o.capMat });
     if (o.far) this.f.tube([a, b], r * 1.1, 4);
     if (o.solid) {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);

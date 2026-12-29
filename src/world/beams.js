@@ -100,6 +100,16 @@ export function flareMesh(L, k = 1) {
   return m;
 }
 
+export const wakeMat = () => makeMat({
+  name: 'esteira', noNormal: true, transparent: true, depthWrite: false, side: DoubleSide, noFlip: true, shadow: false, noSea: true, polygonOffset: -6,
+  varyings: 'varying vec2 vW;\n', vpars: 'attribute vec2 aW;', vert: 'vW = aW; wp = pos; wn = vec3(0.0, 1.0, 0.0);',
+  frag: /* glsl */ `
+    float a = texture(uNoise, vWP.xz * 0.13 + uTime * 0.004).b, b = texture(uNoise, vWP.xz * 0.41 - uTime * 0.007).b, e = abs(vW.x);
+    float f = smoothstep(0.42, 0.72, a * 0.6 + b * 0.5 + (1.0 - vW.y) * -0.35 + 0.18);
+    float sh = smoothstep(1.0, 0.86, e) * (0.35 + 0.65 * smoothstep(0.35, 0.9, e) + 0.6 * smoothstep(0.5, 0.0, e) * vW.y);
+    s.alb = vec3(0.86, 0.90, 0.90); s.rough = 0.85; s.alpha = saturate(f * sh * vW.y * 1.25);`,
+});
+
 // Esteira de espuma: fita que nasce na popa, se abre e se desfaz por cima das ondas
 export class Wake {
   constructor(g, o) {
@@ -115,15 +125,7 @@ export class Wake {
       i.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
     }
     geo.setIndex(i);
-    this.mesh = new Mesh(geo, makeMat({
-      name: 'esteira', noNormal: true, transparent: true, depthWrite: false, side: DoubleSide, noFlip: true, shadow: false, noSea: true, polygonOffset: -6,
-      varyings: 'varying vec2 vW;\n', vpars: 'attribute vec2 aW;', vert: 'vW = aW; wp = pos; wn = vec3(0.0, 1.0, 0.0);',
-      frag: /* glsl */ `
-        float a = texture(uNoise, vWP.xz * 0.13 + uTime * 0.004).b, b = texture(uNoise, vWP.xz * 0.41 - uTime * 0.007).b, e = abs(vW.x);
-        float f = smoothstep(0.42, 0.72, a * 0.6 + b * 0.5 + (1.0 - vW.y) * -0.35 + 0.18);
-        float sh = smoothstep(1.0, 0.86, e) * (0.35 + 0.65 * smoothstep(0.35, 0.9, e) + 0.6 * smoothstep(0.5, 0.0, e) * vW.y);
-        s.alb = vec3(0.86, 0.90, 0.90); s.rough = 0.85; s.alpha = saturate(f * sh * vW.y * 1.25);`,
-    }));
+    this.mesh = new Mesh(geo, wakeMat());
     this.mesh.renderOrder = ORDER.ESTEIRA;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;

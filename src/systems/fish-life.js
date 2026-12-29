@@ -20,6 +20,8 @@ const VERT = /* glsl */ `
   wn = vec3(cy * m.x + sy * m.z, m.y, -sy * m.x + cy * m.z);
 `;
 
+export const fishMat = (k) => propMat({ vpars: VPARS, vert: VERT, uniforms: { uLen: { value: FISH_LOOK[k].l } } });
+
 export class FishLife {
   constructor(g) {
     this.g = g;
@@ -31,8 +33,7 @@ export class FishLife {
   }
   mesh(k) {
     if (this.inst[k]) return this.inst[k];
-    const m = propMat({ vpars: VPARS, vert: VERT, uniforms: { uLen: { value: FISH_LOOK[k].l } } });
-    const i = (this.inst[k] = new Inst(itemGeo(k), m, 32));
+    const i = (this.inst[k] = new Inst(itemGeo(k), fishMat(k), 32));
     this.g.scene.add(i.mesh);
     return i;
   }

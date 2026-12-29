@@ -26,6 +26,12 @@ class Foot {
   }
 }
 
+export const beastMat = (wet, tint, fade) => charMat({
+  wet, tint, uniforms: { uFade: fade, uEye: EYE },
+  fpars: 'uniform float uFade;\nuniform float uEye;\n',
+  frag: 's.emis *= uEye; if (uFade > 0.001 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < uFade) discard;',
+});
+
 export class Body {
   constructor(g, D) {
     this.g = g;
@@ -35,11 +41,7 @@ export class Body {
     this.wet = new Vector4();
     this.tint = new Vector4();
     this.fade = { value: 1 };
-    this.mat = charMat({
-      wet: this.wet, tint: this.tint, uniforms: { uFade: this.fade, uEye: EYE },
-      fpars: 'uniform float uFade;\nuniform float uEye;\n',
-      frag: 's.emis *= uEye; if (uFade > 0.001 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < uFade) discard;',
-    });
+    this.mat = beastMat(this.wet, this.tint, this.fade);
     this.near = this.rig.mesh(a.geo, this.mat);
     this.far = q === 0 ? this.near : this.rig.mesh(b.geo, this.mat);
     this.shade = this.rig.mesh(b.geo, this.mat);

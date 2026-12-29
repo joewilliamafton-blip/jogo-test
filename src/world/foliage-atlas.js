@@ -336,7 +336,7 @@ const PAINT = {
         const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
         for (const k of [1, -1]) {
           const b = a + k * r.range(0.45, 0.95), q = L * r.range(0.75, 1.1) * (1 - t * 0.35);
-          c.strokeStyle = hsl(146 + r.range(-14, 10), 28, l * r.range(0.72, 1.3));
+          c.strokeStyle = hsl(128 + r.range(-22, 14), 20, l * r.range(0.72, 1.3));
           c.lineWidth = 0.0085;
           c.beginPath();
           c.moveTo(x, y);

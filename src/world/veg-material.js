@@ -10,6 +10,7 @@ export const rockU = { uTA: { value: null }, uTB: { value: null } };
 const VARY = 'varying vec2 vUv;\nvarying vec4 vCol;\nvarying vec4 vMat;\nvarying vec4 vIn;\n';
 const DITHER = /* glsl */ `
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+#define SNOWY(n, a) mix(1.0, smoothstep(0.34, 0.60, (n) + 0.16 * (1.0 - (a))), 0.35 + 0.5 * (a))
 `;
 const LEAF_CUT = /* glsl */ `
   vec2 lpx = vUv * uFAs, ldx = dFdx(lpx), ldy = dFdy(lpx);
@@ -133,7 +134,9 @@ const FRAG = /* glsl */ `
     s.ao = vCol.a; s.rough = mix(0.62, 0.34, uWeather.x); s.spec = 0.45;
     s.sss = vMat.w * 0.95; s.sssCol = s.alb * vec3(1.55, 1.75, 0.62); s.wrap = 0.32;
     s.rim = 0.12;
-    float sn = max(vIn.y, 0.0) * smoothstep(-0.05, 0.55, ng.y + (lt.g - 0.35) * 0.9);
+    // A neve pousa só na face de cima e em manchas: por baixo e nas pontas as agulhas continuam verdes
+    vec3 fq = cross(dFdx(vWP), dFdy(vWP)); float topo = fq.y * sign(dot(fq, cameraPosition - vWP)) / (length(fq) + 1e-9);
+    float sn = max(vIn.y, 0.0); if (sn > 0.0) sn *= smoothstep(-0.05, 0.55, ng.y + (lt.g - 0.35) * 0.9) * smoothstep(-0.12, 0.30, topo) * SNOWY(textureLod(uNoise, vWP.xz * 0.55 + vWP.y * 0.27, 1.0).r, vCol.a);
     s.alb = mix(s.alb, vec3(0.78, 0.84, 0.92), sn); s.sss *= 1.0 - sn * 0.7;
     s.alb = mix(s.alb, vec3(0.09, 0.085, 0.08), uWeather.w * 0.5 * smoothstep(0.0, 0.7, ng.y));
     s.alb *= 1.0 - 0.18 * uWeather.x;
@@ -290,7 +293,7 @@ export function impostorMat(uniforms) {
       s.N = vec3(c * m.x + q * m.z, m.y, -q * m.x + c * m.z); ng = s.N;
       s.alb = t.rgb * t.rgb * mix(vec3(0.84, 0.92, 0.78), vec3(1.14, 1.07, 0.98), vP.x) * (0.62 + 1.0 * nz.g);
       s.N = normalize(s.N + (nz.rgb - 0.5) * 1.1); s.ao = n.a * (0.72 + 0.5 * nz.r); s.rough = 0.75; s.spec = 0.3; s.wrap = 0.32; s.sss = 0.7; s.sssCol = s.alb * vec3(1.55, 1.75, 0.62);
-      float sn = vP.y * smoothstep(-0.05, 0.55, s.N.y + (t.g - 0.35) * 0.9); s.alb = mix(s.alb, vec3(0.78, 0.84, 0.92), sn);`,
+      float sn = vP.y * smoothstep(-0.05, 0.55, s.N.y + (t.g - 0.35) * 0.9) * SNOWY(nz.b, n.a) * 0.92; s.alb = mix(s.alb, vec3(0.78, 0.84, 0.92), sn);`,
     uniforms,
     side: DoubleSide,
     noFlip: true,

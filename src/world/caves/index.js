@@ -99,6 +99,18 @@ export class Caves {
     return W;
   }
 
+  // Um exemplar de cada fluido, para compilar antes da hora
+  samples() {
+    const L = [];
+    for (const c of this.all) {
+      const m = c.lava ? lavaMesh(c, this.g.water) : c.pool ? (c.pool.ice ? iceMesh : poolMesh)(c, this.g.water) : null;
+      if (!m) continue;
+      m.geometry.dispose();
+      L.push(m.material);
+    }
+    return L;
+  }
+
   // ---- Placa de vídeo: criado na primeira aproximação e guardado ----
   gpu(c) {
     if (c.gpu) return c.gpu;

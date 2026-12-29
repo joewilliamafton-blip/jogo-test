@@ -60,7 +60,7 @@ export function* camp(S) {
     S.box('bau', 1.0, 0, -1.7, -0.25, [['tecido', 3], ['corda', 1], ['bandagem', 2]], { id: 'bau' });
     S.crate(1.1, 0, -0.55, 0.55, { yaw: 0.2 });
     S.crate(1.0, 0.5, -0.6, 0.42, { yaw: -0.3 });
-    S.drift(0.9, 0, 0.8, 0.5, 0.05, 0.5, C.woodD, { solid: false });
+    S.drift(0.9, 0, 0.8, 0.5, 0.05, 0.5, { col: C.woodD, solid: false });
   } });
   yield;
   // Quadro com a carta da ilha
@@ -147,8 +147,7 @@ export function* station(S) {
   wall(hw, hd, hw, -hd, [], 1);
   for (const [x, z, a] of [[0.5, hd, 0], [hw - 2.8, -hd, 0]]) S.pane(x, F + 1.45, z, a, 1.16, 0.86, { col: C.whiteD, op: 0.3 });
   S.pane(-hw, F + 1.45, 0, HALF, 1.16, 0.86, { col: C.whiteD, broken: true });
-  S.g.set(C.white, L.CONCRETE, 1);
-  S.drift(-hw + 0.7, F + 0.03, 0, 0.7, 0.32, 0.9, C.white, { solid: false });
+  S.drift(-hw + 0.7, F + 0.03, 0, 0.7, 0.32, 0.9, { solid: false });
   yield;
   S.push(0, F + H, 0, 0, HALF, 0);
   S.gable(0, 0, 0, D, W, 0.62, { kind: 'zinco', col: C.orange, layer: L.PAINT, over: 0.3, rafters: false });
@@ -338,11 +337,12 @@ export function* post3(S) {
 
 // Torre de vigia: seis lances de escada em volta das pernas levam acima da copa das árvores
 export function* lookout(S) {
-  const nf = 6, up = 3.28, H = nf * up, w = 2.5, a = 3.12, c = C.wood;
+  const nf = 6, up = 3.28, H = nf * up, w = 2.5, a = 3.12, tora = { col: C.wood, layer: L.BARK, rough: 1, metal: 0, seg: 10, vs: 1.2, capMat: [C.wood, L.RINGS, 1], solid: true, far: true, mat: 'wood' };
   S.zone(0, 0, 4.4);
   S.ground(0, 0, 6.5, 6.5, 0, srgb(0x5b4632), { k: 0.75, n: 12 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    S.beam([sx * w, S.h(sx * w, sz * w) - 0.5, sz * w], [sx * w, H + 2.5, sz * w], 0.24, 0.24, { col: c, solid: true, far: true, layer: L.BARK });
+    // Troncos roliços, mais finos no alto
+    S.rod([sx * w, S.h(sx * w, sz * w) - 0.5, sz * w], [sx * w, H + 2.5, sz * w], 0.12, { ...tora, taper: 0.85 });
     S.g.set(C.stoneD, L.ROCK, 1).push(sx * w, S.h(sx * w, sz * w), sz * w).rock(0.5, 0.3, 0.5, sx + sz * 2 + 5, 9).pop();
   }
   for (let k = 0; k < nf; k++) {
@@ -361,7 +361,7 @@ export function* lookout(S) {
     for (const s of [-1, 1]) S.beam([a + s * 0.44, base - 0.12, 2.5], [a + s * 0.44, y1 - 0.12, -2.45], 0.06, 0.2, { col: C.woodG, far: s > 0 });
     S.planks(a, y1 - 0.035, -a, 1.35, 1.35, { col: C.woodG, th: 0.07, far: true });
     const ox = a + 0.6, gy = S.h(ox, -ox);
-    if (k < 4) S.beam([ox, gy - 0.4, -ox], [ox, (k + 4 < nf ? k + 5 : k + 1) * up + 0.95, -ox], 0.14, 0.14, { col: c, solid: true, far: true, layer: L.BARK });
+    if (k < 4) S.rod([ox, gy - 0.4, -ox], [ox, (k + 4 < nf ? k + 5 : k + 1) * up + 0.95, -ox], 0.07, { ...tora, seg: 8 });
     S.beam([ox - 0.1, base + 0.95, 2.45], [ox - 0.1, y1 + 0.95, -2.45], 0.05, 0.08, { col: C.woodG });
     S.push(ox - 0.1, (base + y1) / 2 + 0.5, 0, Math.atan2(y1 - base, 4.9), 0, 0).cb(0.04, 0.52, 2.9, { mat: 'wood', thin: true }).pop();
     S.beam([ox - 0.1, y1 + 0.95, -2.45], [ox - 0.1, y1 + 0.95, -ox], 0.05, 0.08, { col: C.woodG }).beam([ox, y1 + 0.95, -ox + 0.1], [2.45, y1 + 0.95, -ox + 0.1], 0.05, 0.08, { col: C.woodG });

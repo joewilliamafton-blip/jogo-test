@@ -140,7 +140,11 @@ export const GROUND_FRAG = /* glsl */ `
   vec3 Ng = ng;
   float up = Ng.y;
   float wv = nA.g - 0.5 + (nB.r - 0.5) * 0.6;
+  #ifdef MOUND
+  float rockW = 0.0;
+  #else
   float rockW = smoothstep(0.80, 0.70, up + wv * 0.10 - snowW * 0.10 - m0.y * 0.04);
+  #endif
   vec2 uvn = xz * 0.36;
   vec2 dx = dFdx(uvn), dy = dFdy(uvn);
   vec3 alb = vec3(0.0), nrm = vec3(0.0); float rough = 0.0, aoT = 0.0, hT = 0.0, wsum = 0.0; int top = 0;
@@ -232,6 +236,9 @@ export const GROUND_POST = /* glsl */ `
     if (dd > 0.0) { float cs = caustic(xz) * exp(-dd * 0.32) * smoothstep(0.0, 0.5, dd) * smoothstep(60.0, 25.0, dist); col += s.alb * uSunCol * cs * 0.16 * saturate(uSunDir.y); if (dl > 0.0) col = col * exp(-vec3(0.48, 0.17, 0.20) * dl * (1.0 + 1.0 / max(V.y, 0.25))); }
   } else { float dd = max(uUnder.z - vWP.y, 0.0); col += s.alb * uSunCol * caustic(xz) * 0.22 * exp(-dd * 0.18) * smoothstep(50.0, 12.0, dist) * saturate(uSunDir.y); }
 `;
+
+// Montes de areia, neve ou terra junto das construções: a mesma superfície do chão em volta
+export const moundMat = (t) => makeMat({ name: 'monte', uniforms: t.uniforms, defines: { MOUND: 1, CANOPY_A: '300.0', CANOPY_B: '520.0' }, fpars: GROUND, frag: GROUND_FRAG, post: GROUND_POST });
 
 export class Terrain {
   constructor(world, tex, ground, q) {

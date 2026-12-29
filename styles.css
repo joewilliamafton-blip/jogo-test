@@ -292,6 +292,8 @@ input[type=range]::-moz-range-thumb { width: calc(var(--u) * 21); height: calc(v
 #carga p { min-height: 1.400em; margin: calc(var(--u) * 16) 0 calc(var(--u) * 8); color: var(--nevoa); }
 #carga .trilho { width: min(100%, calc(var(--u) * 420)); --c: var(--colete); }
 #carga.some { opacity: 0; pointer-events: none; }
+#afina { position: fixed; z-index: 58; left: 50%; top: calc(var(--st) + var(--u) * 14); transform: translateX(-50%); padding: calc(var(--u) * 8) calc(var(--u) * 16); background: var(--colete); color: #14262a; border-radius: calc(var(--u) * 4); opacity: 0; pointer-events: none; transition: opacity .2s; }
+body.afina #afina { opacity: 1; }
 #gire { position: fixed; inset: 0; z-index: 70; background: var(--mar); display: none; place-content: center; justify-items: center; gap: 18px; text-align: center; font-size: 17px; padding: 32px; }
 #gire svg { width: 74px; height: 74px; color: var(--colete); }
 @media (orientation: portrait) and (pointer: coarse) { #gire { display: grid; } }

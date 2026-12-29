@@ -93,13 +93,25 @@ def({
     return this.pop();
   },
   // Monte de areia, terra ou neve acumulado num canto
-  drift(x, y, z, rx, ry, rz, col = C.sand, o = {}) {
+  // Usa o material do próprio terreno, então a beirada some no chão; o.lie acompanha o relevo, o.col pinta como objeto comum
+  drift(x, y, z, rx, ry, rz, o = {}) {
     this.push(x, y, z, 0, o.yaw || 0, 0);
-    this.g.set(col, L.CONCRETE, 1).sheet(12, 10, (u, v) => {
-      const X = u * 2 - 1, Z = v * 2 - 1, r = Math.min(1, Math.hypot(X, Z)), k = (1 - r * r) ** 1.6;
-      return [X * rx, ry * k * (1 + 0.35 * gnoise2(X * 1.7 + x, Z * 1.7, 5)) - 0.03, -Z * rz];
-    }, { rect: [0, 0, rx, rz] });
-    if (ry > 0.35 && o.solid !== false) this.hull([[-rx * 0.7, 0, 0], [rx * 0.7, 0, 0], [0, 0, rz * 0.7], [0, 0, -rz * 0.7], [-rx * 0.3, ry * 0.62, 0], [rx * 0.3, ry * 0.62, 0], [0, ry * 0.62, rz * 0.3], [0, ry * 0.62, -rz * 0.3], [0, ry * 0.92, 0]], { mat: 'sand', ...o });
+    const base = (a, b) => (o.lie ? this.h(a, b) : 0);
+    const H = (a, b) => {
+      const X = a / rx, Z = b / rz, k = Math.max(0, 1 - X * X - Z * Z) ** 1.6;
+      return base(a, b) + ry * k * (1 + 0.35 * gnoise2(X * 1.7 + x, Z * 1.7, 5)) - 0.03;
+    }, at = (t, r) => {
+      const a = Math.cos(t) * r * rx, b = Math.sin(t) * r * rz;
+      return [a, H(a, b), b];
+    };
+    (o.col ? this.g.set(o.col, L.CONCRETE, 1) : this.mo.set([1, 1, 1], 0, 1)).sheet(26, 8, (u, v) => at(u * TAU, v), {
+      rect: [0, 0, rx, rz],
+      normal: ([a, , b]) => {
+        const e = 0.05, n = [H(a - e, b) - H(a + e, b), 2 * e, H(a, b - e) - H(a, b + e)], l = Math.hypot(...n);
+        return n.map((q) => q / l);
+      },
+    });
+    if (ry > 0.35 && o.solid !== false) this.hull([...Array.from({ length: 8 }, (_, i) => at((i / 8) * TAU, 0.78)), ...Array.from({ length: 6 }, (_, i) => at((i / 6) * TAU, 0.4)), at(0, 0)], { mat: 'sand', ...o });
     return this.pop();
   },
 

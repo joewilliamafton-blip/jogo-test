@@ -172,9 +172,18 @@ function pine(o) {
     g.tube([[0, -0.3, 0], [0.03, H * 0.35, 0.02], [0, H * 0.7, 0.03], [0, H * 0.99, 0]], (t) => o.r * (1 - t * 0.93) * (1 + 0.5 * Math.exp(-t * H * 2)), [8, 5, 4][lod], { us: 2, vs: 0.6, ao: (t) => 0.45 + 0.4 * t });
     const W = [o.whorls, Math.round(o.whorls * 0.6), Math.round(o.whorls * 0.45)][lod];
     for (let i = 0; i < W; i++) {
-      const t = i / (W - 1), y = H * (o.base + (0.965 - o.base) * t), L = o.R * Math.pow(1 - t * 0.93, 0.82) * r.range(0.88, 1.1), n = [Math.max(4, Math.round(7 - t * 3)), 5, 4][lod], a0 = r.range(0, 6.283);
-      for (let j = 0; j < n; j++) strip(g, r, [0, y, 0], a0 + (j / n) * 6.283 + r.range(-0.15, 0.15), 0.12 - 0.34 * (1 - t) + 0.45 * t * t + r.range(-0.08, 0.08), L * r.range(0.86, 1.1), L * (lod ? 0.92 : 0.72) * (0.7 + 0.3 * t), 'pine', { seg: lod ? 1 : 2, droop: 0.5 * (1 - t), fold: 0.12, ao0: 0.35 + 0.3 * t, flex: 0.55, sss: 0.45, flat: lod === 2 });
+      // Andares mais juntos no alto, onde os galhos são curtos: a ponta fica cheia em vez de mostrar o tronco nu
+      const t = 1 - Math.pow(1 - i / (W - 1), 1.45), y = H * (o.base + (0.97 - o.base) * t), L = o.R * Math.pow(1 - t * 0.93, 0.82) * r.range(0.88, 1.1), n = [Math.max(5, Math.round(7 - t * 2)), 5, 4][lod], a0 = r.range(0, 6.283);
+      for (let j = 0; j < n; j++) strip(g, r, [0, y, 0], a0 + (j / n) * 6.283 + r.range(-0.15, 0.15), 0.06 - 0.42 * (1 - t) + 0.45 * t * t + r.range(-0.1, 0.08), L * r.range(0.86, 1.1), Math.max(0.55, L * (lod ? 0.96 : 0.8) * (0.7 + 0.3 * t)), 'pine', { seg: lod ? 1 : 2, droop: 0.62 * (1 - t), fold: 0.2, ao0: 0.35 + 0.3 * t, flex: 0.55, sss: 0.45, flat: lod === 2 });
     }
+    // Ramos caídos junto ao tronco: fecham o vão entre um andar e outro
+    const S = [22, 12, 9][lod], q = [4, 3, 2][lod];
+    for (let i = 0; i < S; i++) {
+      const t = 1 - Math.pow(1 - (i + 0.5) / S, 1.45), y = H * (o.base + (0.97 - o.base) * t), L = o.R * Math.pow(1 - t * 0.93, 0.82) * 0.62, a0 = i * 2.4;
+      for (let j = 0; j < q; j++) strip(g, r, [0, y + 0.12, 0], a0 + (j / q) * 6.283 + r.range(-0.2, 0.2), -0.72 + r.range(-0.12, 0.12), L, Math.max(0.6, L * [1.05, 1.25, 1.7][lod]), 'pine', { seg: 1, droop: 0, fold: 0.18, ao0: 0.22 + 0.3 * t, flex: 0.35, sss: 0.4, flat: true });
+    }
+    // Broto da ponta
+    for (let j = 0; j < (lod ? 2 : 3); j++) strip(g, r, [0, H * 0.93, 0], (j / (lod ? 2 : 3)) * 3.1416 * (lod ? 1 : 2), 1.35, H * 0.1, 0.5, 'pine', { seg: 1, droop: 0, fold: 0.2, ao0: 0.75, flex: 0.4, sss: 0.45, flat: true });
     return g;
   };
 }
@@ -248,7 +257,7 @@ export const SPECIES = [
   { id: 'coqueiro', name: 'Coqueiro', h: 8.6, r: 0.17, hp: 8, logs: 3, crown: 3.6, wood: 2, mass: 0.7, make: palm({ seed: 41, h: 8.6, r: 0.17, lean: 0.24, fronds: 19, p0: -0.35, p1: 1.15, L: 3.7, W: 1.35, droop: 1.35, tile: 'coco', bark: srgb(0x9b8a74), fruit: 8, dead: 3 }) },
   { id: 'acai', name: 'Açaizeiro', h: 8, r: 0.1, hp: 5, logs: 2, crown: 2.3, wood: 1, mass: 0.6, make: palm({ seed: 53, h: 8, r: 0.1, lean: 0.07, fronds: 12, p0: 0.0, p1: 1.2, L: 2.5, W: 1.25, droop: 1.5, tile: 'acai', bark: srgb(0x85796a), shaft: 0.8 }) },
   { id: 'bananeira', name: 'Bananeira', h: 3.4, r: 0.13, hp: 3, logs: 0, crown: 2.2, wood: 0, mass: 0.3, make: bananaPlant({ seed: 61, h: 2.5, r: 0.13, leaves: 9 }) },
-  { id: 'pinheiro', name: 'Pinheiro', h: 13, r: 0.27, hp: 12, logs: 4, crown: 2.9, wood: 3, mass: 0.8, make: pine({ seed: 71, h: 13, r: 0.27, R: 3.0, whorls: 15, base: 0.13, bark: srgb(0x6b5444) }) },
+  { id: 'pinheiro', name: 'Pinheiro', h: 13, r: 0.27, hp: 12, logs: 4, crown: 2.9, wood: 3, mass: 0.8, make: pine({ seed: 71, h: 13, r: 0.27, R: 3.0, whorls: 20, base: 0.12, bark: srgb(0x6b5444) }) },
   { id: 'tamareira', name: 'Tamareira', h: 7, r: 0.22, hp: 9, logs: 3, crown: 3.0, wood: 2, mass: 0.75, make: palm({ seed: 83, h: 7, r: 0.22, lean: 0.06, fronds: 26, p0: -0.5, p1: 1.25, L: 2.9, W: 0.85, droop: 1.0, tile: 'date', bark: srgb(0x7c6650), shag: true, dead: 6 }) },
   { id: 'acacia', name: 'Acácia-seca', h: 5.2, r: 0.17, hp: 7, logs: 2, crown: 2.7, wood: 2, mass: 1.0, make: broad({ seed: 97, h: 5.2, r: 0.17, fork: 0.46, crown: 2.9, squash: 0.36, branches: 6, up: 0.5, cards: 22, card: 1.7, tile: 'acacia', bark: srgb(0x7e6650), layer: LAYER.BARK, wob: 0.16, open: 0.95 }) },
   { id: 'figueira', name: 'Figueira-sombria', h: 11, r: 0.46, hp: 17, logs: 4, crown: 4.8, wood: 4, mass: 1.1, make: broad({ seed: 101, h: 11, r: 0.46, fork: 0.4, crown: 4.9, squash: 0.66, branches: 8, up: 0.42, cards: 50, card: 2.6, tile: 'gloom', bark: srgb(0x4d463c), layer: LAYER.BARK, wob: 0.14, hang: 14, hangTile: 'moss', roots: 8 }) },

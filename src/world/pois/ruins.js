@@ -388,12 +388,12 @@ export function* temple(S) {
   S.box('urna', 5.0, 0, -12.5, -0.5, [['s_pimenta', 3], ['remedio', 1]], { id: 'u2' });
   S.box('bau', -1.7, 0.8, -11.9, 0.35, [['lingoteC', 2], ['couro', 2], ['obsidiana', 3]], { id: 'bau' });
   yield;
-  S.drift(-4.6, 0, -0.6, 1.8, 0.6, 1.6, C.sandL).drift(4.8, 0, -5.4, 1.5, 0.8, 2.0, C.sandL).drift(0, 0, -7.4, 2.2, 0.35, 1.6, C.sandL, { solid: false });
+  S.drift(-4.6, 0, -0.6, 1.8, 0.6, 1.6).drift(4.8, 0, -5.4, 1.5, 0.8, 2.0).drift(0, 0, -7.4, 2.2, 0.35, 1.6, { solid: false });
   S.pop();
   yield;
-  S.drift(-9.6, -0.2, 8.4, 4.2, 1.5, 3.0, C.sandL);
-  S.drift(9.4, -0.2, 7.6, 3.4, 1.2, 2.8, C.sandL);
-  S.drift(3.2, PY - 0.02, 3.0, 2.4, 0.4, 1.2, C.sandL, { solid: false });
+  S.drift(-9.6, 0, 8.4, 4.2, 1.5, 3.0, { lie: true });
+  S.drift(9.4, 0, 7.6, 3.4, 1.2, 2.8, { lie: true });
+  S.drift(3.2, PY - 0.02, 3.0, 2.4, 0.4, 1.2, { solid: false });
   st(C.sandL);
   fallen(S, 6.8, 12.4, 1.2, 0.55, 5.6);
   obelisk(S, -5.6, 14.6, 1.25, 7.6, 0.1);

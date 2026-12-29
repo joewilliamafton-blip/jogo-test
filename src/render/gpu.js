@@ -12,6 +12,11 @@ scene.add(mesh);
 scene.matrixWorldAutoUpdate = false;
 const cam = new Camera();
 
+export function passMesh(p) {
+  mesh.material = p.mat;
+  return scene;
+}
+
 export class Pass {
   constructor(frag, uniforms = {}, opts = {}) {
     this.u = uniforms;

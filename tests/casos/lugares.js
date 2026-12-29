@@ -188,6 +188,7 @@ export default [
     H.at(x0, z0, 0, y0);
     const caixas = g.pois.loot.filter((l) => Math.hypot(l.x - x0, l.z - z0) < 45).length;
     H.ok('há suprimentos do avião por perto', caixas >= 6, caixas);
+    H.draw(12); // as plantas nascem conforme a ilha é desenhada
     const cata = {};
     g.veg.plantsNear(x0, z0, 70, (q) => {
       const i = !q.gone && __PL(q.k).pick;

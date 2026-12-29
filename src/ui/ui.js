@@ -77,6 +77,21 @@ export class UI {
   set(k, v) {
     this.cfg.set(k, v);
     this.frozen = 4;
+    if (this.g.warm && ['preset', 'sombras', 'vegetacao', 'efeitos'].includes(k)) this.tune();
+  }
+  // Trocar de nível recompila os materiais: a imagem espera parada em vez de travar a cada novidade
+  async tune() {
+    this.again = true;
+    if (this.tuning) return;
+    this.tuning = true;
+    document.body.classList.add('afina');
+    while (this.again) {
+      this.again = false;
+      await this.g.warm.run().catch((e) => console.error(e));
+    }
+    this.tuning = false;
+    this.frozen = 4;
+    document.body.classList.remove('afina');
   }
   style() {
     const v = this.cfg.v, r = document.documentElement.style;
@@ -339,6 +354,7 @@ export class UI {
     g.ambient(dt);
   }
   frame(dt) {
+    if (this.tuning) return;
     const g = this.g, I = g.input, P = I.press;
     if (this.state === 'capa') {
       this.fly(dt);

@@ -214,7 +214,7 @@ export function basis(q, dir, pole) {
 
 // Material de seres vivos e roupas: pele e cera com subsuperfície, cabelo, tecido molhado
 export function charMat(o = {}) {
-  return propMat({
+  const m = propMat({
     varyings: 'varying vec3 vBp;\n' + (o.varyings || ''),
     vert: `wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor); vBp = position; ${o.vert || ''}`,
     vpars: o.vpars,
@@ -234,4 +234,6 @@ export function charMat(o = {}) {
     defines: o.defines,
     shadowSide: o.shadowSide,
   });
+  m.userData.skin = true;
+  return m;
 }

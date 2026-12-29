@@ -49,6 +49,7 @@ export class Intro {
       await new Promise((r) => (g.lite ? r() : requestAnimationFrame(r)));
       t0 = performance.now();
     }
+    await g.warm?.run(undefined, this.P.G);
     if (!this.on) return;
     this.t = -0.5;
     this.line = this.cue = 0;

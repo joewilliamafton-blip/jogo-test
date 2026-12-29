@@ -85,7 +85,7 @@ export class Post {
         if (uFx.z > 0.01) uv += (texture(uNoise, vec2(uv.x * 1.4, uv.y * 0.9 - uTime * 0.12)).rg - 0.5) * 0.006 * uFx.z * smoothstep(0.75, 0.2, uv.y);
         float d = textureLod(uDepth, uv, 0.0).r, z = lin(d); vec3 c;
         #if CHROMA == 1
-        vec2 ca = q * e2 * (0.006 + uFx.x * 0.02 + uUnder.x * 0.008); c = vec3(textureLod(uT, uv + ca, 0.0).r, textureLod(uT, uv, 0.0).g, textureLod(uT, uv - ca, 0.0).b);
+        vec2 ca = q * e2 * (0.0028 + uFx.x * 0.02 + uUnder.x * 0.008); c = vec3(textureLod(uT, uv + ca, 0.0).r, textureLod(uT, uv, 0.0).g, textureLod(uT, uv - ca, 0.0).b);
         #else
         c = textureLod(uT, uv, 0.0).rgb;
         #endif

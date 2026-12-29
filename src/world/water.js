@@ -248,25 +248,39 @@ export class Water {
     this.falls = [];
     const w = this.world, pos = [], uv = [], idx = [], par = [];
     const addFall = (x, z, dx, dz, top, bot, hw) => {
-      const n = 10, m = 16, base = pos.length / 3, H = top - bot, px = -dz, pz = dx;
+      const n = 18, m = 28, base = pos.length / 3, H = top - bot, px = -dz, pz = dx, fall = (t) => t * t * 0.92 + t * 0.08;
       // A lâmina acompanha a face do paredão, sempre à frente da rocha
-      const face = [];
-      let mx = 0.3;
+      let face = [], mx = 0.3;
       for (let j = 0; j <= m; j++) {
-        const t = j / m, y = top - H * t * t * 0.92 - H * 0.08 * t;
-        for (const s of [-0.8, -0.4, 0, 0.4, 0.8]) for (let d = 0; d < 16; d += 0.25) if (w.heightAt(x + dx * d + px * s * hw, z + dz * d + pz * s * hw) > y - 0.5) mx = Math.max(mx, d);
-        face.push(mx + 0.35 + t * 0.9);
+        const y = top - H * fall(j / m);
+        for (const s of [-0.8, -0.4, 0, 0.4, 0.8]) for (let d = 0; d < 16; d += 0.25) if (w.heightAt(x + dx * d + px * s * hw, z + dz * d + pz * s * hw) > y - 0.3) mx = Math.max(mx, d);
+        face.push(mx + 0.3 + (j / m) * 0.5);
       }
+      // Arredonda os degraus sem nunca entrar na pedra
+      const rock = [...face];
+      for (let k = 0; k < 60; k++) face = face.map((f, j) => (j && j < m ? Math.max(rock[j], (face[j - 1] + face[j + 1]) / 2) : f));
       const out = face[m];
       for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
-        const t = j / m, s = (i / n) * 2 - 1, y = top + 0.05 - H * t * t * 0.92 - H * 0.08 * t, f2 = face[j] * (1 + 0.05 * Math.sin(i * 1.7) * t) - 0.9 * (j === 0 ? 1 : 0);
+        const t = j / m, s = (i / n) * 2 - 1, y = top + 0.05 - H * fall(t) - 0.12 * t, f2 = face[j] + (Math.sin(s * hw * 1.9 + x) * 0.16 + Math.sin(s * hw * 0.7 + z) * 0.2) * t * (1 - t * 0.6) - 0.9 * (j === 0 ? 1 : 0);
         pos.push(x + dx * f2 + px * s * hw * (1 - 0.1 * t), y, z + dz * f2 + pz * s * hw * (1 - 0.1 * t));
         uv.push(s * hw, t * H);
-        par.push(t, 1 - Math.abs(s), H, hw);
+        par.push(t, 1 - Math.abs(s), H * (1 - fall(t)), hw);
       }
       for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
         const a = base + j * (n + 1) + i;
         idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2);
+      }
+      // Espuma que se espalha pelo poço: disco rente à água, marcado com altura negativa
+      const c0 = pos.length / 3, A = 28, R = [0, 0.3, 0.62, 1], ex = hw * 1.25 + 1.4, ez = Math.min(6, 2.2 + H * 0.12 + hw * 0.35);
+      for (const q of R) for (let i = 0; i <= A; i++) {
+        const a = (i / A) * Math.PI * 2, u = Math.cos(a) * q * ex, v = Math.sin(a) * q * ez + ez * 0.22;
+        pos.push(x + dx * (out + v) + px * u, bot + 0.05, z + dz * (out + v) + pz * u);
+        uv.push(u, v);
+        par.push(q, 1, -1, hw);
+      }
+      for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < A; i++) {
+        const a = c0 + k * (A + 1) + i;
+        idx.push(a, a + 1, a + A + 1, a + 1, a + A + 2, a + A + 1);
       }
       this.falls.push({ x: x + dx * out, z: z + dz * out, top, bot, hw, dx, dz });
     };
@@ -301,8 +315,29 @@ export class Water {
       name: 'cachoeira', transparent: true, side: DoubleSide, depthWrite: false, shadow: false, noSea: true,
       varyings: 'varying vec2 vUv;\nvarying vec4 vP;\n',
       vpars: 'attribute vec4 aPar;\n',
-      vert: `vUv = uv; vP = aPar; vec3 q = pos; q += normal * (texture(uNoise, vec2(uv.x * 0.11, uv.y * 0.04 - uTime * 0.22)).r - 0.5) * 0.9 * aPar.x; wp = q; wn = normal;`,
-      frag: `float sp = 0.30; vec2 u = vec2(vUv.x * 0.16, vUv.y * 0.045 - uTime * sp); float a = texture(uNoise, u).r, b = texture(uNoise, u * vec2(2.7, 1.9) + 0.3).g, c = texture(uNoise, vec2(vUv.x * 0.9, vUv.y * 0.10 - uTime * 0.62)).r; float st = a * 0.5 + b * 0.35 + c * 0.35; float d = smoothstep(0.38, 0.86, st + vP.x * 0.16); s.alb = mix(vec3(0.36, 0.52, 0.54), vec3(0.90, 0.94, 0.95), d); s.rough = 0.35; s.wrap = 0.6; s.sss = 0.8; s.sssCol = vec3(0.5, 0.65, 0.65); s.N = normalize(ng + vec3((a - 0.5) * 0.8, (c - 0.5) * 0.5, (b - 0.5) * 0.8)); s.alpha = (0.42 + 0.58 * d) * smoothstep(0.0, 0.16, vP.y + (b - 0.5) * 0.2) * smoothstep(1.02, 0.86, vP.x) * smoothstep(0.0, 0.05, vP.x + 0.02);`,
+      vert: `vUv = uv; vP = aPar; vec3 q = pos; if (aPar.z >= 0.0) q += normal * (texture(uNoise, vec2(uv.x * 0.11, uv.y * 0.04 - uTime * 0.22)).r - 0.5) * 0.8 * aPar.x * smoothstep(0.0, 1.5, aPar.z); wp = q; wn = normal;`,
+      frag: /* glsl */ `
+        vec3 foam = vec3(0.90, 0.94, 0.95);
+        s.wrap = 0.6; s.sss = 0.8; s.sssCol = vec3(0.5, 0.65, 0.65);
+        if (vP.z < -0.5) {
+          // Espuma do poço: fervura no centro e rendas que se afastam da queda
+          // Coordenadas polares: o desenho anda para fora sem se esticar com o passar do tempo
+          float r = vP.x, an = atan(vUv.y, vUv.x) * 0.1591549, L = length(vUv); vec2 gx = vec2(dFdx(L), dFdy(L)) * 0.3;
+          float a = textureGrad(uNoise, vec2(an * 4.0, L * 0.20 - uTime * 0.09), gx.xx, gx.yy).r, b = textureGrad(uNoise, vec2(an * 9.0 + 0.4, L * 0.46 - uTime * 0.17), gx.xx * 2.0, gx.yy * 2.0).b, c = texture(uNoise, vUv * 0.55 + vec2(uTime * 0.03, 0.0)).b;
+          float d = a * 0.42 + b * 0.34 + c * 0.42 + (1.0 - r) * 0.62;
+          s.alb = foam * (0.80 + 0.28 * c); s.rough = 0.6; s.N = normalize(vec3((a - 0.5) * 0.7, 1.0, (b - 0.5) * 0.7));
+          s.alpha = smoothstep(0.64, 1.18, d) * smoothstep(1.0, 0.70, r) * 0.92;
+        } else {
+          vec2 u = vec2(vUv.x * 0.16, vUv.y * 0.045 - uTime * 0.30);
+          float a = texture(uNoise, u).r, b = texture(uNoise, u * vec2(2.7, 1.9) + 0.3).g, c = texture(uNoise, vec2(vUv.x * 0.9, vUv.y * 0.10 - uTime * 0.62)).r;
+          float st = a * 0.5 + b * 0.35 + c * 0.35, low = smoothstep(4.5, 0.3, vP.z);
+          float d = smoothstep(0.38, 0.86, st + vP.x * 0.16 + low * 0.22);
+          s.alb = mix(vec3(0.36, 0.52, 0.54), foam, d); s.rough = 0.35;
+          s.N = normalize(ng + vec3((a - 0.5) * 0.8, (c - 0.5) * 0.5, (b - 0.5) * 0.8));
+          // As bordas são roídas pelo ruído e a queda se desfaz ao tocar o poço
+          float edge = smoothstep(0.02, 0.20, vP.y - (1.0 - b) * (0.10 + 0.14 * vP.x)), foot = smoothstep(-0.05, 0.9, vP.z + (c - 0.5) * 1.4);
+          s.alpha = (0.42 + 0.58 * d) * edge * foot * smoothstep(0.0, 0.05, vP.x + 0.02) * mix(1.0, smoothstep(0.30, 0.62, st + 0.1), low * 0.6);
+        }`,
     }));
     this.fallMesh.renderOrder = ORDER.CACHOEIRA;
     this.fallMesh.matrixAutoUpdate = false;
