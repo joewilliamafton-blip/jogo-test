@@ -263,7 +263,7 @@ const carregamento = async (p) => {
     const t = setInterval(() => {
       const c = document.getElementById('carga');
       if (window.__ready) return clearInterval(t);
-      if (c) window.__am.push([+getComputedStyle(c).getPropertyValue('--k'), Math.max(...[...c.querySelectorAll('.cenas i')].map((e) => +getComputedStyle(e).opacity)), parseInt(document.getElementById('cargaN').textContent, 10)]);
+      if (c) window.__am.push([+getComputedStyle(c).getPropertyValue('--k'), Math.max(...[...c.querySelectorAll('.cena i')].map((e) => +getComputedStyle(e).opacity)), parseInt(document.getElementById('cargaN').textContent, 10)]);
     }, 50);
   });
   await n.goto(p.url());
@@ -299,7 +299,7 @@ const carregamento = async (p) => {
         if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) o.push(`dica ${i} fora da tela`);
         if (T.some((t) => cruza(R(t), r))) o.push(`dica ${i} em cima do título`);
         if (cruza(q('.rota').getBoundingClientRect(), r)) o.push(`dica ${i} em cima da barra`);
-        if (+getComputedStyle(document.querySelectorAll('.cenas i')[i]).opacity < 0.95) o.push(`cena ${i} apagada`);
+        if (+getComputedStyle(q('.cena i')).opacity < 0.95) o.push('imagem apagada');
       }
       for (const e of [...T, q('#cargaT'), q('#cargaN')]) {
         const r = R(e);
@@ -314,7 +314,7 @@ const carregamento = async (p) => {
 };
 const Q = '?q=0&quente&res=0.25';
 export default [
-  ['carregamento com cenas do jogo', carregamento, { touch: true, tela: { width: 851, height: 393 }, query: Q, fora: true }],
+  ['carregamento com o avião caído', carregamento, { touch: true, tela: { width: 851, height: 393 }, query: Q, fora: true }],
   ['celular pequeno 640x360', roteiro, { touch: true, tela: { width: 640, height: 360 }, query: Q }],
   ['celular comum 851x393', roteiro, { touch: true, tela: { width: 851, height: 393 }, query: Q }],
   ['celular comprido 960x412', roteiro, { touch: true, tela: { width: 960, height: 412 }, query: Q }],
