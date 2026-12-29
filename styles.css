@@ -33,7 +33,6 @@ ul { list-style: none; }
 /* ---- HUD ---- */
 #hud { position: fixed; inset: 0; pointer-events: none; opacity: 1; transition: opacity .35s; }
 #hud.off { opacity: 0; }
-#hud .g { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .55)); }
 .vital { position: absolute; left: calc(var(--sl) + var(--u) * 16); top: calc(var(--st) + var(--u) * 12); display: grid; gap: calc(var(--u) * 5); }
 .barra { display: flex; align-items: center; gap: calc(var(--u) * 6); font-size: calc(var(--u) * 15); }
 .barra > .g { color: var(--c); }
@@ -190,7 +189,7 @@ body.cena .legenda { bottom: calc(var(--vh) * 9.5 + var(--u) * 14); }
 .grade .casa.pega { opacity: .35; }
 .grade .casa.alvo { box-shadow: inset 0 0 0 calc(var(--u) * 2.500) var(--ceu); }
 .grade .casa.fora { opacity: .28; }
-.arr { position: fixed; left: 0; top: 0; width: calc(var(--u) * 54); margin: calc(var(--u) * -34) 0 0 calc(var(--u) * -27); pointer-events: none; z-index: 40; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
+.arr { position: fixed; left: 0; top: 0; width: calc(var(--u) * 54); margin: calc(var(--u) * -34) 0 0 calc(var(--u) * -27); pointer-events: none; z-index: 40; }
 .det { min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 8); }
 .det .cab { display: flex; gap: calc(var(--u) * 11); align-items: center; }
 .det .cab .ico { width: calc(var(--u) * 74); flex: none; }

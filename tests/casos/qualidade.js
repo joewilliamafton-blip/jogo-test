@@ -294,14 +294,51 @@ export default [
     H.ok('no nível mais baixo não insiste', cfg.base === e0);
     ui.set('preset', 'auto');
     H.ok('escolher Automática de novo volta a medir', cfg.base === 1 && cfg.v.medido === 9, [cfg.base, cfg.v.medido]);
-    for (let i = 0; i < 400; i++) {
+    // Sobe devagar: só depois de alguns segundos seguidos de folga, para não ficar indo e voltando
+    let k = 0;
+    for (; k < 2200 && E.scale <= 0.6; k++) {
       E.adapt(14);
       ui.watch(14);
     }
-    H.ok('com folga a resolução sobe de volta', E.scale > 0.6 && cfg.base === 1, +E.scale.toFixed(2));
+    H.ok('com folga a resolução sobe de volta', E.scale > 0.6 && cfg.base === 1, [+E.scale.toFixed(2), `${(k * 0.014).toFixed(0)} s`]);
     localStorage.removeItem('ilha-config');
     cfg.auto = ini.auto;
   }, { query: '?q=1&quente&res=0.25' }],
+  // Aparelhos inteiros simulados: batida da tela, custo de cada quadro e a mesma lógica que roda no jogo
+  ['ritmo constante em telas de 60, 90 e 120 Hz', async (H, g) => {
+    const Pace = g.eng.pace.constructor;
+    const roda = (hz, custo, T, o = {}) => {
+      const p = new Pace(), R = 1000 / hz, q = [];
+      if (o.fps) p.fps = o.fps;
+      let s = 1, livre = 0, ult = 0, troca = 0;
+      for (let t = R; t < T * 1000; t += R) {
+        if (t < livre || !p.due(t)) continue; // o navegador só avisa de novo depois que o quadro anterior sai
+        const ms = t - ult;
+        ult = t;
+        livre = t + custo(s, t / 1000);
+        const e = p.feed(ms, s, 0.6, 1);
+        if (e !== null) {
+          s = e;
+          troca++;
+        }
+        q.push({ t: t / 1000, ms, s });
+      }
+      const fim = q.filter((k) => k.t > T - 6).map((k) => k.ms), m = fim.reduce((a, b) => a + b, 0) / fim.length;
+      return { s, slow: p.slow, troca, fps: Math.round(1000 / m), treme: +(Math.max(...fim) - Math.min(...fim)).toFixed(1), q };
+    }, v = (r) => `${r.fps} qps, treme ${r.treme} ms, linhas ${r.s}, trocas ${r.troca}`;
+    const a = roda(60, () => 9, 20), b = roda(120, () => 9, 20), c = roda(90, () => 7, 20);
+    H.ok('tela de 60 Hz com folga: 60 quadros iguais', a.fps === 60 && a.treme < 0.5 && a.s === 1, v(a));
+    H.ok('tela de 120 Hz (Galaxy A36): 60 quadros, todos com o mesmo intervalo', b.fps === 60 && b.treme < 0.5 && b.s === 1, v(b));
+    H.ok('tela de 90 Hz: um quadro por batida', c.fps === 90 && c.treme < 0.5, v(c));
+    // Metade do custo não depende das linhas; a outra metade, da área desenhada
+    const peso = (x) => (s) => x * (0.45 + 0.55 * s * s), d = roda(120, peso(21), 60), e = roda(120, peso(40), 60);
+    H.ok('um pouco pesado: baixam só as linhas e os 60 voltam', d.fps >= 57 && d.s < 1 && d.s >= 0.6 && !d.slow, v(d));
+    H.ok('pesado demais: um ritmo menor, mas sem tremer', e.fps >= 30 && e.fps <= 41 && e.treme < 9 && e.s < 0.85, v(e));
+    H.ok('e não fica trocando de resolução sem parar', d.troca < 14 && e.troca < 14, [d.troca, e.troca]);
+    const f = roda(120, (s, t) => (t < 20 ? peso(30)(s) : 6), 90);
+    H.ok('quando o lugar pesado acaba, a imagem volta a ficar nítida', f.s > 0.9 && f.fps === 60, v(f));
+    H.ok('limite de 30 escolhido nas configurações', roda(120, () => 9, 12, { fps: 30 }).fps === 30);
+  }, { query: '?q=0&quente&res=0.15' }],
   ['cabe nos limites mínimos do WebGL 2', async (H, g) => {
     // O navegador de teste tem limites folgados; celulares podem ter só o mínimo garantido pelo padrão
     const gl = g.eng.renderer.getContext(), V = { [gl.FLOAT_MAT3]: 3, [gl.FLOAT_MAT4]: 4 }, S = new Set([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_CUBE, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY_SHADOW]), T = { float: 1, vec2: 2, vec3: 3, vec4: 4, mat3: 9 };

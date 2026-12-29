@@ -5,6 +5,7 @@ import { propMat } from '../render/materials.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { Controller } from './character-controller.js';
 import { Animator } from './character-animation.js';
+import { gripOf } from './hands.js';
 import { CameraRig } from './camera.js';
 import { itemGeo } from '../systems/item-models.js';
 import { U } from '../render/uniforms.js';
@@ -72,6 +73,7 @@ export class Player {
     this.item = def;
     this.tip = def ? tipOf(itemGeo(def.model)) : null;
     if (!def) return;
+    this.anim.hold(gripOf(itemGeo(def.model)) * (def.s || 1));
     const m = (this.itemMesh = new Mesh(itemGeo(def.model), def.carry === 'rod' && this.g.rodMat ? this.g.rodMat : this.itemMat));
     m.matrixAutoUpdate = false;
     m.frustumCulled = false;

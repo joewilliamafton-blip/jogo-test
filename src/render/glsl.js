@@ -87,9 +87,17 @@ Surf newSurf() {
   return s;
 }
 
+// Ângulos por polinômio: erro menor que um quinto de ponto da tabela do céu, e bem mais barato que atan e asin
+float turn(vec2 v) {
+  vec2 a = abs(v);
+  float r = min(a.x, a.y) / max(max(a.x, a.y), 1e-6), s = r * r, t = ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * r + r;
+  if (a.y > a.x) t = 1.57079637 - t;
+  if (v.x < 0.0) t = 3.14159274 - t;
+  return v.y < 0.0 ? -t : t;
+}
 vec2 skyUv(vec3 d) {
-  float e = asin(clamp(d.y, -1.0, 1.0)) / 1.5707963;
-  return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, 0.5 + 0.5 * sign(e) * sqrt(abs(e)));
+  float y = min(abs(d.y), 1.0), e = 1.0 - sqrt(1.0 - y) * (1.0 + y * (-0.1350362 + y * (0.0472760 - 0.0119234 * y)));
+  return vec2(turn(d.xz) * 0.15915494 + 0.5, 0.5 + 0.5 * sign(d.y) * sqrt(max(e, 0.0)));
 }
 vec3 skyL(vec3 d, float lod) { return textureLod(uSkyLut, skyUv(d), lod).rgb; }
 // A tabela do céu tem 256×128: espelhada na água de perto ela aparece ampliada, e o filtro cúbico tira os quadrados
@@ -199,8 +207,8 @@ float cloudShadow(vec3 wp) {
   return 1.0 - uCloudSh.w * smoothstep(uCloudSh.z, uCloudSh.z + 0.16, n);
 }
 
-// Visibilidade do sol: relevo distante + cascata longe + cascata perto + nuvens.
-float sunVis(vec3 wp, vec3 ng) {
+// Visibilidade do sol = sombra larga (relevo distante, boca de caverna e nuvens) × cascatas (perto e longe).
+float sunWide(vec3 wp) {
   float v = 1.0, bu = buried(wp);
   vec2 tuv = wp.xz / 2048.0 + 0.5;
   if (bu < 0.25 && all(greaterThan(tuv, vec2(0.0))) && all(lessThan(tuv, vec2(1.0)))) {
@@ -208,7 +216,9 @@ float sunVis(vec3 wp, vec3 ng) {
     v = smoothstep(sh - 1.5, sh + 4.0, wp.y);
   }
   if (bu > 0.0) v = mix(v, caveSun(wp), smoothstep(0.0, 0.25, bu));
-  if (v <= 0.001) return 0.0;
+  return v <= 0.001 ? 0.0 : v * cloudShadow(wp);
+}
+float sunCast(vec3 wp, vec3 ng) {
   float nl = saturate(dot(ng, uSunDir));
   vec3 q = wp + ng * uShNP.w * (1.2 - nl);
   vec3 c = (uShNM * vec4(q, 1.0)).xyz;
@@ -221,14 +231,22 @@ float sunVis(vec3 wp, vec3 ng) {
     vec3 cf = (uShFM * vec4(qf, 1.0)).xyz;
     vec3 ef = abs(cf - 0.5);
     float eg = max(ef.x, ef.y);
-    if (eg < 0.5 && ef.z < 0.5) far = mix(tentShadow(uShF, vec3(cf.xy, cf.z - uShFP.z), uShFP.x), 1.0, smoothstep(0.42, 0.5, eg));
+    if (eg < 0.5 && ef.z < 0.5) {
+      #ifdef FAR_ONE
+      far = texture(uShF, vec3(cf.xy, cf.z - uShFP.z));
+      #else
+      far = tentShadow(uShF, vec3(cf.xy, cf.z - uShFP.z), uShFP.x);
+      #endif
+      far = mix(far, 1.0, smoothstep(0.42, 0.5, eg));
+    }
   }
   #endif
-  if (edge < 0.5 && e.z < 0.5) {
-    float nr = tentShadow(uShN, vec3(c.xy, c.z - uShNP.z), uShNP.x);
-    v *= mix(nr, far, smoothstep(0.42, 0.5, edge));
-  } else v *= far;
-  return v * cloudShadow(wp);
+  if (edge < 0.5 && e.z < 0.5) return mix(tentShadow(uShN, vec3(c.xy, c.z - uShNP.z), uShNP.x), far, smoothstep(0.42, 0.5, edge));
+  return far;
+}
+float sunVis(vec3 wp, vec3 ng) {
+  float v = sunWide(wp);
+  return v > 0.0 ? v * sunCast(wp, ng) : 0.0;
 }
 
 vec2 envBRDF(float r, float nv) {
@@ -307,29 +325,62 @@ vec3 shade(Surf s, vec3 wp, vec3 V, vec3 ng) {
 float hgPhase(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 
 // Extinção: névoa de altura + perspectiva aérea azulada. Submerso: absorção da água.
-vec3 applyFog(vec3 col, vec3 wp) {
+// T = quanto da cor atravessa; C = cor que o ar (ou a água) soma
+void fogAt(vec3 wp, out vec3 T, out vec3 C) {
   vec3 rd = wp - cameraPosition;
   float L = length(rd);
   rd /= max(L, 1e-4);
   if (uUnder.x > 0.5) {
-    vec3 T = exp(-vec3(0.36, 0.085, 0.062) * L * uUnder.y);
+    T = exp(-vec3(0.36, 0.085, 0.062) * L * uUnder.y);
     float up = saturate((uUnder.z - cameraPosition.y) * 0.06);
-    vec3 sc = uUnderCol * (0.55 + 0.45 * saturate(rd.y * 0.7 + 0.5)) * exp(-up * 0.7);
-    return col * T + sc * (1.0 - T);
+    C = uUnderCol * (0.55 + 0.45 * saturate(rd.y * 0.7 + 0.5)) * exp(-up * 0.7) * (1.0 - T);
+    return;
   }
   // Dentro da caverna o ar é limpo; a névoa de fora só pesa no que está lá fora
-  if (uCvK.x > 0.0) { float bu = buried(wp); if (bu > 0.99) return col; L *= 1.0 - bu * uCvK.x; }
+  if (uCvK.x > 0.0) { float bu = buried(wp); if (bu > 0.99) { T = vec3(1.0); C = vec3(0.0); return; } L *= 1.0 - bu * uCvK.x; }
   float k = uFog.y, dy = rd.y * L;
   float fh = uFog.x * exp(-k * max(cameraPosition.y, 0.0));
   float od = abs(dy * k) > 0.001 ? fh * (1.0 - exp(-dy * k)) / (rd.y * k) : fh * L;
   od = max(od, 0.0) * smoothstep(0.0, uFog.z, L);
-  vec3 ext = vec3(od) + vec3(0.55, 1.05, 2.1) * L * uFog.w;
-  vec3 T = exp(-ext);
+  T = exp(-vec3(od) - vec3(0.55, 1.05, 2.1) * L * uFog.w);
   vec3 hz = skyL(normalize(vec3(rd.x, max(rd.y, 0.0) * 0.6 + 0.035, rd.z)), 1.0);
-  hz = mix(hz, uFogTint.rgb * dot(hz, vec3(0.33)), uFogTint.a);
-  return col * T + hz * (1.0 - T) * uFog.a;
+  C = mix(hz, uFogTint.rgb * dot(hz, vec3(0.33)), uFogTint.a) * (1.0 - T);
 }
-`.replace('uFog.a', '1.0');
+vec3 applyFog(vec3 col, vec3 wp) {
+  vec3 T, C;
+  fogAt(wp, T, C);
+  return col * T + C;
+}
+`;
+// Iluminação leve para o que tem milhares de folhas sobrepostas (árvores, plantas, painéis de árvore distante).
+// O que muda devagar no espaço (sombra de nuvem e de morro, névoa) vem pronto de cada vértice; o céu entra pelas seis cores
+// do ambiente no lugar de duas leituras da tabela.
+export const LITE = /* glsl */ `
+varying float vSv; varying vec3 vFT; varying vec3 vFC;
+vec3 shadeLite(Surf s, vec3 wp, vec3 V, vec3 ng) {
+  vec3 N = s.N;
+  float nv = max(abs(dot(N, V)), 0.02), nl = dot(N, uSunDir), w = s.wrap, nls = saturate(nl);
+  float sv = vSv > 0.002 ? vSv * sunCast(wp, ng) * s.vis : 0.0;
+  vec3 F0 = mix(vec3(0.04 * s.spec), s.alb, s.metal), dif = s.alb * (1.0 - s.metal), H = normalize(uSunDir + V);
+  float vh = 1.0 - saturate(dot(V, H)), v2 = vh * vh;
+  vec3 F = F0 + (1.0 - F0) * v2 * v2 * vh;
+  vec3 col = dif * (saturate((nl + w) / ((1.0 + w) * (1.0 + w))) / PI) + F * (min(ggx(saturate(dot(N, H)), nls, nv, s.rough), 40.0) * nls);
+  vec3 amb = ambient(N) * dif;
+  if (s.sss > 0.0) {
+    float b = saturate(dot(V, -normalize(uSunDir + N * 0.4)));
+    col += s.sssCol * (s.sss * (b * b * b * 1.1 + saturate(-nl * 0.55 + 0.25) * 0.55) / PI);
+    amb += s.sssCol * s.sss * 0.35 * ambient(-N);
+  }
+  vec3 R = reflect(-V, N);
+  vec2 ab = envBRDF(s.rough, nv);
+  float fr = 1.0 - nv, bk = saturate(dot(-V, uSunDir) * 0.5 + 0.5);
+  amb += ambient(vec3(R.x, abs(R.y) * 0.9 + 0.02, R.z)) * (F0 * ab.x + ab.y * s.spec) * saturate(1.0 + 1.3 * dot(R, ng));
+  vec3 rim = (ambient(normalize(vec3(-V.x, 0.35, -V.z))) * uAmbK * 0.9 + uSunCol * 0.10 * (0.35 + 0.9 * bk * bk * sv)) * s.rim * fr * fr * fr * mix(vec3(1.0), s.alb * 2.0, 0.35);
+  col = col * uSunCol * sv + (amb * uAmbK + rim) * s.ao;
+  for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 pd; col += pointLight(i, wp, N, w + s.sss * 0.4, pd) * dif / PI * mix(0.55, 1.0, s.ao); }
+  return col + s.emis;
+}
+`;
 
 // Efeito de água sobre tudo que está abaixo da superfície do mar.
 export const SUBMERGE = /* glsl */ `
@@ -346,21 +397,31 @@ float caustic(vec2 p) {
 `;
 
 // Projeção triplanar sobre texturas em array (camada l), pesos nítidos.
+// No celular o nível de detalhe sai do tamanho do ponto na pedra: um filtro só, no lugar de um por direção.
 export const TRIPLANAR = /* glsl */ `
+#if MOBILE == 1
+  #define TRI(t, u, l) textureLod(t, vec3(u, l), lz)
+  #define TRI_LOD(t, p) vec3 lx = dFdx(p), ly = dFdy(p); float lz = 0.5 * log2(max(dot(lx, lx), dot(ly, ly)) + 1e-12) + log2(float(textureSize(t, 0).x)) - 0.6;
+#else
+  #define TRI(t, u, l) texture(t, vec3(u, l))
+  #define TRI_LOD(t, p)
+#endif
 vec4 triA(highp sampler2DArray t, vec3 p, vec3 n, float l) {
+  TRI_LOD(t, p)
   vec3 w = pow(abs(n), vec3(5.0)); w /= w.x + w.y + w.z;
   vec4 c = vec4(0.0);
-  if (w.x > 0.05) c += texture(t, vec3(p.zy, l)) * w.x;
-  if (w.y > 0.05) c += texture(t, vec3(p.xz, l)) * w.y;
-  if (w.z > 0.05) c += texture(t, vec3(p.xy, l)) * w.z;
+  if (w.x > 0.05) c += TRI(t, p.zy, l) * w.x;
+  if (w.y > 0.05) c += TRI(t, p.xz, l) * w.y;
+  if (w.z > 0.05) c += TRI(t, p.xy, l) * w.z;
   return c / max(0.001, step(0.05, w.x) * w.x + step(0.05, w.y) * w.y + step(0.05, w.z) * w.z);
 }
 vec3 triN(highp sampler2DArray t, vec3 p, vec3 n, float l, float k, out vec2 ra) {
+  TRI_LOD(t, p)
   vec3 w = pow(abs(n), vec3(5.0)); w /= w.x + w.y + w.z;
   vec3 r = n; ra = vec2(0.0); float s = 0.0;
-  if (w.x > 0.05) { vec4 c = texture(t, vec3(p.zy, l)); vec2 q = (c.xy * 2.0 - 1.0) * k * w.x; r += vec3(0.0, q.y, q.x); ra += c.zw * w.x; s += w.x; }
-  if (w.y > 0.05) { vec4 c = texture(t, vec3(p.xz, l)); vec2 q = (c.xy * 2.0 - 1.0) * k * w.y; r += vec3(q.x, 0.0, q.y); ra += c.zw * w.y; s += w.y; }
-  if (w.z > 0.05) { vec4 c = texture(t, vec3(p.xy, l)); vec2 q = (c.xy * 2.0 - 1.0) * k * w.z; r += vec3(q.x, q.y, 0.0); ra += c.zw * w.z; s += w.z; }
+  if (w.x > 0.05) { vec4 c = TRI(t, p.zy, l); vec2 q = (c.xy * 2.0 - 1.0) * k * w.x; r += vec3(0.0, q.y, q.x); ra += c.zw * w.x; s += w.x; }
+  if (w.y > 0.05) { vec4 c = TRI(t, p.xz, l); vec2 q = (c.xy * 2.0 - 1.0) * k * w.y; r += vec3(q.x, 0.0, q.y); ra += c.zw * w.y; s += w.y; }
+  if (w.z > 0.05) { vec4 c = TRI(t, p.xy, l); vec2 q = (c.xy * 2.0 - 1.0) * k * w.z; r += vec3(q.x, q.y, 0.0); ra += c.zw * w.z; s += w.z; }
   ra /= max(s, 0.001);
   return normalize(r);
 }

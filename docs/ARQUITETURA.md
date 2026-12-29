@@ -81,6 +81,8 @@ Ordem do que é transparente: `render/order.js`. Nada translúcido pode ficar ab
 
 - `character-controller.js`: cápsula física com inclinação, degraus, escalada curta, nado e mergulho.
 - `character-animation.js`: marcha com pés travados no chão por IK, mistura de posturas e 38 ações por quadros-chave de `clips.js`. A ferramenta segue o osso da mão.
+- `hands.js`: fecha os dedos em volta do cabo. A grossura sai da própria malha do item (`gripOf`), e cada dedo dobra em três juntas até encostar.
+- `systems/grab.js`: o objeto apanhado voa até a mão que pega e some nela. As ações que juntam coisas têm `seq`: segurar o botão passa para a próxima.
 - `camera.js`: primeira e terceira pessoa, desvio de paredes e teto, zoom e mira no ombro.
 - `survival.js`: necessidades, temperatura, ferimentos e causas de dano. A sombra é medida por um raio até o sol contra relevo, paredes, rochas e a copa de cada árvore (`game.js`, `shadeAt`).
 - `equipment.js`: a ferramenta procura o ponto exato do golpe no tronco, na raiz ou na pedra, e o corte pode ser aberto dos dois lados da árvore.
@@ -107,7 +109,10 @@ Ordem do que é transparente: `render/order.js`. Nada translúcido pode ficar ab
 
 ## Desempenho
 
-- Três níveis de qualidade, escolhidos pelo aparelho, e resolução que se ajusta sozinha.
+- Três níveis de qualidade, escolhidos pelo aparelho. `render/budget.js` diz o que cada nível gasta e tem valores próprios para celular.
+- `render/pace.js` mede a tela (60, 90 ou 120 Hz) e desenha a cada tantas batidas iguais. Quando falta força, baixa primeiro a resolução e depois o ritmo; a volta é devagar para não oscilar.
+- `utils/simplify.js` faz a versão leve dos itens largados no chão, usada além de 7 m.
+- `node tools/perfil.mjs` mede o custo de cada parte do quadro (com `--contra`, compara com uma medida anterior) e `tools/perfil-js.mjs` mostra quais funções gastam o tempo do processador.
 - Instâncias, descarte por visão e distância, sombra distante refeita raramente, no máximo quatro luzes pontuais por vez.
 - Animais, árvores próximas, lugares e colisores existem só perto do jogador.
 - `tests/casos/qualidade.js` mede chamadas de desenho e triângulos em dez regiões, confere que nada compila no meio do jogo e que a memória volta ao mesmo valor depois de várias voltas pela ilha.

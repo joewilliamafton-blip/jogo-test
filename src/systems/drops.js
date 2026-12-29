@@ -3,6 +3,7 @@ import { Mesh } from 'three';
 import { RAPIER, hullOf, GROUP, FREEZE } from '../physics/physics-world.js';
 import { cast, uncast } from '../render/shadows.js';
 import { itemGeo } from './item-models.js';
+import { light } from '../utils/simplify.js';
 import { ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
 import { list, rnd, TAU } from '../utils/math.js';
@@ -31,7 +32,7 @@ export class Drops {
       float: { pts: [[c.x, c.y, c.z]], r: Math.max(0.05, R * 0.5), reach: R + 0.4, dens: den },
       info: { mat: it.snd || (den > 1.6 ? 'pedra' : 'madeira') },
     });
-    const d = { id, n, body: b, mesh: m, extra, age: 0 };
+    const d = { id, n, body: b, mesh: m, geo, extra, age: 0 };
     b.drop = d;
     this.list.add(d);
     if (this.list.size > this.max) this.trim();
@@ -71,6 +72,8 @@ export class Drops {
       bus.emit('toast', { t: this.g.inv.s.every(Boolean) ? 'Mochila cheia.' : 'Muito peso. Solte algo antes.', k: 'warn' });
       return false;
     }
+    const m = d.mesh;
+    this.g.grab.add(d.id, m.position.x, m.position.y, m.position.z, m.quaternion);
     if (left) d.n = left;
     else this.remove(d);
     return true;
@@ -80,7 +83,7 @@ export class Drops {
       const q = d.mesh.position, dd = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
       if (dd > 6 || Math.abs(q.y - p.y - 0.7) > 1.7) continue;
       const it = ITEMS[d.id];
-      add({ x: q.x, y: q.y + 0.08, z: q.z, r: 2.1, text: `Pegar ${it.name}${d.n > 1 ? ' ×' + d.n : ''}`, item: d.id, pr: 0.25, clip: q.y - p.y > 0.7 ? 'reach' : 'pick', fn: () => this.list.has(d) && this.take(d) });
+      add({ x: q.x, y: q.y + 0.08, z: q.z, r: 2.1, text: `Pegar ${it.name}${d.n > 1 ? ' ×' + d.n : ''}`, item: d.id, pr: 0.25, clip: q.y - p.y > 0.7 ? 'reach' : 'pick', seq: 1, fn: () => this.list.has(d) && this.take(d) });
     }
   }
   update(dt) {
@@ -97,6 +100,8 @@ export class Drops {
       const q = d.mesh.position, dd = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
       d.body.freeze(dd > FREEZE * FREEZE);
       d.mesh.visible = dd < 45 * 45;
+      // A sete metros o detalhe fino já não aparece
+      d.mesh.geometry = dd > 49 ? light(d.geo) : d.geo;
       if (d.age > 900 && dd > 900 && !ITEMS[d.id].key) this.remove(d);
     }
   }

@@ -304,8 +304,10 @@ export class Pois {
     if (this.opened.has(L.id)) return;
     this.opened.add(L.id);
     L.open = true;
-    if (L.kind === 'solto') this.dropLoot(L);
-    else {
+    if (L.kind === 'solto') {
+      g.grab.add(L.items[0][0], L.x, L.y + 0.05, L.z);
+      this.dropLoot(L);
+    } else {
       bus.emit('boxOpen', { x: L.x, y: L.y, z: L.z, kind: L.T.snd });
       if (L.T.snd === 'pedra') g.parts.burst(8, L.x, L.y + 0.6, L.z, 0.4, 0.3, 0.9, { tile: 'smoke0', s0: 0.15, s1: 0.6, life: 1, a: 0.3, drag: 3, col: [0.6, 0.57, 0.5] });
     }
@@ -320,7 +322,7 @@ export class Pois {
       const dx = L.x - p.x, dz = L.z - p.z;
       if (dx * dx + dz * dz > 6) continue;
       const loose = L.kind === 'solto', h = loose ? 0.05 : L.T.y, y = L.y + h, it = ITEMS[L.items[0][0]];
-      const o = { x: L.x, y, z: L.z, r: 2.1, pr: 0.22, item: loose ? L.items[0][0] : undefined, clip: y - p.y > 0.55 ? 'reach' : 'pick', text: loose ? `Pegar ${it.name}${L.items[0][1] > 1 ? ' ×' + L.items[0][1] : ''}` : L.text || L.T.text, fn: () => this.take(L) };
+      const o = { x: L.x, y, z: L.z, r: 2.1, pr: 0.22, item: loose ? L.items[0][0] : undefined, clip: y - p.y > 0.55 ? 'reach' : 'pick', seq: loose, text: loose ? `Pegar ${it.name}${L.items[0][1] > 1 ? ' ×' + L.items[0][1] : ''}` : L.text || L.T.text, fn: () => this.take(L) };
       if (L.lock && !g.inv.count(L.lock) && !(ITEMS[L.lock + 'F'] && g.inv.count(L.lock + 'F'))) o.off = L.lockText || `Emperrada. Um ${ITEMS[L.lock].name.toLowerCase()} deve abrir.`;
       else if (L.lock) {
         o.clip = 'build';

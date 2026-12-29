@@ -119,7 +119,7 @@ export class UI {
   watch(ms) {
     const E = this.g.eng, c = this.cfg;
     if (this.state !== 'jogo' || this.paused || this.tuning || c.v.preset !== 'auto' || !c.v.dinamica || c.base < 1) return;
-    const bad = E.scale <= Math.min(E.top ?? 1, 0.6) + 0.01 && E.fpsAvg < (E.cap === 30 ? 23 : 26);
+    const bad = E.scale <= E.min + 0.01 && E.fpsAvg < (E.cap === 30 ? 23 : 26);
     this.slow = Math.max(0, (this.slow || 0) + (bad ? ms : -2 * ms));
     if (this.slow < 10000) return;
     this.slow = 0;
@@ -131,7 +131,7 @@ export class UI {
     const v = this.cfg.v, r = document.documentElement.style;
     r.setProperty('--op', v.opacidade / 100);
     this.touch?.fit();
-    this.g.eng.cap = v.fps;
+    this.g.eng.cap = this.g.eng.pace.fps = v.fps;
   }
   confirm(t, y, f, no) {
     this.menus.confirm(t, y, f, no);

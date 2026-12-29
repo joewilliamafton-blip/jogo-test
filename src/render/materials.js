@@ -1,11 +1,12 @@
 // Fábrica de materiais. Todos usam a mesma iluminação (glsl.js) e ganham uma variante para o passe de sombra.
 import { ShaderMaterial, FrontSide, DoubleSide, BackSide, NormalBlending, NoBlending } from 'three';
 import { U } from './uniforms.js';
-import { PARS, VERT, FRAG, SUBMERGE, TRIPLANAR } from './glsl.js';
+import { PARS, VERT, FRAG, LITE, SUBMERGE, TRIPLANAR } from './glsl.js';
+import { mobile } from './budget.js';
 
 const GLOBALS = ['uTime', 'uVio', 'uWind', 'uWeather', 'uCam', 'uPlayerPos', 'uNoise', 'uHeightTex', 'uNormTex', 'uSunDir', 'uSunCol', 'uAmb', 'uFog', 'uFogTint', 'uUnder', 'uUnderCol', 'uSkyLut', 'uTerrSh', 'uShN', 'uShF', 'uShNM', 'uShFM', 'uShNP', 'uShFP', 'uCloudSh', 'uPN', 'uPL', 'uPC', 'uAmbK', 'uCvT', 'uCvO', 'uCvS', 'uCvK', 'uCvW'];
 
-const defines = { SHADOW_Q: 2, FAR_SHADOW: 1, QUALITY: 2 };
+const defines = { SHADOW_Q: 2, FAR_SHADOW: 1, QUALITY: 2, MOBILE: mobile ? 1 : 0 };
 const registry = new Set();
 export const materials = () => registry;
 
@@ -37,9 +38,11 @@ vec3 bumpN(vec3 N, vec3 p, vec2 uv, vec2 nxy, float k) {
 }
 `;
 
+// lite: iluminação leve (glsl.js, LITE), com sombra larga e névoa calculadas no vértice; nevoa: só a névoa no vértice
 export function makeMat(o) {
-  const vary = `varying vec3 vWP;\nvarying vec3 vN;\n${o.varyings || ''}\n`;
-  const vs = `${PARS}${VERT}${NMAT}${vary}${o.vpars || ''}
+  const vary = `varying vec3 vWP;\nvarying vec3 vN;\n${o.varyings || ''}\n`, own = o.vpars?.includes('uniform sampler2D uSkyLut');
+  const nv = o.lite || o.nevoa, lv = nv ? `#ifndef DEPTH_PASS\n${own ? '' : FRAG}${o.lite ? 'varying float vSv; ' : ''}varying vec3 vFT; varying vec3 vFC;\n#endif\n` : '';
+  const vs = `${PARS}${VERT}${NMAT}${vary}${o.vpars || ''}${lv}
 #ifdef USE_SKINNING
 #include <skinning_pars_vertex>
 #endif
@@ -63,19 +66,20 @@ void main() {
   ${o.vert || 'wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);'}
   vWP = wp; vN = wn;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+  ${nv ? `#ifndef DEPTH_PASS\n${o.lite ? 'vSv = sunWide(wp); ' : ''}fogAt(wp, vFT, vFC);\n#endif` : ''}
   ${o.vend || ''}
 }`;
-  const fs = `${PARS}${FRAG}${SUBMERGE}${TRIPLANAR}${BUMP}${vary}${o.fpars || ''}
+  const fs = `${o.lite ? '#undef SHADOW_Q\n#define SHADOW_Q 1\n#define FAR_ONE\n' : ''}${PARS}${FRAG}${o.lite ? LITE : nv ? 'varying vec3 vFT; varying vec3 vFC;\n' : ''}${SUBMERGE}${TRIPLANAR}${BUMP}${vary}${o.fpars || ''}
 void main() {
   vec3 V = normalize(cameraPosition - vWP);
   vec3 ng = normalize(vN);
   ${o.side === DoubleSide && !o.noFlip ? 'if (!gl_FrontFacing) ng = -ng;' : ''}
   Surf s = newSurf(); s.N = ng;
   ${o.frag || ''}
-  vec3 col = ${o.unlit ? 's.emis' : 'shade(s, vWP, V, ng)'};
+  vec3 col = ${o.unlit ? 's.emis' : o.lite ? 'shadeLite(s, vWP, V, ng)' : 'shade(s, vWP, V, ng)'};
   ${o.post || ''}
   ${o.noSea ? '' : 'if (vWP.y < 0.0 && uUnder.x < 0.5) col = seaAbsorb(col, -vWP.y, V);'}
-  ${o.noFog ? '' : 'col = applyFog(col, vWP);'}
+  ${o.noFog ? '' : nv ? 'col = col * vFT + vFC;' : 'col = applyFog(col, vWP);'}
   gl_FragColor = vec4(min(col, vec3(60.0)), s.alpha);
 }`;
   const uniforms = { ...(o.uniforms || {}) };

@@ -10,6 +10,7 @@ import { Water } from './world/water.js';
 import { U } from './render/uniforms.js';
 import { propTex } from './render/materials.js';
 import { LAYER_REFL } from './render/shadows.js';
+import { BUDGET } from './render/budget.js';
 import { makeFoliageAtlas } from './world/foliage-atlas.js';
 import { vegU } from './world/veg-material.js';
 import { Vegetation } from './world/vegetation.js';
@@ -36,9 +37,9 @@ export async function boot(canvas, q, progress = () => {}) {
   await step(0.22, 'Pintando rochas, areia e neve');
   U.uNoise.value = genNoise(eng.renderer);
   U.uN3.value = genRock3(eng.renderer);
-  const n3 = genNoise3(eng.renderer), ground = genTerrainTextures(eng.renderer, q ? 512 : 256, 4);
+  const n3 = genNoise3(eng.renderer), ground = genTerrainTextures(eng.renderer, q ? 512 : 256, BUDGET.aniso);
   await step(0.32, 'Tecendo madeira, couro e metal');
-  const props = genPropTextures(eng.renderer, 256, 4);
+  const props = genPropTextures(eng.renderer, 256, BUDGET.aniso);
   propTex.uPA.value = props.A;
   propTex.uPB.value = props.B;
   await step(0.38, 'Erguendo montanhas');
@@ -53,7 +54,7 @@ export async function boot(canvas, q, progress = () => {}) {
   await step(0.54, 'Enchendo rios e o oceano');
   const water = new Water(world, eng.scene, q);
   await step(0.60, 'Desenhando folhas');
-  const fa = makeFoliageAtlas(q ? 2048 : 1024, 4);
+  const fa = makeFoliageAtlas(q ? 2048 : 1024, BUDGET.aniso);
   vegU.uFA.value = fa;
   vegU.uFAs.value = fa.image.width;
   await step(0.68, 'Plantando a floresta');

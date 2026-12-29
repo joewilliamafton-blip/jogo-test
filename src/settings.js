@@ -1,5 +1,6 @@
 // Configurações do jogador: guarda, valida e aplica nos sistemas em tempo real.
 import { setQualityDefines } from './render/materials.js';
+import { BUDGET } from './render/budget.js';
 import { bus } from './utils/events.js';
 import { clamp } from './utils/math.js';
 
@@ -51,7 +52,7 @@ export class Settings {
     const E = g.eng, was = this.was || {};
     const ch = (n) => all ? was[n] !== v[n] : k === n;
     if (ch('sombras')) {
-      setQualityDefines({ SHADOW_Q: v.sombras >= 1 ? 2 : 1, FAR_SHADOW: v.sombras >= 1 ? 1 : 0 });
+      setQualityDefines({ SHADOW_Q: BUDGET.shadowTaps[v.sombras], FAR_SHADOW: v.sombras >= 1 ? 1 : 0 });
       E.shadows.setQuality(v.sombras);
     }
     if (ch('efeitos')) {
@@ -68,7 +69,7 @@ export class Settings {
     if (ch('relevo')) g.terrain.setQuality(v.relevo);
     if (ch('agua')) E.setReflection(v.agua);
     g.quality = clamp(this.base, 0, 2);
-    if (all || k === 'resolucao' || k === 'dinamica') E.setResolution(v.resolucao / 100, v.dinamica, [480, 620, 900][clamp(this.base, 0, 2)]);
+    if (all || k === 'resolucao' || k === 'dinamica') E.setResolution(v.resolucao / 100, v.dinamica, BUDGET.lines[g.quality], BUDGET.canvas[g.quality]);
     this.was = { ...v };
     const c = g.player.cam;
     c.sens = v.sens / 100;

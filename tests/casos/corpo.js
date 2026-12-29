@@ -1,4 +1,4 @@
-// Corpo do jogador: gravidade, chão, degraus, escalada, câmera e água.
+// Corpo do jogador: gravidade, chão, degraus, escalada, câmera, água e mãos.
 export default [
   ['andar, correr e pular', async (H, g) => {
     const P = H.plano(), c = g.player.ctrl;
@@ -413,6 +413,120 @@ export default [
     H.run(120);
     const M = [...g.trees.logs].map((q) => q.m.position).filter((q) => Math.hypot(q.x - v.tx[t2], q.z - v.tz[t2]) < 25);
     H.ok('ao voltar, o tronco está deitado lá', M.length >= 1 && M.every((q) => q.y > g.world.heightAt(q.x, q.z) - 1.5), M.length);
+  }],
+  // A mão esquerda já esteve espelhada: palma para fora e objetos presos pelo dorso
+  ['mãos do lado certo: palma, polegar e empunhadura', async (H, g) => {
+    const P = H.plano(), an = g.player.anim, rig = an.rig, V = g.player.eye.constructor, M4 = g.player.anim.rootM.constructor;
+    H.at(P.x, P.z, 0);
+    g.inv.s.fill(null);
+    g.equip.sel = -1;
+    H.run(120);
+    for (const A of an.arm) {
+      const q = rig.gq[A.h], n = A.hN.clone().applyQuaternion(q), t = A.hT.clone().applyQuaternion(q), d = A.hD.clone().applyQuaternion(q), nome = A.s > 0 ? 'esquerda' : 'direita';
+      H.ok(`${nome}: a palma olha para o corpo`, -A.s * n.x > 0.6, n.toArray().map((v) => +v.toFixed(2)));
+      H.ok(`${nome}: o polegar fica na frente e os dedos para baixo`, t.z > 0.5 && d.y < -0.7, [t.z, d.y].map((v) => +v.toFixed(2)));
+    }
+    // Com cada objeto: o cabo passa pela palma, os dedos dão a volta por um lado e o polegar pelo outro
+    const A = an.arm[1], pt = (l) => l.map((p) => new V(-p[0], p[1], p[2])), junta = (L, b, j) => L[j + 1].clone().sub(L[j]).applyQuaternion(rig.gq[b[j]]).add(rig.gp[b[j]]);
+    const TH = pt(rig.pts.th), IX = pt(rig.pts.ix), MD = pt(rig.pts.md), R = [];
+    for (const id of ['machado', 'machadoF', 'picareta', 'enxada', 'martelo', 'clava', 'lanca', 'tocha', 'vara']) {
+      g.inv.s.fill(null);
+      H.give(id, 1);
+      H.run(60);
+      const L = new M4().copy(an.rootM).invert().multiply(an.itemM), o = new V().setFromMatrixPosition(L), e = new V(0, 1, 0).transformDirection(L), q = rig.gq[A.h], N = A.hN.clone().applyQuaternion(q), D = A.hD.clone().applyQuaternion(q), w = rig.gp[A.h];
+      // Coordenadas em volta do cabo: d ao longo dos dedos, n para fora da palma
+      const vol = (p) => {
+        const v = p.clone().sub(o);
+        v.addScaledVector(e, -v.dot(e));
+        return { r: v.length(), d: v.dot(D), n: v.dot(N) };
+      };
+      const r = A.gr.r, dedos = [[IX, A.ix], [MD, A.md]].map(([l, b]) => [0, 1, 2].map((j) => vol(junta(l, b, j)))), pol = vol(junta(TH, A.th, 2)), palma = o.clone().sub(w).dot(N);
+      const encosta = dedos.every((f) => f.every((k) => k.r > r - 0.002 && k.r < r + 0.034)), volta = dedos.every((f) => f[1].n > 0 && f[2].d < f[0].d), oposto = pol.n > 0 && pol.d < Math.max(...dedos.map((f) => f[1].d));
+      R.push([id, palma > 0.012 && palma < 0.06 && encosta && volta && oposto, +palma.toFixed(3), dedos.map((f) => f.map((k) => +(k.r - r).toFixed(3))), +pol.n.toFixed(3)]);
+    }
+    H.ok('cada objeto fica na palma, com os dedos e o polegar fechados em volta', R.every((l) => l[1]), R.filter((l) => !l[1]).length ? R.filter((l) => !l[1]) : R.length);
+  }],
+  // Parte da pele do rosto seguia o pescoço: com a cabeça virada, olhos e sobrancelhas saíam do lugar
+  ['o rosto é uma peça só, para qualquer lado que se olhe', async (H, g) => {
+    const an = g.player.anim, id = an.rig.id, cab = new Set(['head', 'eyeL', 'eyeR', 'lids'].map((k) => id[k])), L = [];
+    g.scene.traverse((o) => o.isMesh && o.geometry.attributes.skinIndex && o.geometry.attributes.position.count > 6000 && L.push(o.geometry));
+    H.ok('achou as malhas de perto e de longe', L.length >= 2, L.map((q) => q.attributes.position.count));
+    let n = 0, pior = 1;
+    for (const q of new Set(L)) {
+      const p = q.attributes.position, J = q.attributes.skinIndex, W = q.attributes.skinWeight, k = W.normalized || W.getX(0) <= 1 ? 1 : 1 / 255;
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) < 1.612 || p.getY(i) > 1.80 || Math.abs(p.getX(i)) > 0.12 || p.getZ(i) < -0.10) continue;
+        let w = 0;
+        for (let c = 0; c < 4; c++) if (cab.has(J.getComponent(i, c))) w += W.getComponent(i, c) * k;
+        n++;
+        pior = Math.min(pior, w);
+      }
+    }
+    H.ok('toda a pele acima do queixo segue só a cabeça', n > 4000 && pior > 0.99, [n, +pior.toFixed(3)]);
+  }],
+  // Antes: ajoelhava, esperava e só então levantava
+  ['apanhar é rápido, de pé, andando e em sequência', async (H, g) => {
+    const P = H.plano(), c = g.player.ctrl, an = g.player.anim, I = g.inv, head = an.rig.id.head;
+    g.wild.blind = true;
+    g.god = true;
+    I.s.fill(null);
+    g.equip.sel = -1;
+    const solta = (n, passo = 0) => {
+      for (const d of [...g.drops.list]) g.drops.remove?.(d);
+      for (let i = 0; i < n; i++) g.drops.spawn('pedra', 1, P.x + (i - (n - 1) / 2) * 0.34, P.y + 0.35, P.z + 0.9 + passo * i, [0, 0, 0]);
+      H.run(80);
+    };
+    H.at(P.x, P.z, 0);
+    H.face(P.x, P.z + 1);
+    solta(1);
+    H.run(12);
+    const h0 = an.rig.gp[head].y;
+    let t = 0, baixo = 9, voou = 0, nela = 9;
+    H.tap('interact');
+    if (!H.ok('começa a apanhar', g.busy, g.inter.cur?.text)) return;
+    for (; g.busy && t < 200; t++) {
+      baixo = Math.min(baixo, an.rig.gp[head].y);
+      H.run(1);
+      voou = Math.max(voou, g.grab.list.length);
+      if (voou && nela > 8) nela = t / 60;
+    }
+    H.ok('o objeto entra na mochila', I.count('pedra') === 1);
+    H.ok('a pessoa fica livre em menos de 0,35 s', t / 60 < 0.35, `${(t / 60).toFixed(2)} s`);
+    H.ok('sem ajoelhar', h0 - baixo < 0.42, `${((h0 - baixo) * 100).toFixed(0)} cm`);
+    H.ok('o objeto vai do chão à mão', voou === 1, `${nela.toFixed(2)} s`);
+    H.run(40);
+    H.ok('e some da mão depois', g.grab.list.length === 0);
+    // Andando, sem parar
+    solta(1);
+    H.face(P.x, P.z + 1);
+    H.run(12);
+    H.key('up', 1);
+    g.player.cam.yaw = Math.PI;
+    H.run(3);
+    const z0 = c.pos.z;
+    H.tap('interact');
+    const q = H.until(() => !g.busy, 60);
+    H.ok('dá para apanhar andando', I.count('pedra') === 2 && c.pos.z - z0 > 0.25, `${(c.pos.z - z0).toFixed(2)} m em ${(q / 60).toFixed(2)} s`);
+    H.key('up', 0);
+    // Botão segurado: limpa o que estiver em volta
+    H.at(P.x, P.z, 0);
+    H.face(P.x, P.z + 1);
+    solta(4);
+    H.key('interact', 1);
+    const n = H.until(() => I.count('pedra') === 6, 240);
+    H.key('interact', 0);
+    H.ok('segurar o botão apanha tudo em volta', I.count('pedra') === 6 && n < 150, `${(n / 60).toFixed(1)} s para quatro`);
+    H.until(() => !g.busy, 60);
+    // Com ferramenta na mão direita, quem pega é a esquerda
+    solta(1);
+    H.give('machado', 1);
+    H.run(50);
+    const antes = I.count('pedra');
+    H.tap('interact');
+    H.run(4);
+    H.ok('armado, apanha com a mão livre', g.busy && an.esq === true, [g.busy, an.esq]);
+    H.until(() => !g.busy, 60);
+    H.ok('sem largar a ferramenta', I.count('pedra') === antes + 1 && I.held?.id === 'machado', I.held?.id);
   }],
   // Dois polegares: um segura o golpe forte, o outro mexe nos atalhos. As mãos não podem ficar presas
   ['golpe forte interrompido não trava as mãos', async (H, g) => {

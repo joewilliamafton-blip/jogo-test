@@ -116,7 +116,7 @@ export function mouthMat(terrain) {
   return makeMat({
     ...base, name: 'boca',
     uniforms: { ...terrain.uniforms, ...shellU },
-    defines: { CANOPY_A: '300.0', CANOPY_B: '520.0' },
+    defines: { CANOPY_A: '300.0', CANOPY_B: '520.0', TN0: 1 },
     fpars: GROUND + CAVE_FN,
     frag: /* glsl */ `
       vec3 g0 = ng; float dep = terrainH(vWP.xz) - vWP.y;

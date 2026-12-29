@@ -6,6 +6,7 @@ import { SPECIES, PLANTS, ROCKS } from './tree-models.js';
 import { vegMat, rockMat, impostorMat, captureMat, rockU } from './veg-material.js';
 import { cast, LAYER_NEAR, LAYER_FAR, LAYER_REFL } from '../render/shadows.js';
 import { makeRT, Pass } from '../render/gpu.js';
+import { BUDGET } from '../render/budget.js';
 
 const TC = 5.5, TN = Math.floor(SIZE / TC); // células de árvores
 const RC = 13, RN = Math.floor(SIZE / RC); // células de rochas
@@ -81,6 +82,7 @@ export class Vegetation {
     this.sph = new Sphere();
     this.pm = new Matrix4();
     this.fr = new Frustum();
+    this.sd = new Float64Array(8); // os dois planos laterais
     rockU.uTA.value = ground.A;
     rockU.uTB.value = ground.B;
     this.matsTex = matsTex;
@@ -436,12 +438,12 @@ export class Vegetation {
 
   // Até onde árvores e plantas aparecem com volume; mais longe as árvores viram painéis e as plantas somem
   setReach(q) {
-    this.D0 = [20, 30, 42][q];
-    this.D1 = [66, 104, 150][q];
+    this.D0 = BUDGET.tree0[q];
+    this.D1 = BUDGET.tree1[q];
     this.L0.uLod.value.set(-2, -1, this.D0 - 5, this.D0);
     this.L1.uLod.value.set(this.D0 - 5, this.D0, this.D1 - 12, this.D1);
     this.LI.value.set(this.D1 - 12, this.D1, 0, 0);
-    this.PK = [0.55, 0.8, 1.05][q];
+    this.PK = BUDGET.plantK[q];
     this.pl0.uLod.value.set(-2, -1, [6, 12, 17][q], [8, 15, 21][q]);
     PLANTS.forEach((p, i) => this.pl1[i].uLod.value.set(this.pl0.uLod.value.z, this.pl0.uLod.value.w, p.far * this.PK * 0.78, p.far * this.PK));
     this.stamp = -1;
@@ -627,13 +629,11 @@ export class Vegetation {
     return { list, t: this.time };
   }
 
+  // Dentro das laterais do campo de visão, com folga: um metro e meio e uns três graus, que é quanto a câmera
+  // pode andar ou girar antes de a lista ser refeita
   sphere(x, y, z, r) {
-    const p = this.fr.planes;
-    for (let i = 0; i < 2; i++) {
-      const n = p[i].normal;
-      if (n.x * x + n.y * y + n.z * z + p[i].constant < -r) return false;
-    }
-    return true;
+    const p = this.sd, dx = x - this.lx, dz = z - this.lz, R = r + 1.5 + Math.sqrt(dx * dx + dz * dz) * 0.055;
+    return p[0] * x + p[1] * y + p[2] * z + p[3] >= -R && p[4] * x + p[5] * y + p[6] * z + p[7] >= -R;
   }
 
   // Monta as listas visíveis. As laterais do campo de visão servem também para o reflexo na água.
@@ -641,8 +641,8 @@ export class Vegetation {
     this.time += dt;
     const e = cam.matrixWorld.elements, cx = e[12], cy = e[13], cz = e[14];
     // Refaz só quando a câmera andou ou girou o bastante
-    const key = Math.abs(cx - this.lx) + Math.abs(cy - this.ly) + Math.abs(cz - this.lz) + (Math.abs(e[8] - this.l8) + Math.abs(e[9] - this.l9) + Math.abs(e[10] - this.l10)) * 14;
-    if (this.stamp === 1 && key < 0.35) return;
+    const key = Math.abs(cx - this.lx) + Math.abs(cy - this.ly) + Math.abs(cz - this.lz) + (Math.abs(e[8] - this.l8) + Math.abs(e[9] - this.l9) + Math.abs(e[10] - this.l10)) * 24;
+    if (this.stamp === 1 && key < 1.2) return;
     this.stamp = 1;
     this.lx = cx;
     this.ly = cy;
@@ -652,13 +652,16 @@ export class Vegetation {
     this.l10 = e[10];
     this.pm.multiplyMatrices(cam.projectionMatrix, _inv.copy(cam.matrixWorld).invert());
     this.fr.setFromProjectionMatrix(this.pm);
+    this.fr.planes.slice(0, 2).forEach((q, i) => {
+      this.sd.set([q.normal.x, q.normal.y, q.normal.z, q.constant], i * 4);
+    });
     const D0 = this.D0, D1 = this.D1, tk = this.tk;
     for (const l of this.t0) l.begin();
     for (const l of this.t1) l.begin();
     for (const l of this.r0) l.begin();
     for (const l of this.r1) l.begin();
     const ring = Math.ceil(Math.max(D1, 260) / CH), ci = Math.floor((cx + HALF) / CH), cj = Math.floor((cz + HALF) / CH);
-    const m = 0.6;
+    const m = 1.8;
     for (const [dx, dz, dm] of order(ring)) {
       const i = ci + dx, j = cj + dz;
       if (i < 0 || j < 0 || i >= CN || j >= CN) continue;
@@ -681,16 +684,16 @@ export class Vegetation {
         if (kk === R.cristalG) continue;
         const x = this.rx[t], y = this.ry[t], z = this.rz[t], d = Math.hypot(x - cx, y - cy, z - cz), s = this.rs[t];
         if (d > RFARK[kk] + 1 || !this.sphere(x, y, z, 2.4 * s)) continue;
-        if (d < 31) this.r0[kk].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], RLAYK[kk]);
-        if (d > 25) this.r1[kk].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], RLAYK[kk]);
+        if (d < 32) this.r0[kk].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], RLAYK[kk]);
+        if (d > 24) this.r1[kk].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], RLAYK[kk]);
       }
     }
     for (const t of this.giants) {
       if (this.rst[t] || this.off) continue;
       const x = this.rx[t], y = this.ry[t], z = this.rz[t], d = Math.hypot(x - cx, y - cy, z - cz), s = this.rs[t];
       if (d > 1100 || !this.sphere(x, y, z, 6 * s)) continue;
-      if (d < 31) this.r0[R.cristalG].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], 15);
-      if (d > 25) this.r1[R.cristalG].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], 15);
+      if (d < 32) this.r0[R.cristalG].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], 15);
+      if (d > 24) this.r1[R.cristalG].add(x, y, z, s, this.ra[t], this.re[t], this.rd[t], 15);
     }
     for (const l of this.t0) l.end();
     for (const l of this.t1) l.end();
@@ -724,10 +727,10 @@ export class Vegetation {
       for (const p of c.list) {
         if (p.gone) continue;
         const d = Math.hypot(p.x - cx, p.y - cy, p.z - cz), f = PLANTS[p.k].far * this.PK;
-        if (d > f + 0.5 || !this.sphere(p.x, p.y + 0.6, p.z, 1.9)) continue;
+        if (d > f + 1.5 || !this.sphere(p.x, p.y + 0.6, p.z, 1.9)) continue;
         const s = p.empty ? p.s * 0.45 : p.s;
-        if (d < z1 + 0.5) this.p0[p.k].add(p.x, p.y, p.z, s, p.a, p.e, p.w, 1);
-        if (d > z0 - 0.5) this.p1[p.k].add(p.x, p.y, p.z, s, p.a, p.e, p.w, 1);
+        if (d < z1 + 1.5) this.p0[p.k].add(p.x, p.y, p.z, s, p.a, p.e, p.w, 1);
+        if (d > z0 - 1.5) this.p1[p.k].add(p.x, p.y, p.z, s, p.a, p.e, p.w, 1);
       }
     }
     for (const l of this.p0) l.end();

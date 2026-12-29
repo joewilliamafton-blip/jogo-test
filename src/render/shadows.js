@@ -1,8 +1,12 @@
-// Sombras do sol/lua em duas cascatas próprias, com PCF de hardware. A cascata distante é refeita raramente.
-import { OrthographicCamera, WebGLRenderTarget, DepthTexture, UnsignedIntType, LessEqualCompare, LinearFilter, RedFormat, UnsignedByteType, Matrix4, Vector3 } from 'three';
+// Sombras do sol/lua em duas cascatas próprias, com PCF de hardware. A cascata distante é refeita raramente e aos poucos.
+import { OrthographicCamera, WebGLRenderTarget, DepthTexture, UnsignedShortType, LessEqualCompare, LinearFilter, RedFormat, UnsignedByteType, Matrix4, Vector3 } from 'three';
 import { U } from './uniforms.js';
+import { forget } from './gpu.js';
+import { BUDGET } from './budget.js';
 
 export const LAYER_NEAR = 1, LAYER_FAR = 2, LAYER_REFL = 3;
+const LAYER_PART = 4; // fatia da cascata longe que está sendo desenhada
+const PART = 60000; // triângulos por quadro ao refazer a cascata longe
 const BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
 const casters = new Set();
@@ -41,7 +45,8 @@ class Cascade {
   resize(size) {
     this.rt?.dispose();
     this.size = size;
-    const d = new DepthTexture(size, size, UnsignedIntType);
+    // 16 bits bastam: 5 mm de precisão em 320 m, bem menos que a folga contra manchas, e metade da memória para ler e gravar
+    const d = new DepthTexture(size, size, UnsignedShortType);
     d.compareFunction = LessEqualCompare;
     d.minFilter = d.magFilter = LinearFilter;
     this.rt = new WebGLRenderTarget(size, size, { depthTexture: d, format: RedFormat, type: UnsignedByteType, generateMipmaps: false });
@@ -72,26 +77,27 @@ export class Shadows {
     this.scene = scene;
     this.near = new Cascade(1024, 30, 160, LAYER_NEAR);
     this.far = new Cascade(1024, 130, 320, LAYER_FAR);
+    this.next = new Cascade(16, 130, 320, LAYER_FAR); // a cascata longe seguinte, enquanto é desenhada
     this.hooks = [];
     this.farT = 0;
     this.useFar = true;
+    this.job = null;
   }
   setQuality(q) {
-    this.near.half = [22, 30, 36][q];
-    const h = this.near.half, c = this.near.cam;
+    const h = (this.near.half = BUDGET.shHalf[q]), c = this.near.cam;
     c.left = c.bottom = -h;
     c.right = c.top = h;
     c.updateProjectionMatrix();
-    this.near.resize([768, 1280, 2048][q]);
+    this.near.resize(BUDGET.shNear[q]);
     this.useFar = q > 0;
-    if (this.useFar) this.far.resize([512, 1024, 1536][q]);
-    else this.far.resize(16);
+    for (const f of [this.far, this.next]) f.resize(BUDGET.shFar[q]);
+    this.job = null;
     U.uShN.value = this.near.rt.depthTexture;
     U.uShF.value = this.far.rt.depthTexture;
     U.uShNP.value.set(1 / this.near.size, 1, 0.03 / 320, ((2 * h) / this.near.size) * 1.7);
     U.uShFP.value.set(1 / this.far.size, 1, 0.25 / 640, ((2 * this.far.half) / this.far.size) * 1.6);
     this.farT = 0;
-    this.skip = q === 0 ? 2 : 1;
+    this.skip = BUDGET.shSkip[q];
     this.frame = 0;
     this.near.center.x = this.far.center.x = 1e9;
     this.blank();
@@ -100,32 +106,70 @@ export class Shadows {
   // e o WebGL recusaria desenhar qualquer coisa que receba sombra.
   blank() {
     const r = this.r, old = r.getRenderTarget();
-    for (const c of [this.near, this.far]) {
+    for (const c of [this.near, this.far, this.next]) {
       r.setRenderTarget(c.rt);
       r.clear(true, true, false);
     }
     r.setRenderTarget(old);
   }
-  draw(c) {
+  // Desenha na cascata as malhas da lista, com o material de profundidade
+  put(c, list, first) {
     const r = this.r, swapped = [];
-    for (const h of this.hooks) h(c.cam, c.layer);
-    for (const m of casters) {
+    for (const m of list) {
       const d = m.userData.depth || m.material.userData?.depth;
-      if (d && m.visible && m.layers.isEnabled(c.layer)) {
-        swapped.push(m, m.material);
-        m.material = d;
-      } else if (m.layers.isEnabled(c.layer)) {
-        swapped.push(m, null);
-        m.layers.disable(c.layer);
-      }
+      if (!d) continue;
+      swapped.push(m, m.material);
+      m.material = d;
+      m.layers.enable(LAYER_PART);
     }
     r.setRenderTarget(c.rt);
-    r.clear(true, true, false);
+    if (first) r.clear(true, true, false);
+    c.cam.layers.set(LAYER_PART);
     r.render(this.scene, c.cam);
+    forget(r, true, false);
     for (let i = 0; i < swapped.length; i += 2) {
-      if (swapped[i + 1]) swapped[i].material = swapped[i + 1];
-      else swapped[i].layers.enable(c.layer);
+      swapped[i].material = swapped[i + 1];
+      swapped[i].layers.disable(LAYER_PART);
     }
+  }
+  casters(c) {
+    for (const h of this.hooks) h(c.cam, c.layer);
+    const L = [];
+    for (const m of casters) if (m.visible && m.layers.isEnabled(c.layer)) L.push(m);
+    return L;
+  }
+  draw(c) {
+    this.put(c, this.casters(c), true);
+  }
+  // Cascata longe: centenas de árvores de uma vez dariam um tranco a cada poucos segundos. A nova é desenhada em fatias,
+  // num mapa reserva, e os dois trocam de lugar quando ela fica pronta. Depois de um salto grande não há o que mostrar: vai inteira.
+  farther(focus, sun, dt) {
+    if (!this.job) {
+      this.farT -= dt;
+      const d = this.far.center.distanceTo(focus);
+      if (this.farT > 0 && d <= 22 && this.far.sun.angleTo(sun) <= 0.012) return;
+      this.next.place(_c.copy(focus), sun);
+      const L = this.casters(this.next), parts = [[]];
+      let n = 0;
+      for (const m of L) {
+        const g = m.geometry, k = ((g.index ? g.index.count : g.attributes.position.count) / 3) * (g.isInstancedBufferGeometry ? g.instanceCount : m.isInstancedMesh ? m.count : 1);
+        if (n && n + k > PART && d < 60) {
+          parts.push([]);
+          n = 0;
+        }
+        parts[parts.length - 1].push(m);
+        n += k;
+      }
+      this.job = { parts, i: 0 };
+    }
+    const J = this.job;
+    this.put(this.next, J.parts[J.i], J.i === 0);
+    if (++J.i < J.parts.length) return;
+    this.job = null;
+    [this.far, this.next] = [this.next, this.far];
+    this.far.matrix(U.uShFM.value);
+    U.uShF.value = this.far.rt.depthTexture;
+    this.farT = 2.5;
   }
   update(camera, focus, dt) {
     const sun = U.uSunDir.value, strength = U.uSunCol.value.x + U.uSunCol.value.y;
@@ -135,21 +179,15 @@ export class Shadows {
     _f.y = 0;
     if (_f.lengthSq() > 1e-4) _f.normalize();
     _c.copy(focus).addScaledVector(_f, this.near.half * 0.62);
-    if (this.frame % this.skip === 0 || this.near.center.x > 1e8) {
+    const far = this.near.center.distanceTo(_c) > 6;
+    this.fresh = far || this.frame % this.skip === 0;
+    if (this.fresh) {
       this.near.place(_c, sun);
       this.draw(this.near);
       this.near.matrix(U.uShNM.value);
     }
-    if (this.useFar) {
-      this.farT -= dt;
-      const moved = this.far.center.distanceTo(focus) > 22 || this.far.sun.angleTo(sun) > 0.012;
-      if (this.farT <= 0 || moved) {
-        this.farT = 2.5;
-        this.far.place(_c.copy(focus), sun);
-        this.draw(this.far);
-        this.far.matrix(U.uShFM.value);
-      }
-    }
+    // Uma fatia por quadro, de preferência no quadro em que a sombra perto descansa
+    if (this.useFar && (this.skip === 1 || !this.fresh || far || this.far.center.x > 1e8)) this.farther(focus, sun, dt * this.skip);
     this.r.setRenderTarget(null);
   }
 }

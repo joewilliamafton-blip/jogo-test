@@ -2,13 +2,14 @@
 import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter } from 'three';
 import { makeMat, U } from '../../render/materials.js';
 
-const W = 1024, H = 1152;
+const W = 1024, H = 1536;
 // nome: [x, y, largura, altura] em pixels
 const R = {
   rotasul: [0, 0, 1024, 170], estrela: [0, 1030, 700, 110], tug: [710, 1030, 300, 110], matricula: [0, 176, 420, 110], saida: [430, 176, 200, 90], logo: [640, 176, 256, 256], voo: [430, 276, 200, 70],
   albatroz: [0, 300, 420, 96], exp: [0, 404, 420, 120], fragil: [430, 356, 200, 110], est: [0, 532, 420, 110], perigo: [430, 476, 200, 200], farol: [0, 650, 420, 90],
   mapa: [640, 440, 384, 288], onda: [0, 750, 150, 150], vento: [154, 750, 150, 150], chama: [308, 750, 150, 150], lua: [462, 750, 150, 150],
   seta: [620, 750, 150, 90], risco: [780, 740, 240, 160], quadro: [0, 906, 400, 116], n1: [410, 906, 100, 100], n2: [512, 906, 100, 100], n3: [614, 906, 100, 100], n4: [716, 906, 100, 100], sol: [820, 906, 116, 116],
+  psu: [0, 1156, 400, 150], machado: [410, 1156, 330, 150], porta: [750, 1156, 270, 150], cartao: [0, 1312, 420, 220], pise: [430, 1312, 290, 44], emerg: [430, 1362, 290, 60], filas: [430, 1428, 290, 104], motor: [740, 1312, 220, 220],
 };
 let tex = null;
 
@@ -225,6 +226,7 @@ function paint() {
       x.stroke();
     }
   }
+  aviao(x, R, text, plate, F, B);
   plate('quadro', '#2f3f38', '#8d8576');
   x.strokeStyle = '#dfe6dc';
   x.lineWidth = 3;
@@ -232,6 +234,222 @@ function paint() {
   for (let i = 0; i < 60; i++) x.lineTo(R.quadro[0] + 24 + i * 6, R.quadro[1] + 62 + Math.sin(i * 0.5) * (6 + i * 0.5) * Math.cos(i * 0.21));
   x.stroke();
   return c;
+}
+// Letreiros de dentro do avião: painel sobre as poltronas, placas de emergência, cartão de segurança e números das fileiras
+function aviao(x, R, text, plate, F, B) {
+  const disco = (cx, cy, r, col, anel) => {
+    x.fillStyle = col;
+    x.beginPath();
+    x.arc(cx, cy, r, 0, 7);
+    x.fill();
+    if (anel) {
+      x.strokeStyle = anel;
+      x.lineWidth = 4;
+      x.stroke();
+    }
+  };
+  {
+    const [a, b, w, h] = R.psu;
+    x.fillStyle = '#d3cfc0';
+    x.fillRect(a, b, w, h);
+    x.strokeStyle = '#8f8b7c';
+    x.lineWidth = 3;
+    x.strokeRect(a + 4, b + 4, w - 8, h - 8);
+    x.strokeRect(a + 206, b + 18, 92, h - 36);
+    for (let i = 0; i < 3; i++) {
+      disco(a + 38 + i * 54, b + 46, 17, '#f3ead0', '#6e6b60');
+      disco(a + 38 + i * 54, b + 106, 16, '#2b2c2e', '#a9a594');
+      disco(a + 38 + i * 54, b + 106, 6, '#5a5b5d');
+    }
+    x.fillStyle = '#7f7b6d';
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) x.fillRect(a + 316 + i * 11, b + 92 + j * 9, 4, 4);
+    // Avisos: cinto e cigarro
+    x.fillStyle = '#26262a';
+    x.fillRect(a + 312, b + 22, 72, 52);
+    x.strokeStyle = '#ffb13a';
+    x.lineWidth = 4;
+    x.beginPath();
+    x.moveTo(a + 320, b + 58);
+    x.lineTo(a + 332, b + 44);
+    x.lineTo(a + 344, b + 58);
+    x.moveTo(a + 326, b + 34);
+    x.lineTo(a + 338, b + 34);
+    x.stroke();
+    x.beginPath();
+    x.arc(a + 367, b + 48, 11, 0, 7);
+    x.moveTo(a + 359, b + 40);
+    x.lineTo(a + 375, b + 56);
+    x.stroke();
+  }
+  {
+    const [a, b, w, h] = R.machado;
+    plate('machado', '#b3261c', '#f6ead2');
+    x.fillStyle = '#f6ead2';
+    x.save();
+    x.translate(a + 62, b + h / 2);
+    x.rotate(-0.5);
+    x.fillRect(-5, -44, 10, 96);
+    x.beginPath();
+    x.moveTo(4, -42);
+    x.lineTo(34, -52);
+    x.quadraticCurveTo(44, -30, 34, -6);
+    x.lineTo(4, -18);
+    x.fill();
+    x.beginPath();
+    x.moveTo(-4, -40);
+    x.lineTo(-34, -28);
+    x.lineTo(-4, -24);
+    x.fill();
+    x.restore();
+    x.font = `bold 40px ${B}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.save();
+    x.translate(a + 212, 0);
+    x.scale(0.82, 1);
+    x.fillText('MACHADO DE', 0, b + 54);
+    x.fillText('EMERGÊNCIA', 0, b + 102);
+    x.restore();
+    void w;
+  }
+  {
+    const [a, b, w, h] = R.porta;
+    x.strokeStyle = '#b9452f';
+    x.lineWidth = 7;
+    x.strokeRect(a + 6, b + 6, w - 12, h - 12);
+    x.fillStyle = '#b9452f';
+    x.font = `bold 44px ${B}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('ABRIR', a + w / 2, b + 44);
+    x.beginPath();
+    x.arc(a + w / 2, b + 132, 46, Math.PI * 1.12, Math.PI * 1.8);
+    x.lineWidth = 13;
+    x.stroke();
+    x.beginPath();
+    x.moveTo(a + w / 2 + 62, b + 122);
+    x.lineTo(a + w / 2 + 20, b + 104);
+    x.lineTo(a + w / 2 + 52, b + 82);
+    x.fill();
+  }
+  // Cartão de segurança: seis quadros desenhados
+  {
+    const [a, b, w, h] = R.cartao, cw = w / 3, ch = (h - 26) / 2;
+    x.fillStyle = '#f4efe0';
+    x.fillRect(a, b, w, h);
+    x.fillStyle = '#1f6f72';
+    x.fillRect(a, b, w, 26);
+    x.fillStyle = '#f4efe0';
+    x.font = `bold 17px ${B}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('INSTRUÇÕES DE SEGURANÇA', a + w / 2, b + 14);
+    const pele = '#c98f62', roupa = '#2f5a73', cad = '#8f9aa0', tr = '#26384a';
+    const gente = (cx, cy, curva) => {
+      x.fillStyle = cad;
+      x.fillRect(cx - 26, cy - 34, 9, 52);
+      x.fillRect(cx - 26, cy + 10, 40, 9);
+      x.save();
+      x.translate(cx - 6, cy + 8);
+      x.rotate(curva);
+      x.fillStyle = roupa;
+      x.fillRect(-9, -32, 18, 34);
+      disco(0, -42, 10, pele);
+      x.restore();
+      x.fillStyle = tr;
+      x.fillRect(cx - 12, cy - 1, 34, 11);
+      x.fillRect(cx + 14, cy + 2, 9, 30);
+    };
+    for (let i = 0; i < 6; i++) {
+      const X = a + (i % 3) * cw, Y = b + 26 + ((i / 3) | 0) * ch, cx = X + cw / 2, cy = Y + ch / 2 + 6;
+      x.strokeStyle = '#b9b29a';
+      x.lineWidth = 2;
+      x.strokeRect(X + 3, Y + 3, cw - 6, ch - 6);
+      if (i < 3) gente(cx, cy, i === 2 ? 1.05 : 0);
+      x.strokeStyle = '#c2461c';
+      x.lineWidth = 5;
+      x.beginPath();
+      if (i === 0) {
+        // Cinto
+        x.moveTo(cx - 16, cy - 2);
+        x.lineTo(cx + 8, cy - 2);
+      } else if (i === 1) {
+        // Máscara
+        x.moveTo(cx + 4, cy - 48);
+        x.lineTo(cx + 2, cy - 36);
+      } else if (i === 2) {
+        x.moveTo(cx + 34, cy - 42);
+        x.lineTo(cx + 34, cy - 18);
+      }
+      x.stroke();
+      if (i === 1) disco(cx + 3, cy - 32, 6, '#e9b62e');
+      if (i === 2) {
+        x.fillStyle = '#c2461c';
+        x.beginPath();
+        x.moveTo(cx + 24, cy - 20);
+        x.lineTo(cx + 44, cy - 20);
+        x.lineTo(cx + 34, cy - 6);
+        x.fill();
+      }
+      if (i === 3) {
+        // Avião visto de cima com as saídas
+        x.fillStyle = '#d8d2bd';
+        x.fillRect(cx - 7, cy - 40, 14, 80);
+        x.fillRect(cx - 46, cy - 8, 92, 14);
+        x.fillRect(cx - 18, cy + 28, 36, 8);
+        x.fillStyle = '#c2461c';
+        for (const yy of [-32, -4, 24]) for (const q of [-1, 1]) x.fillRect(cx + q * 13 - 5, cy + yy, 10, 6);
+      } else if (i === 4) {
+        // Colete
+        x.fillStyle = '#e9b62e';
+        x.fillRect(cx - 24, cy - 30, 18, 56);
+        x.fillRect(cx + 6, cy - 30, 18, 56);
+        x.fillRect(cx - 24, cy - 34, 48, 12);
+        x.fillStyle = '#26262a';
+        x.fillRect(cx - 28, cy + 6, 56, 7);
+      } else if (i === 5) {
+        // Mala não
+        x.fillStyle = '#7a4a68';
+        x.fillRect(cx - 24, cy - 16, 48, 36);
+        x.fillRect(cx - 9, cy - 26, 18, 8);
+        x.beginPath();
+        x.moveTo(cx - 32, cy - 32);
+        x.lineTo(cx + 32, cy + 30);
+        x.moveTo(cx + 32, cy - 32);
+        x.lineTo(cx - 32, cy + 30);
+        x.stroke();
+      }
+    }
+  }
+  text('pise', 'NÃO PISE FORA DA LINHA', 30, '#8f2a1c', B, { w: 'bold' });
+  plate('emerg', '#f4efe0', '#b9452f');
+  text('emerg', 'SAÍDA DE EMERGÊNCIA', 30, '#b9452f', B, { w: 'bold' });
+  {
+    const [a, b, w, h] = R.filas;
+    x.fillStyle = '#d3cfc0';
+    x.fillRect(a, b, w, h);
+    x.fillStyle = '#27384e';
+    x.font = `bold 21px ${B}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    for (let i = 0; i < 28; i++) x.fillText(String(i + 1), a + ((i % 7) + 0.5) * (w / 7), b + (((i / 7) | 0) + 0.54) * (h / 4));
+  }
+  {
+    const [a, b, w, h] = R.motor;
+    x.strokeStyle = '#b3261c';
+    x.lineWidth = 12;
+    x.beginPath();
+    x.arc(a + w / 2, b + h / 2, w / 2 - 12, 0, 7);
+    x.stroke();
+    x.fillStyle = '#b3261c';
+    x.font = `bold 46px ${B}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('PERIGO', a + w / 2, b + h / 2 - 14, w - 48);
+    x.font = `bold 21px ${B}`;
+    x.fillText('NÃO SE APROXIME', a + w / 2, b + h / 2 + 24, w - 52);
+  }
+  void F;
 }
 function decalTexture(aniso = 4) {
   if (tex) return tex;
@@ -260,3 +478,8 @@ export const dRect = (k) => {
   return [(a + 1) / W, (b + 1) / H, (a + w - 1) / W, (b + h - 1) / H];
 };
 export const dAspect = (k) => R[k][2] / R[k][3];
+// Uma casa de um letreiro dividido em grade, como os números das fileiras
+export const dCell = (k, i, nx, ny) => {
+  const [a, b, w, h] = R[k], cw = w / nx, ch = h / ny, X = a + (i % nx) * cw, Y = b + ((i / nx) | 0) * ch;
+  return [(X + 1) / W, (Y + 1) / H, (X + cw - 1) / W, (Y + ch - 1) / H];
+};

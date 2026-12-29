@@ -404,6 +404,7 @@ export class Trees {
       return false;
     }
     if (Math.random() < 0.6 && s.id !== 'carbonizada') g.inv.add('casca', roll(1, 2));
+    g.grab.add('madeira', T.m.position.x, T.m.position.y, T.m.position.z, T.m.quaternion);
     if (left) T.n = left;
     else this.dropTora(T);
     return true;
@@ -452,7 +453,7 @@ export class Trees {
     const g = this.g;
     if (this.toras) for (const T of this.toras) {
       const q = T.m.position, d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
-      if (d < 9) add({ x: q.x, y: q.y + 0.15, z: q.z, r: 2.4, text: `Recolher lenha ×${T.n}`, item: 'madeira', pr: 0.15, clip: 'pick', fn: () => this.takeTora(T) });
+      if (d < 9) add({ x: q.x, y: q.y + 0.15, z: q.z, r: 2.4, text: `Recolher lenha ×${T.n}`, item: 'madeira', pr: 0.15, clip: 'pick', seq: 1, fn: () => this.takeTora(T) });
     }
     if (g.held?.tool?.kind === 'axe') return;
     this.v.treesNear(p.x, p.z, 2.2, (t, d2) => {

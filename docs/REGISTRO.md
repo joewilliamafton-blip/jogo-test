@@ -109,7 +109,28 @@ Cada um tem um teste para não voltar. Os últimos vieram de deixar um robô jog
 - Com as barras do navegador à mostra e sem tela cheia, sobravam uns 240 pontos de altura e o botão de criar ficava fora da tela. Agora todas as telas cabem nisso.
 - Textos que prometiam o que o jogo não fazia: ferver água, sombra contra o calor, cama que salva, uso para concha e enxofre. Tudo passou a funcionar de verdade.
 
-## 7. Próximos passos sugeridos
+## 7. Versão 2, em etapas
+
+### Entrega 1: desempenho, mãos, rosto, coleta e modelos novos
+
+**Desempenho no celular.** O alvo é o Galaxy A36 com tudo no máximo.
+
+- O jogo desenha em ritmo fixo com a tela (60, 40 ou 30 quadros por segundo), medido no próprio aparelho, mesmo em telas de 90 e 120 Hz. Antes ele oscilava, e era isso que parecia travamento.
+- Se o aparelho não dá conta, a resolução baixa primeiro e o ritmo só depois. A volta é lenta de propósito, para não ficar indo e voltando.
+- No celular, o nível Alto desenha até 720 linhas, sombras e reflexos são refeitos em rodízio, a vegetação distante usa modelos mais leves e o chão lê menos texturas.
+- Em quatro lugares medidos no mesmo computador, o custo do quadro caiu entre 39% e 51%. Não dá para medir o A36 daqui: o número real só aparece no aparelho.
+
+**Mãos.** A palma estava espelhada desde o modelo, então o personagem segurava tudo pelas costas da mão. Foi corrigida na origem. Os dedos ganharam a terceira junta e fecham conforme a grossura do cabo.
+
+**Rosto.** A pele seguia um pouco o pescoço enquanto olhos, sobrancelhas e cabelo seguiam só a cabeça, e tudo se separava ao virar. Agora a cabeça inteira anda junta. Orelhas, barba, costeletas, sobrancelhas e pálpebras foram refeitas.
+
+**Coleta.** A animação parava um segundo inteiro na hora de pegar, porque a quantidade apanhada era lida como pausa de impacto. Agora leva menos de meio segundo, dá para continuar andando, o objeto vem até a mão e segurar o botão recolhe tudo em volta.
+
+**Modelos.** Armas, ferramentas, minérios, comidas, peixes e objetos encontrados foram refeitos com base em peças reais: machado de pedra encabado, pontas de lança lascadas, lâminas de ferro forjado.
+
+**Testes novos:** palma e polegar do lado certo, rosto em uma peça só, coleta rápida e ritmo constante em telas de 60, 90 e 120 Hz. Os três primeiros reprovam a versão antiga.
+
+## 8. Próximos passos sugeridos
 
 1. Jogar em dois ou três celulares e anotar os quadros por segundo (**Configurações, Gráficos, Mostrar desempenho**).
 2. Ouvir o jogo com fones e ajustar volumes e timbres.

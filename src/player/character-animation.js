@@ -2,6 +2,7 @@
 import { Vector3, Quaternion, Euler, Matrix4 } from 'three';
 import { basis } from '../render/rig.js';
 import { CLIPS, POSES } from './clips.js';
+import { setupHand, grasp, poseFingers } from './hands.js';
 import { clamp, lerp, smoothstep, damp, angDiff, rnd, TAU } from '../utils/math.js';
 import { bus } from '../utils/events.js';
 
@@ -38,8 +39,34 @@ function compile(c) {
   });
   return { ...c, t, rows: rows.map((r) => Float32Array.from(r)), tan, m, grip: c.k.some((k) => typeof k.L === 'number'), hasL: !!L, hasR: R };
 }
-const BANK = {};
-for (const k in CLIPS) BANK[k] = compile(CLIPS[k]);
+// Versão espelhada de uma ação de pegar: feita com a mão esquerda, a direita segue com a ferramenta
+function espelho(c) {
+  if (c.fp) c = { ...c, fp: espelho({ k: c.fp }).k };
+  const v = (a) => a && [-a[0], a[1], a[2], -a[3], a[4], a[5], -a[6], a[7], a[8]], st = c.st && { L: [-c.st.R[0], c.st.R[1], -c.st.R[2], c.st.R[3]], R: [-c.st.L[0], c.st.L[1], -c.st.L[2], c.st.L[3]] };
+  return {
+    ...c, st, L: undefined, fl: c.fr, fr: undefined, esq: 1, tool: undefined, k: c.k.map(({ R, L, fr, sp, hp, hd, ...k }) => {
+      void L;
+      const o = { ...k };
+      if (R !== undefined) o.L = v(R);
+      if (fr !== undefined) o.fl = fr;
+      if (sp) o.sp = [sp[0], -sp[1], -sp[2]];
+      if (hp) o.hp = [-hp[0], hp[1], hp[2]];
+      if (hd) o.hd = [hd[0], -hd[1]];
+      return o;
+    }),
+  };
+}
+const BANK = {}, ESQ = {};
+// fp: quadros próprios da primeira pessoa, com as mãos medidas a partir dos olhos
+const pronto = (c) => {
+  const r = compile(c);
+  if (c.fp) r.fp = compile({ ...c, k: c.fp, fp: undefined });
+  return r;
+};
+for (const k in CLIPS) {
+  BANK[k] = pronto(CLIPS[k]);
+  if (CLIPS[k].tool === 'L') ESQ[k] = pronto(espelho(CLIPS[k]));
+}
 const CH = { R: 0, RW: 9, L: 10, LW: 19, LG: 20, SP: 21, HP: 24, HD: 27, FR: 29, FL: 30 };
 
 function sample(c, t, o) {
@@ -53,7 +80,7 @@ function sample(c, t, o) {
 
 const CARRY = {
   raise: [-0.27, -0.10, 0.34, -0.08, 1, 0.14, 0, -0.14, 1],
-  spear: [-0.27, -0.40, 0.12, 0.02, 0.32, 0.95, 0, 0.95, -0.3],
+  spear: [-0.27, -0.40, 0.12, 0.02, 0.32, 0.95, 0.10, -0.95, 0.3],
   rod: [-0.24, -0.38, 0.20, -0.06, 0.72, 0.69, 0, -0.69, 0.72],
   cup: [-0.19, -0.27, 0.32, 0, 1, 0.05, 0, 0, 1],
   tool: [-0.25, -0.40, 0.16, -0.05, 0.42, 0.9, 0.2, -0.8, 0.4],
@@ -61,7 +88,7 @@ const CARRY = {
 // Alvos em primeira pessoa (relativos aos olhos)
 const FPV = {
   raise: [-0.30, -0.17, 0.44, 0.06, 1, 0.10, 0, -0.1, 1],
-  spear: [-0.20, -0.21, 0.10, 0.12, 0.13, 0.98, 0.75, 0.62, -0.16],
+  spear: [-0.235, -0.235, 0.36, 0.13, 0.10, 0.98, 0.42, -0.90, 0.05],
   rod: [-0.18, -0.26, 0.42, 0.02, 0.58, 0.81, 0, -0.81, 0.58],
   cup: [-0.22, -0.24, 0.46, 0.05, 1, 0.05, 0.2, 0, 1],
   tool: [-0.25, -0.27, 0.42, 0.10, 0.88, 0.40, 0.80, -0.26, 0.52],
@@ -94,21 +121,21 @@ export class Animator {
     const id = rig.id, P = rig.pts, V = (a) => new Vector3(...a), M = (a) => new Vector3(-a[0], a[1], a[2]);
     this.B = { ...id };
     this.arm = [
-      { s: 1, cl: id.clavL, u: id.uarmL, f: id.farmL, h: id.handL, th: [id.thaL, id.thbL], ix: [id.ixaL, id.ixbL], md: [id.mdaL, id.mdbL], hD: V(P.hD), hT: V(P.hT), hN: V(P.hN), grip: V(P.grip) },
-      { s: -1, cl: id.clavR, u: id.uarmR, f: id.farmR, h: id.handR, th: [id.thaR, id.thbR], ix: [id.ixaR, id.ixbR], md: [id.mdaR, id.mdbR], hD: M(P.hD), hT: M(P.hT), hN: M(P.hN), grip: M(P.grip) },
+      { s: 1, cl: id.clavL, u: id.uarmL, f: id.farmL, h: id.handL, th: [id.thaL, id.thbL, id.thcL], ix: [id.ixaL, id.ixbL, id.ixcL], md: [id.mdaL, id.mdbL, id.mdcL], hD: V(P.hD), hT: V(P.hT), hN: V(P.hN), grip: V(P.grip) },
+      { s: -1, cl: id.clavR, u: id.uarmR, f: id.farmR, h: id.handR, th: [id.thaR, id.thbR, id.thcR], ix: [id.ixaR, id.ixbR, id.ixcR], md: [id.mdaR, id.mdbR, id.mdcR], hD: M(P.hD), hT: M(P.hT), hN: M(P.hN), grip: M(P.grip) },
     ];
     for (const a of this.arm) {
       a.rq = basis(new Quaternion(), a.hT, a.hD).conjugate();
       a.go = a.grip.clone().sub(rig.rest[a.h]);
       a.cx = new Vector3().crossVectors(a.hD, a.hN).normalize();
-      a.tx = a.hT.clone();
       a.W = new Vector3();
       a.Q = new Quaternion();
       a.pole = new Vector3();
-      a.curl = [0.25, 0.25];
       a.sw = 0;
       a.fw = 0;
+      setupHand(a, P, a.s > 0 ? V : M);
     }
+    this.hold(0.016);
     this.armOrder = [this.arm[1], this.arm[0]]; // direita primeiro: a esquerda pode segurar o mesmo cabo
     this.itemLocal = new Matrix4();
     this.tAxis = new Vector3(0, 1, 0);
@@ -165,14 +192,23 @@ export class Animator {
     this.legsHidden = false;
   }
 
+  // Grossura do cabo do que está na mão (m): os dedos fecham nessa medida
+  hold(r) {
+    for (const a of this.arm) {
+      a.gr = grasp(a, r);
+      a.go.copy(a.gr.go);
+    }
+  }
   play(name, o = {}) {
-    const c = BANK[name];
+    // Com ferramenta na direita, quem pega é a esquerda
+    const c = (this.armed && ESQ[name]) || BANK[name];
     if (this.clip) this.old = { c: this.clip.c, t: this.clip.t, w: this.cw, buf: Float32Array.from(this.buf) };
-    this.clip = { name, c, dy: o.aimY === undefined || !c.hy ? 0 : clamp(o.aimY - c.hy, -0.75, 0.75), t: o.from || 0, sp: o.speed || 1, hit: o.hit, end: o.end, done: false, hold: 0, loop: o.loop ?? c.loop, item: o.item, touch: o.touch && o.tip ? o.touch : null, tip: o.tip };
+    this.clip = { name, c, dy: o.aimY === undefined || !c.hy ? 0 : clamp(o.aimY - c.hy, -0.75, 0.75), t: o.from || 0, sp: (o.speed || 1) * (c.vel || 1), hit: o.hit, end: o.end, done: false, hold: 0, loop: o.loop ?? c.loop, item: o.item, touch: o.touch && o.tip ? o.touch : null, tip: o.tip };
     // O corpo se abaixa ou se ergue pela altura em que a mão precisa ficar, não pela do alvo
     if (this.clip.touch) this.clip.dy = clamp(this.bite(this.clip, o.aimY) - c.hy, -0.6, 0.35);
     if (!this.old) this.cw = 0;
     this.xf = 0;
+    this.esq = !!c.esq;
     return this.clip;
   }
   stop(fire = false) {
@@ -357,7 +393,13 @@ export class Animator {
         if (C.hit && !cl.done && cl.t >= C.hit) {
           cl.done = true;
           const r = cl.hit?.();
-          if (r > 0) cl.hold = r;
+          if (r > 0) cl.hold = Math.min(r, 0.1); // pausa curta do impacto
+        }
+        // Dali em diante o gesto só termina: a pessoa já está livre para outra coisa
+        if (C.livre && cl.t >= C.livre && cl.end) {
+          const e = cl.end;
+          cl.end = null;
+          e();
         }
         if (cl.t >= C.T) {
           if (cl.loop) {
@@ -373,7 +415,7 @@ export class Animator {
         }
       }
       if (this.clip === cl || !this.clip) {
-        sample(C, Math.min(cl.t, C.T), buf);
+        sample(k1 > 0.5 && C.fp ? C.fp : C, Math.min(cl.t, C.T), buf);
         this.lastC = C;
       }
       if (C.st && c.speed < 0.4) this.stance = C.st;
@@ -667,14 +709,16 @@ export class Animator {
     }
 
     // ---- Braços ----
-    const held = o.held, carry = held?.carry, fpv = k1 > 0.01 && (held || cw > 0.01);
+    const held = o.held, carry = held?.carry;
+    this.armed = !!held;
+    const fpv = k1 > 0.01 && (held || cw > 0.01);
     _qc.copy(rig.gq[B.chest]);
     // Referencial das ações: tronco; em 1ª pessoa acompanha a câmera
     _o.copy(S0).sub(rig.rest[B.chest]).applyQuaternion(_qc).add(rig.gp[B.chest]);
     this.head.copy(HEAD_OFF).sub(rig.rest[B.head]).applyQuaternion(rig.gq[B.head]).add(rig.gp[B.head]);
     if (fpv) {
       _qf.setFromEuler(_e.set(-(o.lookPitch || 0), angDiff(yaw, o.lookYaw ?? yaw) + sw * 0.55 * cw, 0, 'YXZ'));
-      _c.set(0, cw > 0.02 ? lerp(0, -0.09, cw) : 0, 0).applyQuaternion(_qf).add(this.head);
+      _c.set(0, cw > 0.02 && !C?.fp ? lerp(0, -0.09, cw) : 0, 0).applyQuaternion(_qf).add(this.head);
     }
     for (const A of this.armOrder) {
       const s = A.s, Rr = s < 0;
@@ -758,7 +802,9 @@ export class Animator {
           // Segura o cabo: posição ao longo da ferramenta
           w *= held || o.gripAny ? 1 : 0;
           _d.copy(this.tAxis).multiplyScalar(buf[CH.LG]).add(this.tGrip);
-          basis(_q2, _g.copy(this.tAxis), _u.copy(this.tEdge).addScaledVector(this.tAxis, 0.05)).multiply(A.rq);
+          _u.copy(this.tEdge);
+          if (C.le) _u.applyAxisAngle(this.tAxis, C.le * D);
+          basis(_q2, _g.copy(this.tAxis), _u.addScaledVector(this.tAxis, 0.05)).multiply(A.rq);
           _b.copy(A.go).applyQuaternion(_q2).multiplyScalar(-1).add(_d);
         } else {
           for (let j = 0; j < 9; j++) _tg[j] = buf[o0 + j];
@@ -768,14 +814,15 @@ export class Animator {
             _b.lerp(_c2, k1);
             _q2.slerp(_q3, k1);
           }
-          if (this.dy && Rr) _b.y += this.dy * (this.dy < 0 ? 0.30 : 0.62);
+          if (this.dy && Rr === !C.esq) _b.y += this.dy * (this.dy < 0 ? 0.30 : 0.62);
           if (this.tk && Rr) this.seek(cl, A, _b, _q2);
         }
         A.W.lerp(_b, w);
         if (hw < 0.01) A.Q.copy(_q2);
         else A.Q.slerp(_q2, w);
         hw = Math.max(hw, w);
-        A.pole.lerp(_g.set(s * 0.62, -0.62, -0.42).applyQuaternion(_qc), w);
+        const po = C.po;
+        A.pole.lerp(_g.set(s * (po ? po[0] : 0.62), po ? po[1] : -0.62, po ? po[2] : -0.42).applyQuaternion(_qc), w);
       }
       // Clavícula acompanha braço erguido
       _d.subVectors(A.W, sh);
@@ -802,26 +849,19 @@ export class Animator {
         rig.setG(A.f, _q3.premultiply(rig.gq[A.f]));
       }
       rig.setG(A.h, _q2);
-      // Dedos
-      const relax = Rr && held ? 0.92 : lerp(0.26, 0.72, run) + this.swimK * -0.1;
-      let want = relax;
+      // Dedos: soltos, em punho ou em volta do cabo
+      const hide = cw > 0.05 && C && C.tool === 'hide', cabo = Rr ? held && !hide && !(pk > 0.5) : C?.grip && w > 0.3;
+      let want = lerp(0.28, 0.72, run) + this.swimK * -0.1;
+      if (pk > 0 && PO?.f !== undefined) want = lerp(want, PO.f, pk);
       if (cw > 0.05 && C) {
         const v2 = buf[Rr ? CH.FR : CH.FL];
-        if (v2 >= 0 && !(Rr && held && C.tool !== 'hide' && C.tool !== 'L')) want = lerp(want, v2, cw);
-        if (!Rr && C.grip) want = 0.92;
+        if (v2 >= 0) want = lerp(want, v2, cw);
       }
       if (c.climb) want = 0.45;
-      if (Rr && this.tool === 'L') want = Math.min(want, 0.6);
-      const kf = 1 - Math.exp(-16 * dt);
+      const kf = 1 - Math.exp(-(C?.fast ? 30 : 16) * dt);
       A.fw += (want - A.fw) * kf;
-      const cu = A.fw;
-      _q3.setFromAxisAngle(A.cx, cu * 1.15);
-      rig.l[A.ix[0]].copy(_q3);
-      rig.l[A.ix[1]].setFromAxisAngle(A.cx, cu * 1.45);
-      rig.l[A.md[0]].setFromAxisAngle(A.cx, cu * 1.22);
-      rig.l[A.md[1]].setFromAxisAngle(A.cx, cu * 1.5);
-      rig.l[A.th[0]].setFromAxisAngle(A.tx, -s * cu * 0.55).multiply(_q3.setFromAxisAngle(A.cx, cu * 0.35));
-      rig.l[A.th[1]].setFromAxisAngle(A.cx, cu * 0.75);
+      A.gk += ((cabo ? 1 : 0) - A.gk) * kf;
+      poseFingers(A, rig, clamp(A.fw));
       rig.fkFrom(A.h);
       // Eixo da ferramenta (mão direita) para a mão esquerda e para o item
       _g.copy(A.go).applyQuaternion(rig.gq[A.h]).add(rig.gp[A.h]);

@@ -1,6 +1,7 @@
 // Pós-processamento: HDR, oclusão em tela, névoa volumétrica, brilho, profundidade de campo, tom de filme e suavização.
-import { WebGLRenderTarget, DepthTexture, UnsignedIntType, UnsignedByteType, RGBAFormat, RedFormat, NearestFilter, LinearFilter, HalfFloatType, Matrix4, Vector2, Vector3, Vector4 } from 'three';
+import { WebGLRenderTarget, DepthTexture, UnsignedIntType, UnsignedByteType, RGBAFormat, RGFormat, NearestFilter, LinearFilter, HalfFloatType, Matrix4, Vector2, Vector3, Vector4 } from 'three';
 import { Pass, makeRT, HDR } from './gpu.js';
+import { BUDGET, mobile } from './budget.js';
 import { U } from './uniforms.js';
 import { PARS, FRAG } from './glsl.js';
 
@@ -49,7 +50,7 @@ export class Post {
         }
         if (uUnder.x > 0.5) acc *= uUnderCol * 5.0;
         for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 q = uPL[i].xyz - uCP; float t0 = dot(q, rd), h = sqrt(max(dot(q, q) - t0 * t0, 0.02)); float k = 1.75; float hh = sqrt(h * h + k); float I = (atan((L - t0) / hh) - atan(-t0 / hh)) / hh; I *= smoothstep(uPL[i].w, uPL[i].w * 0.25, h); acc += uPC[i] * I * mix(0.0010 + uVolK * 0.0009 + uFog.x * 0.8, 0.0010 + uCvK.y * 0.55, uCvK.x); }
-        gl_FragColor = vec4(min(acc, vec3(8.0)), 1.0);
+        gl_FragColor = vec4(min(acc, vec3(8.0)), min(lin(d), 6e4));
       }`, this.uVol, { defines: { VSTEPS: 16, FAR_SHADOW: 1, SHADOW_Q: 1 } });
     this.uAO = { ...D, uTx: { value: new Vector2() }, uPS: { value: 1 }, uFrame: this.uVol.uFrame, uUnder: U.uUnder };
     // Meia resolução: o centro de cada ponto cai na divisa entre dois pontos da profundidade. Sem escolher um deles
@@ -59,13 +60,30 @@ export class Post {
       vec3 at(vec2 u) { return worldAt(u, textureLod(uDepth, u, 0.0).r); }
       void main() {
         vec2 c = (floor(gl_FragCoord.xy) * 2.0 + 0.5) * uTx, tx = vec2(uTx.x, 0.0), ty = vec2(0.0, uTx.y);
-        float d = textureLod(uDepth, c, 0.0).r; if (d > 0.99999) { gl_FragColor = vec4(1.0); return; } float z = lin(d); vec3 P = worldAt(c, d);
+        float d = textureLod(uDepth, c, 0.0).r; float z = lin(d); if (d > 0.99999) { gl_FragColor = vec4(1.0, min(z, 6e4), 0.0, 1.0); return; } vec3 P = worldAt(c, d);
         vec3 A = at(c + tx) - P, A2 = P - at(c - tx); if (dot(A2, A2) < dot(A, A)) A = A2;
         vec3 B = at(c + ty) - P, B2 = P - at(c - ty); if (dot(B2, B2) < dot(B, B)) B = B2;
         vec3 N = normalize(cross(A, B)); float R = clamp(0.55 * uPS / z, 3.0 * uTx.y, 0.16); float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832; float o = 0.0;
         for (int i = 0; i < 9; i++) { float a = j + float(i) * 2.39996; float r = R * sqrt((float(i) + 0.6) / 9.0); vec2 uv = (floor((c + vec2(cos(a) * uTx.x / uTx.y, sin(a)) * r) / uTx) + 0.5) * uTx; vec3 Q = at(uv) - P; float l2 = dot(Q, Q); o += max(dot(Q, N) - 0.025 - z * 0.002, 0.0) / (l2 + 0.06) * step(l2, 1.7); }
         if (uUnder.x > 0.5) o *= smoothstep(uUnder.z - 0.25, uUnder.z - 1.1, P.y);
-        gl_FragColor = vec4(clamp(1.0 - o * 0.30, 0.0, 1.0)); }`, this.uAO);
+        gl_FragColor = vec4(clamp(1.0 - o * 0.30, 0.0, 1.0), min(z, 6e4), 0.0, 1.0); }`, this.uAO);
+    // Junta névoa com luz (1/4) e oclusão (1/2) numa imagem só de meia resolução, já alisadas e sem vazar pelas bordas dos objetos.
+    // A composição final lê um ponto dela em vez de vinte e seis
+    this.uMix = { ...D, uTx: this.uAO.uTx, uVo: { value: null }, uAo: { value: null }, uVx: { value: new Vector2() } };
+    this.pMix = new Pass(DEPTH + `uniform sampler2D uVo, uAo; uniform vec2 uTx, uVx;
+      void main() {
+        #if AO == 1
+        float z = textureLod(uAo, vUv, 0.0).g;
+        #else
+        float z = lin(textureLod(uDepth, (floor(gl_FragCoord.xy) * 2.0 + 0.5) * uTx, 0.0).r);
+        #endif
+        vec3 vo = vec3(0.0); float vw = 0.0, zs = 1.0 / (z * 0.2 + 0.2);
+        for (int i = 0; i < 4; i++) { vec4 v = textureLod(uVo, vUv + (vec2(i & 1, i >> 1) - 0.5) * uVx * 1.3, 0.0); float w = 1.0 / (0.06 + abs(v.a - z) * zs); vo += v.rgb * w; vw += w; }
+        float ao = 1.0;
+        #if AO == 1
+        if (z < 90.0) { ao = 0.0; float aw = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 a = textureLod(uAo, vUv + vec2(x, y) * uTx * 2.0, 0.0).rg; float w = 1.0 / (0.02 + abs(a.g - z)); ao += a.r * w; aw += w; } ao = mix(1.0, ao / aw, smoothstep(90.0, 30.0, z)); }
+        #endif
+        gl_FragColor = vec4(vo / vw, ao); }`, this.uMix, { defines: { AO: 1 } });
     this.uDown = { uT: { value: null }, uTx: { value: new Vector2() }, uFirst: { value: 0 }, uEx: { value: 1 } };
     this.pDown = new Pass(`uniform sampler2D uT; uniform vec2 uTx; uniform float uFirst; uniform float uEx;
       vec3 s(vec2 o) { return textureLod(uT, vUv + o * uTx, 0.0).rgb; } vec3 k(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b)) * uEx * 0.25); }
@@ -82,32 +100,26 @@ export class Post {
       void main() { float z = lin(textureLod(uDepth, vUv, 0.0).r); float c = coc(z); vec3 a = min(textureLod(uT, vUv, 0.0).rgb, vec3(12.0)); float w = 1.0; const float G = 2.39996;
         for (int i = 1; i < 26; i++) { float r = sqrt(float(i) / 25.0); vec2 o = vec2(cos(float(i) * G) / uAsp, sin(float(i) * G)) * r * 0.013; vec2 uv = vUv + o * max(c, 0.25); float zc = coc(lin(textureLod(uDepth, uv, 0.0).r)); float k = smoothstep(0.0, 0.35, zc) * step(r * 0.6, max(zc, c)) + 0.001; vec3 q = min(textureLod(uT, uv, 0.0).rgb, vec3(12.0)); k *= 1.0 + dot(q, vec3(0.2)); a += q * k; w += k; }
         gl_FragColor = vec4(a / w, c); }`, this.uDof);
-    this.uFin = { ...D, uNt: { value: 0 }, uPN: U.uPN, uPL: U.uPL, uPC: U.uPC, uT: { value: null }, uBl: { value: null }, uVo: { value: null }, uAo: { value: null }, uDo: { value: null }, uTx: { value: new Vector2() }, uVx: { value: new Vector2() }, uEx: { value: 1 }, uFx: { value: this.fx }, uGr: { value: this.grade }, uTi: { value: this.tint }, uTime: U.uTime, uUnder: U.uUnder, uNoise: U.uNoise, uDf: { value: this.dof }, uBloomK: { value: 0.11 }, uFade: { value: 0 }, uLid: { value: 0 }, uFadeC: { value: new Vector3() }, uSh: { value: 0 } };
-    this.pFin = new Pass(DEPTH + COC + `uniform int uPN; uniform vec4 uPL[4]; uniform vec3 uPC[4]; uniform sampler2D uT, uBl, uVo, uAo, uDo, uNoise; uniform vec2 uTx, uVx; uniform float uEx, uTime, uBloomK, uFade, uSh, uNt, uLid; uniform vec4 uFx, uGr, uUnder; uniform vec3 uTi, uFadeC;
+    this.uFin = { ...D, uNt: { value: 0 }, uPN: U.uPN, uPL: U.uPL, uPC: U.uPC, uT: { value: null }, uBl: { value: null }, uMx: { value: null }, uDo: { value: null }, uEx: { value: 1 }, uFx: { value: this.fx }, uGr: { value: this.grade }, uTi: { value: this.tint }, uTime: U.uTime, uUnder: U.uUnder, uNoise: U.uNoise, uDf: { value: this.dof }, uBloomK: { value: 0.11 }, uFade: { value: 0 }, uLid: { value: 0 }, uFadeC: { value: new Vector3() }, uSh: { value: 0 } };
+    this.pFin = new Pass(DEPTH + COC + `uniform int uPN; uniform vec4 uPL[4]; uniform vec3 uPC[4]; uniform sampler2D uT, uBl, uMx, uDo, uNoise; uniform float uEx, uTime, uBloomK, uFade, uSh, uNt, uLid; uniform vec4 uFx, uGr, uUnder; uniform vec3 uTi, uFadeC;
       vec3 aces(vec3 v) { v = mat3(0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * v; v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); return clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * v, 0.0, 1.0); }
       void main() {
         vec2 uv = vUv; vec2 q = uv - 0.5; float e2 = dot(q, q);
         if (uUnder.x > 0.5) uv += vec2(sin(uv.y * 21.0 + uTime * 1.7), cos(uv.x * 17.0 + uTime * 1.3)) * 0.0022 * (1.0 - e2);
         if (uFx.z > 0.01) uv += (texture(uNoise, vec2(uv.x * 1.4, uv.y * 0.9 - uTime * 0.12)).rg - 0.5) * 0.006 * uFx.z * smoothstep(0.75, 0.2, uv.y);
-        float d = textureLod(uDepth, uv, 0.0).r, z = lin(d); vec3 c;
+        float d = textureLod(uDepth, uv, 0.0).r; vec3 c = textureLod(uT, uv, 0.0).rgb;
         #if CHROMA == 1
-        vec2 ca = q * e2 * (0.0028 + uFx.x * 0.02 + uUnder.x * 0.008); c = vec3(textureLod(uT, uv + ca, 0.0).r, textureLod(uT, uv, 0.0).g, textureLod(uT, uv - ca, 0.0).b);
-        #else
-        c = textureLod(uT, uv, 0.0).rgb;
+        // Franja de cor da lente: só perto dos cantos, onde ela passa de meio ponto
+        float ck = e2 * (0.0028 + uFx.x * 0.02 + uUnder.x * 0.008); if (e2 * ck * ck > 1e-7) { vec2 ca = q * ck; c.r = textureLod(uT, uv + ca, 0.0).r; c.b = textureLod(uT, uv - ca, 0.0).b; }
         #endif
+        vec4 mx = textureLod(uMx, uv, 0.0);
         #if AO == 1
-        float ao = 0.0, aw = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = uv + vec2(x, y) * uTx * 2.0; float w = 1.0 / (0.02 + abs(lin(textureLod(uDepth, o, 0.0).r) - z)); ao += textureLod(uAo, o, 0.0).r * w; aw += w; } ao /= aw; c *= mix(vec3(1.0), mix(vec3(ao), vec3(1.0), clamp(c * 0.25, 0.0, 0.6)), smoothstep(90.0, 30.0, z));
+        if (d < 0.99999) c *= mix(vec3(mx.a), vec3(1.0), clamp(c * 0.25, 0.0, 0.6));
         #endif
         #if DOF == 1
-        if (uDf.x > 0.001) { vec4 b = textureLod(uDo, uv, 0.0); c = mix(c, b.rgb, smoothstep(0.02, 0.30, max(coc(z), b.a * 0.7))); }
+        if (uDf.x > 0.001) { vec4 b = textureLod(uDo, uv, 0.0); c = mix(c, b.rgb, smoothstep(0.02, 0.30, max(coc(lin(d)), b.a * 0.7))); }
         #endif
-        #if VOL == 1
-        vec3 vo = vec3(0.0); float vw = 0.0; for (int i = 0; i < 4; i++) { vec2 o = (vec2(i & 1, i >> 1) - 0.5) * uVx * 1.3; float w = 1.0 / (0.06 + abs(lin(textureLod(uDepth, uv + o, 0.0).r) - z) / (z * 0.2 + 0.2)); vo += textureLod(uVo, uv + o, 0.0).rgb * w; vw += w; } c += vo / vw;
-        #endif
-        c += textureLod(uBl, uv, 0.0).rgb * uBloomK;
-        #if SHARP == 1
-        vec3 bl = (textureLod(uT, uv + vec2(uTx.x, 0.0), 0.0).rgb + textureLod(uT, uv - vec2(uTx.x, 0.0), 0.0).rgb + textureLod(uT, uv + vec2(0.0, uTx.y), 0.0).rgb + textureLod(uT, uv - vec2(0.0, uTx.y), 0.0).rgb) * 0.25; vec3 ct = textureLod(uT, uv, 0.0).rgb; c = max(c + clamp(ct - bl, -0.08 * ct - 0.01, 0.08 * ct + 0.01) * 0.9, 0.0);
-        #endif
+        c += mx.rgb + textureLod(uBl, uv, 0.0).rgb * uBloomK;
         c *= uEx * uGr.x * uTi; c *= 1.0 - uGr.w * smoothstep(0.08, 0.62, e2);
         c = aces(c * 1.12);
         // Cor de filme: sombras levemente frias, luzes quentes, saturação controlada
@@ -128,32 +140,37 @@ export class Post {
         c = mix(c, uFadeC, uFade);
         c = pow(max(c, 0.0), vec3(1.0 / 2.2)); float g = fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; c += g * (0.007 + 0.010 * (1.0 - l));
         /* No canal alfa vai o brilho para o antisserrilhado: metade de cima só para o céu, onde estrelas e brasas ficam como estão */
-        gl_FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)) * 0.498 + (d > 0.999999 ? 0.502 : 0.0)); }`, this.uFin, { defines: { CHROMA: 1, AO: 1, DOF: 1, VOL: 1, SHARP: 0 } });
+        gl_FragColor = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)) * 0.498 + (d > 0.999999 ? 0.502 : 0.0)); }`, this.uFin, { defines: { CHROMA: 1, AO: 1, DOF: 1 } });
+    // Última passada, já no tamanho da tela: suaviza as bordas serrilhadas e afia o resto, que chega ampliado e um pouco mole.
+    // As quatro leituras em volta servem às duas contas
     this.uAA = { uT: { value: null }, uTx: { value: new Vector2() } };
     this.pAA = new Pass(`uniform sampler2D uT; uniform vec2 uTx;
       void main() { vec2 uv = vUv; vec4 M = textureLod(uT, uv, 0.0);
         #if FXAA == 1
-        float a = textureLod(uT, uv + vec2(-1.0, -1.0) * uTx, 0.0).a, b = textureLod(uT, uv + vec2(1.0, -1.0) * uTx, 0.0).a, c = textureLod(uT, uv + vec2(-1.0, 1.0) * uTx, 0.0).a, d = textureLod(uT, uv + vec2(1.0, 1.0) * uTx, 0.0).a; float mn = min(M.a, min(min(a, b), min(c, d))), mx = max(M.a, max(max(a, b), max(c, d)));
-        if (mn < 0.5 && mx - mn > max(0.0175, mx * 0.11)) { vec2 dr = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); float rd = max((a + b + c + d) * 0.03125, 0.0078125); float rm = 1.0 / (min(abs(dr.x), abs(dr.y)) + rd); dr = clamp(dr * rm, -8.0, 8.0) * uTx; vec4 A = 0.5 * (textureLod(uT, uv - dr * 0.1667, 0.0) + textureLod(uT, uv + dr * 0.1667, 0.0)); vec4 B = A * 0.5 + 0.25 * (textureLod(uT, uv - dr * 0.5, 0.0) + textureLod(uT, uv + dr * 0.5, 0.0)); M = (B.a < mn || B.a > mx) ? A : B; }
+        vec4 A = textureLod(uT, uv + vec2(-1.0, -1.0) * uTx, 0.0), B = textureLod(uT, uv + vec2(1.0, -1.0) * uTx, 0.0), C = textureLod(uT, uv + vec2(-1.0, 1.0) * uTx, 0.0), D = textureLod(uT, uv + vec2(1.0, 1.0) * uTx, 0.0); float a = A.a, b = B.a, c = C.a, d = D.a, mn = min(M.a, min(min(a, b), min(c, d))), mx = max(M.a, max(max(a, b), max(c, d)));
+        if (mn < 0.5) {
+          vec4 s = M;
+          if (mx - mn > max(0.0175, mx * 0.11)) { vec2 dr = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); float rd = max((a + b + c + d) * 0.03125, 0.0078125); float rm = 1.0 / (min(abs(dr.x), abs(dr.y)) + rd); dr = clamp(dr * rm, -8.0, 8.0) * uTx; vec4 P = 0.5 * (textureLod(uT, uv - dr * 0.1667, 0.0) + textureLod(uT, uv + dr * 0.1667, 0.0)); vec4 Q = P * 0.5 + 0.25 * (textureLod(uT, uv - dr * 0.5, 0.0) + textureLod(uT, uv + dr * 0.5, 0.0)); s = (Q.a < mn || Q.a > mx) ? P : Q; }
+          // Nitidez: mais onde o contraste em volta é pouco, sem passar dos vizinhos mais claro e mais escuro
+          vec3 av = (A.rgb + B.rgb + C.rgb + D.rgb) * 0.25, lo = min(M.rgb, min(min(A.rgb, B.rgb), min(C.rgb, D.rgb))), hi = max(M.rgb, max(max(A.rgb, B.rgb), max(C.rgb, D.rgb)));
+          M.rgb = clamp(s.rgb + (M.rgb - av) * SHARP * (1.0 - smoothstep(0.08, 0.45, mx - mn)), lo - 0.015, hi + 0.015);
+        }
         #endif
-        gl_FragColor = vec4(M.rgb, 1.0); }`, this.uAA, { defines: { FXAA: 1 } });
+        gl_FragColor = vec4(M.rgb, 1.0); }`, this.uAA, { defines: { FXAA: 1, SHARP: '0.45' } });
     this.q = 2;
     this.frame = 0;
   }
 
   setQuality(q) {
     this.q = q;
-    const d = this.pFin.mat.defines;
-    d.AO = q >= 2 ? 1 : 0;
-    d.VOL = q >= 0 ? 1 : 0;
-    d.CHROMA = q >= 1 ? 1 : 0;
-    d.SHARP = q >= 1 ? 1 : 0;
-    this.pFin.mat.needsUpdate = true;
-    this.pVol.mat.defines.VSTEPS = [9, 14, 20][q];
-    this.pVol.mat.defines.FAR_SHADOW = q > 0 ? 1 : 0;
-    this.pVol.mat.needsUpdate = true;
-    this.pAA.mat.defines.FXAA = q >= 1 ? 1 : 0;
-    this.pAA.mat.needsUpdate = true;
+    const set = (p, d) => {
+      Object.assign(p.mat.defines, d);
+      p.mat.needsUpdate = true;
+    };
+    set(this.pFin, { AO: q >= 2 ? 1 : 0, CHROMA: q >= 1 ? 1 : 0 });
+    set(this.pMix, { AO: q >= 2 ? 1 : 0 });
+    set(this.pVol, { VSTEPS: BUDGET.vol[q], FAR_SHADOW: q > 0 ? 1 : 0 });
+    set(this.pAA, { FXAA: q >= 1 ? 1 : 0, SHARP: mobile ? '0.60' : '0.45' });
     this.w = 0;
   }
 
@@ -161,28 +178,27 @@ export class Post {
     if (w === this.w && h === this.h) return;
     this.w = w;
     this.h = h;
-    for (const t of [this.hdr, this.ldr, this.vo, this.ao, this.df, ...(this.bl || []), ...(this.bu || [])]) t?.dispose();
+    for (const t of [this.hdr, this.ldr, this.vo, this.ao, this.mx, this.df, ...(this.bl || []), ...(this.bu || [])]) t?.dispose();
     const depth = new DepthTexture(w, h, UnsignedIntType);
     depth.minFilter = depth.magFilter = NearestFilter;
     this.hdr = new WebGLRenderTarget(w, h, { ...HDR, depthTexture: depth, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
     this.D.uDepth.value = depth;
     this.ldr = makeRT(w, h, { type: UnsignedByteType, format: RGBAFormat });
     const v = this.q === 0 ? 5 : 4;
-    this.vo = makeRT(w / v, h / v, HDR);
-    this.ao = this.q >= 2 ? makeRT(w / 2, h / 2, { type: UnsignedByteType, format: RedFormat }) : null;
-    this.df = makeRT(w / 2, h / 2, { type: HalfFloatType });
+    this.vo = makeRT(w / v, h / v);
+    this.ao = this.q >= 2 ? makeRT(w / 2, h / 2, { format: RGFormat }) : null;
+    this.mx = makeRT(w / 2, h / 2);
+    this.df = null; // só nasce se alguma cena usar o desfoque
     this.bl = [];
     this.bu = [];
+    // Brilho: cinco ou seis reduções, começando em 1/4 no celular
     let bw = w, bh = h;
-    for (let i = 0; i < 6; i++) {
-      bw = Math.max(2, Math.round(bw / 2));
-      bh = Math.max(2, Math.round(bh / 2));
-      if (i === 0 && this.q === 0) {
-        bw = Math.round(bw / 2);
-        bh = Math.round(bh / 2);
-      }
+    const f = this.q === 0 ? 4 : BUDGET.bloom, n = (this.bn = f === 4 ? 5 : 6);
+    for (let i = 0; i < n; i++) {
+      bw = Math.max(2, Math.round(bw / (i ? 2 : f)));
+      bh = Math.max(2, Math.round(bh / (i ? 2 : f)));
       this.bl.push(makeRT(bw, bh, HDR));
-      this.bu.push(i < 5 ? makeRT(bw, bh, HDR) : null);
+      this.bu.push(i < n - 1 ? makeRT(bw, bh, HDR) : null);
     }
     this.texel.set(1 / w, 1 / h);
   }
@@ -201,7 +217,14 @@ export class Post {
       this.uAO.uPS.value = 1 / Math.tan((camera.fov * Math.PI) / 360) / 2;
       this.pAO.render(r, this.ao);
     }
+    const M = this.uMix;
+    M.uTx.value.copy(this.texel);
+    M.uVo.value = this.vo.texture;
+    M.uAo.value = this.ao?.texture ?? null;
+    M.uVx.value.set(1 / this.vo.width, 1 / this.vo.height);
+    this.pMix.render(r, this.mx);
     if (this.dof.x > 0.001) {
+      this.df ??= makeRT(this.w / 2, this.h / 2, { type: HalfFloatType });
       this.uDof.uT.value = this.hdr.texture;
       this.uDof.uAsp.value = this.w / this.h;
       this.pDof.render(r, this.df);
@@ -216,8 +239,8 @@ export class Post {
       this.pDown.render(r, this.bl[i]);
       src = this.bl[i];
     }
-    let up = this.bl[5];
-    for (let i = 4; i >= 0; i--) {
+    let up = this.bl[this.bn - 1];
+    for (let i = this.bn - 2; i >= 0; i--) {
       this.uUp.uT.value = up.texture;
       this.uUp.uB.value = this.bl[i].texture;
       this.uUp.uTx.value.set(1 / up.width, 1 / up.height);
@@ -228,11 +251,8 @@ export class Post {
     const f = this.uFin;
     f.uT.value = this.hdr.texture;
     f.uBl.value = up.texture;
-    f.uVo.value = this.vo.texture;
-    f.uAo.value = this.ao?.texture ?? null;
-    f.uDo.value = this.df.texture;
-    f.uTx.value.copy(this.texel);
-    f.uVx.value.set(1 / this.vo.width, 1 / this.vo.height);
+    f.uMx.value = this.mx.texture;
+    f.uDo.value = this.df?.texture ?? null;
     f.uEx.value = this.exposure;
     this.pFin.render(r, this.ldr);
     this.uAA.uT.value = this.ldr.texture;

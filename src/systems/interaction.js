@@ -9,7 +9,7 @@ export class Interaction {
     this.cur = null;
     this.alt = null;
     this.t = 0;
-    this.hold = 0;
+    this.seq = false;
   }
   register(...l) {
     this.prov.push(...l);
@@ -61,7 +61,13 @@ export class Interaction {
       o.fn();
       return true;
     }
-    g.act(o.clip, { face: o, hit: () => o.fn(), speed: o.speed, end: o.end });
+    this.seq = !!o.seq;
+    // O que fn devolve não pode chegar à animação: lá um número é o tempo de pausa do impacto, em segundos
+    g.act(o.clip, { face: o, hit: () => void o.fn(), speed: o.speed, end: o.end });
     return true;
+  }
+  // Botão segurado depois de apanhar algo: segue para o próximo objeto solto ao alcance
+  keep() {
+    if (this.seq && !this.g.busy && this.cur?.seq && !this.cur.off) this.press('cur');
   }
 }

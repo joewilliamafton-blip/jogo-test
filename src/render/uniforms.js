@@ -44,7 +44,8 @@ export const U = {
   uCvF: tex(), // altura do piso da caverna, para a água
   uCvG: v4(0, 0, 0, 0), // canto xz e 1/tamanho dessa grade; w 0 = sem mar lá dentro
   uRefl: tex(), // reflexo planar
-  uReflP: v4(0, 0, 0, 0), // altura do plano, peso, 1/largura, 1/altura da tela
+  uReflP: v4(0, 0, 0, 0), // altura do plano, peso
+  uReflM: { value: new Matrix4() }, // câmera do espelho: do mundo para a imagem do reflexo
   uTrample: tex(),
   uTrampleP: v4(0, 0, 1 / 40, 0), // centro xz, 1/tamanho
   uPrints: tex(),

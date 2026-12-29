@@ -2,6 +2,7 @@
 import { BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, DynamicDrawUsage, Mesh, DataTexture, DataArrayTexture, RGFormat, RGBAFormat, HalfFloatType, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping, DataUtils, Vector2, Frustum, Matrix4, Box3 } from 'three';
 import { N, NC, Q, HALF } from './world-data.js';
 import { makeMat, U } from '../render/materials.js';
+import { BUDGET, mobile } from '../render/budget.js';
 
 const GRID = 32, LEVELS = 6, MAX = 220;
 
@@ -107,6 +108,7 @@ uniform vec4 uPrintsP;
 uniform sampler2D uWaterTex;
 uniform sampler2D uRefl;
 uniform vec4 uReflP;
+uniform mat4 uReflM;
 uniform vec4 uTilled[24];
 uniform int uTilledN;
 uniform vec3 uTilledB;
@@ -148,18 +150,33 @@ export const GROUND_FRAG = /* glsl */ `
   vec2 uvn = xz * 0.36;
   vec2 dx = dFdx(uvn), dy = dFdy(uvn);
   vec3 alb = vec3(0.0), nrm = vec3(0.0); float rough = 0.0, aoT = 0.0, hT = 0.0, wsum = 0.0; int top = 0;
+  // Os três solos que mais pesam neste ponto
+  int i0 = 0, i1 = 0, i2 = 0; float a0 = 0.0, a1 = 0.0, a2 = 0.0;
+  #define PESA(k, i) { float x = k; if (x > a0) { a2 = a1; i2 = i1; a1 = a0; i1 = i0; a0 = x; i0 = i; } else if (x > a1) { a2 = a1; i2 = i1; a1 = x; i1 = i; } else if (x > a2) { a2 = x; i2 = i; } }
+  PESA(m0.x, 0) PESA(m0.y, 1) PESA(m0.z, 2) PESA(m0.w, 3) PESA(m1.x, 4) PESA(m1.y, 5) PESA(m1.z, 6) PESA(m1.w, 7) PESA(m2.x, 8) PESA(m2.y, 9) PESA(m2.z, 10) PESA(m2.w, 11)
+  #if MOBILE == 1
+  // No celular só o solo principal usa o filtro caro da placa (fora de qualquer desvio, para ela saber a escala). Os outros usam um
+  // nível de detalhe calculado aqui: a média entre o lado comprido e o curto do ponto visto de raspão.
+  vec4 g0 = texture(uTA, vec3(uvn, float(i0)));
+  float ga = max(dot(dx, dx), dot(dy, dy)), gb = max(min(dot(dx, dx), dot(dy, dy)), ga * 0.05), lz = 0.25 * log2(ga * gb) + log2(float(textureSize(uTA, 0).x));
+  #define SOLO(t, u, l, k) textureLod(t, vec3(u, float(l)), lz + k)
+  #else
+  #define SOLO(t, u, l, k) textureGrad(t, vec3(u, float(l)), dx * exp2(k), dy * exp2(k))
+  #endif
   if (rockW < 0.995) {
-    float ws[12] = float[12](m0.x, m0.y, m0.z, m0.w, m1.x, m1.y, m1.z, m1.w, m2.x, m2.y, m2.z, m2.w);
-    int i0 = 0, i1 = 0, i2 = 0; float a0 = 0.0, a1 = 0.0, a2 = 0.0;
-    for (int i = 0; i < 12; i++) { float x = ws[i]; if (x > a0) { a2 = a1; i2 = i1; a1 = a0; i1 = i0; a0 = x; i0 = i; } else if (x > a1) { a2 = a1; i2 = i1; a1 = x; i1 = i; } else if (x > a2) { a2 = x; i2 = i; } }
     top = i0;
     float inv = 1.0 / max(a0 + a1 + a2, 1e-3); a0 *= inv; a1 *= inv; a2 *= inv;
-    vec4 c0 = textureGrad(uTA, vec3(uvn, float(i0)), dx, dy), c1 = vec4(0.0), c2 = vec4(0.0);
+    #if MOBILE == 1
+    vec4 c0 = g0;
+    #else
+    vec4 c0 = SOLO(uTA, uvn, i0, 0.0);
+    #endif
+    vec4 c1 = vec4(0.0), c2 = vec4(0.0);
     float fk = smoothstep(7.0, 45.0, dist) * 0.72;
-    if (fk > 0.0) c0 = mix(c0, textureGrad(uTA, vec3(uvn * 0.21 + 0.13, float(i0)), dx * 0.21, dy * 0.21), fk);
-    if (a1 > 0.04) c1 = textureGrad(uTA, vec3(uvn, float(i1)), dx, dy);
+    if (fk > 0.0) c0 = mix(c0, SOLO(uTA, uvn * 0.21 + 0.13, i0, -2.2515), fk);
+    if (a1 > 0.04) c1 = SOLO(uTA, uvn, i1, 0.0);
     #if QUALITY >= 1
-    if (a2 > 0.08) c2 = textureGrad(uTA, vec3(uvn, float(i2)), dx, dy); else a2 = 0.0;
+    if (a2 > (MOBILE == 1 ? 0.14 : 0.08)) c2 = SOLO(uTA, uvn, i2, 0.0); else a2 = 0.0;
     #else
     a2 = 0.0;
     #endif
@@ -167,12 +184,12 @@ export const GROUND_FRAG = /* glsl */ `
     b0 = max(b0 - mx, 0.0) * step(0.001, a0); b1 = max(b1 - mx, 0.0); b2 = max(b2 - mx, 0.0); float bi = 1.0 / (b0 + b1 + b2 + 1e-4); b0 *= bi; b1 *= bi; b2 *= bi;
     alb = c0.rgb * c0.rgb * b0 + c1.rgb * c1.rgb * b1 + c2.rgb * c2.rgb * b2; hT = c0.a * b0 + c1.a * b1 + c2.a * b2;
     #if QUALITY >= 1
-    float nk = smoothstep(70.0, 25.0, dist);
+    float nk = MOBILE == 1 ? smoothstep(48.0, 20.0, dist) : smoothstep(70.0, 25.0, dist);
     #else
     float nk = smoothstep(30.0, 12.0, dist);
     #endif
     vec4 d0 = vec4(0.5, 0.5, 0.88, 1.0);
-    if (nk > 0.0) { d0 = textureGrad(uTB, vec3(uvn, float(i0)), dx, dy) * max(b0, 1.0 - b1); if (b1 > 0.05) d0 += textureGrad(uTB, vec3(uvn, float(i1)), dx, dy) * b1; else d0 /= max(b0, 1.0 - b1); }
+    if (nk > 0.0) { d0 = SOLO(uTB, uvn, i0, 0.0) * max(b0, 1.0 - b1); if (b1 > 0.05) d0 += SOLO(uTB, uvn, i1, 0.0) * b1; else d0 /= max(b0, 1.0 - b1); }
     vec2 q = (d0.xy * 2.0 - 1.0) * nk; nrm = normalize(vec3(Ng.x + q.x, Ng.y, Ng.z + q.y)); rough = d0.z; aoT = mix(1.0, d0.w, nk);
     // Variação ampla de cor evita repetição visível
     float gw = m0.z + m0.w; alb *= mix(vec3(1.0), mix(vec3(0.62, 0.78, 0.50), vec3(1.10, 1.14, 0.84), nA.r), 0.85 * gw + 0.25);
@@ -190,7 +207,10 @@ export const GROUND_FRAG = /* glsl */ `
     float k = smoothstep(0.30, 0.70, rockW + (rc.a - hT) * 0.35 * (1.0 - abs(rockW * 2.0 - 1.0)));
     alb = mix(alb, rc.rgb, k); nrm = k > 0.99 ? rn : normalize(mix(nrm, rn, k)); rough = mix(rough, ra.x, k); aoT = mix(aoT, ra.y, k);
   }
-  vec4 tn = terrainN(xz);
+  #ifndef TN0
+  vec4 tn0 = terrainN(xz);
+  #endif
+  vec4 tn = tn0;
   s.ao = aoT * (0.28 + 0.72 * tn.z * tn.z);
   // Neve fresca e cinza trazidas pelo clima
   float cover = max(uWeather.z * snowW, 0.0); alb = mix(alb, vec3(0.83, 0.88, 0.94), cover * smoothstep(0.55, 0.85, up) * 0.8);
@@ -229,7 +249,7 @@ export const GROUND_FRAG = /* glsl */ `
 
 export const GROUND_POST = /* glsl */ `
   #if QUALITY >= 1
-  if (pud > 0.05 && uReflP.y > 0.0) { vec2 ru = vec2(gl_FragCoord.x * uReflP.z, 1.0 - gl_FragCoord.y * uReflP.w); float same = smoothstep(0.7, 0.1, abs(vWP.y - uReflP.x)); vec3 rf = textureLod(uRefl, ru + s.N.xz * 0.05, 0.0).rgb; float f = 0.04 + 0.96 * pow(1.0 - saturate(dot(s.N, V)), 5.0); col = mix(col, rf, pud * same * uReflP.y * f); }
+  if (pud > 0.05 && uReflP.y > 0.0) { vec4 rq = uReflM * vec4(vWP.x, uReflP.x, vWP.z, 1.0); vec2 ru = rq.xy / max(rq.w, 1e-3) * 0.5 + 0.5; float same = smoothstep(0.7, 0.1, abs(vWP.y - uReflP.x)); vec3 rf = textureLod(uRefl, ru + s.N.xz * 0.05, 0.0).rgb; float f = 0.04 + 0.96 * pow(1.0 - saturate(dot(s.N, V)), 5.0); col = mix(col, rf, pud * same * uReflP.y * f); }
   #endif
   if (uUnder.x < 0.5) {
     float dl = wl.y > 0.02 ? wl.x - vWP.y : 0.0; float ds = -vWP.y; float dd = max(dl, vWP.y < 0.0 ? ds : 0.0);
@@ -243,7 +263,7 @@ export const moundMat = (t) => makeMat({ name: 'monte', uniforms: t.uniforms, de
 export class Terrain {
   constructor(world, tex, ground, q) {
     this.world = world;
-    this.uniforms = { uTA: { value: ground.A }, uTB: { value: ground.B }, uMats: { value: tex.mats }, uPrints: U.uPrints, uPrintsP: U.uPrintsP, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uTilled: { value: new Float32Array(96) }, uTilledN: { value: 0 }, uTilledB: { value: [0, 0, 0] }, uDk: { value: new Float32Array(16) }, uHl: { value: new Float32Array(8) }, uMorph: { value: Array.from({ length: LEVELS }, () => new Vector2()) } };
+    this.uniforms = { uTA: { value: ground.A }, uTB: { value: ground.B }, uMats: { value: tex.mats }, uPrints: U.uPrints, uPrintsP: U.uPrintsP, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uReflM: U.uReflM, uTilled: { value: new Float32Array(96) }, uTilledN: { value: 0 }, uTilledB: { value: [0, 0, 0] }, uDk: { value: new Float32Array(16) }, uHl: { value: new Float32Array(8) }, uMorph: { value: Array.from({ length: LEVELS }, () => new Vector2()) } };
     // Malha base 33x33 com a mesma diagonal usada pela física
     const g = new InstancedBufferGeometry();
     const p = new Float32Array((GRID + 1) * (GRID + 1) * 3);
@@ -268,8 +288,9 @@ export class Terrain {
       name: 'terreno',
       noNormal: true,
       noSea: false,
+      nevoa: mobile, // a malha do chão é fina o bastante para a névoa vir pronta dos vértices
       uniforms: this.uniforms,
-      defines: { CANOPY_A: '300.0', CANOPY_B: '520.0' },
+      defines: { CANOPY_A: '300.0', CANOPY_B: '520.0', TN0: 1 },
       vpars: `attribute vec4 aNode;\nuniform vec2 uMorph[${LEVELS}];\nuniform vec4 uHl[2];\n`,
       vert: `vec2 g = position.xz; vec2 xz = aNode.xy + g * aNode.z; int l = int(aNode.w + 0.5);
         float d = distance(vec3(xz.x, terrainH(xz), xz.y), uCam); vec2 mr = uMorph[l]; float k = clamp((d - mr.x) / (mr.y - mr.x), 0.0, 1.0);
@@ -381,7 +402,7 @@ export class Terrain {
   }
 
   setQuality(q) {
-    this.base = [62, 92, 120][q];
+    this.base = BUDGET.ground[q];
     for (let l = 0; l < LEVELS; l++) {
       const r = this.base * 2 ** l;
       this.uniforms.uMorph.value[l].set(r * 0.66, r * 0.96);
@@ -445,10 +466,10 @@ export class Terrain {
     };
     const top = LEVELS - 1, n = mm[top].n;
     // De perto para longe reduz sobreposição
-    const order = [];
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) order.push([i, j, Math.hypot(-HALF + (i + 0.5) * (GRID << top) - cx, -HALF + (j + 0.5) * (GRID << top) - cz)]);
-    order.sort((a, b) => a[2] - b[2]);
-    for (const [i, j] of order) visit(top, i, j);
+    const O = (this.tops ??= Array.from({ length: n * n }, (_, k) => ({ i: k % n, j: (k / n) | 0, d: 0 })));
+    for (const o of O) o.d = (-HALF + (o.i + 0.5) * (GRID << top) - cx) ** 2 + (-HALF + (o.j + 0.5) * (GRID << top) - cz) ** 2;
+    O.sort((a, b) => a.d - b.d);
+    for (const o of O) visit(top, o.i, o.j);
     this.geo.instanceCount = cnt;
     this.nodes.clearUpdateRanges();
     this.nodes.addUpdateRange(0, cnt * 4);

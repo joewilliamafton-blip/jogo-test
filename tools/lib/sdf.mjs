@@ -139,14 +139,14 @@ export function normals(f, p, e) {
   return n;
 }
 
-export function simplify(m, n, tris, err = 0.02, extra) {
+export function simplify(m, n, tris, err = 0.02, extra, lock = false) {
   const nv = m.p.length / 3, st = extra ? 6 : 3, at = new Float32Array(nv * st);
   for (let v = 0; v < nv; v++) {
     at.set(n.subarray(v * 3, v * 3 + 3), v * st);
     if (extra) at.set(extra.subarray(v * 3, v * 3 + 3), v * st + 3);
   }
   const w = extra ? [0.35, 0.35, 0.35, 0.8, 0.8, 0.8] : [0.35, 0.35, 0.35];
-  const [ix] = MeshoptSimplifier.simplifyWithAttributes(m.i, m.p, 3, at, st, w, null, tris * 3, err, ['Prune']);
+  const [ix] = MeshoptSimplifier.simplifyWithAttributes(m.i, m.p, 3, at, st, w, null, tris * 3, err, lock ? ['Prune', 'LockBorder'] : ['Prune']);
   const [re, cnt] = MeshoptSimplifier.compactMesh(ix);
   const p = new Float32Array(cnt * 3), q = new Float32Array(cnt * 3);
   for (let v = 0; v < nv; v++) if (re[v] < cnt) {
@@ -200,6 +200,13 @@ function split(s, f, r, h) {
   return { p: new Float32Array(P), n: new Float32Array(N), i: I, t: T, r: V };
 }
 
+// Abre um furo de contorno exato na malha ainda densa: na simplificada, triângulos grandes deixariam a borda reta
+function pierce(m, o) {
+  const q = split({ p: m.p, n: normals(o.f, m.p, o.h * 0.45), i: m.i }, o.f, o.hole, o.h), I = [];
+  for (let t = 0; t < q.i.length; t += 3) if (!q.t[t / 3]) I.push(q.i[t], q.i[t + 1], q.i[t + 2]);
+  return { p: q.p, i: Uint32Array.from(I) };
+}
+
 // Modelo completo: partes com função, pintura e ossos
 export class Model {
   constructor(bones) {
@@ -209,6 +216,8 @@ export class Model {
   }
   // o: { f, bb, h, tris:[lod0,lod1], paint(p,n,r)->[cor, camada, rug, metal, brilho], bones:[nomes]|fn, head, uv }
   // o.cut { r(x,y,z), lift(r), uv }: região recortada na mesma malha (barba, cabelo raspado) e quanto ela salta
+  // o.firm(x,y,z): 0..1, quanto o ponto fica preso só ao primeiro osso (o crânio não estica com o pescoço)
+  // o.hole(x,y,z) < 0: abertura com borda exata, para outra peça ocupar o lugar. o.occ: campo usado só na oclusão
   sdf(o) {
     this.parts.push(o);
     return this;
@@ -240,18 +249,18 @@ export class Model {
       let m;
       if (o.g) {
         const g = o.g, V = g.p.length / 3;
-        if (lod && o.skip) continue;
+        if (lod ? o.skip : o.only) continue; // skip: só de perto; only: só de longe
         m = { p: Float32Array.from(g.p), n: Float32Array.from(g.n), i: Uint32Array.from(g.i), u: Float32Array.from(g.u), c: new Float32Array(V * 4), m: Float32Array.from(g.m) };
         m.c.set(g.c);
       } else {
-        o.raw ??= mesh(o.f, o.bb, o.h, o.slack);
+        o.raw ??= o.hole ? pierce(mesh(o.f, o.bb, o.h, o.slack), o) : mesh(o.f, o.bb, o.h, o.slack);
         o.rn ??= normals(o.f, o.raw.p, o.h * (o.ne ?? 0.45));
         let ex = null;
         if (o.keepColor) {
           ex = new Float32Array(o.raw.p.length);
           for (let v = 0; v < ex.length; v += 3) ex.set(o.paint([o.raw.p[v], o.raw.p[v + 1], o.raw.p[v + 2]], [o.rn[v], o.rn[v + 1], o.rn[v + 2]])[0].map((c) => sq(c)), v);
         }
-        let s = simplify(o.raw, o.rn, o.tris[lod] ?? o.tris[0], o.err ?? 0.03, ex);
+        let s = simplify(o.raw, o.rn, o.tris[lod] ?? o.tris[0], o.err ?? 0.03, ex, !!o.hole);
         if (o.cut) s = split(s, o.f, o.cut.r, o.h);
         // Remove o que fica enterrado em outras partes
         const dead = new Uint8Array(s.p.length / 3), bury = o.bury ?? 0.014;
@@ -305,13 +314,18 @@ export class Model {
         for (const [h, w] of [[0.012, 0.8], [0.03, 1], [0.065, 0.9], [0.12, 0.6]]) {
           const H = h * S;
           let d = H;
-          for (const q of solids) d = mn(d, q.f(x + n[0] * H, y + n[1] * H, z + n[2] * H));
+          for (const q of solids) d = mn(d, (q.occ || q.f)(x + n[0] * H, y + n[1] * H, z + n[2] * H));
           oc += w * cl((H - d) / H);
           wt += w;
         }
         m.c[v * 4 + 3] *= cl(1 - (oc / wt) * 1.25, 0.16, 1);
         const b = typeof o.bones === 'function' ? o.bones([x, y, z]) : o.bones;
-        const w = b.length === 1 ? [[this.id[b[0]], 1]] : this.weights(x, y, z, b, o.pw);
+        let w = b.length === 1 ? [[this.id[b[0]], 1]] : this.weights(x, y, z, b, o.pw);
+        const firm = o.firm ? o.firm(x, y, z) : 0;
+        if (firm > 0) {
+          const f = this.id[b[0]];
+          w = w.map(([i, k]) => [i, k * (1 - firm) + (i === f ? firm : 0)]).filter((q) => q[1] > 0.002);
+        }
         if (w.some((q) => q[0] === undefined)) throw new Error('osso? ' + b);
         let s = 0;
         w.forEach(([i, k], a) => {

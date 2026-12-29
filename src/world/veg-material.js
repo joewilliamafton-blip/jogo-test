@@ -204,7 +204,7 @@ export function vegMat(o = {}) {
   if (o.plant) def.PLANT = 1;
   if (o.hero) def.HERO = 1;
   const uniforms = { ...propTex, ...vegU, uTrample: U.uTrample, uTrampleP: U.uTrampleP, ...(o.hero ? heroU() : {}), ...(o.uniforms || {}) };
-  const m = makeMat({ name: o.name || 'vegetacao', varyings: VARY, vpars: VPARS, vert: INST_VERT, fpars: FPARS, frag: FRAG, dpars: DPARS, dfrag: DFRAG, uniforms, defines: def, side: DoubleSide, noFlip: true, shadowSide: DoubleSide });
+  const m = makeMat({ name: o.name || 'vegetacao', lite: true, varyings: VARY, vpars: VPARS, vert: INST_VERT, fpars: FPARS, frag: FRAG, dpars: DPARS, dfrag: DFRAG, uniforms, defines: def, side: DoubleSide, noFlip: true, shadowSide: DoubleSide });
   return m;
 }
 
@@ -323,6 +323,7 @@ const vegGlow = { value: 1 };
 export function impostorMat(uniforms) {
   return makeMat({
     name: 'impostores',
+    lite: true,
     varyings: 'varying vec4 vUA;\nvarying vec3 vW;\nvarying vec4 vP;\n',
     vpars: `attribute vec4 aC;\nattribute vec4 aP;\nuniform vec4 uSp[16];\nuniform vec4 uLod;\n`,
     vert: /* glsl */ `
@@ -347,10 +348,11 @@ export function impostorMat(uniforms) {
       float dz = ign(gl_FragCoord.xy); if (dz < 1.0 - vW.z) discard;
       vec2 dx = dFdx(vUA.xy), dy = dFdy(vUA.xy);
       vec2 u = fract(dz * 7.13 + 0.37) < vW.x ? vUA.zw : vUA.xy;
-      vec4 t = textureGrad(uIA, u, dx, dy); vec4 nz = texture(uNoise, vUA.xy * vec2(9.0, 5.0) + vP.x * 7.0);
+      // O nível de detalhe vem da vista a: as duas vistas têm a mesma escala, e a troca entre elas ponto a ponto confundiria a placa
       float ml = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)) * uIS * uIS + 1e-6));
+      vec4 t = textureLod(uIA, u, ml); vec4 nz = texture(uNoise, vUA.xy * vec2(9.0, 5.0) + vP.x * 7.0);
       if (t.a * (1.0 + ml * 0.35) < 0.26 + 0.62 * nz.r) discard;
-      vec4 n = textureGrad(uIN, u, dx, dy);
+      vec4 n = textureLod(uIN, u, ml);
       vec3 m = normalize(n.xyz * 2.0 - 1.0); float c = cos(vW.y), q = sin(vW.y);
       s.N = vec3(c * m.x + q * m.z, m.y, -q * m.x + c * m.z); ng = s.N;
       s.alb = t.rgb * t.rgb * mix(vec3(0.84, 0.92, 0.78), vec3(1.14, 1.07, 0.98), vP.x) * (0.62 + 1.0 * nz.g);

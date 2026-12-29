@@ -17,6 +17,15 @@ export function passMesh(p) {
   return scene;
 }
 
+// As placas de celular desenham em ladrilhos e guardam cada imagem na memória ao terminar. Avisar o que não será lido depois
+// (ou o que vai ser todo coberto) evita copiar imagens inteiras de um lado para o outro. Vale para o alvo ligado agora.
+export function forget(renderer, color, depth) {
+  const gl = renderer.getContext(), a = [];
+  if (color) a.push(gl.COLOR_ATTACHMENT0);
+  if (depth) a.push(gl.DEPTH_ATTACHMENT);
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER, a);
+}
+
 export class Pass {
   constructor(frag, uniforms = {}, opts = {}) {
     this.u = uniforms;
@@ -36,6 +45,8 @@ export class Pass {
     const ac = renderer.autoClear;
     renderer.autoClear = false;
     renderer.setRenderTarget(target, layer);
+    // Cobre o alvo inteiro: o que havia nele não precisa voltar da memória
+    if (target && this.mat.blending === NoBlending && target.viewport.z === target.width && target.viewport.w === target.height) forget(renderer, true, false);
     renderer.render(scene, cam);
     renderer.autoClear = ac;
   }

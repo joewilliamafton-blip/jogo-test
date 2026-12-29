@@ -653,14 +653,17 @@ export default [
     // Se o aparelho virar de verdade, a imagem volta ao normal; em pé de novo, continua deitada
     await E(() => document.fullscreenElement && document.exitFullscreen());
     await p.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
-    await p.setViewportSize({ width: 851, height: 393 });
-    await q(3);
     const T = () => E(() => { const c = document.getElementById('tela'); return [document.documentElement.classList.contains('deitado'), +(c.width / c.height).toFixed(2), __ui.paused, getComputedStyle(document.getElementById('gire')).display]; });
-    const u = await T();
+    // O navegador avisa da virada quando pode: espera pelo aviso, não por um número de quadros
+    const vira = async (w, h, d) => {
+      await p.setViewportSize({ width: w, height: h });
+      await p.waitForFunction((d) => document.documentElement.classList.contains('deitado') === d, d, { timeout: 8000 }).catch(() => 0);
+      await q(3);
+      return T();
+    };
+    const u = await vira(851, 393, false);
     ok('aparelho virado de verdade: imagem normal', !u[0] && u[1] > 2 && !u[2] && u[3] === 'none', u);
-    await p.setViewportSize({ width: 393, height: 851 });
-    await q(3);
-    const w = await T();
+    const w = await vira(393, 851, true);
     ok('em pé outra vez: deitada, sem aviso nem pausa', w[0] && w[1] > 2 && !w[2] && w[3] === 'none', w);
   }), emPe],
 ];

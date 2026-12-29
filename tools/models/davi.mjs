@@ -4,10 +4,10 @@ import { LAYER as L } from '../../src/render/layers.js';
 import { gnoise3 } from '../../src/utils/noise.js';
 import { Model, sq, abs, mn, mx, cl, ss, mix, smin, smax, sph, ell, cap, chain, rbox, segT, sub, add, dot, cross, norm, lp, srgb, mc, mul, crease, fb } from '../lib/sdf.mjs';
 
-const mir = (p) => [-p[0], p[1], p[2]];
+const mir = (p) => [-p[0], p[1], p[2]], mix3 = lp;
 // ---------- Esqueleto (pose de repouso em A, metros, frente = +z) ----------
 const SH = [0.176, 1.415, -0.014], uaD = norm([0.69, -0.724, 0.0]), EL = add(SH, uaD, 0.282), faD = norm([0.64, -0.755, 0.145]), WR = add(EL, faD, 0.252);
-const hD = norm([0.61, -0.785, 0.10]), hT = norm(sub([0, 0, 1], mul(hD, hD[2]))), hN = norm(cross(hT, hD)); // dedos, lado do polegar, palma
+const hD = norm([0.61, -0.785, 0.10]), hT = norm(sub([0, 0, 1], mul(hD, hD[2]))), hN = norm(cross(hD, hT)); // dedos, lado do polegar, palma (braço esquerdo: polegar à frente, palma para o corpo)
 const H = (a, b, c) => [WR[0] + hD[0] * a + hT[0] * b + hN[0] * c, WR[1] + hD[1] * a + hT[1] * b + hN[1] * c, WR[2] + hD[2] * a + hT[2] * b + hN[2] * c];
 const finger = (a, b, l, r, s = 0) => {
   const pts = [H(a, b, 0.002)];
@@ -43,11 +43,14 @@ export const BONES = [
   ...side('farm', 'uarm*', EL, WR, 0.044),
   ...side('hand', 'farm*', WR, H(0.075, 0, 0), 0.034),
   ...side('tha', 'hand*', TH.pts[0], TH.pts[1], 0.013),
-  ...side('thb', 'tha*', TH.pts[1], TH.pts[3], 0.0115),
+  ...side('thb', 'tha*', TH.pts[1], TH.pts[2], 0.0115),
+  ...side('thc', 'thb*', TH.pts[2], TH.pts[3], 0.0105),
   ...side('ixa', 'hand*', FG[0].pts[0], FG[0].pts[1], 0.011),
-  ...side('ixb', 'ixa*', FG[0].pts[1], FG[0].pts[3], 0.0105),
+  ...side('ixb', 'ixa*', FG[0].pts[1], FG[0].pts[2], 0.0105),
+  ...side('ixc', 'ixb*', FG[0].pts[2], FG[0].pts[3], 0.010),
   ...side('mda', 'hand*', mid(0), mid(1), 0.024),
-  ...side('mdb', 'mda*', mid(1), mid(3), 0.024),
+  ...side('mdb', 'mda*', mid(1), mid(2), 0.024),
+  ...side('mdc', 'mdb*', mid(2), mid(3), 0.023),
   ...side('thigh', 'hips', LG.hip, LG.knee, 0.082),
   ...side('shin', 'thigh*', LG.knee, LG.ank, 0.056),
   ...side('foot', 'shin*', LG.ank, LG.ball, 0.045),
@@ -57,7 +60,7 @@ export const BONES = [
 
 export function makeDavi() {
   const M = new Model(BONES);
-  M.pts = { eye: EY, sh: SH, wr: WR, hD, hT, hN, grip: H(0.078, 0.004, 0.026), ball: LG.ball, ank: LG.ank, tip: LG.tip };
+  M.pts = { eye: EY, sh: SH, wr: WR, hD, hT, hN, grip: H(0.078, 0.004, 0.026), th: TH.pts, ix: FG[0].pts, md: [0, 1, 2, 3].map(mid), ball: LG.ball, ank: LG.ank, tip: LG.tip };
 
   // ---------- Paleta ----------
   const SK = srgb(0xb9794f), SKr = srgb(0xb25d42), SKd = srgb(0x8f5738), JK = srgb(0xb5722c), JKd = srgb(0x6e421d), JKin = srgb(0x5d3a22), TS = srgb(0xd3cbb6), JN = srgb(0x2b4550), BT = srgb(0x5d3a24), BL = srgb(0x2a1a12), HR = srgb(0x2a1c14), PK = srgb(0x55613a), PKd = srgb(0x3b4429), ST = srgb(0x6e4a2a), RL = srgb(0x9a3b2a);
@@ -70,7 +73,16 @@ export function makeDavi() {
     d = smin(d, ell(x, y, z, [0, -0.036, 0.022], [0.0585, 0.083, 0.064]), 0.045);
     return d;
   };
-  const face = (X, Y, Z) => {
+  const OL = [EY[0], EY[1] - HC[1], EY[2] - HC[2]];
+  // < 0 dentro do cone de visão do olho, em metros sobre o globo
+  const cone = (x, y, z) => {
+    const a = Math.atan2(x - OL[0], z - OL[2]), r = sq((x - OL[0]) ** 2 + (z - OL[2]) ** 2), e = Math.atan2(y - OL[1], r);
+    return (sq((a / 1.02) ** 2 + (e / 0.60) ** 2) - 1) * ER * 0.6;
+  };
+  // Contorno, visto de frente, em que a lâmina das pálpebras assume o lugar da pele do rosto
+  const BORDA = { x: 0.0327, y: OL[1] + 0.0006, nariz: 0.0178, fora: 0.0182, h: 0.0122 };
+  const borda = (x, y) => (sq(((x - BORDA.x) / (x < BORDA.x ? BORDA.nariz : BORDA.fora)) ** 2 + ((y - BORDA.y) / BORDA.h) ** 2) - 1) * 0.012;
+  const face = (X, Y, Z, oco) => {
     const [x, y, z] = hx(X, Y, Z), sx = X;
     let d = skull(x, y, z);
     d = smin(d, chain(x, y, z, [[0.054, -0.040, -0.012], [0.050, -0.074, 0.006], [0.020, -0.104, 0.056], [0, -0.108, 0.060]], [0.015, 0.0155, 0.0135, 0.0135], 0.01), 0.032); // mandíbula
@@ -78,8 +90,8 @@ export function makeDavi() {
     d = smin(d, ell(x, y, z, [0.047, -0.014, 0.056], [0.021, 0.0155, 0.0205]), 0.026); // maçã do rosto
     d = smin(d, chain(x, y, z, [[0, 0.0265, 0.0845], [0.022, 0.0335, 0.0815], [0.047, 0.0265, 0.0605]], [0.0085, 0.0098, 0.0075], 0.006), 0.018); // arcada
     d = smax(d, -ell(x, y, z, [0.0325, 0.0085, 0.0935], [0.0205, 0.0125, 0.0165]), 0.014); // órbita
-    d = smin(d, sph(x, y, z, [EY[0], EY[1] - HC[1], EY[2] - HC[2]], ER + 0.0012), 0.007); // volume do olho
-    d = smax(d, -ell(x, y, z, [EY[0], EY[1] - HC[1] - 0.0006, EY[2] - HC[2] + 0.0125], [0.0142, 0.0062, 0.010]), 0.003); // abertura
+    d = smin(d, sph(x, y, z, OL, ER + 0.0016), 0.008); // volume do olho
+    if (oco) d = smax(d, -mx(sph(x, y, z, OL, ER + 0.0032), cone(x, y, z)), 0.0015); // cavidade do olho: só conta para a sombra
     // nariz
     let n = cap(x, y, z, [0, 0.020, 0.0805], [0, -0.022, 0.0985], 0.0082, 0.0098);
     n = smin(n, ell(x, y, z, [0, -0.0285, 0.0995], [0.0112, 0.0098, 0.0112]), 0.010);
@@ -94,10 +106,16 @@ export function makeDavi() {
     d = smax(d, -(sq(((y + 0.0612 + x * x * 1.2) / 1) ** 2 + (z - mz - 0.0045) ** 2) - 0.0022 + mx(0, x - 0.025) * 0.6), 0.0025);
     d = smax(d, -cap(x, y, z, [0, -0.0425, 0.0945], [0, -0.0505, 0.0935], 0.0024, 0.003), 0.005);
     // orelha
-    const ey = y + 0.002, ez = z + 0.012;
-    let e = ell(x - ez * 0.0 - 0.0, ey, ez, [0.0805 - ez * 0.30, 0, 0], [0.0085, 0.0305, 0.0185]);
-    e = smax(e, -ell(x, ey, ez, [0.0905 - ez * 0.30, 0.003, 0.003], [0.0075, 0.0215, 0.0115]), 0.004);
-    d = smin(d, e, 0.007);
+    if (x > 0.055) {
+      const ey = y + 0.002, ez = z + 0.012, P = (h, l, o = 0.0035) => [0.0800 - l * 0.30 + o, h, l];
+      let e = ell(x, ey, ez, [0.0792 - ez * 0.30, 0.001, 0], [0.0052, 0.0290, 0.0168]);
+      e = smin(e, chain(x, ey, ez, [P(-0.002, 0.0090, 0.001), P(0.012, 0.0140, 0.0015), P(0.0255, 0.0085), P(0.0300, -0.0020), P(0.0235, -0.0135), P(0.0060, -0.0175), P(-0.0125, -0.0125), P(-0.0225, -0.0030, 0.002)], [0.0026, 0.0032, 0.0034, 0.0035, 0.0034, 0.0032, 0.0029, 0.0028], 0.003), 0.0028);
+      e = smin(e, ell(x, ey, ez, P(-0.0255, 0.0040, 0.0015), [0.0050, 0.0080, 0.0072]), 0.005);
+      e = smin(e, chain(x, ey, ez, [P(0.0150, 0.0010, 0.001), P(0.0040, -0.0078, 0.0015), P(-0.0095, -0.0060, 0.0015), P(-0.0140, 0.0030, 0.001)], [0.0022, 0.0028, 0.0027, 0.0022], 0.003), 0.003);
+      e = smax(e, -ell(x, ey, ez, P(-0.0025, 0.0030, 0.0065), [0.0085, 0.0105, 0.0072]), 0.003);
+      e = smin(e, ell(x, ey, ez, P(-0.0045, 0.0125, 0.0010), [0.0040, 0.0050, 0.0036]), 0.003);
+      d = smin(d, e, 0.006);
+    }
     // têmpora e pescoço
     d = smax(d, -ell(x, y, z, [0.093, 0.030, 0.040], [0.020, 0.028, 0.028]), 0.024);
     let k = chain(x, Y, Z, [[0, 1.42, -0.032], [0, 1.50, -0.020], [0, 1.60, -0.012]], [0.064, 0.0545, 0.054], 0.02);
@@ -108,50 +126,58 @@ export function makeDavi() {
     const sc = cap(sx, y, z, [0.040, 0.046, 0.078], [0.046, 0.014, 0.072], 0.0012);
     return d + gnoise3(sx * 16, y * 16, z * 16) * 0.0009 - ss(0.0035, 0, sc) * 0.0009;
   };
+  // Até onde o pelo avança para a frente em cada altura: costeleta reta, depois a linha da bochecha até o bigode
+  const FRENTE = [[0.004, 0.0335], [-0.010, 0.0365], [-0.022, 0.0465], [-0.034, 0.0600], [-0.046, 0.0745], [-0.055, 0.0930], [-0.066, 0.1300]];
+  const frente = (y) => {
+    if (y >= FRENTE[0][0]) return FRENTE[0][1];
+    for (let i = 1; i < FRENTE.length; i++) if (y >= FRENTE[i][0]) {
+      const [a, p] = FRENTE[i - 1], [b, q] = FRENTE[i], t = (y - a) / (b - a), mp = i > 1 ? (q - FRENTE[i - 2][1]) / (b - FRENTE[i - 2][0]) * (b - a) : 0, mq = i < FRENTE.length - 1 ? (FRENTE[i + 1][1] - p) / (FRENTE[i + 1][0] - a) * (b - a) : q - p;
+      return p * (2 * t ** 3 - 3 * t * t + 1) + mp * (t ** 3 - 2 * t * t + t) + q * (3 * t * t - 2 * t ** 3) + mq * (t ** 3 - t * t);
+    }
+    return 0.13;
+  };
   const beardMask = (x, y, z) => {
-    // região da barba: mandíbula, queixo, bigode
-    const line = mix(-0.030, -0.050, ss(0.060, 0.022, x)) + ss(0.055, 0.068, x) * 0.030;
-    let m = smax(y - line, -(y + 0.142 - ss(0.02, 0.07, x) * 0.018 + z * 0.10), 0.006);
-    m = smin(m, ell(x, y, z, [0, -0.0475, 0.088], [0.030, 0.0056, 0.030]), 0.004);
+    const inc = (frente(y + 0.002) - frente(y - 0.002)) / 0.004;
+    let m = (z - frente(y)) / sq(1 + inc * inc);
+    m = smax(m, y - 0.062, 0.004);
+    m = smax(m, -(y + 0.142 - ss(0.02, 0.07, x) * 0.018 + z * 0.10), 0.012);
+    m = smin(m, ell(x, y, z, [0, -0.0478, 0.088], [0.030, 0.0054, 0.030]), 0.005);
     m = smax(m, -ell(x, y, z, [0, -0.0622, 0.092], [0.0275, 0.0098, 0.030]), 0.004);
-    m = smax(m, -(z + 0.022), 0.008);
-    return m;
+    return smax(m, mix(0.006, -0.022, ss(-0.026, -0.050, y)) - z, 0.020); // atrás: rente à orelha e ao canto da mandíbula
   };
   const hairline = (x, y, z) => {
     const f = 0.062 - ss(0.0, 0.062, x) * 0.010; // testa
-    const front = y - f + (z < 0.02 ? (0.02 - z) * 1.05 : 0);
-    let m = -(front);
-    m = smax(m, -(y + 0.055 + (z + 0.09) * 0.0), 0.004);
-    m = smax(m, z - 0.082 + ss(0.045, 0.07, x) * 0.028, 0.006);
-    m = smin(m, smax(ell(x, y, z, [0.0745, 0.002, 0.030], [0.02, 0.036, 0.0095]), -(y + 0.03), 0.004), 0.004); // costeleta
-    return m;
+    let m = -(y - f + (z < 0.02 ? (0.02 - z) * 1.05 : 0));
+    m = smax(m, -(y + 0.055), 0.004);
+    return smax(m, z - 0.082 + ss(0.045, 0.07, x) * 0.028, 0.006);
   };
   // Barba, costeleta e lateral raspada são a mesma pele, recortada na linha do pelo; a orelha fica de fora
   const pelo = (X, Y, Z) => {
     const [x, y, z] = hx(X, Y, Z), ez = z + 0.012;
-    const m = smin(beardMask(x, y, z), hairline(x, y, z), 0.004) + gnoise3(X * 210, Y * 130, Z * 210) * 0.0009;
-    return smax(m, -ell(x, y + 0.002, ez, [0.0835 - ez * 0.30, 0, 0], [0.0145, 0.0345, 0.0215]), 0.0025);
+    const m = smin(beardMask(x, y, z), hairline(x, y, z), 0.010) + gnoise3(X * 210, Y * 130, Z * 210) * 0.0010;
+    return smax(m, -ell(x, y + 0.002, ez, [0.0835 - ez * 0.30, 0, 0], [0.0145, 0.0345, 0.0205]), 0.003);
   };
   const lift = (r) => 0.0004 + 0.0027 * ss(0, -0.010, r);
+  const pinta = (p, n, cut) => {
+    const [x, y, z] = hx(...p);
+    let c = SK;
+    const r = ss(0.026, 0.0, sph(x, y, z, [0.045, -0.018, 0.072], 0.004)) * 0.5 + ss(0.016, 0.002, sph(x, y, z, [0, -0.028, 0.104], 0.004)) * 0.55 + ss(0.02, 0, sph(x, y, z, [0.085, 0.004, -0.012], 0.010)) * 0.6;
+    c = mc(c, SKr, cl(r));
+    c = mc(c, SKd, ss(0.012, 0.0, abs(sq((x - 0.0325) ** 2 + (y + 0.004) ** 2) - 0.013)) * ss(0.05, 0.07, z) * 0.35);
+    const lip = mn(chain(x, y, z, [[0, -0.0567, 0.0878], [0.0085, -0.0552, 0.0870], [0.0245, -0.0608, 0.0755]], [0.0045, 0.005, 0.0022], 0.004), chain(x, y, z, [[0, -0.0682, 0.0868], [0.012, -0.0672, 0.0838], [0.0235, -0.0618, 0.0752]], [0.0062, 0.0056, 0.0022], 0.004));
+    c = mc(c, srgb(0x9c5142), ss(0.0012, -0.0012, lip) * 0.85);
+    c = mc(c, SKd, ss(0.004, 0, abs(y + 0.0612 + x * x * 1.2)) * ss(0.03, 0.02, x) * ss(0.07, 0.08, z) * 0.7);
+    const sc = cap(p[0], y, z, [0.040, 0.046, 0.078], [0.046, 0.014, 0.072], 0.0012);
+    c = mc(c, srgb(0xd9a184), ss(0.003, 0.0006, sc) * 0.8);
+    c = mc(c, srgb(0x6a4630), dirt(p[0] * 2, p[1] * 2, p[2] * 2, 0.35) * ss(-0.02, 0.05, abs(x) - 0.01));
+    c = mul(c, 1 + gnoise3(p[0] * 40, p[1] * 40, p[2] * 40) * 0.05);
+    // Pelo mais ralo perto da borda
+    if (cut !== undefined) return [mul(mc(HR, SK, mn(0.46, 0.05 + 0.34 * ss(-0.0070, 0, cut) + 0.26 * ss(0.072, 0.014, y) * ss(0.036, 0.024, z))), 1.1 + gnoise3(p[0] * 60, p[1] * 60, p[2] * 60) * 0.35), L.HAIR, 1.7];
+    return [mc(c, mc(HR, SK, 0.5), ss(0.0035, 0, pelo(...p)) * 0.42), L.SKIN, 1.3];
+  };
   M.sdf({
-    f: face, bb: [-0.10, 1.41, -0.12, 0.10, 1.80, 0.135], h: 0.0027, tris: [5200, 1500], bones: ['head', 'neck', 'chest'], head: true, uv: 11, keepColor: true, err: 0.03, cut: { r: pelo, lift, uv: 7 },
-    paint: (p, n, cut) => {
-      const [x, y, z] = hx(...p);
-      let c = SK;
-      const r = ss(0.026, 0.0, sph(x, y, z, [0.045, -0.018, 0.072], 0.004)) * 0.5 + ss(0.016, 0.002, sph(x, y, z, [0, -0.028, 0.104], 0.004)) * 0.55 + ss(0.02, 0, sph(x, y, z, [0.085, 0.004, -0.012], 0.010)) * 0.6;
-      c = mc(c, SKr, cl(r));
-      c = mc(c, SKd, ss(0.012, 0.0, abs(sq((x - 0.0325) ** 2 + (y + 0.004) ** 2) - 0.013)) * ss(0.05, 0.07, z) * 0.35);
-      const lip = mn(chain(x, y, z, [[0, -0.0567, 0.0878], [0.0085, -0.0552, 0.0870], [0.0245, -0.0608, 0.0755]], [0.0045, 0.005, 0.0022], 0.004), chain(x, y, z, [[0, -0.0682, 0.0868], [0.012, -0.0672, 0.0838], [0.0235, -0.0618, 0.0752]], [0.0062, 0.0056, 0.0022], 0.004));
-      c = mc(c, srgb(0x9c5142), ss(0.0012, -0.0012, lip) * 0.85);
-      c = mc(c, SKd, ss(0.004, 0, abs(y + 0.0612 + x * x * 1.2)) * ss(0.03, 0.02, x) * ss(0.07, 0.08, z) * 0.7);
-      const sc = cap(p[0], y, z, [0.040, 0.046, 0.078], [0.046, 0.014, 0.072], 0.0012);
-      c = mc(c, srgb(0xd9a184), ss(0.003, 0.0006, sc) * 0.8);
-      c = mc(c, srgb(0x6a4630), dirt(p[0] * 2, p[1] * 2, p[2] * 2, 0.35) * ss(-0.02, 0.05, abs(x) - 0.01));
-      c = mul(c, 1 + gnoise3(p[0] * 40, p[1] * 40, p[2] * 40) * 0.05);
-      // Pelo mais ralo perto da borda
-      if (cut !== undefined) return [mul(mc(HR, SK, 0.08 + 0.26 * ss(-0.0075, 0, cut)), 1.1 + gnoise3(p[0] * 60, p[1] * 60, p[2] * 60) * 0.35), L.HAIR, 1.7];
-      return [mc(c, mc(HR, SK, 0.5), ss(0.0035, 0, pelo(...p)) * 0.42), L.SKIN, 1.3];
-    },
+    f: (x, y, z) => face(x, y, z), occ: (x, y, z) => face(x, y, z, true), hole: (X, Y, Z) => (Z - HC[2] < 0.03 ? 1 : borda(abs(X), Y - HC[1])), bb: [-0.10, 1.41, -0.12, 0.10, 1.80, 0.135], h: 0.0022, tris: [6400, 1600], bones: ['head', 'neck', 'chest'], firm: (x, y, z) => ss(-0.024, 0.004, y - 1.567 + z * 0.55), head: true, uv: 11, keepColor: true, err: 0.03, cut: { r: pelo, lift, uv: 12 },
+    paint: pinta,
   });
   const curls = [];
   let seed = 7;
@@ -206,33 +232,95 @@ export function makeDavi() {
       g.i.push(a, b, a + 1, a + 1, b, b + 1);
     }
     M.geo(g, { bones: [s > 0 ? 'eyeL' : 'eyeR'], head: true });
-    for (const up of [1, 0]) {
-      const l = new Geo().set(mc(SK, SKd, up ? 0.25 : 0.12), L.SKIN, 0.9), nu = 14, nv = 5, r0 = ER + 0.0011;
-      for (let k = 0; k <= nv + 1; k++) for (let j = 0; j <= nu; j++) {
-        const u = (j / nu) * 2 - 1, az = u * 1.18, op = up ? 0.36 * sq(mx(0, 1 - u * u * 0.96)) + 0.015 : -0.27 * sq(mx(0, 1 - u * u * 0.96)) + 0.0;
-        const el = up ? mix(op, 1.18, mn(1, k / nv)) : mix(op, -1.05, mn(1, k / nv)), kk = k > nv ? 0 : k;
-        const r = k > nv ? ER - 0.0002 : r0 + (up ? 0.0005 : 0.0002) * (kk === 0 ? 1 : 0);
-        const e2 = k > nv ? op : el, nx = Math.sin(az) * Math.cos(e2), ny = Math.sin(e2), nz = Math.cos(az) * Math.cos(e2);
-        if (k === 0 || k > nv) l.set(srgb(up ? 0x2a1710 : 0x9a5a45), L.SKIN, 0.8);
-        else l.set(mc(SK, SKd, up ? 0.3 : 0.14), L.SKIN, 0.9);
-        l.v(s * EY[0] + nx * r, EY[1] + ny * r, EY[2] + nz * r, nx, ny, nz, j * 0.05, k * 0.05, 0.8);
+    // Pálpebras: uma lâmina só, da borda da fenda até o contorno aberto na pele do rosto, onde encosta sem degrau
+    const dirO = (az, el) => [s * Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], OC = [s * EY[0], EY[1], EY[2]];
+    const frente0 = (x, y) => {
+      let z = 0.125;
+      for (let k = 0; k < 120; k++) {
+        const d = face(s * x, HC[1] + y, HC[2] + z);
+        if (d < 0.00003) break;
+        z -= mx(0.00003, d * 0.7);
       }
-      const w = nu + 1, q = (a, b, c, d) => (up ? l.i.push(a, b, c, b, d, c) : l.i.push(a, c, b, b, c, d));
-      for (let k = 0; k < nv; k++) for (let j = 0; j < nu; j++) q(k * w + j, k * w + j + 1, (k + 1) * w + j, (k + 1) * w + j + 1);
-      for (let j = 0; j < nu; j++) q((nv + 1) * w + j, (nv + 1) * w + j + 1, j, j + 1);
-      M.geo(l, { bones: [up ? 'lids' : 'head'], head: true });
+      return z;
+    };
+    const FENDA = 0.98, sup = 0.36, inf = 0.27, FH = M.frame(M.id.head);
+    const folha = (th, t) => {
+      const c = Math.cos(th), q = Math.sin(th), up = q > 0, e0 = (up ? sup : inf) * Math.sign(q) * abs(q) ** 0.85 + 0.05 * c, d = dirO(FENDA * c, e0), r = ER + 0.0014;
+      const x0 = EY[0] + d[0] * s * r, y0 = OL[1] + d[1] * r, z0 = OL[2] + d[2] * r;
+      const x1 = BORDA.x + c * (c < 0 ? BORDA.nariz : BORDA.fora), y1 = BORDA.y + q * BORDA.h, t2 = mn(t, 1) ** 1.15, k = mx(0, t - 1), x = mix(x0, x1, t2) + (x1 - BORDA.x) * k, y = mix(y0, y1, t2) + (y1 - BORDA.y) * k;
+      const sulco = up ? 0.0007 * Math.exp(-(((t - 0.40) / 0.10) ** 2)) * q : 0;
+      const rr = (ER + 0.0011) ** 2 - (x - OL[0]) ** 2 - (y - OL[1]) ** 2, z = frente0(x, y) + (z0 - frente0(x0, y0)) * (1 - ss(0, 0.6, t)) - sulco - k * 0.012;
+      return [s * x, HC[1] + y, HC[2] + (rr > 0 ? mx(z, OL[2] + sq(rr)) : z)]; // nunca mais fundo que o globo, que gira por baixo
+    };
+    for (const [nu, nv, o] of [[32, 7, { skip: true }], [16, 4, { only: true }]]) {
+      const l = new Geo();
+      for (let k = -1; k <= nv + 1; k++) for (let j = 0; j <= nu; j++) {
+        const th = (j / nu) * Math.PI * 2, q = Math.sin(th), up = q > 0, t = k > nv ? 1.06 : mx(0, k / nv), p0 = folha(th, t), E = 0.0012;
+        const p = k < 0 ? add(OC, norm(sub(p0, OC)), ER - 0.0006) : p0;
+        const gr = norm([face(p0[0] + E, p0[1], p0[2]) - face(p0[0] - E, p0[1], p0[2]), face(p0[0], p0[1] + E, p0[2]) - face(p0[0], p0[1] - E, p0[2]), face(p0[0], p0[1], p0[2] + E) - face(p0[0], p0[1], p0[2] - E)]);
+        const u0 = sub(folha(th + 0.05, t), folha(th - 0.05, t)), v0 = sub(folha(th, t + 0.04), folha(th, mx(0, t - 0.04)));
+        let n = norm(cross(u0, v0));
+        if (dot(n, gr) < 0) n = mul(n, -1);
+        n = norm(mix3(n, gr, ss(0.55, 0.95, t)));
+        const base = pinta(p, n)[0], cor = k < 0 ? srgb(0xa8604c) : k === 0 ? (up ? srgb(0x2a1710) : mc(base, srgb(0xa8604c), 0.45)) : mc(base, SKd, (up ? 0.22 : 0.10) * (1 - ss(0, 0.8, t)));
+        l.set(cor, L.SKIN, k <= 0 ? 0.8 : 1.3).v(...p, ...n, dot(p, FH[0]) * 11, dot(p, FH[1]) * 11, k < 0 ? 0.7 : 1);
+      }
+      const w = nu + 1;
+      for (let k = 0; k <= nv + 1; k++) for (let j = 0; j < nu; j++) {
+        const A = k * w + j, B = A + 1, C = A + w, D = C + 1;
+        if (s > 0) l.i.push(A, C, B, B, C, D);
+        else l.i.push(A, B, C, B, D, C);
+      }
+      M.geo(l, { bones: ['head'], head: true, ...o });
     }
-    const b = new Geo().set(HR, L.HAIR, 1), pts = [], rs = [];
-    for (let i = 0; i <= 9; i++) {
-      const t = i / 9, x = mix(0.0105, 0.0545, t), y = 0.0285 + Math.sin(t * 2.2) * 0.0075 - t * t * 0.004;
-      let z = 0.12;
-      for (let k = 0; k < 60 && face(s * x, HC[1] + y, HC[2] + z) > 0.0002; k++) z -= mx(0.0002, face(s * x, HC[1] + y, HC[2] + z) * 0.8);
-      const n = norm([face(s * x + 0.002, HC[1] + y, HC[2] + z) - face(s * x - 0.002, HC[1] + y, HC[2] + z), 0, face(s * x, HC[1] + y, HC[2] + z + 0.002) - face(s * x, HC[1] + y, HC[2] + z - 0.002)]);
-      pts.push(add([s * x, HC[1] + y, HC[2] + z], n, 0.0016));
-      rs.push(0.0062 * Math.sin(mn(1, t * 3 + 0.35) * 1.57) * (1 - t * 0.62) * (s > 0 && abs(t - 0.72) < 0.07 ? 0.2 : 1));
+    // Pálpebra que pisca: casca rente ao globo, guardada atrás da de cima
+    {
+      const l = new Geo(), nu = 16, nv = 4;
+      for (let k = 0; k <= nv; k++) for (let j = 0; j <= nu; j++) {
+        const u = (j / nu) * 2 - 1, az = u * 1.12, op = 0.375 * sq(mx(0, 1 - u * u * 0.98)) + 0.05 * u + 0.012, d = dirO(az, mix(op, 1.25, k / nv)), p = add(OC, d, ER + 0.0008);
+        l.set(k === 0 ? srgb(0x2a1710) : mc(SK, SKd, 0.25), L.SKIN, k ? 1.3 : 0.8).v(...p, ...d, p[0] * 11, p[1] * 11, 0.9);
+      }
+      const w = nu + 1;
+      for (let k = 0; k < nv; k++) for (let j = 0; j < nu; j++) {
+        const A = k * w + j, B = A + 1, C = A + w, D = C + 1;
+        if (s > 0) l.i.push(A, B, C, B, D, C);
+        else l.i.push(A, C, B, B, C, D);
+      }
+      M.geo(l, { bones: ['lids'], head: true });
     }
-    b.tube(pts, rs, 6, { up: [0, 1, 0], flat: 0.5, us: 0.3, vs: 6, cap0: true, cap1: true });
-    M.geo(b, { bones: ['head'], head: true });
+    // Sobrancelha: base fina assentada na pele e, de perto, tufos curtos que seguem o sentido do pelo
+    const sobre = (t, h, e) => {
+      const x = mix(0.0115, 0.0535, t), y = 0.0262 + Math.sin(mn(1, t * 1.25) * 1.75) * 0.0072 - ss(0.62, 1, t) * 0.0062 + h;
+      let z = 0.125;
+      for (let k = 0; k < 90; k++) {
+        const d = face(s * x, HC[1] + y, HC[2] + z);
+        if (d < 0.0002) break;
+        z -= mx(0.0001, d * 0.8);
+      }
+      const P = [s * x, HC[1] + y, HC[2] + z], q = 0.002, n = norm([face(P[0] + q, P[1], P[2]) - face(P[0] - q, P[1], P[2]), face(P[0], P[1] + q, P[2]) - face(P[0], P[1] - q, P[2]), face(P[0], P[1], P[2] + q) - face(P[0], P[1], P[2] - q)]);
+      return [add(P, n, e), n];
+    }, larg = (t) => 0.0043 * ss(-0.10, 0.16, t) * (1 - 0.72 * ss(0.45, 1.02, t));
+    {
+      const b = new Geo().set(HR, L.HAIR, 1), nu = 14, nv = 4;
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const t = i / nu, v = (j / nv) * 2 - 1, [p, n] = sobre(t, v * larg(t), -0.0003 + 0.0013 * (1 - v * v) * ss(0, 0.12, t) * ss(1, 0.86, t));
+        b.v(...p, ...n, t * 0.5, v * 0.05, 0.95);
+      }
+      const w = nu + 1;
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        const A = j * w + i, B = A + 1, C = A + w, D = C + 1;
+        if (s > 0) b.i.push(A, B, C, B, D, C);
+        else b.i.push(A, C, B, B, C, D);
+      }
+      M.geo(b, { bones: ['head'], head: true });
+      const f = new Geo().set(mul(HR, 1.25), L.HAIR, 1);
+      for (let i = 0; i < 30; i++) {
+        const t = 0.02 + (i / 30) * 0.93, v = ((i * 7) % 5) / 2 - 1, L0 = 0.0052 - 0.0016 * t, sobe = mix(1.25, -0.30, ss(0, 0.45, t)) * (v > 0 ? 0.45 : 1), h0 = v * larg(t) * 0.7, k = L0 / 0.042;
+        const pts = [0, 0.5, 1].map((q) => sobre(t + k * q * Math.cos(sobe), h0 + L0 * q * Math.sin(sobe), 0.0007 + 0.0009 * Math.sin(q * 2.4))[0]);
+        f.tube(pts, [0.0007, 0.0006, 0.00012], 3, { us: 0.2, vs: 6 });
+      }
+      M.geo(f, { bones: ['head'], head: true, skip: true });
+    }
   }
 
   // ---------- Tronco ----------
@@ -382,7 +470,7 @@ export function makeDavi() {
     const x = p[0] * (s === 'L' ? 1 : -1), a = dot(sub([x, p[1], p[2]], WR), hD);
     if (a < 0.005) return ['hand' + s, 'farm' + s, 'uarm' + s];
     const ds = [...FG.map((g) => chain(x, p[1], p[2], g.pts, g.rs, 0.001)), chain(x, p[1], p[2], TH.pts, TH.rs, 0.001)], k = ds.indexOf(mn(...ds));
-    return ['hand' + s, ...(k === 4 ? ['tha' + s, 'thb' + s] : k === 0 ? ['ixa' + s, 'ixb' + s] : ['mda' + s, 'mdb' + s])];
+    return ['hand' + s, ...(k === 4 ? ['tha' + s, 'thb' + s, 'thc' + s] : k === 0 ? ['ixa' + s, 'ixb' + s, 'ixc' + s] : ['mda' + s, 'mdb' + s, 'mdc' + s])];
   };
   const skinP = (p, n) => {
     const x = abs(p[0]), q = sub([x, p[1], p[2]], WR), a = dot(q, hD), palm = dot(n, p[0] > 0 ? hN : mir(hN));
@@ -394,24 +482,46 @@ export function makeDavi() {
   const bbA = [0.17, 0.80, -0.08, 0.68, 1.47, 0.16];
   M.sdf({ f: (x, y, z) => limb(x, y, z), bb: bbA, h: 0.003, tris: [1900, 560], bones: handBones('L'), uv: 11, bury: 0.009, paint: skinP, err: 0.02, pw: 5 });
   M.sdf({ f: (x, y, z) => limb(-x, y, z, cutR), bb: [-0.68, 0.80, -0.08, -0.17, 1.47, 0.16], h: 0.003, tris: [1500, 460], bones: handBones('R'), uv: 11, bury: 0.009, paint: skinP, err: 0.02, pw: 5 });
-  // Relógio
+  // Unhas: chapinhas curvas assentadas na pele, no dorso da última falange
+  for (const s of [1, -1]) {
+    const S = s > 0 ? 'L' : 'R', mm = (p) => (s > 0 ? p : mir(p)), sup = (o, d) => {
+      let r = 0.03;
+      for (let i = 0; i < 24; i++) r -= mx(0.00005, hand(...add(o, d, r)) * 0.95);
+      return add(o, d, r + 0.0003);
+    };
+    [...FG.map((g, i) => [g, ['ixc', 'mdc', 'mdc', 'mdc'][i], mul(hN, -1)]), [TH, 'thc', norm(sub(mul(hT, 0.8), mul(hN, 0.62)))]].forEach(([g, osso, dorso]) => {
+      const d = norm(sub(g.pts[3], g.pts[2])), n = norm(sub(dorso, mul(d, dot(dorso, d)))), l = norm(cross(d, n)), G = new Geo(), tip = g.pts[3], w = g.rs[3] * 0.80;
+      G.set(srgb(0xd9a98a), L.SKIN, 0.75).sheet(4, 4, (u, v) => {
+        // Ponta arredondada e base em meia-lua
+        const q = (u - 0.5) * 2, along = -0.0065 + 0.0125 * v - 0.0022 * q * q * (v > 0.5 ? (v - 0.5) * 2 : 0.4), k = q * w * (0.92 + 0.08 * v);
+        return mm(sup(add(add(tip, d, along), l, k), norm(add(n, l, q * 0.55))));
+      }, { rect: [0, 0, 0.1, 0.1], normal: (p, _, u) => mm(norm(add(n, l, (u - 0.5) * 1.1))) });
+      M.geo(G, { bones: [osso + S], skip: true });
+    });
+  }
+  // Relógio de campo: caixa redonda e pulseira de lona que acompanha a medida do pulso
   const wq = lp(EL, WR, 0.915), wg = new Geo();
   {
-    const y = faD, zc = mul(hN, -1), x = norm(cross(y, zc));
+    const y = faD, zc = norm(sub(mul(hN, -1), mul(faD, -dot(hN, faD)))), x = norm(cross(y, zc));
     const at = (a, r, h) => add(add(add(wq, x, Math.sin(a) * r), zc, Math.cos(a) * r), y, h), nn = (a) => add(mul(x, Math.sin(a)), zc, Math.cos(a));
-    wg.set(srgb(0x2b2a28), L.LEATHER, 0.9);
-    const n = 20;
+    const pulso = (a, h) => {
+      let r = 0.06;
+      for (let i = 0; i < 30; i++) r -= mx(0.00005, limb(...at(a, r, h)) * 0.95);
+      return r + 0.0006;
+    }, topo = pulso(0, 0);
+    wg.set(srgb(0x3a3b33), L.CANVAS, 0.95);
+    const n = 24;
     for (let i = 0; i <= n; i++) {
-      const a = (i / n) * Math.PI * 2, r = 0.0305 + Math.sin(a) ** 2 * 0.0015;
-      for (const [h, e, k] of [[-0.009, 0, 0], [-0.009, 0.0025, 1], [0.009, 0.0025, 1], [0.009, 0, 0]]) wg.v(...at(a, r + e, h), ...(k ? nn(a) : mul(y, Math.sign(h))), i * 0.2, h * 10);
+      const a = (i / n) * Math.PI * 2;
+      for (const [h, e, k] of [[-0.0095, 0, 0], [-0.0095, 0.0024, 1], [0.0095, 0.0024, 1], [0.0095, 0, 0]]) wg.v(...at(a, pulso(a, h) + e, h), ...(k ? nn(a) : mul(y, Math.sign(h))), i * 0.2, h * 10);
     }
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
       const a = i * 4 + k, b = a + 4;
-      wg.i.push(a, a + 1, b, b, a + 1, b + 1);
+      wg.i.push(a, b, a + 1, b, b + 1, a + 1);
     }
     const disc = (r, h0, h1, col, ly, ro, me, gl = 0) => {
       wg.set(col, ly, ro, me, gl);
-      const c = wg.count, c0 = add(wq, zc, h1), m = 16;
+      const c = wg.count, c0 = add(wq, zc, h1), m = 20;
       wg.v(...c0, ...zc, 0.5, 0.5);
       for (let i = 0; i <= m; i++) {
         const a = (i / m) * Math.PI * 2, d = add(mul(x, Math.cos(a)), y, Math.sin(a));
@@ -421,11 +531,12 @@ export function makeDavi() {
       }
       for (let i = 0; i < m; i++) {
         const q = c + 1 + i * 3;
-        wg.i.push(c, q + 3, q, q + 1, q + 4, q + 2, q + 2, q + 4, q + 5);
+        wg.i.push(c, q, q + 3, q + 1, q + 2, q + 4, q + 2, q + 5, q + 4);
       }
     };
-    disc(0.0165, 0.026, 0.0385, srgb(0x9b9a96), L.RUST, 0.45, 0.9);
-    disc(0.0135, 0.037, 0.0388, srgb(0x10151a), L.PLASTIC, 0.15, 0);
+    disc(0.0190, topo - 0.003, topo + 0.0085, srgb(0x6f716c), L.RUST, 0.45, 0.85);
+    disc(0.0162, topo + 0.007, topo + 0.0088, srgb(0x10151a), L.PLASTIC, 0.15, 0);
+    M.pts.rel = [add(wq, zc, topo + 0.0092), zc, y, 0.0160]; // centro, normal e 12 h do mostrador, raio
   }
   M.geo(wg, { bones: ['farmL'] });
 
@@ -591,21 +702,61 @@ export function makeDavi() {
       dense.push([0, 1, 2].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t)));
     }
     dense.push(pts[pts.length - 1]);
-    // fita: largura acompanha a superfície
-    const n = dense.length;
-    let base = g.count;
+    // Fita acolchoada: cada fio mede a jaqueta embaixo dele e a fita passa por cima das dobras, sem entrar no pano
+    const n = dense.length, LADO = [-1, -0.8, 0, 0.8, 1], base = g.count, Q = [], H = [];
     for (let i = 0; i < n; i++) {
       const p = dense[i], T = norm(sub(dense[mn(n - 1, i + 1)], dense[mx(0, i - 1)]));
       let N = norm([p[0] * 0.6, p[1] > 1.43 ? 0.12 : 0.0, p[2] - 0.0]);
       if (p[1] > 1.45) N = norm([p[0] * 0.3, 0.6, p[2] * 0.6]);
       const W = norm(cross(T, N)), N2 = norm(cross(W, T)), w = mix(0.024, 0.011, ss(0.55, 0.72, i / n));
-      for (const [a, h] of [[-1, 0], [-0.8, 0.0065], [0.8, 0.0065], [1, 0]]) g.v(...add(add(p, W, a * w), N2, h), ...norm(add(mul(N2, 1), W, a * 0.5 * (h ? 0.4 : 2))), a * 0.1, i * 0.12);
+      Q.push({ p, W, N2, w });
+      H.push(LADO.map((a) => {
+        let h = 0.035;
+        const q = add(p, W, a * w);
+        for (let k = 0; k < 60 && h > -0.02; k++) {
+          const d = jacket(...add(q, N2, h));
+          if (d < 0.0002) break;
+          h -= mx(0.0002, d * 0.8);
+        }
+        return i < 2 || i > n - 3 ? 0 : mx(h, -0.004);
+      }));
     }
-    for (let i = 0; i < n - 1; i++) for (let k = 0; k < 3; k++) {
-      const a = base + i * 4 + k, b = a + 4;
-      g.i.push(a, a + 1, b, b, a + 1, b + 1, a, b, a + 1, b, b + 1, a + 1);
+    const liso = H.map((l, i) => l.map((_, k) => {
+      let m = -1;
+      for (let j = mx(0, i - 1); j <= mn(n - 1, i + 1); j++) m = mx(m, H[j][k], (H[j][mx(0, k - 1)] + H[j][mn(4, k + 1)]) / 2);
+      return m;
+    }));
+    for (let i = 0; i < n; i++) {
+      const { p, W, N2, w } = Q[i], alto = i < 2 || i > n - 3 ? 0 : 0.0022;
+      LADO.forEach((a, k) => {
+        const m = (liso[mx(0, i - 1)][k] + liso[i][k] * 2 + liso[mn(n - 1, i + 1)][k]) / 4, h = m + alto + (abs(a) === 1 ? 0 : 0.0052 + (a === 0 ? 0.0008 : 0));
+        g.v(...add(add(p, W, a * w), N2, h), ...norm(add(N2, W, a * (abs(a) === 1 ? 1.1 : 0.25))), a * 0.1, i * 0.12);
+      });
     }
-    M.geo(g, { bones: s > 0 ? ['chest', 'spine', 'clavL', 'pack'] : ['chest', 'spine', 'clavR', 'pack'] });
+    // Bordas viradas para dentro do pano: de lado não se vê o vão
+    const saia = g.count;
+    for (let i = 0; i < n; i++) for (const k of [0, 4]) {
+      const { W, N2 } = Q[i], o = (base + i * 5 + k) * 3, q = [g.p[o], g.p[o + 1], g.p[o + 2]];
+      g.v(...add(add(q, N2, -0.007), W, -LADO[k] * 0.001), ...mul(W, LADO[k]), LADO[k] * 0.12, i * 0.12, 0.7);
+    }
+    const tri = (a, b, c) => {
+      const A = [0, 1, 2].map((q) => g.p[a * 3 + q]), n0 = cross(sub([0, 1, 2].map((q) => g.p[b * 3 + q]), A), sub([0, 1, 2].map((q) => g.p[c * 3 + q]), A)), n1 = [0, 1, 2].map((q) => g.n[a * 3 + q] + g.n[b * 3 + q] + g.n[c * 3 + q]);
+      if (dot(n0, n1) > 0) g.i.push(a, b, c);
+      else g.i.push(a, c, b);
+    };
+    for (let i = 0; i < n - 1; i++) {
+      for (let k = 0; k < 4; k++) {
+        const a = base + i * 5 + k, b = a + 5;
+        tri(a, a + 1, b);
+        tri(b, a + 1, b + 1);
+      }
+      for (const [k, e] of [[0, 0], [4, 1]]) {
+        const a = base + i * 5 + k, b = a + 5, c = saia + i * 2 + e, d = c + 2;
+        tri(a, b, c);
+        tri(c, b, d);
+      }
+    }
+    M.geo(g, { bones: s > 0 ? ['chest', 'spine', 'hips', 'clavL', 'uarmL', 'pack'] : ['chest', 'spine', 'hips', 'clavR', 'uarmR', 'pack'] });
   }
   // Cordão com pingente
   const cd = new Geo().set(srgb(0x2a2018), L.ROPE, 1), cp = [];

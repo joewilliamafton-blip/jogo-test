@@ -24,7 +24,7 @@ vec3 gerst(vec2 p, float att, out vec3 nr) {
 
 // Ondulação, anéis de chuva, reflexo (céu, caverna e espelho planar) e espuma: comum a mar, rios e poços
 export const LOOK = /* glsl */ `
-  uniform float uSea; uniform sampler2D uWaterTex; uniform sampler2D uRefl; uniform vec4 uReflP; uniform sampler2D uCvF; uniform vec4 uCvG;
+  uniform float uSea; uniform sampler2D uWaterTex; uniform sampler2D uRefl; uniform vec4 uReflP; uniform mat4 uReflM; uniform sampler2D uCvF; uniform vec4 uCvG;
   vec2 rip(vec2 p, float t) { vec4 a = texture(uNoise, p * 0.043 + vec2(t * 0.0060, t * 0.0043)), b = texture(uNoise, p * 0.117 - vec2(t * 0.0101, -t * 0.0067)), c = texture(uNoise, p * 0.31 + vec2(-t * 0.021, t * 0.017)); return (a.rg - 0.5) * 0.85 + (b.gr - 0.5) * 0.62 + (c.rg - 0.5) * 0.34; }
   float rings(vec2 p, float t) { float r = 0.0; for (int k = 0; k < 2; k++) { vec2 q = p * (1.4 + float(k) * 0.9) + float(k) * 5.1, c = floor(q), f = fract(q) - 0.5; float h = h12(c + float(k) * 31.0), a = fract(t * 1.1 + h), d = length(f - (h22(c) - 0.5) * 0.5); r += sin((d - a * 0.46) * 40.0) * smoothstep(0.11, 0.0, abs(d - a * 0.46)) * (1.0 - a); } return r; }
   #if QUALITY < 1
@@ -50,7 +50,7 @@ export const LOOK = /* glsl */ `
   #endif
   if (uCvO.w > 0.5) { vec4 e = caveL(vWP, R * 2.2); c = c * e.a + e.rgb * 0.55; }
   #if QUALITY >= 1
-  if (uReflP.y > 0.0) { vec2 ru = vec2(gl_FragCoord.x * uReflP.z, 1.0 - gl_FragCoord.y * uReflP.w); ru += vec2(N.x, -N.z * 0.55 - abs(N.x) * 0.2) * 0.16; vec3 q = textureLod(uRefl, clamp(ru, vec2(0.002), vec2(0.998)), 0.0).rgb; c = mix(c, q, uReflP.y * smoothstep(1.4, 0.25, abs(y - uReflP.x))); }
+  if (uReflP.y > 0.0) { vec4 rc = uReflM * vec4(vWP.x, uReflP.x, vWP.z, 1.0); vec2 ru = rc.xy / max(rc.w, 1e-3) * 0.5 + 0.5; ru += vec2(N.x, -N.z * 0.55 - abs(N.x) * 0.2) * 0.16; vec3 q = textureLod(uRefl, clamp(ru, vec2(0.002), vec2(0.998)), 0.0).rgb; c = mix(c, q, uReflP.y * smoothstep(1.4, 0.25, abs(y - uReflP.x))); }
   #endif
   return c; }
   float foamTex(vec2 p, float t) { float a = texture(uNoise, p * 0.19 + vec2(t * 0.006, 0.0)).b, b = texture(uNoise, p * 0.47 - vec2(0.0, t * 0.009)).b, c = texture(uNoise, p * 1.1).r; return smoothstep(0.24, 0.62, 1.0 - a * 0.95 + (c - 0.5) * 0.35) * 0.7 + smoothstep(0.4, 0.75, 1.0 - b) * 0.5; }
@@ -64,7 +64,7 @@ export class Water {
     this.sea = { value: 1 };
     this.group = new Group();
     scene.add(this.group);
-    const shared = { uSea: this.sea, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uCvF: U.uCvF, uCvG: U.uCvG };
+    const shared = { uSea: this.sea, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uReflM: U.uReflM, uCvF: U.uCvF, uCvG: U.uCvG };
     this.uni = shared;
 
     // ---- oceano: grade radial que acompanha a câmera

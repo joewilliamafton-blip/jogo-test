@@ -286,7 +286,7 @@ export class Farming {
         this.dirty = true;
         this.g.res.give('fibra', 1, q.x, q.y, q.z);
       } });
-      else if (st === 6) add({ ...base, text: `Colher ${CROPS[q.k].name.toLowerCase()}`, item: CROPS[q.k].out[0][0], clip: 'forage', pr: 0.4, fn: () => this.stage(q) === 6 && this.harvest(q) });
+      else if (st === 6) add({ ...base, text: `Colher ${CROPS[q.k].name.toLowerCase()}`, item: CROPS[q.k].out[0][0], clip: 'forage', seq: 1, pr: 0.4, fn: () => this.stage(q) === 6 && this.harvest(q) });
       else if (!h?.seed && !h?.tool?.cap) add({ ...base, text: this.info(q), look: true, pr: -0.55, fn: () => bus.emit('toast', { t: this.info(q), k: 'info' }) });
     }
   }

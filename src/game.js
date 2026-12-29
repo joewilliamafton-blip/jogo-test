@@ -4,6 +4,7 @@ import { U } from './render/uniforms.js';
 import { propMat } from './render/materials.js';
 import { cast, uncast, LAYER_REFL } from './render/shadows.js';
 import { Lights } from './render/lights.js';
+import { BUDGET } from './render/budget.js';
 import { Particles, Precipitation, VolcanoSmoke, FX } from './world/particles.js';
 import { Eruption } from './world/eruption.js';
 import { Flames } from './world/flames.js';
@@ -19,6 +20,7 @@ import { Combat } from './player/combat.js';
 import { Equipment } from './player/equipment.js';
 import { Inventory, HOT } from './systems/inventory.js';
 import { Drops } from './systems/drops.js';
+import { Grab } from './systems/grab.js';
 import { Trees } from './systems/trees.js';
 import { Mining } from './systems/mining.js';
 import { Resources } from './systems/resources.js';
@@ -84,6 +86,7 @@ export class Game {
     this.surv = new Survival(this);
     this.combat = new Combat(this);
     this.drops = new Drops(this);
+    this.grab = new Grab(this);
     this.trees = new Trees(this);
     this.mining = new Mining(this);
     this.res = new Resources(this);
@@ -464,7 +467,8 @@ export class Game {
     if (P.interact) {
       if (this.fish.state) this.fish.primary();
       else if (!this.inter.press('cur')) this.combo = 0;
-    }
+    } else if (H.interact) this.inter.keep();
+    else this.inter.seq = false;
     if (P.use) this.inter.alt ? this.inter.press('alt') : this.equip.use();
     if (P.drop) this.dropHeld();
     if (P.attack && !this.sitting) this.equip.attack();
@@ -576,8 +580,9 @@ export class Game {
     const D = P.dof, F = this.focusPull;
     if (F) D.set(damp(D.x, F.k, 5, dt), damp(D.y, F.d, 6, dt), F.r, F.near || 0);
     else {
-      const t = this.menu ? 1 : this.sitting ? 0.55 : this.combat.charging || this.fish.state ? 0.35 : 0.16;
+      const t = this.menu ? 1 : this.sitting ? 0.55 : this.combat.charging || this.fish.state ? 0.35 : BUDGET.dof;
       D.x = damp(D.x, P.q ? t : this.menu ? 1 : 0, 5, dt);
+      if (D.x < 0.004 && !t) D.x = 0;
       D.y = damp(D.y, this.menu ? 1.6 : Math.max(2.5, this.player.cam.dist + 1.5), 5, dt);
       D.z = damp(D.z, this.menu ? 3 : 70, 5, dt);
       D.w = 0;
@@ -683,6 +688,7 @@ export class Game {
     this.trees.update(dt);
     this.mining.update(dt);
     this.drops.update(dt);
+    this.grab.update(dt);
     this.craft.update(dt);
     this.build.update(dt, hours, secs);
     this.wild?.update(dt, hours);

@@ -16,7 +16,8 @@ p.on('console', (m) => {
 });
 p.on('pageerror', (e) => console.log('[pageerror]', String(e.stack || e).slice(0, 1200)));
 const root = new URL('../', import.meta.url).pathname;
-await p.goto('file://' + root + (steps.page || '.dev/index.html') + (steps.query || ''));
+const pag = steps.page || '.dev/index.html';
+await p.goto('file://' + (pag.startsWith('/') ? '' : root) + pag + (steps.query || ''));
 await p.waitForFunction(() => window.__ready, null, { timeout: 240000 }).catch(() => console.log('tempo esgotado na carga'));
 if (steps.out) mkdirSync(steps.out, { recursive: true });
 for (const s of steps.steps) {

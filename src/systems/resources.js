@@ -23,6 +23,7 @@ export class Resources {
     const g = this.g, t = PLANTS[p.k], k = PICKS[t.pick];
     if (p.gone || p.empty || g.veg.taken.has(p.id)) return;
     g.veg.takePlant(p);
+    g.grab.add(k.items[0][0], p.x, p.y + (LOW.has(t.pick) ? 0.06 : 0.5), p.z);
     if (t.r) g.phys.unlive('P' + p.id);
     for (const [id, a, b] of k.items) this.give(id, roll(a, b), p.x, p.y, p.z);
     for (const [id, ch, a, b] of k.extra || []) if (Math.random() < ch) this.give(id, roll(a, b), p.x, p.y, p.z);
@@ -58,7 +59,7 @@ export class Resources {
       const t = PLANTS[q.k];
       if (q.gone || q.empty || !t.pick) return;
       const k = PICKS[t.pick], low = LOW.has(t.pick);
-      add({ x: q.x, y: q.y + (low ? 0.15 : 0.55), z: q.z, r: 1.95, text: k.verb, item: k.items[0][0], pr: low ? 0.12 : 0, clip: low ? 'pick' : 'forage', fn: () => this.pick(q) });
+      add({ x: q.x, y: q.y + (low ? 0.15 : 0.55), z: q.z, r: 1.95, text: k.verb, item: k.items[0][0], pr: low ? 0.12 : 0, clip: low ? 'pick' : 'forage', seq: 1, fn: () => this.pick(q) });
     });
     const w = this.water(p), s = g.inv.held, it = s && ITEMS[s.id];
     if (w && !g.player.ctrl.swim) {

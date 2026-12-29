@@ -75,8 +75,8 @@ async function start(hot) {
     let last = performance.now(), bad = 0;
     const loop = (now) => {
       requestAnimationFrame(loop);
+      if (!g.eng.pace.due(now)) return;
       const ms = now - last;
-      if (cfg.v.fps === 30 && ms < 30.500) return;
       last = now;
       if (document.hidden) return;
       try {
