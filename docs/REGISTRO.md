@@ -128,7 +128,7 @@ Cada um tem um teste para não voltar. Os últimos vieram de deixar um robô jog
 
 **Modelos.** Armas, ferramentas, minérios, comidas, peixes e objetos encontrados foram refeitos com base em peças reais: machado de pedra encabado, pontas de lança lascadas, lâminas de ferro forjado.
 
-**Testes novos:** palma e polegar do lado certo, rosto em uma peça só, coleta rápida e ritmo constante em telas de 60, 90 e 120 Hz. Os três primeiros reprovam a versão antiga.
+**Testes novos:** palma e polegar do lado certo, rosto em uma peça só, coleta rápida, ritmo constante em telas de 60, 90 e 120 Hz, e céu e sombra do relevo inteiros. Os três primeiros reprovam a versão antiga. O último nasceu de um defeito da própria otimização: ao economizar memória, ela apagava o céu que é desenhado aos pedaços. Foi achado antes da entrega.
 
 ## 8. Próximos passos sugeridos
 

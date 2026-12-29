@@ -45,8 +45,8 @@ export class Pass {
     const ac = renderer.autoClear;
     renderer.autoClear = false;
     renderer.setRenderTarget(target, layer);
-    // Cobre o alvo inteiro: o que havia nele não precisa voltar da memória
-    if (target && this.mat.blending === NoBlending && target.viewport.z === target.width && target.viewport.w === target.height) forget(renderer, true, false);
+    // Cobre o alvo inteiro: o que havia nele não precisa voltar da memória. Desenho recortado não conta: o resto tem de ficar
+    if (target && !target.scissorTest && this.mat.blending === NoBlending && target.viewport.z === target.width && target.viewport.w === target.height) forget(renderer, true, false);
     renderer.render(scene, cam);
     renderer.autoClear = ac;
   }

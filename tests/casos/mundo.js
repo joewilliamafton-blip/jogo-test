@@ -298,6 +298,39 @@ export default [
     H.ok('à noite há estrelas: pontos claros sobre o céu escuro', em(0).ceu.max > em(0).ceu.l * 2.5, em(0).ceu);
   }), { query: '?q=1&quente&res=0.35' }],
 
+  ['céu e sombra do relevo, desenhados aos pedaços, ficam inteiros', async (H, g) => {
+    const K = g.sky, r = g.eng.renderer, gl = r.getContext();
+    // Média de cada um dos n × n blocos de um alvo
+    const blocos = (rt, n, c = 4) => {
+      const W = rt.width, a = new Float32Array(W * W * 4), m = new Float64Array(n * n), q = new Float64Array(n * n);
+      r.setRenderTarget(rt);
+      gl.readPixels(0, 0, W, W, gl.RGBA, gl.FLOAT, a);
+      r.setRenderTarget(null);
+      for (let y = 0; y < W; y += 2) for (let x = 0; x < W; x += 2) {
+        const k = Math.floor((y / W) * n) * n + Math.floor((x / W) * n);
+        for (let i = 0; i < c; i++) m[k] += a[(y * W + x) * 4 + i];
+        q[k]++;
+      }
+      return [...m].map((v, k) => v / q[k]);
+    };
+    const longe = (a, b, d) => a.filter((v, k) => Math.abs(v - b[k]) > d + 0.15 * Math.abs(b[k])).length;
+    H.at(-600, 215);
+    H.hora(10);
+    K.first = true;
+    H.draw(1);
+    const [cheio, , novo] = K.pans, A = blocos(cheio, 10), rel = blocos(K.tsh, 8, 1);
+    H.draw(110); // sem desenhar, o céu nem é refeito
+    const B = blocos(novo, 10);
+    H.ok('o céu da referência tem nuvem e céu limpo', Math.max(...A) - Math.min(...A) > 0.2, [Math.min(...A), Math.max(...A)].map((v) => +v.toFixed(2)));
+    H.ok('os cem pedaços do céu ficam todos', longe(B, A, 0.12) < 6, longe(B, A, 0.12));
+    // O sol anda um pouco: a sombra das montanhas é refeita em oito faixas
+    K.shSun.set(9, 9, 9);
+    H.draw(2);
+    const antes = blocos(K.tsh, 8, 1);
+    K.shSun.copy(K.sun).applyAxisAngle(K.sun.clone().set(0, 0, 1), 0.03);
+    H.draw(12);
+    H.ok('as oito faixas da sombra do relevo ficam todas', K.shRow === 0 && longe(blocos(K.tsh, 8, 1), antes, 0.08) < 3 && rel.length === 64, [K.shRow, longe(blocos(K.tsh, 8, 1), antes, 0.08)]);
+  }],
   ['o céu da noite não tem emenda na Via Láctea', caso(async (H, g, O) => {
     g.wild.blind = true;
     g.god = true;
