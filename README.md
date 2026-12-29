@@ -4,6 +4,8 @@ Jogo de sobrevivência em mundo aberto que roda no navegador, feito para celular
 
 ![O personagem na praia, diante dos destroços do avião](docs/imagens/praia.jpg)
 
+[Assista ao trailer](trailer/island-survival-3d-trailer.mp4) (1 min 51 s).
+
 Não há inimigos humanos. O perigo vem do frio, da fome, das quedas, da água, do clima, do vulcão e dos bichos.
 
 Tudo é original e gerado por código: relevo, modelos, animações, texturas, sons e música. O jogo inteiro cabe em um único arquivo, `dist/index.html` (cerca de 13 MB), e funciona sem internet depois de aberto.

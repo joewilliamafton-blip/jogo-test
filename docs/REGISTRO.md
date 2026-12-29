@@ -24,6 +24,7 @@ Os nomes entre parênteses são os grupos de `npm test` que conferem cada parte.
 | **Interface** (`telas`, `toque`) | Capa, pausa, configurações, mochila, criação, construção, mapa que se revela, diário, estado do corpo, salvamento e desmaio. Tudo em português e testado em nove tamanhos, de 720 × 232 a 1366 × 700. Com o giro do celular travado, um botão deita o jogo na tela. Os avisos aparecem por cima de qualquer tela. |
 | **Salvamento** (`salvar`) | Automático, ao dormir e em três espaços manuais. Guarda jogador, itens, árvores, pedras, plantas, roça, construções, bichos, clima, mapa e história. Cópia anterior e recuperação de arquivo estragado. |
 | **Desempenho** (`qualidade`) | Baixo, Médio e Alto, mais ajustes separados. Escolha automática, resolução que se adapta e descida de nível se o aparelho não acompanhar. |
+| **Trailer** | 1 min 51 s em 1920 × 1080, só com imagens do jogo: o que se joga aparece em primeira pessoa, e a queda do avião e as paisagens são tomadas de fora. Arquivo e modo de refazer em [trailer/README.md](../trailer/README.md). |
 
 As 12 técnicas gráficas pedidas estão listadas, com o arquivo de cada uma, em [ARQUITETURA.md](ARQUITETURA.md#imagem).
 
@@ -37,6 +38,8 @@ As 12 técnicas gráficas pedidas estão listadas, com o arquivo de cada uma, em
 ## 3. Como foi testado
 
 Em 29/12/2026 a suíte inteira rodou sobre o próprio `dist/index.html`: **121 casos, 1.317 verificações, nenhuma falha**. Ela cobre corpo e física, sobrevivência, bichos, os 14 lugares, as cinco cavernas, história, abertura, salvamento, telas, toque, som, mundo e qualidade gráfica.
+
+Depois dessa rodada entraram três consertos achados na filmagem do trailer: raio visível no céu, mergulho sem mancha e Via Láctea sem emenda. Eles passaram nos próprios testes (12 de 12), e a suíte inteira **não** foi repetida em seguida.
 
 Além da suíte, joguei o arquivo final sem o modo de teste, com toques na tela: capa, filme, praia, andar, mochila, salvar, recarregar a página e continuar. Nenhum erro no console.
 

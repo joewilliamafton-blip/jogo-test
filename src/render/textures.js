@@ -164,8 +164,36 @@ void layer(vec2 uv, out vec3 c, out float h) {
     float r = fb(uv, 5, 4, 211.0); c = vec3(0.35 + r * 0.3); h = 0.15 + 0.1 * r; for (int k = 0; k < 4; k++) { vec4 s = splat(uv + float(k) * 0.19, 8 + 3 * k, 212.0 + float(k), vec2(0.6, 0.24), 0.2, 0.85); if (s.x > 0.0) { c = vec3(0.55 + 0.55 * s.y + 0.3 * S(0.0, 0.6, s.x)) * (0.72 + 0.12 * float(k)); h = 0.3 + 0.14 * float(k) + 0.2 * s.x; } }
   } else if (uLayer == 22) {
     float w = fb(uv, 3, 5, 221.0), g = fb(uv, 50, 2, 222.0); h = 0.5 + 0.2 * w + 0.05 * g; c = vec3(1.0, 0.95, 0.84) * (0.92 + 0.3 * w + 0.12 * g);
-  } else {
+  } else if (uLayer == 23) {
     float w = fb(uv, 3, 6, 231.0), g = fb(uv, 36, 3, 232.0); vec4 v = vo(uv + 0.09 * w, ivec2(3), 233.0, 1.0); float cr = S(0.025, 0.0, v.y - v.x) * S(-0.1, 0.2, w); h = 0.55 + 0.2 * w + 0.12 * g - cr * 0.35; c = vec3(0.92 + 0.4 * w + 0.2 * g) * (1.0 - cr * 0.6) * mix(vec3(1.0), vec3(0.72, 0.70, 0.62), S(0.0, 0.35, fb2(uv, ivec2(9, 2), 4, 234.0)) * 0.5);
+  } else if (uLayer == 24) {
+    // Sílex: ondas da pancada em arcos, manchas largas e inclusões claras
+    float w = fb(uv, 3, 5, 241.0), g = fb(uv, 34, 3, 242.0), b = fb2(uv, ivec2(2, 7), 4, 243.0); float y = uv.y * 15.0 + w * 1.6 + 0.35 * cos(uv.x * 25.1327); float rip = pow(0.5 + 0.5 * sin(y * 6.2832), 2.0) * T(0.55 + w * 1.6);
+    vec4 v = vo(uv, ivec2(24), 244.0, 1.0); float inc = step(0.9, v.z) * S(0.34, 0.08, v.x); h = 0.5 + 0.13 * rip + 0.2 * w + 0.07 * g; c = vec3(0.86 + 0.75 * b + 0.12 * rip + 0.2 * g) * mix(vec3(1.0), vec3(1.12, 0.96, 0.78), S(-0.05, 0.3, w)); c = mix(c, vec3(1.45, 1.4, 1.3), inc * 0.45);
+  } else if (uLayer == 25) {
+    // Aço forjado: marcas largas do martelo, riscos finos e um pouco de pátina
+    float d = fb(uv, 4, 5, 251.0), s = fb2(uv, ivec2(5, 96), 3, 252.0); vec4 v = vo(uv, ivec2(9), 253.0, 1.0), p = vo(uv, ivec2(38), 254.0, 1.0); float pit = step(0.93, p.z) * S(0.26, 0.06, p.x);
+    h = 0.5 + 0.10 * v.x + 0.08 * d + 0.05 * s - pit * 0.08; c = vec3(0.96 + 0.22 * s + 0.16 * d - pit * 0.3); c = mix(c, vec3(0.60, 0.44, 0.33), S(0.16, 0.42, d + pit * 0.12) * 0.42);
+  } else if (uLayer == 26) {
+    // Madeira trabalhada: veios ao longo do cabo, poros curtos e um nó ou outro
+    float w = fb2(uv, ivec2(3, 2), 4, 261.0); vec4 v = vo(uv, ivec2(2, 1), 262.0, 0.8); float no = S(0.17, 0.02, v.x) * step(0.45, v.z); float q = uv.x * 8.0 + w * 1.5 + no * 1.4; float a = fract(q); float veio = S(0.35, 0.92, a) * S(1.0, 0.93, a); float fib = fb2(uv, ivec2(72, 4), 3, 263.0), po = S(0.16, 0.4, fb2(uv, ivec2(110, 9), 2, 264.0));
+    h = 0.52 + 0.14 * fib - 0.09 * veio - 0.22 * po - 0.1 * no; c = mix(vec3(1.10, 1.05, 0.98), vec3(0.62, 0.50, 0.40), veio * 0.62) + fib * 0.34 + w * 0.12; c *= 1.0 - 0.42 * po; c = mix(c, vec3(0.34, 0.24, 0.17), no * 0.8);
+  } else if (uLayer == 27) {
+    // Palha: feixes compridos, uns por cima dos outros
+    float w = fb(uv, 4, 4, 271.0); h = 0.1; c = vec3(0.30, 0.25, 0.18); for (int k = 0; k < 4; k++) { float n = 26.0 + float(k) * 7.0; vec2 p = vec2(uv.x * n + 0.8 * fb2(uv, ivec2(5, 2), 3, 272.0 + float(k)), uv.y); float id = floor(p.x); vec3 q = H(ivec2(int(id), k), ivec2(int(n), 9), 273.0); float f = abs(fract(p.x) - 0.5) * 2.0, l = fract(uv.y * 2.0 + q.x); float on = step(q.y, 0.62) * S(1.0, 0.75, f) * S(0.0, 0.02, l) * S(1.0, 0.9, l);
+      if (on > 0.0) { float r = sqrt(max(0.0, 1.0 - f * f)); h = mix(h, 0.22 + 0.16 * float(k) + 0.2 * r, on); c = mix(c, mix(vec3(0.70, 0.55, 0.33), vec3(1.15, 1.02, 0.72), q.z) * (0.5 + 0.5 * r) * (0.75 + 0.1 * float(k)), on); } }
+    c *= 0.9 + 0.5 * w;
+  } else if (uLayer == 28) {
+    // Bambu: casca lisa com fibras finas e manchas de tempo
+    float f = fb2(uv, ivec2(64, 2), 3, 281.0), w = fb2(uv, ivec2(5, 3), 5, 282.0), m = S(0.18, 0.42, fb(uv, 7, 5, 283.0)); h = 0.5 + 0.14 * f + 0.06 * w; c = vec3(0.98 + 0.4 * f + 0.34 * w); c = mix(c, vec3(0.55, 0.42, 0.26), m * 0.45);
+  } else if (uLayer == 29) {
+    // Trançado: tiras que passam por cima e por baixo das varas
+    vec2 p = uv * vec2(10.0, 16.0); float row = floor(p.y), col = floor(p.x); vec2 f = fract(p) - 0.5; float up = mod(row + col, 2.0) < 0.5 ? 1.0 : -1.0; vec3 q = H(ivec2(3, int(row)), ivec2(7, 16), 291.0); float arc = cos(f.x * 3.1416) * up, tira = sqrt(max(0.0, 1.0 - f.y * f.y * 4.4)); float vara = sqrt(max(0.0, 1.0 - f.x * f.x * 14.0)); float ht = 0.36 + 0.22 * arc + 0.24 * tira, hv = 0.24 + 0.22 * vara - 0.2 * arc; float g = fb2(uv, ivec2(12, 90), 3, 292.0), g2 = fb2(uv, ivec2(90, 12), 3, 293.0);
+    h = max(ht * S(0.0, 0.2, tira), hv * S(0.0, 0.2, vara)); c = ht >= hv ? vec3(0.62 + 0.42 * tira + 0.5 * g) * (0.85 + 0.3 * q.x) * (0.8 + 0.2 * arc) : vec3(0.60 + 0.35 * vara + 0.5 * g2); c *= 0.45 + 0.85 * S(0.05, 0.6, h);
+  } else {
+    // Folha viva: nervura no meio (u = 0,5), nervuras laterais inclinadas e malha fina entre elas
+    float x = abs(uv.x - 0.5) * 2.0, w = fb(uv, 5, 4, 301.0); float l = abs(fract(uv.y * 9.0 - x * 1.7 + 0.12 * w) - 0.5) * 2.0; float lat = S(0.80, 0.97, l) * S(1.0, 0.7, x), mid = S(0.075, 0.015, x); vec4 v = vo(uv, ivec2(26), 302.0, 1.0); float mal = S(0.0, 0.14, v.y - v.x);
+    h = 0.42 + 0.10 * mal - 0.05 * lat + 0.26 * mid + 0.16 * (1.0 - l) * (1.0 - lat) + 0.1 * w; c = vec3(0.80 + 0.14 * mal + 0.35 * w); c = mix(c, vec3(1.25, 1.3, 0.95), max(lat * 0.5, mid * 0.8)); c *= 0.9 + 0.16 * (1.0 - x);
   }
   c *= 0.5 * (0.95 + 0.1 * grain);
 }
@@ -173,7 +201,8 @@ void layer(vec2 uv, out vec3 c, out float h) {
 
 // [força da normal, rugosidade base, variação, oclusão]
 const TP = [[2.2, 0.88, 0.08, 1.4], [3.2, 0.9, 0.05, 1.2], [3.2, 0.86, 0.1, 1.9], [3.6, 0.82, 0.14, 2.0], [3.2, 0.9, 0.08, 1.6], [2.8, 0.52, 0.3, 1.4], [1.7, 0.72, 0.12, 0.8], [1.4, 0.14, 0.2, 0.5], [3.8, 0.9, 0.1, 1.7], [3.2, 0.9, 0.08, 1.6], [3.8, 0.62, 0.3, 1.7], [4.4, 0.78, 0.12, 2.0], [5.2, 0.84, 0.12, 1.8], [4.4, 0.9, 0.08, 1.7], [5.2, 0.78, 0.2, 1.8], [4.4, 0.56, 0.3, 1.6]];
-const PP = [[3.2, 0.9, 0.08, 1.7], [2.6, 0.88, 0.08, 1.6], [3.4, 0.9, 0.08, 1.8], [1.6, 0.82, 0.1, 1.0], [2.2, 0.82, 0.12, 1.4], [1.4, 0.84, 0.08, 0.8], [1.3, 0.38, 0.25, 1.0], [1.5, 0.62, 0.3, 1.0], [1.5, 0.92, 0.05, 1.0], [1.7, 0.6, 0.2, 1.1], [1.7, 0.9, 0.06, 1.0], [3.2, 0.88, 0.08, 1.8], [3.2, 0.86, 0.1, 1.6], [1.2, 0.12, 0.14, 0.5], [0.6, 0.45, 0.15, 0.5], [2.4, 0.9, 0.05, 1.6], [0.9, 0.52, 0.16, 0.6], [1.3, 0.92, 0.05, 1.0], [1.6, 0.86, 0.1, 1.2], [2.2, 0.6, 0.2, 1.4], [1.8, 0.48, 0.2, 1.3], [2.4, 0.84, 0.1, 1.8], [0.8, 0.9, 0.05, 0.6], [1.8, 0.9, 0.06, 1.2]];
+const PP = [[3.2, 0.9, 0.08, 1.7], [2.6, 0.88, 0.08, 1.6], [3.4, 0.9, 0.08, 1.8], [1.6, 0.82, 0.1, 1.0], [2.2, 0.82, 0.12, 1.4], [1.4, 0.84, 0.08, 0.8], [1.3, 0.38, 0.25, 1.0], [1.5, 0.62, 0.3, 1.0], [1.5, 0.92, 0.05, 1.0], [1.7, 0.6, 0.2, 1.1], [1.7, 0.9, 0.06, 1.0], [3.2, 0.88, 0.08, 1.8], [3.2, 0.86, 0.1, 1.6], [1.2, 0.12, 0.14, 0.5], [0.6, 0.45, 0.15, 0.5], [2.4, 0.9, 0.05, 1.6], [0.9, 0.52, 0.16, 0.6], [1.3, 0.92, 0.05, 1.0], [1.6, 0.86, 0.1, 1.2], [2.2, 0.6, 0.2, 1.4], [1.8, 0.48, 0.2, 1.3], [2.4, 0.84, 0.1, 1.8], [0.8, 0.9, 0.05, 0.6], [1.8, 0.9, 0.06, 1.2],
+  [1.3, 0.64, 0.2, 0.9], [1.0, 0.40, 0.22, 0.6], [1.5, 0.66, 0.16, 0.8], [3.4, 0.92, 0.06, 1.8], [1.0, 0.42, 0.14, 0.6], [3.2, 0.82, 0.12, 1.8], [2.0, 0.60, 0.14, 0.9]];
 export { LAYER } from './layers.js';
 
 function genArray(renderer, size, body, params, aniso) {
