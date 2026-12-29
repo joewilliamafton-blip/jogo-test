@@ -43,7 +43,9 @@ export class Panel {
     if (!this.tab) return;
     this.pages[this.tab].unmount?.();
     this.tab = null;
-    if (!quiet) this.root.hidden = true;
+    if (quiet) return;
+    this.root.hidden = true;
+    this.root.innerHTML = ''; // a folha fechada não fica ocupando memória
   }
   update(dt) {
     if (!this.tab) return;

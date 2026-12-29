@@ -1,5 +1,6 @@
 // Salvamento: IndexedDB com cópia em localStorage, verificação de integridade e cópia anterior para recuperação.
 import { bus } from '../utils/events.js';
+import { clamp, num } from '../utils/math.js';
 
 export const VERSION = 1, SLOTS = ['auto', 's1', 's2', 's3'];
 const DB = 'ilha-sobrevivencia', LS = 'ilha-save-';
@@ -126,7 +127,7 @@ export function collect(g) {
     ex: g.explore.save(), st: g.story?.save(), wi: g.wild?.save?.(), po: g.pois?.save?.(), stats: g.stats, played: Math.round(g.played || 0), spawn: g.spawn, bed: g.bed || null,
   };
 }
-// Aplica um estado salvo; sem dados, zera tudo para um jogo novo
+// Aplica um estado salvo; sem dados, zera tudo para um jogo novo. Devolve o nome das partes que não puderam ser lidas.
 export function restore(g, d) {
   if (g.busy) g.stopAct();
   g.stand();
@@ -136,38 +137,49 @@ export function restore(g, d) {
   g.build.cancel(true);
   g.player.anim.setPose(null);
   g.free();
-  const T = g.time;
-  T.total = d?.t ?? 8.4;
+  const T = g.time, lost = [];
+  // Cada parte carrega por si: uma estragada volta ao começo sem derrubar as outras
+  const part = (nome, sys, v) => {
+    if (!sys?.load) return;
+    try {
+      sys.load(v);
+    } catch {
+      lost.push(nome);
+      sys.load(undefined);
+    }
+  };
+  T.total = num(d?.t, 8.4, 0, 1e6);
   T.day = Math.floor(T.total / 24) + 1;
   T.h = T.total % 24;
   g.veg.day = T.total / 24;
-  for (const k in g.stats) g.stats[k] = Number.isFinite(d?.stats?.[k]) ? d.stats[k] : 0;
-  g.played = d?.played || 0;
-  g.bed = d?.bed || null;
-  g.explore.load(d?.ex);
-  g.story?.load(d?.st);
-  g.veg.loadTaken(d?.ve);
-  g.trees.load(d?.tr);
-  g.mining.load(d?.mi);
-  g.pois?.load?.(d?.po);
-  g.build.load(d?.bu);
-  g.farm.load(d?.fa);
-  g.drops.load(d?.dr);
+  for (const k in g.stats) g.stats[k] = num(d?.stats?.[k], 0, 0);
+  g.played = num(d?.played, 0, 0);
+  g.bed = ['x', 'z'].every((k) => Number.isFinite(d?.bed?.[k])) ? d.bed : null;
+  part('mapa', g.explore, d?.ex);
+  part('história', g.story, d?.st);
+  part('plantas colhidas', { load: (v) => g.veg.loadTaken(v) }, d?.ve);
+  part('árvores', g.trees, d?.tr);
+  part('pedras', g.mining, d?.mi);
+  part('caixas da ilha', g.pois, d?.po);
+  part('construções', g.build, d?.bu);
+  part('plantação', g.farm, d?.fa);
+  part('itens no chão', g.drops, d?.dr);
   g.inv.clear();
-  if (d?.inv) g.inv.load(d.inv);
-  g.surv.load(d?.s);
-  g.weather.load(d?.w || { kind: 'limpo', left: 6, wet: 0 });
-  g.wild?.load?.(d?.wi);
+  if (d?.inv) part('mochila', g.inv, d.inv);
+  part('saúde', g.surv, d?.s);
+  part('tempo', g.weather, d?.w || { kind: 'limpo', left: 6, wet: 0 });
+  part('animais', g.wild, d?.wi);
   g.player.wet.set(0, 0, 0, 0);
   const p = d?.p || { ...g.spawn, cy: (g.spawn.yaw || 0) + Math.PI, cp: -0.1 };
-  g.goto(p.x, p.z, p.yaw || 0, p.y);
+  g.goto(p.x, p.z, num(p.yaw), p.y);
   if (p.cave && g.caves) g.caves.enter?.(p);
   const m = g.player.cam;
   if (Number.isFinite(p.cy)) m.yaw = p.cy;
-  if (Number.isFinite(p.cp)) m.pitch = p.cp;
+  if (Number.isFinite(p.cp)) m.pitch = clamp(p.cp, -1.4, 1.4);
   m.first = !!p.first;
-  if (p.zoom) m.zoom = p.zoom;
+  if (p.zoom > 0) m.zoom = clamp(p.zoom, 1.5, 8);
   m.snap(g.player.ctrl);
   g.equip.sel = -1;
   bus.emit('loaded', { fresh: !d });
+  return lost;
 }

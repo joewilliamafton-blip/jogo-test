@@ -2,7 +2,7 @@
 import { U } from '../render/uniforms.js';
 import { BIOME } from './world-data.js';
 import { MAT } from './world-data.js';
-import { clamp, lerp, damp, rnd, smoothstep } from '../utils/math.js';
+import { clamp, lerp, damp, num, rnd, smoothstep } from '../utils/math.js';
 import { bus } from '../utils/events.js';
 
 export const KINDS = {
@@ -167,10 +167,10 @@ export class Weather {
   load(d) {
     if (!d || !KINDS[d.kind]) return;
     this.kind = d.kind;
-    this.left = d.left;
-    this.wt = d.wt || 0;
+    this.left = num(d.left, 3, 0, 48);
+    this.wt = num(d.wt);
     this.settle();
-    this.wetness = d.wet ?? 0;
+    this.wetness = num(d.wet, 0, 0, 1);
   }
 }
 export { MAT };

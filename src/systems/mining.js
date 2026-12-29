@@ -7,7 +7,7 @@ import { propMat } from '../render/materials.js';
 import { Geo } from '../utils/geo.js';
 import { LAYER } from '../render/layers.js';
 import { bus } from '../utils/events.js';
-import { clamp, rnd, TAU } from '../utils/math.js';
+import { clamp, list, rnd, TAU } from '../utils/math.js';
 
 const MATS = { pedra: 'pedra', pedra2: 'pedra', granito: 'granito', basalto: 'basalto', arenito: 'arenito', ferro: 'metal', cobre: 'metal', enxofre: 'enxofre', cristal: 'cristal', cristalG: 'cristal', carvao: 'pedra', obsidiana: 'cristal' };
 export class Mining {
@@ -123,11 +123,12 @@ export class Mining {
     this.hp.clear();
     this.gone.clear();
     this.given?.clear();
-    for (const [k, h] of d?.hp || []) if (k < v.nr) {
+    const ok = (q) => Array.isArray(q) && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < v.nr && Number.isFinite(q[1]);
+    for (const [k, h] of list(d?.hp, ok)) {
       this.hp.set(k, h);
       v.setRock(k, clamp(1 - h / (this.type(k).hp * Math.pow(v.rs[k], 1.2))), false);
     }
-    for (const [k, t] of d?.gone || []) if (k < v.nr) {
+    for (const [k, t] of list(d?.gone, ok)) {
       this.gone.set(k, t);
       v.setRock(k, 1, true);
     }

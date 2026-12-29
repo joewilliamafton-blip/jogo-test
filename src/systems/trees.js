@@ -8,7 +8,7 @@ import { clipTree, trunkProfile } from '../utils/clip-geo.js';
 import { CROWN, SHAKE, ITEMS } from './items.js';
 import { roll } from './inventory.js';
 import { bus } from '../utils/events.js';
-import { clamp, rnd, TAU } from '../utils/math.js';
+import { clamp, list, rnd, TAU } from '../utils/math.js';
 
 export const CUT = 0.72; // altura do corte em metros
 const LEAFC = { ipe: [0.95, 0.72, 0.08], bananeira: [0.22, 0.42, 0.08], pinheiro: [0.05, 0.14, 0.07], lumina: [0.35, 0.18, 0.62], carbonizada: [0.05, 0.045, 0.04], acacia: [0.28, 0.27, 0.12] };
@@ -490,17 +490,18 @@ export class Trees {
   load(d) {
     this.clear();
     if (!d) return;
-    const v = this.v, nt = v.nt;
-    for (const [t, d0] of d.cut || []) if (t < nt) {
+    // Só entram registros feitos inteiramente de números e que apontam para uma árvore que existe
+    const v = this.v, nt = v.nt, linha = (n, m = nt) => (q) => Array.isArray(q) && q.length >= n && q.every((e) => typeof e === 'boolean' || Number.isFinite(e)) && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < m && q.slice(1).every((e) => Math.abs(e) < 1e5);
+    for (const [t, d0] of list(d.cut, linha(2))) {
       this.cutDay.set(t, d0);
       const f = clamp((this.g.time.total - d0 - 4) / 7);
       if (this.g.time.total - d0 < 5) v.setTree(t, 1);
       else v.setTreeScale(t, v.ts[t] * (0.25 + 0.75 * f));
     }
-    for (const [t, h, a] of d.hp || []) if (t < nt) this.hp.set(t, [h, a]);
-    this.shook = new Map((d.shook || []).filter((q) => q[0] < nt));
-    for (const [t, sc, y1, bare, segs, seed, x, y, z, a, b, c, w] of d.logs || []) {
-      if (t >= nt) continue;
+    for (const [t, h, a] of list(d.hp, linha(3))) this.hp.set(t, [h, a]);
+    this.shook = new Map(list(d.shook, linha(2)));
+    for (const [t, sc, y1, bare, segs, seed, x, y, z, a, b, c, w] of list(d.logs, linha(13))) {
+      if (!(sc > 0.05 && sc < 9)) continue;
       const k = v.tk[t], m = this.add(clipTree(v.geo[k][0], CUT / sc, 1e4), this.mat(), true), s = SPECIES[k];
       m.scale.setScalar(sc);
       m.material.uniforms.uHero.value.set(seed, 0, 0, 0);
@@ -509,7 +510,8 @@ export class Trees {
       this.logs.add(L);
       this.rebuild(L);
     }
-    for (const [k, sc, a, b, n, x, y, z, q0, q1, q2, q3] of d.toras || []) {
+    for (const [k, sc, a, b, n, x, y, z, q0, q1, q2, q3] of list(d.toras, linha(12, v.geo.length))) {
+      if (!(sc > 0.05 && sc < 9 && b > a)) continue;
       const m = this.add(clipTree(v.geo[k][0], a, b, { bare: true, shift: (a + b) / 2 }), this.logMat, false), h = ((b - a) * sc) / 2;
       m.scale.setScalar(sc);
       const body = this.g.phys.addBody({ mesh: m, desc: this.trunkCols(k, sc, a, b, (a + b) / 2), pos: [x, y, z], rot: [q0, q1, q2, q3], kind: 'tora', adamp: 0.45, float: { pts: [[0, -h * 0.7, 0], [0, 0, 0], [0, h * 0.7, 0]], r: Math.max(0.08, SPECIES[k].r * sc * 0.8), reach: h + 1, dens: 0.6 }, info: { mat: 'madeira' } });

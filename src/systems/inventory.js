@@ -1,7 +1,7 @@
 // Mochila: pilhas, peso, durabilidade, atalhos e equipamentos vestidos.
 import { ITEMS, FISH } from './items.js';
 import { bus } from '../utils/events.js';
-import { rnd } from '../utils/math.js';
+import { list, num, rnd } from '../utils/math.js';
 
 export const HOT = 6, SLOTS = 30, BASE_CAP = 45;
 const matches = (sp, id) => sp.split('|').some((k) => k === id || (k === '@peixe' && ITEMS[id]?.fish && !FISH[id].bad));
@@ -235,14 +235,19 @@ export class Inventory {
     this.changed();
   }
   load(d) {
-    if (!d?.s) return;
+    if (!Array.isArray(d?.s)) return;
     this.s = Array.from({ length: this.s.length }, (_, i) => {
       const q = d.s[i];
-      return q && ITEMS[q.id] && q.n > 0 ? { ...q, n: Math.min(q.n, ITEMS[q.id].max) } : null;
+      if (!q || !ITEMS[q.id] || !(q.n > 0)) return null;
+      const s = { ...q, n: Math.min(Math.ceil(q.n), ITEMS[q.id].max) };
+      for (const k in s) if (typeof s[k] === 'number' && !Number.isFinite(s[k])) delete s[k];
+      const D = ITEMS[q.id].tool?.dur;
+      if (D) s.d = num(q.d, D, 0, D);
+      return s;
     });
-    this.sel = Math.min(HOT - 1, Math.max(-1, d.sel ?? 0));
+    this.sel = num(d.sel, 0, -1, HOT - 1);
     for (const k in this.wear) this.wear[k] = d.wear?.[k] && ITEMS[d.wear[k]]?.wear === k ? d.wear[k] : null;
-    this.seen = new Set((d.seen || []).filter((k) => ITEMS[k]));
+    this.seen = new Set(list(d.seen, (k) => ITEMS[k]));
     this.changed();
   }
 }

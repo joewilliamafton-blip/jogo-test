@@ -2,7 +2,7 @@
 import { PLACES, CAVES, REGIONS } from '../world/places.js';
 import { HALF, SIZE } from '../world/world-data.js';
 import { bus } from '../utils/events.js';
-import { clamp } from '../utils/math.js';
+import { clamp, list } from '../utils/math.js';
 
 export const EN = 72, EC = SIZE / EN;
 
@@ -90,11 +90,12 @@ export class Explore {
   }
   load(d) {
     this.mask.fill(0);
-    this.seen = new Set(d?.s || []);
-    this.regs = new Set(d?.r || []);
-    this.pins = (d?.p || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.z)).slice(0, 8);
+    const txt = (k) => typeof k === 'string';
+    this.seen = new Set(list(d?.s, txt));
+    this.regs = new Set(list(d?.r, txt));
+    this.pins = list(d?.p, (p) => Math.abs(p.x) < 3000 && Math.abs(p.z) < 3000).slice(0, 8);
     this.coast = !!d?.c;
-    if (d?.m) {
+    if (typeof d?.m === 'string') {
       try {
         const s = atob(d.m);
         if (s.length === this.mask.length) for (let i = 0; i < s.length; i++) this.mask[i] = s.charCodeAt(i);

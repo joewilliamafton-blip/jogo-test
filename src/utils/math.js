@@ -22,3 +22,6 @@ export const clock = (h) => {
   const m = Math.floor(h * 60 + 1e-6);
   return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
+// Leitura de dados salvos: número finito dentro dos limites (ou o padrão) e lista só com o que serve
+export const num = (v, d = 0, a = -Infinity, b = Infinity) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d);
+export const list = (l, ok = () => true) => (Array.isArray(l) ? l.filter((q) => q !== null && q !== undefined && ok(q)) : []);

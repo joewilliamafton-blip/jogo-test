@@ -14,10 +14,10 @@ for (const f of readdirSync(new URL('./casos/', import.meta.url)).sort()) {
   for (const [nome, fn, o] of m) casos.push({ nome: `${f.replace('.js', '')}: ${nome}`, fn, o: o || {} });
 }
 const fila = casos.filter((c) => !only.length || only.some((q) => c.nome.includes(q)));
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const abre = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 let total = 0, falhas = 0;
 const t0 = Date.now();
-async function um(c) {
+async function um(c, b) {
   const t = Date.now(), erros = [], touch = !!c.o.touch, ctx = await b.newContext({ viewport: c.o.tela || { width: 740, height: 360 }, hasTouch: touch, isMobile: touch }), p = await ctx.newPage();
   // Operação inválida de WebGL chega como aviso, mas significa que algo deixou de ser desenhado
   p.on('console', (m) => (m.type() === 'error' || /INVALID_|not valid/.test(m.text())) && erros.push(m.text().slice(0, 300)));
@@ -45,9 +45,11 @@ async function um(c) {
   for (const r of args.includes('--tudo') ? res : ruins) console.log(`   ${r.ok ? '+' : 'x'} ${r.nome}${r.info ? ': ' + r.info : ''}`);
 }
 const pend = fila.slice();
+// Um navegador por fila: no mesmo navegador todas as páginas dividem um único processo gráfico
 await Promise.all(Array.from({ length: Math.min(JOBS, pend.length) }, async () => {
-  while (pend.length) await um(pend.shift());
+  const b = await abre();
+  while (pend.length) await um(pend.shift(), b);
+  await b.close();
 }));
-await b.close();
 console.log(`\n${total - falhas} de ${total} verificações passaram em ${((Date.now() - t0) / 1000).toFixed(0)} s${falhas ? ` — ${falhas} falharam` : ''}`);
 process.exit(falhas ? 1 : 0);

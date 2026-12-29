@@ -5,7 +5,7 @@ import { cast, uncast } from '../render/shadows.js';
 import { itemGeo } from './item-models.js';
 import { ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
-import { rnd, TAU } from '../utils/math.js';
+import { list, rnd, TAU } from '../utils/math.js';
 
 const hulls = {};
 export class Drops {
@@ -107,7 +107,7 @@ export class Drops {
   }
   load(l) {
     for (const d of [...this.list]) this.remove(d);
-    for (const [id, n, x, y, z, e] of l || []) if (ITEMS[id]) this.spawn(id, n, x, y + 0.05, z, [0, 0, 0], e || {});
+    for (const [id, n, x, y, z, e] of list(l, Array.isArray).slice(0, 60)) if (ITEMS[id] && n > 0 && [x, y, z].every((v) => Math.abs(v) < 3000)) this.spawn(id, Math.min(n, ITEMS[id].max || 1), x, y + 0.05, z, [0, 0, 0], e && typeof e === 'object' ? e : {});
   }
 }
 const dist = (d, p) => (d.mesh.position.x - p.x) ** 2 + (d.mesh.position.z - p.z) ** 2;

@@ -1,7 +1,7 @@
 // Corpo do sobrevivente: saúde, fôlego, fome, sede, descanso, temperatura, ar e dano ambiental.
 import { ITEMS } from '../systems/items.js';
 import { bus } from '../utils/events.js';
-import { clamp, damp, approach } from '../utils/math.js';
+import { clamp, damp, approach, num } from '../utils/math.js';
 
 export const COST = { sprint: 8.5, jump: 7, swimFast: 6, heavy: 20, dodge: 15, climb: 9 };
 export class Survival {
@@ -218,8 +218,8 @@ export class Survival {
     if (!d) return;
     for (const k of ['hp', 'st', 'food', 'water', 'rest']) if (Number.isFinite(d[k])) this[k] = clamp(d[k], 0, 100);
     this.hp = Math.max(8, this.hp);
-    this.body = clamp(d.body || 0, -100, 100);
-    this.sick = d.sick || 0;
-    this.warm = d.warm || 0;
+    this.body = num(d.body, 0, -100, 100);
+    this.sick = num(d.sick, 0, 0, 100);
+    this.warm = num(d.warm, 0, 0, 1e4);
   }
 }

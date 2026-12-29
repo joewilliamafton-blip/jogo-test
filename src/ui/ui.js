@@ -196,10 +196,11 @@ export class UI {
     }
     this.fade(async () => {
       this.menus.clear();
-      restore(this.g, r.data);
+      const lost = restore(this.g, r.data);
       this.enter();
       this.busy = false;
       if (r.rec) this.hud.toast('O último salvamento estava danificado. Recuperei a cópia anterior.', 'warn');
+      if (lost.length) this.hud.toast(`Parte do salvamento não pôde ser lida e voltou ao começo: ${lost.join(', ')}.`, 'warn');
     });
   }
   enter() {

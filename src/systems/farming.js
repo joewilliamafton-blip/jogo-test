@@ -10,7 +10,7 @@ import { ITEM_GEO } from './item-models.js';
 import { CROPS, STAGES, ITEMS } from './items.js';
 import { roll } from './inventory.js';
 import { bus } from '../utils/events.js';
-import { angDiff, clamp, rnd, smoothstep } from '../utils/math.js';
+import { angDiff, clamp, list, num, rnd, smoothstep } from '../utils/math.js';
 import { Vector4 } from 'three';
 
 const HS = 0.52, GAP = 1.16, MAX = 48;
@@ -371,8 +371,9 @@ export class Farming {
   load(l) {
     for (const p of this.plots) this.g.zones.remove(p.id);
     this.plots = [];
-    for (const [x, z, a, wet, k, gr, dry, old, d, soil] of l || []) {
-      const p = { id: 'c' + (this.uid = (this.uid || 0) + 1), x, z, y: this.g.world.heightAt(x, z), a, wet, k: CROPS[k] ? k : null, g: gr || 0, dry: dry || 0, old: old || 0, dead: d || 0, soil: soil || 1, seed: Math.random() };
+    for (const [x, z, a, wet, k, gr, dry, old, d, soil] of list(l, Array.isArray)) {
+      if (![x, z].every((v) => Math.abs(v) < 3000)) continue;
+      const p = { id: 'c' + (this.uid = (this.uid || 0) + 1), x, z, y: this.g.world.heightAt(x, z), a: num(a), wet: num(wet, 0, 0, 1), k: CROPS[k] ? k : null, g: num(gr, 0, 0), dry: num(dry, 0, 0), old: num(old, 0, 0), dead: num(d), soil: num(soil, 1, 0.1, 3), seed: Math.random() };
       this.plots.push(p);
       this.g.zones.add(p.id, x, z, 0.72);
     }

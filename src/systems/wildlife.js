@@ -3,12 +3,13 @@ import { Frustum, Matrix4, Sphere, Vector3 } from 'three';
 import { RAPIER } from '../physics/physics-world.js';
 import { U } from '../render/uniforms.js';
 import { FAUNA, SMALL } from '../wildlife/species.js';
+import { ITEMS } from './items.js';
 import { Animal } from '../wildlife/animal.js';
 import { Birds } from '../wildlife/birds.js';
 import { EYE } from '../wildlife/beast.js';
 import { Rng } from '../utils/noise.js';
 import { bus } from '../utils/events.js';
-import { angDiff, clamp, lerp, rnd, smoothstep } from '../utils/math.js';
+import { angDiff, clamp, lerp, list, num, rnd, smoothstep } from '../utils/math.js';
 
 const RESPAWN = 72; // horas de jogo até o lugar ser ocupado de novo
 const _f = new Frustum(), _m = new Matrix4(), _s = new Sphere(), _o = { x: 0, z: 0 };
@@ -338,18 +339,20 @@ export class Wildlife {
     for (const a of this.active) a.leave();
     this.active.length = 0;
     this.scan = 0;
-    this.seen = { ...(s?.seen || {}) };
+    this.seen = {};
+    for (const k of [...Object.keys(FAUNA), ...Object.keys(SMALL)]) if (s?.seen?.[k] > 0) this.seen[k] = num(s.seen[k], 1, 1);
     for (const a of this.list) {
       a.saw = false;
       if (a.deadAt !== null) this.respawn(a);
       const q = s?.d?.[a.i];
-      if (!q) continue;
+      if (!Array.isArray(q) || ![q[0], q[2], q[3]].every((v) => Number.isFinite(v) && Math.abs(v) < 1e6)) continue;
       a.deadAt = q[0];
       a.hp = 0;
-      a.loot = q[1] || null;
+      const sobra = list(q[1], (l) => Array.isArray(l) && ITEMS[l[0]] && l[1] > 0);
+      a.loot = sobra.length ? sobra : null;
       a.x = q[2];
       a.z = q[3];
-      a.yaw = q[4];
+      a.yaw = num(q[4]);
       a.lead = false;
     }
     for (const h of this.groups) if (!h.l.some((a) => a.lead && a.deadAt === null)) {

@@ -10,7 +10,7 @@ import { BUILDS, ITEMS } from './items.js';
 import { Inventory } from './inventory.js';
 import { FX } from '../world/particles.js';
 import { bus } from '../utils/events.js';
-import { clamp, damp, rnd } from '../utils/math.js';
+import { clamp, damp, list, num, rnd } from '../utils/math.js';
 
 const box = (hx, hy, hz, x, y, z, rz = 0) => ({ t: 'box', hx, hy, hz, x, y, z, rz });
 const cyl = (h, r, x, y, z) => ({ t: 'cyl', h, r, x, y, z });
@@ -499,14 +499,14 @@ export class Construction {
   load(d) {
     for (const b of [...this.list]) if (!b.fixed) this.remove(b);
     const put = (b, s) => {
-      if (Number.isFinite(s.h)) b.hp = s.h;
-      b.fuel = s.f || 0;
-      b.w = s.w || 0;
-      if (b.inv) b.inv.load({ s: s.i || [] });
+      if (Number.isFinite(s.h)) b.hp = clamp(s.h, 1, BUILDS[b.k]?.hp || 999);
+      b.fuel = num(s.f, 0, 0, 999);
+      b.w = num(s.w, 0, 0, 999);
+      if (b.inv) b.inv.load({ s: Array.isArray(s.i) ? s.i : [] });
       if (b.lit) this.light(b, false);
       if (s.l && DEF[b.k].fire) this.light(b, true);
     };
-    for (const s of d?.l || []) if (DEF[s.k] && s.p?.every(Number.isFinite)) {
+    for (const s of list(d?.l)) if (DEF[s.k] && Array.isArray(s.p) && s.p.length > 3 && s.p.every((v) => Number.isFinite(v) && Math.abs(v) < 3000)) {
       const b = this.spawn(s.k, ...s.p, { cave: s.c });
       put(b, s);
     }

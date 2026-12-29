@@ -12,7 +12,7 @@ import { LOOT, lootGeo, noteGeo } from './loot-models.js';
 import { itemGeo } from './item-models.js';
 import { ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
-import { clamp, damp, rnd } from '../utils/math.js';
+import { clamp, damp, list, rnd } from '../utils/math.js';
 import { xf } from '../utils/geo.js';
 import { FX } from '../world/particles.js';
 
@@ -394,7 +394,7 @@ export class Pois {
     return { o: [...this.opened] };
   }
   load(d) {
-    this.opened = new Set(d?.o || []);
+    this.opened = new Set(list(d?.o, (k) => typeof k === 'string'));
     for (const L of this.loot) {
       const done = this.opened.has(L.id);
       if (L.kind === 'solto') {

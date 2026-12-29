@@ -11,6 +11,9 @@
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
 }
 @supports (height: 100dvh) { :root { --u: calc(clamp(.8px, 100dvh / 400, 1.5px) * var(--k)); } }
+/* Folhas e menus rolam: em janela baixa ficam um pouco maiores que o HUD, para ler e tocar sem esforço */
+#painel, #menus, .confirma { --u: calc(clamp(.92px, 100vh / 400, 1.5px) * var(--k)); }
+@supports (height: 100dvh) { #painel, #menus, .confirma { --u: calc(clamp(.92px, 100dvh / 400, 1.5px) * var(--k)); } }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #06161a; color: var(--sal); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 body { font: 400 calc(var(--u) * 13)/1.35 B612, 'Trebuchet MS', system-ui, sans-serif; position: fixed; inset: 0; }
@@ -246,6 +249,12 @@ body.cena .legenda { bottom: calc(9.500vh + var(--u) * 14); }
 .menu .btn.forte { background: var(--colete); }
 .menu .btn small { font-weight: 400; opacity: .8; margin-left: auto; font-size: .78em; }
 #capa .pe { position: absolute; left: calc(var(--sl) + var(--u) * 42); bottom: calc(var(--sb) + var(--u) * 12); font-size: calc(var(--u) * 11); color: rgba(242, 244, 232, .75); max-width: 60vw; }
+/* Janela baixa (celular pequeno ou navegador com barras): título em uma linha e botões em duas colunas */
+@media (max-height: 380px) {
+  #capa h1 { font-size: calc(var(--u) * 44); }
+  #capa h1 br { display: none; }
+  #capa .menu { grid-template-columns: repeat(2, max-content); margin-top: calc(var(--u) * 14); }
+}
 #pausa, #fim, #cfg, #saves { background: rgba(8, 28, 33, .84); }
 #pausa h2, #fim h2, #cfg h2, #saves h2 { font-size: calc(var(--u) * 23); font-weight: 700; margin-bottom: calc(var(--u) * 12); }
 #fim { background: linear-gradient(90deg, rgba(38, 8, 6, .86), rgba(8, 20, 24, .6)); }
