@@ -68,6 +68,15 @@ export function makeRT(w, h, opts = {}) {
   });
 }
 
+// Espera a placa terminar o que já recebeu sem prender a página: a barra de carregamento anda e os toques respondem
+export async function settle(renderer, limit = 20000) {
+  const gl = renderer.getContext(), f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now();
+  gl.flush();
+  do await new Promise((r) => setTimeout(r, 8));
+  while (f && !gl.isContextLost() && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t0 < limit);
+  gl.deleteSync(f);
+}
+
 export function genMips(renderer, texture, target) {
   const gl = renderer.getContext();
   const t = renderer.properties.get(texture).__webglTexture;

@@ -2,7 +2,7 @@
 // Sem isto, a primeira árvore cortada, o primeiro bicho e a primeira caverna travariam o jogo enquanto a placa de vídeo compila.
 import { BufferGeometry, BufferAttribute, Mesh, SkinnedMesh, InstancedMesh, DetachedBindMode, Scene, Matrix4, Sphere } from 'three';
 import { materials } from './materials.js';
-import { Pass, passMesh, makeRT } from './gpu.js';
+import { Pass, passMesh, makeRT, settle } from './gpu.js';
 
 const LIMIT = 25000; // se o navegador nunca avisar que terminou, segue assim mesmo
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -104,8 +104,9 @@ export class Warm {
       r.render(S, E.camera);
       r.setRenderTarget(null);
       done += 4;
+      // A placa trabalha atrasada: de tempos em tempos espera por ela, senão a conta chega toda de uma vez no fim
+      await (done % 16 ? nap(0) : settle(r));
       k(0.8 + 0.2 * Math.min(1, done / (main.length + deep.length)));
-      await nap(0);
     }
     for (const p of passes) p.render(r, mini);
     r.setRenderTarget(mini);
@@ -113,6 +114,7 @@ export class Warm {
     r.setRenderTarget(null);
     mini?.dispose();
     S.children.length = 0;
+    await settle(r);
     // Exemplares de cenas passageiras vão embora com elas
     if (!all) for (const [m, kind] of [...main, ...deep]) this.dummy.delete(m.uuid + kind);
     r.info.reset();

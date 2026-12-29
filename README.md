@@ -50,7 +50,7 @@ Para desenvolver, com Node 20 ou mais novo:
 | Construir | aba Construir da mochila | B | |
 | Mapa, diário | ícones no alto | M, J | Select, direcional para baixo |
 | Atalhos | tocar no espaço | 1 a 6 | direcional para os lados |
-| Pausar | ícone no alto | Esc | Start |
+| Pausar, fechar | ícone no alto ou gesto de voltar | Esc | Start |
 
 O controle serve para jogar. Nos menus, use o toque ou o mouse. Se o navegador não deixar prender o mouse, a câmera segue o cursor solto e continua girando na borda da tela.
 

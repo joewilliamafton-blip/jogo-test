@@ -14,6 +14,7 @@ import { U } from './render/uniforms.js';
 import { testKit } from './testkit.js';
 import { Warm } from './render/warm.js';
 import { lateMats } from './render/late-mats.js';
+import { settle } from './render/gpu.js';
 import { view } from './utils/view.js';
 
 const Q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i), test = Q.has('q') || Q.has('teste');
@@ -33,7 +34,7 @@ async function start(hot) {
     if (Q.has('quente')) ctx.veg.warm = true;
     bar(0.93, 'Fotografando as ferramentas');
     await rest();
-    makeIcons(ctx.eng.renderer, q ? 128 : 96);
+    await makeIcons(ctx.eng.renderer, q ? 128 : 96);
     bar(0.95, 'Arrumando a mochila');
     await rest();
     const g = new Game(ctx, new Controls(canvas));
@@ -69,7 +70,7 @@ async function start(hot) {
     for (let i = 0; i < 2; i++) {
       ui.frame(1 / 60);
       bar(0.99 + i * 0.01, 'Abrindo os olhos');
-      await rest();
+      await settle(g.eng.renderer);
     }
     let last = performance.now(), bad = 0;
     const loop = (now) => {

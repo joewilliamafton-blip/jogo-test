@@ -27,18 +27,15 @@ export const view = {
     root.style.setProperty('--tw', `${this.w}px`);
     root.style.setProperty('--th', `${this.h}px`);
   },
-  // Primeiro o giro de verdade, que a tela cheia permite travar. Se o aparelho não virar, deita a imagem
-  async lay() {
-    const t0 = performance.now(), up = () => innerHeight > innerWidth;
-    let no = false;
+  // Deita a imagem na hora, mesmo com o jogo ainda carregando, e pede a trava que a tela cheia permite.
+  // Se o aparelho virar de verdade, check() desfaz
+  lay() {
+    this.want = true;
+    dispatchEvent(new Event('resize'));
     (async () => {
       if (!document.fullscreenElement) await (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' });
       await screen.orientation.lock('landscape');
-    })().catch(() => (no = true));
-    while (up() && !no && performance.now() - t0 < 900) await new Promise((r) => setTimeout(r, 50));
-    if (!up()) return;
-    this.want = true;
-    dispatchEvent(new Event('resize'));
+    })().catch(() => {});
   },
 };
 

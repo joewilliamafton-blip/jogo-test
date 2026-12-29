@@ -25,7 +25,8 @@ export class Saves {
     try {
       const o = indexedDB.open(DB, 1);
       o.onupgradeneeded = () => o.result.createObjectStore('saves');
-      this.db = await Promise.race([req(o), new Promise((_, no) => setTimeout(() => no(new Error('tempo')), 2500))]);
+      // Há navegador que nunca responde. O prazo é longo porque um celular lento, ainda carregando o jogo, também demora
+      this.db = await Promise.race([req(o), new Promise((_, no) => setTimeout(() => no(new Error('tempo')), 9000))]);
       this.kind = 'indexeddb';
     } catch {
       this.db = null;
@@ -38,25 +39,26 @@ export class Saves {
     } catch {
       this.ls = false;
     }
+    await this.settle();
     for (const s of SLOTS) {
       const r = (await this.good(s)) || (await this.good(s + '.ant'));
       if (r) this.meta[s] = r.meta;
     }
   }
+  // Tudo o que existe com esse nome, do mais novo para o mais velho. Se um dia o banco recusou a gravação, a cópia nova está no localStorage
   async raw(k) {
-    let v = null;
+    const L = [];
     if (this.db) try {
-      v = await req(this.db.transaction('saves').objectStore('saves').get(k));
+      L.push(await req(this.db.transaction('saves').objectStore('saves').get(k)));
     } catch {}
-    if (!v && this.ls) try {
-      v = JSON.parse(localStorage.getItem(LS + k) || 'null');
+    if (this.ls) try {
+      L.push(JSON.parse(localStorage.getItem(LS + k) || 'null'));
     } catch {}
-    return v || this.mem.get(k) || null;
+    if (!L.some(Boolean)) L.push(this.mem.get(k));
+    return L.filter(Boolean).sort((a, b) => (b.meta?.when || 0) - (a.meta?.when || 0));
   }
   async good(k) {
-    const r = await this.raw(k);
-    if (!r || typeof r.json !== 'string' || r.sum !== sum(r.json) || !(r.v <= VERSION)) return null;
-    return r;
+    return (await this.raw(k)).find((r) => typeof r.json === 'string' && r.sum === sum(r.json) && r.v <= VERSION) || null;
   }
   async put(k, r) {
     let ok = false;
@@ -76,12 +78,35 @@ export class Saves {
     } catch {}
     return ok;
   }
+  // O navegador destrói a página sem esperar o IndexedDB. Ao sair, uma cópia síncrona guarda o último instante
+  rush(data, meta) {
+    const json = JSON.stringify(data);
+    if (this.ls) try {
+      localStorage.setItem(LS + 'saida', JSON.stringify({ v: VERSION, json, sum: sum(json), meta }));
+    } catch {}
+  }
+  // Na abertura seguinte ela vira o salvamento automático, se for mais nova do que ele
+  async settle() {
+    if (this.ls) try {
+      const r = JSON.parse(localStorage.getItem(LS + 'saida') || 'null');
+      if (!r) return;
+      const old = await this.good('auto'), good = typeof r.json === 'string' && r.sum === sum(r.json) && r.v <= VERSION;
+      if (good && !(old?.meta.when >= r.meta.when)) {
+        if (old) await this.put('auto.ant', old);
+        if (!(await this.put('auto', r))) return;
+      }
+      localStorage.removeItem(LS + 'saida');
+    } catch {}
+  }
   // Guarda a versão anterior antes de sobrescrever
   async write(slot, data, meta) {
     const json = JSON.stringify(data), old = await this.good(slot);
     if (old) await this.put(slot + '.ant', old);
     const ok = await this.put(slot, { v: VERSION, json, sum: sum(json), meta });
     this.meta[slot] = meta;
+    if (ok && slot === 'auto' && this.ls) try {
+      localStorage.removeItem(LS + 'saida');
+    } catch {}
     return ok;
   }
   // Devolve { data, meta, rec } usando a cópia anterior se a principal estiver corrompida

@@ -1,6 +1,7 @@
 // Ícones dos itens: fotografa os modelos 3D reais do jogo em um único atlas.
 import { Scene, PerspectiveCamera, ShaderMaterial, Mesh, Vector3, Vector4, Matrix4, WebGLRenderTarget, RGBAFormat, UnsignedByteType, DoubleSide } from 'three';
 import { propTex } from '../render/materials.js';
+import { settle } from '../render/gpu.js';
 import { ITEMS } from '../systems/items.js';
 import { itemGeo } from '../systems/item-models.js';
 import { buildGeo } from '../systems/build-models.js';
@@ -46,7 +47,8 @@ function frame(geo, id) {
 }
 const atlas = { url: '', n: 0, rows: 1, at: {} };
 
-export function makeIcons(renderer, px = 128) {
+export async function makeIcons(renderer, px = 128) {
+  await settle(renderer);
   const ids = Object.keys(ITEMS), extra = ['fogueira', 'cama', 'abrigo', 'caixa', 'bancada', 'forno', 'coletor', 'poste', 'cerca'].map((k) => 'b_' + k), all = [...ids, ...extra], rows = Math.ceil(all.length / COLS), W = COLS * px, H = rows * px;
   const rt = new WebGLRenderTarget(W, H, { format: RGBAFormat, type: UnsignedByteType, depthBuffer: true, samples: 4 });
   const scene = new Scene(), cam = new PerspectiveCamera(22, 1, 0.01, 200), used = [];
@@ -90,12 +92,14 @@ export function makeIcons(renderer, px = 128) {
   renderer.setClearColor(0x000000, 0);
   renderer.clear(true, true, false);
   renderer.render(scene, cam);
-  // As geometrias voltam para a placa só quando o jogo precisar delas
-  for (const q of used) q.dispose();
-  const buf = new Uint8Array(W * H * 4);
-  renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
   renderer.setRenderTarget(null);
   renderer.setClearColor(0x000000, 1);
+  // As geometrias voltam para a placa só quando o jogo precisar delas
+  for (const q of used) q.dispose();
+  // Ler antes de a placa terminar prenderia a página
+  await settle(renderer);
+  const buf = new Uint8Array(W * H * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
   rt.dispose();
   mat.dispose();
   const cv = document.createElement('canvas');

@@ -39,7 +39,6 @@ export class Menus {
   constructor(ui) {
     this.ui = ui;
     this.host = $('#menus');
-    this.stack = [];
   }
   btn(at, t, gl, c, f, sub) {
     const b = el('button', 'btn ' + c, `${gl ? glyph(gl) : ''}<span>${esc(t)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}`, at);
@@ -51,13 +50,20 @@ export class Menus {
   }
   page(id, html) {
     this.host.innerHTML = '';
+    this.back = null;
     const p = el('section', 'cheio', html, this.host);
     p.id = id;
     return p;
   }
   clear() {
     this.host.innerHTML = '';
-    this.at = null;
+    this.at = this.back = null;
+  }
+  // Esc e o gesto de voltar do Android desfazem o que estiver por cima
+  esc() {
+    if (this.dlg?.isConnected) this.dlg.out?.();
+    else if (this.at === 'pausa') this.ui.resume();
+    else this.back?.();
   }
   title() {
     const ui = this.ui, p = this.page('capa', '<h1>Island <br>Survival 3D</h1><div class="menu"></div><p class="pe"></p>'), m = $('.menu', p), L = ui.saves.last, i = L && ui.saves.meta[L];
@@ -196,10 +202,13 @@ export class Menus {
   confirm(t, yes, f, no) {
     const c = el('div', 'confirma', `<div role="alertdialog"><p>${esc(t)}</p><div class="acoes"></div></div>`, document.body), a = $('.acoes', c);
     // no = null: não há para onde voltar, só um caminho
-    if (no !== null) this.btn(a, 'Voltar', '', '', () => {
-      c.remove();
-      no?.();
-    });
+    if (no !== null) {
+      c.out = () => {
+        c.remove();
+        no?.();
+      };
+      this.btn(a, 'Voltar', '', '', c.out);
+    }
     this.btn(a, yes, '', 'forte', () => {
       c.remove();
       f();

@@ -85,6 +85,10 @@ Cada um tem um teste para não voltar.
 - Com o giro automático travado, o jogo ficava preso no aviso “Vire o celular”. Agora um botão deita a imagem inteira.
 - Depois de um arrasto rápido, o Chrome engolia o primeiro toque em botões como “Continuar”. Agora ele não interfere nos gestos do jogo.
 - Com o celular em pé, a partida corria escondida atrás do aviso. Agora ela pausa.
+- Fechar ou recarregar a página de repente perdia o que foi jogado desde o último salvamento. Agora uma cópia instantânea é feita na saída.
+- O gesto de voltar do Android tirava a pessoa da página no meio da partida. Agora ele fecha o que estiver aberto ou pausa.
+- A tela do celular apagava durante a abertura e o sono. Agora fica acesa enquanto se joga e pode apagar na pausa.
+- O fim do carregamento prendia a página enquanto a placa de vídeo trabalhava. Agora a barra anda e os toques respondem.
 - Em placas de vídeo que só desenham em meia precisão, o jogo abria com a tela preta. Agora ele usa outro formato de cor, e o aparelho sem suporte nenhum recebe um aviso claro.
 - O teste de telas examinava painéis ainda transparentes e aprovava sem ver nada. Agora espera a tela assentar e recusa exame vazio.
 - Textos que prometiam o que o jogo não fazia: ferver água, sombra contra o calor, cama que salva, uso para concha e enxofre. Tudo passou a funcionar de verdade.

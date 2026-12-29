@@ -113,7 +113,7 @@ export default [
     let r = await V.read('s1');
     H.ok('lê o último', Math.abs(r.data.s.food - 22) < 1 && !r.rec, r.data.s.food);
     // Trunca o principal: usa a cópia anterior
-    const c = await V.raw('s1');
+    const [c] = await V.raw('s1');
     await V.put('s1', { ...c, json: c.json.slice(0, 300) });
     r = await V.read('s1');
     H.ok('principal truncado: recupera a cópia anterior', r?.rec === true && Math.abs(r.data.s.food - 44) < 1, r?.data.s.food);
@@ -135,7 +135,7 @@ export default [
     H.ok('o aviso fecha', !document.querySelector('.confirma') && !ui.busy);
     await V.remove('s1');
     await V.remove('s2');
-    H.ok('apagar limpa as duas cópias', !(await V.raw('s1')) && !(await V.raw('s1.ant')) && !V.meta.s1);
+    H.ok('apagar limpa as duas cópias', !(await V.raw('s1')).length && !(await V.raw('s1.ant')).length && !V.meta.s1);
   }],
   ['partes faltando ou trocadas não travam o carregamento', async (H, g) => {
     __save.restore(g, null);
@@ -188,6 +188,77 @@ export default [
     H.run(60);
     H.ok('depois disso um salvamento bom ainda carrega', g.inv.count('machado') === 1 && !g.dead);
   }],
+  // O navegador some com a página sem esperar o banco de dados: só uma saída de verdade mostra o que sobra
+  ['recarregar ou sair de repente não perde nada', async (p) => {
+    const L = [], ok = (nome, v, info) => L.push({ nome, ok: !!v, info: info === undefined ? '' : JSON.stringify(info) }), E = (f, a) => p.evaluate(f, a);
+    const pronto = () => p.waitForFunction(() => window.__ready, null, { timeout: 120000 }), url = p.url();
+    // Salva, anda e ganha bananas; a saída vem antes de qualquer outro salvamento
+    const joga = (x, n) => E(async ([a, b]) => {
+      __ui.menus.clear();
+      __save.restore(__game, null);
+      __ui.enter();
+      __game.wild.blind = true;
+      __game.goto(-600, 215, 0);
+      __frame(6, 1 / 30);
+      await __ui.save('auto');
+      __game.goto(a, 225, 0);
+      __game.inv.add('banana', b);
+      __frame(6, 1 / 30);
+    }, [x, n]);
+    const le = () => E(async () => {
+      const V = __ui.saves, r = await V.read('auto'), a = await V.good('auto.ant');
+      return { x: r.data.p.x, bananas: r.data.inv.s.reduce((n, s) => n + (s?.id === 'banana' ? s.n : 0), 0), antes: a && JSON.parse(a.json).p.x, sobra: localStorage.getItem('ilha-save-saida') !== null };
+    });
+    await joga(-590, 7);
+    await p.reload();
+    await pronto();
+    const A = await le();
+    ok('recarregar volta ao último instante', A.x === -590 && A.bananas === 7, A);
+    ok('o salvamento de antes vira a cópia anterior e a cópia da saída é recolhida', A.antes === -600 && !A.sobra, A);
+    await joga(-585, 4);
+    await p.goto('about:blank');
+    await p.goto(url);
+    await pronto();
+    const B = await le();
+    ok('ir para outra página também', B.x === -585 && B.bananas === 4, B);
+    // Cópia estragada ou mais velha que o salvamento não vale
+    const C = await E(async () => {
+      const V = __ui.saves, k = 'ilha-save-saida', R = [], r = await V.good('auto');
+      for (const v of ['{', JSON.stringify({ ...r, sum: 'x', meta: { when: 9e15 } }), JSON.stringify({ ...r, json: r.json.replace('-585', '-1'), meta: { when: 1 } })]) {
+        localStorage.setItem(k, v);
+        await V.settle();
+        R.push((await V.read('auto')).data.p.x);
+      }
+      return R;
+    });
+    ok('cópia estragada ou velha é ignorada', C.every((x) => x === -585), C);
+    // O banco recusou uma gravação e a versão nova ficou no localStorage: vale a mais nova, a menos que esteja estragada
+    const G = await E(async () => {
+      const V = __ui.saves, k = 'ilha-save-auto', r = await V.good('auto'), novo = { ...r, meta: { ...r.meta, when: r.meta.when + 1000 } }, R = [];
+      const soma = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
+      novo.json = r.json.replace('-585', '-577');
+      novo.sum = soma(novo.json);
+      for (const v of [novo, { ...novo, sum: 'x' }]) {
+        localStorage.setItem(k, JSON.stringify(v));
+        R.push((await V.read('auto')).data.p.x);
+      }
+      localStorage.removeItem(k);
+      return R;
+    });
+    ok('entre duas cópias boas vale a mais nova', G[0] === -577 && G[1] === -585, G);
+    // Só trocou de aplicativo: a página continua viva, o salvamento completo termina e recolhe a cópia
+    await joga(-580, 2);
+    const D = await E(async () => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      const rapida = localStorage.getItem('ilha-save-saida') !== null;
+      for (let i = 0; i < 100 && localStorage.getItem('ilha-save-saida') !== null; i++) await new Promise((r) => setTimeout(r, 50));
+      delete document.hidden;
+      return rapida;
+    }), F = await le();
+    ok('trocar de aplicativo grava a cópia na hora e depois o salvamento completo', D && F.x === -580 && !F.sobra, [D, F]);
+    return L;
+  }, { fora: true, query: '?q=0&quente&res=0.3' }],
   ['salvamento automático', async (H, g) => {
     const ui = __ui, V = ui.saves;
     __save.restore(g, null);

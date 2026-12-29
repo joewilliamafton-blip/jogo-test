@@ -11,6 +11,7 @@ import { collect, restore } from '../systems/save.js';
 import { REGIONS } from '../world/places.js';
 import { U } from '../render/uniforms.js';
 import { view } from '../utils/view.js';
+import { Awake, Back } from '../utils/device.js';
 
 const _p = new Vector3(), _t = new Vector3();
 const KEYTAB = { inventory: 'mochila', craft: 'criar', build: 'construir', map: 'mapa', journal: 'diario' };
@@ -31,6 +32,8 @@ export class UI {
     this.panel = new Panel(g, this);
     this.menus = new Menus(this);
     this.sh = $('#sombra');
+    this.awake = new Awake();
+    this.back = new Back(() => this.state === 'jogo' || (!!this.menus.at && this.menus.at !== 'capa'), () => !this.cena && this.g.input.tap('pause'));
     this.style();
     this.wire();
   }
@@ -72,7 +75,7 @@ export class UI {
     };
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden || this.state !== 'jogo') return;
-      if (!this.g.dead && this.cfg.v.autosalvar) this.save('auto');
+      if (!this.g.dead && this.cfg.v.autosalvar) this.save('auto', true);
       if (!this.paused && !this.panel.tab && !this.g.dead) this.pause();
     });
     addEventListener('resize', () => {
@@ -288,11 +291,12 @@ export class UI {
       this.lockInput(false);
     }, 'Algumas horas depois');
   }
-  async save(slot) {
+  async save(slot, leaving) {
     const g = this.g, x = g.player.ctrl.pos;
     if (this.state !== 'jogo' || g.cine || g.dead) return false;
     const near = g.explore.places.find((p) => g.explore.seen.has(p.id) && Math.hypot(p.x - x.x, p.z - x.z) < p.r + 30), reg = REGIONS[g.world.biomeAt(x.x, x.z)];
-    let foto = this.saves.meta[slot]?.foto || '';
+    const data = collect(g), meta = { day: g.time.day, h: g.time.h, place: near?.name || reg?.name || 'Costa da ilha', when: Date.now(), foto: this.saves.meta[slot]?.foto || '' };
+    if (leaving) this.saves.rush(data, meta);
     if (!g.eng.lost) try {
       g.render(0);
       const c = document.createElement('canvas'), s = g.eng.canvas, a = s.width / s.height;
@@ -300,11 +304,11 @@ export class UI {
       c.height = 150;
       const w = Math.min(s.width, s.height * (4 / 3));
       c.getContext('2d').drawImage(s, (s.width - w) / 2, 0, w, w * 0.75, 0, 0, 200, 150 * Math.min(1, a / 1.34));
-      foto = c.toDataURL('image/jpeg', 0.6);
+      meta.foto = c.toDataURL('image/jpeg', 0.6);
     } catch {}
     this.auto = 0;
     this.bed = false;
-    return this.saves.write(slot, collect(g), { day: g.time.day, h: g.time.h, place: near?.name || reg?.name || 'Costa da ilha', when: Date.now(), foto });
+    return this.saves.write(slot, data, meta);
   }
 
   // ---- Painéis ----
@@ -398,7 +402,10 @@ export class UI {
     if (this.tuning) return;
     this.hud.notes();
     const g = this.g, I = g.input, P = I.press;
+    this.awake.set(this.state === 'jogo' && !this.paused);
+    this.back.update();
     if (this.state === 'capa') {
+      if (P.pause) this.menus.esc();
       this.fly(dt);
       g.render(dt);
       I.end();
@@ -411,7 +418,7 @@ export class UI {
     // Teclas de interface
     if (P.pause) {
       if (this.panel.tab) this.close();
-      else if (this.paused) this.menus.at === 'pausa' ? this.resume() : this.menus.back?.();
+      else if (this.paused) this.menus.esc();
       else if (g.build.mode) g.build.cancel();
       else if (!g.dead) this.pause();
       P.pause = false;

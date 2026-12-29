@@ -299,6 +299,76 @@ export default [
     await vale('item arrastado: a aba seguinte abre de primeira', '.trilha button:nth-of-type(2)', () => __ui.panel.tab === 'criar');
     await p.locator('.fecha').tap();
   }), cel],
+  ['gesto de voltar do Android e tela que não apaga', caso(async ({ p, E, ok, q, tap, bt, cortina, jogo }) => {
+    await E(() => {
+      window.__luz = [];
+      window.__mesma = true;
+      Object.defineProperty(navigator, 'wakeLock', { value: { request: async (k) => {
+        const e = new EventTarget(), l = { k, solta: false, addEventListener: (...a) => e.addEventListener(...a), release: async () => ((l.solta = true), e.dispatchEvent(new Event('release'))) };
+        window.__luz.push(l);
+        return l;
+      } } });
+      __ui.title();
+      __frame(2);
+    });
+    const volta = async () => {
+      await q(1);
+      await p.goBack({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(120);
+      await q(3);
+    }, luz = () => E(() => [window.__luz.length, window.__luz.filter((l) => !l.solta).length]), fica = () => E(() => !!window.__mesma);
+    await bt('#capa .btn', 'Configurações');
+    await q(2);
+    await volta();
+    ok('nas configurações da capa, volta para a capa', (await fica()) && (await E(() => __ui.menus.at)) === 'capa', await E(() => __ui.menus.at));
+    ok('na capa a tela pode apagar', (await luz())[1] === 0, await luz());
+    await jogo();
+    await tap([600, 200]);
+    await q(2);
+    ok('jogando, pede para a tela ficar acesa', JSON.stringify(await luz()) === '[1,1]', await luz());
+    await volta();
+    ok('jogando, pausa em vez de sair da página', (await fica()) && (await E(() => __ui.menus.at)) === 'pausa');
+    ok('na pausa a tela pode apagar', (await luz())[1] === 0, await luz());
+    await bt('#pausa .btn', 'Sair para a capa');
+    await volta();
+    ok('numa pergunta, fecha só a pergunta', (await fica()) && (await E(() => !document.querySelector('.confirma') && __ui.menus.at === 'pausa' && __ui.paused)));
+    await bt('#pausa .btn', 'Configurações');
+    await volta();
+    ok('nas configurações da pausa, volta para a pausa', (await E(() => __ui.menus.at)) === 'pausa' && (await E(() => __ui.paused)));
+    await bt('#pausa .btn', 'Continuar');
+    ok('de volta ao jogo, a tela fica acesa de novo', (await luz())[1] === 1, await luz());
+    await tap('.atalhos .bt[aria-label=Mochila]');
+    await q(3);
+    const aberta = await E(() => __ui.panel.tab);
+    await volta();
+    ok('na mochila, fecha a mochila', aberta === 'mochila' && (await fica()) && !(await E(() => __ui.panel.tab)) && !(await E(() => __ui.paused)));
+    // Desmaio depois de passar pelas configurações: Esc não pode trazer o menu de pausa de volta
+    await E(() => {
+      __game.surv.damage(500, 'queda');
+      __frame(130, 1 / 30);
+    });
+    const caido = await E(() => __ui.menus.at);
+    await tap([20, 380]);
+    await volta();
+    ok('desmaiado, continua na tela do desmaio', caido === 'fim' && (await E(() => __ui.menus.at)) === 'fim', [caido, await E(() => __ui.menus.at)]);
+    await bt('#fim .btn', 'Acordar');
+    await cortina();
+    await q(3);
+    await E(() => __ui.pause());
+    await q(2);
+    await bt('#pausa .btn', 'Sair para a capa');
+    await bt('.confirma .btn', 'Sair');
+    await cortina();
+    await q(3);
+    await p.waitForTimeout(200);
+    ok('na capa não sobra passo de volta', (await E(() => __ui.state)) === 'capa' && (await E(() => !history.state)), await E(() => [__ui.state, history.state]));
+    await jogo();
+    await tap([600, 200]);
+    await q(2);
+    await volta();
+    await p.goBack({ timeout: 5000 }).catch(() => {});
+    ok('dois gestos seguidos, sem tocar entre eles, saem da página', !(await fica().catch(() => false)));
+  }), cel],
   ['desmaio, sono, pausa e configurações', caso(async ({ p, E, L, ok, toque, q, meio, tap, bt, cortina, jogo }) => {
     await jogo();
     await E(() => {
@@ -380,7 +450,7 @@ export default [
     ok('e a partida continua', await E(() => !__ui.paused && __game.input.enabled), await E(() => [__ui.paused, __game.input.enabled, String(__ui.menus.at), __ui.state, !!__game.dead, String(__ui.panel.tab)]));
   }), cel],
   // O aparelho que aceita a trava de orientação (tela cheia no Chrome) vira de verdade, sem deitar a imagem
-  ['giro travado: quando o aparelho aceita virar, a imagem não é deitada', async (p) => {
+  ['giro travado: quando o aparelho aceita virar, a imagem não fica deitada', async (p) => {
     const L = [], ok = (nome, v, info) => L.push({ nome, ok: !!v, info: info === undefined ? '' : JSON.stringify(info) });
     await p.exposeFunction('__vira', () => p.setViewportSize({ width: 851, height: 393 }));
     await p.evaluate(() => {
