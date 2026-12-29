@@ -6,6 +6,7 @@ import { clamp } from '../utils/math.js';
 import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { ico } from './icons.js';
 import { slotHTML } from './hud.js';
+import { px, py } from '../utils/view.js';
 
 const WEAR = { cabeca: ['Cabeça', 'olho'], pescoco: ['Pescoço', 'vestir'], costas: ['Costas', 'mochila'] };
 const kg = (v) => `${v.toFixed(v < 10 ? 1 : 0).replace('.', ',')} kg`;
@@ -69,7 +70,7 @@ export class InventoryUI {
     gr.addEventListener('pointerdown', (e) => {
       const c = e.target.closest('.casa');
       if (!c || (e.button && e.button > 0)) return;
-      this.drag = { v, i: c.i, c, x: e.clientX, y: e.clientY, id: e.pointerId, on: false, T: performance.now() };
+      this.drag = { v, i: c.i, c, x: px(e), y: py(e), id: e.pointerId, on: false, T: performance.now() };
     });
     gr.addEventListener('click', (e) => {
       const c = e.target.closest('.casa');
@@ -91,7 +92,7 @@ export class InventoryUI {
   move(e) {
     const d = this.drag;
     if (!d || e.pointerId !== d.id) return;
-    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    const dx = px(e) - d.x, dy = py(e) - d.y;
     if (!d.on) {
       // Movimento vertical rápido no toque é rolagem, não arrasto
       if (Math.hypot(dx, dy) < 9 || !d.v.s[d.i]) return;
@@ -101,7 +102,7 @@ export class InventoryUI {
       this.ghost = el('div', 'arr', ico(d.v.s[d.i].id), document.body);
       this.ui.sfx('pega');
     }
-    this.ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
+    this.ghost.style.transform = `translate(${px(e)}px,${py(e)}px)`;
     const o = this.over(e);
     $$('.casa.alvo').forEach((c) => c.classList.remove('alvo'));
     if (o) o.c.classList.add('alvo');

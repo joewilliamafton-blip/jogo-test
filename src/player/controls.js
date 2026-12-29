@@ -1,5 +1,6 @@
 // Entrada unificada: toque, teclado, mouse e controle. O jogo lê apenas este estado.
 import { clamp } from '../utils/math.js';
+import { view, px, py, mx, my } from '../utils/view.js';
 
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -90,10 +91,10 @@ export class Controls {
     addEventListener('contextmenu', (e) => e.preventDefault());
     document.documentElement.addEventListener('mouseleave', () => (this.cur = null));
     addEventListener('mousemove', (e) => {
-      if (this.free) this.cur = [e.clientX / innerWidth, e.clientY / innerHeight];
+      if (this.free) this.cur = [px(e) / view.w, py(e) / view.h];
       if (!this.locked && !(this.free && e.target === el) && !(e.buttons & 2)) return;
-      this.look.x += e.movementX * 0.0024;
-      this.look.y += e.movementY * 0.0024;
+      this.look.x += mx(e) * 0.0024;
+      this.look.y += my(e) * 0.0024;
     });
     el.addEventListener('wheel', (e) => (this.zoomD += Math.sign(e.deltaY)), { passive: true });
     document.addEventListener('pointerlockchange', () => {

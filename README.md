@@ -12,11 +12,13 @@ Tudo é original e gerado por código: relevo, modelos, animações, texturas, s
 2. **Pelo arquivo:** copie `dist/index.html` para o celular e abra com o Chrome.
 3. **Pela rede de casa:** no computador, rode `npm install` e `npm run dev`. No celular, no mesmo Wi-Fi, abra `http://IP-DO-COMPUTADOR:5173`.
 
+Se a tela não virar porque o giro automático está travado, toque em **Girar o jogo** e segure o aparelho deitado.
+
 Toque em **Tela cheia** no menu de pausa para esconder as barras do navegador. O primeiro carregamento prepara as texturas e os gráficos, então demora mais.
 
 ## Como rodar no computador
 
-Abra `dist/index.html` em um navegador com WebGL 2 (Chrome, Edge ou Firefox atuais).
+Abra `dist/index.html` no Chrome ou no Edge atuais. O Firefox tem o que o jogo precisa (WebGL 2 e WebAssembly), mas ainda não foi testado.
 
 Para desenvolver, com Node 20 ou mais novo:
 

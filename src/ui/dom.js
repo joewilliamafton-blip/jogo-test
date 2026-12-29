@@ -10,6 +10,9 @@ export function el(tag, cls = '', html = '', at) {
   at?.append(e);
   return e;
 }
+// Depois de um arrasto rápido o Chrome engole o próximo clique, como se o dedo só parasse uma rolagem.
+// Onde o jogo trata o dedo sozinho (câmera, manche, botões e mapa), o navegador fica fora do gesto
+export const own = (e) => e.addEventListener('touchstart', (v) => v.cancelable && !(e.classList.contains('mapa') && v.target.closest('button')) && v.preventDefault(), { passive: false });
 // Fileira de fichas que rola para o lado: a roda do mouse também move, e a borda esmaecida avisa que há mais
 export function chips(f) {
   const see = () => {

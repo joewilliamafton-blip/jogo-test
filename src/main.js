@@ -14,8 +14,11 @@ import { U } from './render/uniforms.js';
 import { testKit } from './testkit.js';
 import { Warm } from './render/warm.js';
 import { lateMats } from './render/late-mats.js';
+import { view } from './utils/view.js';
 
 const Q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i), test = Q.has('q') || Q.has('teste');
+
+$('deita').onclick = () => view.lay();
 
 async function start(hot) {
   const canvas = $('tela'), bar = (k, t) => {
@@ -96,6 +99,7 @@ async function start(hot) {
     const s = String(e), why = [
       [/webgl/i, 'Este navegador não abriu o WebGL 2, necessário para o jogo. Atualize o Chrome e tente de novo.'],
       [/webassembly/i, 'Esta página não permite WebAssembly, que a física do jogo usa. Abra o arquivo direto no Chrome.'],
+      [/ponto flutuante/, 'A placa de vídeo deste aparelho não desenha cores em alta precisão, e o jogo precisa disso. Tente em outro celular ou em um computador.'],
       [/memory|allocation/i, 'Faltou memória para abrir o jogo. Feche outros aplicativos e abas e recarregue a página.'],
     ].find(([r]) => r.test(s));
     $('cargaT').textContent = why ? why[1] : `Não consegui abrir o jogo: ${e.message || e}`;

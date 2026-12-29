@@ -90,6 +90,8 @@ Ordem do que é transparente: `render/order.js`. Nada translúcido pode ficar ab
 `ui/ui.js` controla os estados (capa, abertura, jogo, pausa) e quem recebe o toque. `panel.js` abre as abas de mochila, criação, construção, mapa, diário e estado; `menus.js` cuida das telas inteiras.
 
 - Avisos e ganhos ficam em uma camada própria (`#notas`), por cima de painéis e menus, para “Mochila cheia” ou “Jogo salvo” aparecerem onde a pessoa está olhando.
+- `utils/view.js` é a única fonte de medidas da tela e de posição do dedo. Com o celular em pé e o giro travado, o botão **Girar o jogo** tenta a trava de orientação e, se o aparelho recusar, deita a página inteira por CSS; toques, mapa, arrastos e controles deslizantes continuam certos porque leem dali. No CSS, use `--vw` e `--vh` em vez de `vw` e `vh`.
+- O jogo trata sozinho os gestos na câmera, no manche, nos botões e no mapa (`own` em `dom.js`). Sem isso o Chrome toma um arrasto rápido por rolagem e engole o clique seguinte.
 - `mobile-ui.js` mede a tela e encaixa a barra de atalhos entre o manche e os botões, em qualquer tamanho e lado escolhidos.
 - Se o navegador recusar prender o mouse ou abrir tela cheia, comum em página dentro de outra página, a câmera segue o cursor solto e o botão some.
 - Se o Android descarregar os gráficos, `ui.gone()` salva a partida e pede para recarregar.

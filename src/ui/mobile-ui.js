@@ -2,7 +2,8 @@
 import { ITEMS } from '../systems/items.js';
 import { bus } from '../utils/events.js';
 import { clamp } from '../utils/math.js';
-import { $, el, cls, gly, sty, txt, glyph } from './dom.js';
+import { $, el, cls, gly, sty, txt, glyph, own } from './dom.js';
+import { view, px, py, box } from '../utils/view.js';
 
 // x e y: centro do botão a partir do canto inferior direito; d: diâmetro
 const BT = [
@@ -37,6 +38,7 @@ export class Touch {
     this.ptr = new Map();
     this.sid = null;
     this.lid = null;
+    for (const e of [this.I.el, r, h]) own(e);
     this.look();
     this.vib();
     document.addEventListener('gesturestart', (e) => e.preventDefault());
@@ -56,7 +58,7 @@ export class Touch {
       e.stopPropagation();
       this.touched(e);
       const k = act();
-      this.ptr.set(e.pointerId, { k, b, x: e.clientX, y: e.clientY });
+      this.ptr.set(e.pointerId, { k, b, x: px(e), y: py(e) });
       try {
         b.setPointerCapture(e.pointerId);
       } catch {}
@@ -110,9 +112,9 @@ export class Touch {
     this.I.lastTouch = true;
   }
   turn(e, p) {
-    const k = 2.15 / Math.max(300, innerHeight), dx = e.clientX - p.x, dy = e.clientY - p.y;
-    p.x = e.clientX;
-    p.y = e.clientY;
+    const k = 2.15 / Math.max(300, view.h), dx = px(e) - p.x, dy = py(e) - p.y;
+    p.x = px(e);
+    p.y = py(e);
     this.I.look.x += dx * k;
     this.I.look.y += dy * k * 0.82;
   }
@@ -127,10 +129,10 @@ export class Touch {
     D.display = '';
     const n = at.querySelectorAll('.casa, .bt').length, w = at.offsetWidth, g = parseFloat(getComputedStyle(at).columnGap) || 0, m = g * 1.6;
     for (;;) {
-      const a = this.stick.getBoundingClientRect(), b = this.b.dodge.getBoundingClientRect(), [x0, x1] = a.left < b.left ? [a.right + m, b.left - m] : [b.right + m, a.left - m], q = Math.min(w, x1 - x0);
+      const a = box(this.stick), b = box(this.b.dodge), [x0, x1] = a.left < b.left ? [a.right + m, b.left - m] : [b.right + m, a.left - m], q = Math.min(w, x1 - x0);
       if (q >= n * 31 + (n - 1) * g || kb <= 0.66) {
         if (q < w) at.style.setProperty('--q', `${((q - (n - 1) * g) / n).toFixed(2)}px`);
-        at.style.left = `${clamp(innerWidth / 2, x0 + q / 2, x1 - q / 2).toFixed(1)}px`;
+        at.style.left = `${clamp(view.w / 2, x0 + q / 2, x1 - q / 2).toFixed(1)}px`;
         break;
       }
       page.setProperty('--kb', (kb -= 0.04).toFixed(2));
@@ -146,27 +148,27 @@ export class Touch {
       try {
         cv.setPointerCapture(e.pointerId);
       } catch {}
-      const left = this.ui.cfg.v.canhoto ? e.clientX > innerWidth * 0.6 : e.clientX < innerWidth * 0.4;
-      if (left && this.sid === null && e.clientY > innerHeight * 0.28) return this.grab(e);
+      const left = this.ui.cfg.v.canhoto ? px(e) > view.w * 0.6 : px(e) < view.w * 0.4;
+      if (left && this.sid === null && py(e) > view.h * 0.28) return this.grab(e);
       if (this.lid === null) {
         this.lid = e.pointerId;
-        this.lp = { x: e.clientX, y: e.clientY };
+        this.lp = { x: px(e), y: py(e) };
       } else if (this.pid === undefined || this.pid === null) {
         // Segundo dedo do lado da câmera: pinça aproxima e afasta
         this.pid = e.pointerId;
-        this.pp = { x: e.clientX, y: e.clientY };
+        this.pp = { x: px(e), y: py(e) };
         this.pd = Math.hypot(this.pp.x - this.lp.x, this.pp.y - this.lp.y);
       }
     });
     cv.addEventListener('pointermove', (e) => {
       if (e.pointerId === this.sid) return this.drag(e);
       if (e.pointerId === this.pid) {
-        this.pp = { x: e.clientX, y: e.clientY };
+        this.pp = { x: px(e), y: py(e) };
         return this.pinch();
       }
       if (e.pointerId !== this.lid) return;
       if (this.pid !== null && this.pid !== undefined) {
-        this.lp = { x: e.clientX, y: e.clientY };
+        this.lp = { x: px(e), y: py(e) };
         return this.pinch();
       }
       this.turn(e, this.lp);
@@ -182,24 +184,24 @@ export class Touch {
   }
   pinch() {
     const d = Math.hypot(this.pp.x - this.lp.x, this.pp.y - this.lp.y);
-    this.I.zoomD += ((this.pd - d) / innerHeight) * 9;
+    this.I.zoomD += ((this.pd - d) / view.h) * 9;
     this.pd = d;
   }
   grab(e) {
     this.sid = e.pointerId;
     const s = this.stick;
     s.style.transform = '';
-    const r = s.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = (this.R = r.width / 2);
+    const r = box(s), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = (this.R = r.width / 2);
     this.c = { x: cx, y: cy };
-    if (this.ui.cfg.v.manche === 'livre' || Math.hypot(e.clientX - cx, e.clientY - cy) > R * 1.2) {
-      this.c = { x: clamp(e.clientX, R + 4, innerWidth - R - 4), y: clamp(e.clientY, R, innerHeight - R - 4) };
+    if (this.ui.cfg.v.manche === 'livre' || Math.hypot(px(e) - cx, py(e) - cy) > R * 1.2) {
+      this.c = { x: clamp(px(e), R + 4, view.w - R - 4), y: clamp(py(e), R, view.h - R - 4) };
       s.style.transform = `translate(${this.c.x - cx}px,${this.c.y - cy}px)`;
     }
     this.drag(e);
   }
   drag(e) {
     const I = this.I, R = this.R * 0.8;
-    let x = (e.clientX - this.c.x) / R, y = (e.clientY - this.c.y) / R;
+    let x = (px(e) - this.c.x) / R, y = (py(e) - this.c.y) / R;
     const l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
     // Puxar bem além do anel para a frente trava a corrida, qualquer que seja a sensibilidade
     if (l > 1.75 && -y / l > 0.72 && !this.g.run && !this.lockT) {

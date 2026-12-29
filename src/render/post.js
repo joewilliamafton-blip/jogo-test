@@ -1,6 +1,6 @@
 // Pós-processamento: HDR, oclusão em tela, névoa volumétrica, brilho, profundidade de campo, tom de filme e suavização.
-import { WebGLRenderTarget, DepthTexture, UnsignedIntType, UnsignedInt101111Type, RGBFormat, UnsignedByteType, RGBAFormat, RedFormat, NearestFilter, LinearFilter, HalfFloatType, Matrix4, Vector2, Vector3, Vector4 } from 'three';
-import { Pass, makeRT } from './gpu.js';
+import { WebGLRenderTarget, DepthTexture, UnsignedIntType, UnsignedByteType, RGBAFormat, RedFormat, NearestFilter, LinearFilter, HalfFloatType, Matrix4, Vector2, Vector3, Vector4 } from 'three';
+import { Pass, makeRT, HDR } from './gpu.js';
 import { U } from './uniforms.js';
 import { PARS, FRAG } from './glsl.js';
 
@@ -162,12 +162,11 @@ export class Post {
     for (const t of [this.hdr, this.ldr, this.vo, this.ao, this.df, ...(this.bl || []), ...(this.bu || [])]) t?.dispose();
     const depth = new DepthTexture(w, h, UnsignedIntType);
     depth.minFilter = depth.magFilter = NearestFilter;
-    const packed = { format: RGBFormat, type: UnsignedInt101111Type };
-    this.hdr = new WebGLRenderTarget(w, h, { ...packed, depthTexture: depth, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
+    this.hdr = new WebGLRenderTarget(w, h, { ...HDR, depthTexture: depth, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
     this.D.uDepth.value = depth;
     this.ldr = makeRT(w, h, { type: UnsignedByteType, format: RGBAFormat });
     const v = this.q === 0 ? 5 : 4;
-    this.vo = makeRT(w / v, h / v, packed);
+    this.vo = makeRT(w / v, h / v, HDR);
     this.ao = this.q >= 2 ? makeRT(w / 2, h / 2, { type: UnsignedByteType, format: RedFormat }) : null;
     this.df = makeRT(w / 2, h / 2, { type: HalfFloatType });
     this.bl = [];
@@ -180,8 +179,8 @@ export class Post {
         bw = Math.round(bw / 2);
         bh = Math.round(bh / 2);
       }
-      this.bl.push(makeRT(bw, bh, packed));
-      this.bu.push(i < 5 ? makeRT(bw, bh, packed) : null);
+      this.bl.push(makeRT(bw, bh, HDR));
+      this.bu.push(i < 5 ? makeRT(bw, bh, HDR) : null);
     }
     this.texel.set(1 / w, 1 / h);
   }

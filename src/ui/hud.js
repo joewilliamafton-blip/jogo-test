@@ -6,6 +6,7 @@ import { bus } from '../utils/events.js';
 import { clamp, angDiff } from '../utils/math.js';
 import { $, el, txt, sty, cls, gly, glyph, esc } from './dom.js';
 import { ico } from './icons.js';
+import { view } from '../utils/view.js';
 
 const _v = new Vector3();
 const CARD = [['N', 0], ['NE', 45], ['L', 90], ['SE', 135], ['S', 180], ['SO', 225], ['O', 270], ['NO', 315]];
@@ -274,7 +275,7 @@ export class Hud {
       _v.set(t.x, t.y, t.z).project(g.camera);
       const on = _v.z < 1 && Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1;
       sty(P, 'opacity', on ? '1' : '0');
-      if (on) sty(P, 'transform', `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((0.5 - _v.y * 0.5) * innerHeight).toFixed(1)}px)`);
+      if (on) sty(P, 'transform', `translate(${((_v.x * 0.5 + 0.5) * view.w).toFixed(1)}px,${((0.5 - _v.y * 0.5) * view.h).toFixed(1)}px)`);
     } else sty(P, 'opacity', '0');
     sty(E.mira, 'opacity', cam.k1 > 0.5 || g.combat.charging || g.held?.tool?.kind === 'rod' ? '.9' : '0');
     if (this.perT > 0) {

@@ -1,5 +1,5 @@
 // Toque de verdade (eventos do navegador, vários dedos) em tela de celular deitado.
-const cel = { fora: true, touch: true, tela: { width: 851, height: 393 }, query: '?q=0&quente&res=0.35' };
+const cel = { fora: true, touch: true, tela: { width: 851, height: 393 }, query: '?q=0&quente&res=0.35' }, emPe = { ...cel, tela: { width: 393, height: 851 } };
 const kit = async (p) => {
   const cdp = await p.context().newCDPSession(p), E = (f, a) => p.evaluate(f, a), L = [];
   const K = {
@@ -43,9 +43,84 @@ const kit = async (p) => {
       await K.q(20, 1 / 30);
     },
   };
+  // Celular em pé com o giro travado: o aviso oferece deitar o jogo, e dali em diante tudo tem de funcionar igual
+  const v = p.viewportSize();
+  if (v.height > v.width) {
+    K.ok('em pé aparece o aviso com o botão', await p.locator('#deita').isVisible());
+    await p.locator('#deita').tap();
+    await p.waitForFunction(() => document.documentElement.classList.contains('deitado'), null, { timeout: 8000 }).catch(() => {});
+    K.ok('o botão deita o jogo e tira o aviso', (await E(() => document.documentElement.classList.contains('deitado'))) && !(await p.locator('#deita').isVisible()));
+  }
   return K;
 };
 const caso = (f) => new Function('return async (p) => { const K = await (' + kit.toString() + ')(p); await (' + f.toString() + ')(K); return K.L; }')();
+
+// Arrastar, dividir, segurar, vestir, largar e comer
+const mochila = async ({ p, E, L, ok, toque, q, meio, tap, bt, cortina, jogo }) => {
+  await jogo();
+  await E(() => {
+    for (const [k, n] of [['galho', 9], ['pedra', 6], ['fibra', 14], ['banana', 3], ['machado', 1], ['chapeu', 1]]) __game.inv.add(k, n);
+  });
+  await q(2);
+  await tap('.atalhos .bt[aria-label=Mochila]');
+  await q(3);
+  ok('abre pelo atalho', (await E(() => __ui.panel.tab)) === 'mochila');
+  const em = (id) => E((k) => __game.inv.s.findIndex((s) => s && s.id === k), id), casa = async (i) => {
+    const r = await p.locator('.grade .casa').nth(i).boundingBox();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  };
+  const a = await casa(await em('galho')), d = await casa(11);
+  await toque('touchStart', [[...a, 1]]);
+  for (let k = 1; k <= 8; k++) await toque('touchMove', [[a[0] + ((d[0] - a[0]) * k) / 8, a[1] + ((d[1] - a[1]) * k) / 8, 1]]);
+  await toque('touchEnd', []);
+  await q(2);
+  ok('arrasta um item para outra casa', (await em('galho')) === 11, await em('galho'));
+  await tap(await casa(11));
+  await q(1);
+  await bt('.det .btn', 'Dividir');
+  ok('divide a pilha', await E(() => __game.inv.s.filter((s) => s?.id === 'galho').length === 2 && __game.inv.count('galho') === 9));
+  await tap(await casa(await em('machado')));
+  await q(1);
+  if (await p.locator('.det .btn', { hasText: 'Guardar' }).count()) {
+    await bt('.det .btn', 'Guardar');
+    ok('guarda da mão', await E(() => !__game.held));
+  }
+  await bt('.det .btn', 'Segurar');
+  ok('segura a ferramenta', (await E(() => __game.held?.id)) === 'machado');
+  await tap(await casa(await em('chapeu')));
+  await q(1);
+  await bt('.det .btn', 'Vestir');
+  ok('veste o chapéu', (await E(() => __game.inv.wear.cabeca)) === 'chapeu');
+  const n0 = await E(() => __game.inv.count('pedra'));
+  await tap(await casa(await em('pedra')));
+  await q(1);
+  await bt('.det .btn', 'Largar 1');
+  ok('larga no chão de verdade', await E((n) => __game.inv.count('pedra') === n - 1 && [...__game.drops.list].some((o) => o.id === 'pedra'), n0));
+  const fome = await E(() => (__game.surv.food = 40));
+  await tap(await casa(await em('banana')));
+  await q(1);
+  await bt('.det .btn', 'Comer');
+  await q(90, 1 / 30);
+  ok('come e mata a fome', await E((f) => __game.surv.food > f + 3, fome), await E(() => __game.surv.food.toFixed(1)));
+  if (await E(() => !!__ui.panel.tab)) await p.locator('.fecha').tap();
+  await q(3);
+  ok('fecha e devolve o controle', await E(() => !__ui.panel.tab && __game.input.enabled));
+  // Atalhos do jogo trocam o item da mão
+  await E(() => {
+    const v = __game.inv;
+    v.clear();
+    v.add('machado', 1);
+    v.add('tocha', 1);
+    __frame(3);
+  });
+  await tap('.atalhos .casa:nth-of-type(2)');
+  await q(12);
+  const h1 = await E(() => __game.held?.id || '');
+  await tap('.atalhos .casa:nth-of-type(1)');
+  await q(12);
+  const h0 = await E(() => __game.held?.id || '');
+  ok('atalhos trocam o item da mão', h1 === 'tocha' && h0 === 'machado', [h0, h1]);
+};
 
 export default [
   ['da capa ao jogo, manche, câmera e três dedos', caso(async ({ p, E, L, ok, toque, q, meio, tap, bt, cortina, jogo }) => {
@@ -114,71 +189,8 @@ export default [
     }
     await E(() => (__game.control = __game.__ctl));
   }), cel],
-  ['mochila com o dedo', caso(async ({ p, E, L, ok, toque, q, meio, tap, bt, cortina, jogo }) => {
-    await jogo();
-    await E(() => {
-      for (const [k, n] of [['galho', 9], ['pedra', 6], ['fibra', 14], ['banana', 3], ['machado', 1], ['chapeu', 1]]) __game.inv.add(k, n);
-    });
-    await q(2);
-    await tap('.atalhos .bt[aria-label=Mochila]');
-    await q(3);
-    ok('abre pelo atalho', (await E(() => __ui.panel.tab)) === 'mochila');
-    const em = (id) => E((k) => __game.inv.s.findIndex((s) => s && s.id === k), id), casa = async (i) => {
-      const r = await p.locator('.grade .casa').nth(i).boundingBox();
-      return [r.x + r.width / 2, r.y + r.height / 2];
-    };
-    const a = await casa(await em('galho')), d = await casa(11);
-    await toque('touchStart', [[...a, 1]]);
-    for (let k = 1; k <= 8; k++) await toque('touchMove', [[a[0] + ((d[0] - a[0]) * k) / 8, a[1] + ((d[1] - a[1]) * k) / 8, 1]]);
-    await toque('touchEnd', []);
-    await q(2);
-    ok('arrasta um item para outra casa', (await em('galho')) === 11, await em('galho'));
-    await tap(await casa(11));
-    await q(1);
-    await bt('.det .btn', 'Dividir');
-    ok('divide a pilha', await E(() => __game.inv.s.filter((s) => s?.id === 'galho').length === 2 && __game.inv.count('galho') === 9));
-    await tap(await casa(await em('machado')));
-    await q(1);
-    if (await p.locator('.det .btn', { hasText: 'Guardar' }).count()) {
-      await bt('.det .btn', 'Guardar');
-      ok('guarda da mão', await E(() => !__game.held));
-    }
-    await bt('.det .btn', 'Segurar');
-    ok('segura a ferramenta', (await E(() => __game.held?.id)) === 'machado');
-    await tap(await casa(await em('chapeu')));
-    await q(1);
-    await bt('.det .btn', 'Vestir');
-    ok('veste o chapéu', (await E(() => __game.inv.wear.cabeca)) === 'chapeu');
-    const n0 = await E(() => __game.inv.count('pedra'));
-    await tap(await casa(await em('pedra')));
-    await q(1);
-    await bt('.det .btn', 'Largar 1');
-    ok('larga no chão de verdade', await E((n) => __game.inv.count('pedra') === n - 1 && [...__game.drops.list].some((o) => o.id === 'pedra'), n0));
-    const fome = await E(() => (__game.surv.food = 40));
-    await tap(await casa(await em('banana')));
-    await q(1);
-    await bt('.det .btn', 'Comer');
-    await q(90, 1 / 30);
-    ok('come e mata a fome', await E((f) => __game.surv.food > f + 3, fome), await E(() => __game.surv.food.toFixed(1)));
-    if (await E(() => !!__ui.panel.tab)) await p.locator('.fecha').tap();
-    await q(3);
-    ok('fecha e devolve o controle', await E(() => !__ui.panel.tab && __game.input.enabled));
-    // Atalhos do jogo trocam o item da mão
-    await E(() => {
-      const v = __game.inv;
-      v.clear();
-      v.add('machado', 1);
-      v.add('tocha', 1);
-      __frame(3);
-    });
-    await tap('.atalhos .casa:nth-of-type(2)');
-    await q(12);
-    const h1 = await E(() => __game.held?.id || '');
-    await tap('.atalhos .casa:nth-of-type(1)');
-    await q(12);
-    const h0 = await E(() => __game.held?.id || '');
-    ok('atalhos trocam o item da mão', h1 === 'tocha' && h0 === 'machado', [h0, h1]);
-  }), cel],
+  ['mochila com o dedo', caso(mochila), cel],
+  ['mochila com o dedo, celular em pé', caso(mochila), emPe],
   ['criar, construir, caixa e carregar', caso(async ({ p, E, L, ok, toque, q, meio, tap, bt, cortina, jogo }) => {
     await jogo();
     await E(() => {
@@ -244,6 +256,48 @@ export default [
     await q(5, 1 / 30);
     ok('carregar pelo menu devolve lugar e mochila', await E((a) => Math.abs(__game.player.ctrl.pos.x - a.x) < 0.3 && JSON.stringify(__game.inv.save()) === a.inv && !__ui.paused, A));
     await E(() => __ui.saves.remove('s1'));
+  }), cel],
+  ['depois de um arrasto rápido, o primeiro toque num botão vale', caso(async ({ p, E, ok, toque, q, tap, jogo }) => {
+    await jogo();
+    // Um passo grande e solta: para o Chrome é um arremesso, e o clique seguinte se perderia
+    const joga = async (x, y, dx, dy) => {
+      await toque('touchStart', [[x, y, 1]]);
+      await toque('touchMove', [[x + dx, y + dy, 1]]);
+      await toque('touchEnd', []);
+      await q(2);
+    }, vale = async (nome, s, f) => {
+      const c = Array.isArray(s) ? s : await p.locator(s[0] === '=' ? '.btn' : s, s[0] === '=' ? { hasText: s.slice(1) } : undefined).first().boundingBox().then((r) => [r.x + r.width / 2, r.y + r.height / 2]);
+      await tap(c);
+      await p.waitForFunction(f, null, { timeout: 1500 }).then(() => ok(nome, true), () => ok(nome, false, 'o toque se perdeu'));
+    };
+    for (const [nome, x, y, dx, dy] of [['câmera', 560, 160, 60, 10], ['manche', 90, 300, 0, -60]]) {
+      await joga(x, y, dx, dy);
+      await E(() => __ui.pause());
+      await q(2);
+      await vale(`${nome}: Continuar responde de primeira`, '=Continuar', () => !__ui.paused);
+      await q(2);
+    }
+    const b = await p.locator('#toque .bt[aria-label=Pular]').boundingBox();
+    await joga(b.x + b.width / 2, b.y + b.height / 2, 5, -60);
+    await E(() => __ui.pause());
+    await q(2);
+    await vale('botão de pular arrastado: Continuar responde de primeira', '=Continuar', () => !__ui.paused);
+    await q(20, 1 / 30);
+    await E(() => __ui.open('mapa'));
+    await q(3);
+    const m = await p.locator('.mapa').boundingBox(), k0 = await E(() => __game.explore.pins.length);
+    await joga(m.x + m.width / 2, m.y + m.height / 2, 60, 12);
+    await vale('mapa arrastado: a aba seguinte abre de primeira', '.trilha button:nth-of-type(1)', () => __ui.panel.tab === 'mochila');
+    ok('arrastar o mapa não marca ponto', (await E(() => __game.explore.pins.length)) === k0);
+    await E(() => {
+      __game.inv.add('galho', 5);
+      __frame(2);
+    });
+    const em = () => E(() => __game.inv.s.findIndex((s) => s?.id === 'galho')), i0 = await em(), de = await p.locator('.grade .casa').nth(i0).boundingBox();
+    await joga(de.x + de.width / 2, de.y + de.height / 2, de.width * 2.2, 0);
+    ok('arrasto rápido leva o item duas casas adiante', (await em()) === i0 + 2, [i0, await em()]);
+    await vale('item arrastado: a aba seguinte abre de primeira', '.trilha button:nth-of-type(2)', () => __ui.panel.tab === 'criar');
+    await p.locator('.fecha').tap();
   }), cel],
   ['desmaio, sono, pausa e configurações', caso(async ({ p, E, L, ok, toque, q, meio, tap, bt, cortina, jogo }) => {
     await jogo();
@@ -316,9 +370,108 @@ export default [
     // Girar o aparelho para retrato avisa, e voltar não perde nada
     await p.setViewportSize({ width: 393, height: 851 });
     await q(3);
-    ok('de pé, pede para girar o celular', await p.locator('#gire').isVisible());
+    ok('de pé, pede para girar o celular e pausa', (await p.locator('#gire').isVisible()) && (await E(() => __ui.paused)));
     await p.setViewportSize({ width: 851, height: 393 });
     await q(3);
-    ok('deitado, volta ao jogo', !(await p.locator('#gire').isVisible()) && (await E(() => __ui.state)) === 'jogo');
+    ok('deitado, o aviso sai', !(await p.locator('#gire').isVisible()) && (await E(() => __ui.state)) === 'jogo');
+    await bt('#pausa .btn', 'Continuar');
+    // Com a máquina cheia o clique do toque chega um pouco depois do dedo levantar
+    await p.waitForFunction(() => !__ui.paused, null, { timeout: 5000 }).catch(() => {});
+    ok('e a partida continua', await E(() => !__ui.paused && __game.input.enabled), await E(() => [__ui.paused, __game.input.enabled, String(__ui.menus.at), __ui.state, !!__game.dead, String(__ui.panel.tab)]));
   }), cel],
+  // O aparelho que aceita a trava de orientação (tela cheia no Chrome) vira de verdade, sem deitar a imagem
+  ['giro travado: quando o aparelho aceita virar, a imagem não é deitada', async (p) => {
+    const L = [], ok = (nome, v, info) => L.push({ nome, ok: !!v, info: info === undefined ? '' : JSON.stringify(info) });
+    await p.exposeFunction('__vira', () => p.setViewportSize({ width: 851, height: 393 }));
+    await p.evaluate(() => {
+      document.documentElement.requestFullscreen = async () => {};
+      Object.defineProperty(screen.orientation, 'lock', { value: (k) => ((window.__trava = k), window.__vira()) });
+    });
+    ok('em pé, o aviso está na tela', await p.locator('#deita').isVisible());
+    await p.locator('#deita').tap();
+    await p.waitForFunction(() => innerWidth > innerHeight, null, { timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(1200);
+    const r = await p.evaluate(() => { const c = document.getElementById('tela'); return [window.__trava, document.documentElement.classList.contains('deitado'), +(c.width / c.height).toFixed(2), getComputedStyle(document.getElementById('gire')).display]; });
+    ok('pede a trava deitada, vira e não deita a imagem por cima', r[0] === 'landscape' && !r[1] && r[2] > 2 && r[3] === 'none', r);
+    return L;
+  }, emPe],
+  ['giro travado: manche, câmera, listas, controles deslizantes e mapa', caso(async ({ p, E, ok, toque, q, meio, tap, bt, jogo }) => {
+    await jogo();
+    // Quem segura o aparelho deitado empurra “para a frente” na direção da borda direita física, e “para a direita” é para baixo
+    const s = await meio('.stick'), pose = () => E(() => {
+      const c = __game.player.ctrl;
+      return { x: c.pos.x, z: c.pos.z, yaw: __game.player.cam.yaw, v: Math.hypot(c.vel.x, c.vel.z), ar: !c.grounded };
+    });
+    const rumo = async (dx, dy) => {
+      const A = await pose();
+      await toque('touchStart', [[s[0], s[1], 1]]);
+      await toque('touchMove', [[s[0] + dx, s[1] + dy, 1]]);
+      await q(40, 1 / 30);
+      const B = await pose(), x = B.x - A.x, z = B.z - A.z, m = Math.hypot(x, z) || 1, F = [-Math.sin(A.yaw), -Math.cos(A.yaw)];
+      await toque('touchEnd', []);
+      await q(20, 1 / 30);
+      return { m: +m.toFixed(1), frente: +((x * F[0] + z * F[1]) / m).toFixed(2), lado: +((-x * F[1] + z * F[0]) / m).toFixed(2) };
+    };
+    const f = await rumo(45, 0), d = await rumo(0, 45);
+    ok('manche para a frente anda para onde a câmera olha', f.m > 2 && f.frente > 0.96, f);
+    ok('manche para a direita anda para a direita', d.m > 2 && d.lado > 0.9, d);
+    const a = await pose();
+    await toque('touchStart', [[210, 560, 2]]);
+    for (let i = 1; i <= 6; i++) {
+      await toque('touchMove', [[210, 560 + i * 12, 2]]);
+      await q(2, 1 / 30);
+    }
+    await toque('touchEnd', []);
+    const b = await pose();
+    ok('arrastar para a direita vira a câmera para a direita', b.yaw - a.yaw < -0.1, (b.yaw - a.yaw).toFixed(2));
+    const j = await meio('#toque .bt[aria-label=Pular]');
+    await toque('touchStart', [[...j, 3]]);
+    await q(5, 1 / 30);
+    ok('o botão de pular pula', (await pose()).ar);
+    await toque('touchEnd', []);
+    await q(40, 1 / 30);
+    // Mapa: 70 pontos à direita do jogador têm de marcar um lugar a leste, na mesma altura
+    await tap('.cima .bt[aria-label=Mapa]');
+    await q(3);
+    const m = await p.locator('.mapa').boundingBox(), N = await E(() => __game.explore.pins.length);
+    await tap([m.x + m.width / 2, m.y + m.height / 2 + 70]);
+    const P = await E(() => [__game.explore.pins.length, __game.explore.pins.at(-1), __game.player.ctrl.pos.x, __game.player.ctrl.pos.z]);
+    ok('o toque no mapa marca o ponto certo', P[0] === N + 1 && P[1].x > P[2] + 15 && Math.abs(P[1].z - P[3]) < 12, P);
+    await p.locator('.fecha').tap();
+    await q(2);
+    await tap('.cima .bt[aria-label=Pausar]');
+    await q(2);
+    await bt('#pausa .btn', 'Configurações');
+    await bt('.fichas button', 'Controles');
+    const lista = p.locator('.opcoes'), R = await lista.boundingBox(), y0 = await lista.evaluate((e) => e.scrollTop), cx = R.x + R.width / 2, cy = R.y + R.height * 0.3;
+    await toque('touchStart', [[cx - 90, cy, 1]]);
+    for (let i = 1; i <= 9; i++) await toque('touchMove', [[cx - 90 + i * 20, cy, 1]]);
+    await toque('touchEnd', []);
+    await p.waitForTimeout(250);
+    const y1 = await lista.evaluate((e) => e.scrollTop);
+    ok('a lista rola com o dedo', y1 > y0 + 60, [y0, y1]);
+    await lista.evaluate((e) => (e.scrollTop = 0));
+    await bt('.fichas button', 'Som');
+    const i = p.locator('.opcoes input[type=range]').first(), r = await i.boundingBox(), v = () => i.evaluate((e) => [+e.value, +e.min, +e.max]), x = r.x + r.width / 2;
+    await toque('touchStart', [[x, r.y + r.height * 0.1, 1]]);
+    for (let k = 1; k <= 8; k++) await toque('touchMove', [[x, r.y + r.height * (0.1 + k * 0.05), 1]]);
+    const V = await v();
+    await toque('touchEnd', []);
+    ok('o controle deslizante segue o dedo', Math.abs((V[0] - V[1]) / (V[2] - V[1]) - 0.5) < 0.04, V);
+    ok('e a escolha é guardada', (await E(() => JSON.parse(localStorage.getItem('ilha-config')).musica)) === V[0], await E(() => JSON.parse(localStorage.getItem('ilha-config')).musica));
+    await p.locator('.fecha').tap();
+    await bt('#pausa .btn', 'Continuar');
+    // Se o aparelho virar de verdade, a imagem volta ao normal; em pé de novo, continua deitada
+    await E(() => document.fullscreenElement && document.exitFullscreen());
+    await p.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
+    await p.setViewportSize({ width: 851, height: 393 });
+    await q(3);
+    const T = () => E(() => { const c = document.getElementById('tela'); return [document.documentElement.classList.contains('deitado'), +(c.width / c.height).toFixed(2), __ui.paused, getComputedStyle(document.getElementById('gire')).display]; });
+    const u = await T();
+    ok('aparelho virado de verdade: imagem normal', !u[0] && u[1] > 2 && !u[2] && u[3] === 'none', u);
+    await p.setViewportSize({ width: 393, height: 851 });
+    await q(3);
+    const w = await T();
+    ok('em pé outra vez: deitada, sem aviso nem pausa', w[0] && w[1] > 2 && !w[2] && w[3] === 'none', w);
+  }), emPe],
 ];

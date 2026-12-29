@@ -21,7 +21,7 @@ Os nomes entre parênteses são os grupos de `npm test` que conferem cada parte.
 | **Plantação** (`sobrevivencia`, `bichos`) | 7 cultivos que passam da terra preparada à planta esgotada em 8 estágios, solo que seca, chuva que rega, animais que comem a roça e cerca que impede. |
 | **Ambiente** (`mundo`) | Dia de 24 horas, sol, lua com fases, estrelas, nuvens, 7 climas, neve na montanha e cinza no vulcão. O vento mexe árvores, grama, fumaça e chuva. A grama cede e se levanta; areia, neve e lama guardam pegadas. |
 | **Áudio** (`audio`) | 233 sons em 596 amostras, som em 3D, eco de caverna, ambiente por região, passos pelo contato do pé e música que muda com a situação e sabe ficar em silêncio. |
-| **Interface** (`telas`, `toque`) | Capa, pausa, configurações, mochila, criação, construção, mapa que se revela, diário, estado do corpo, salvamento e desmaio. Tudo em português e testado de 640 × 360 a 1366 × 700. Os avisos aparecem por cima de qualquer tela. |
+| **Interface** (`telas`, `toque`) | Capa, pausa, configurações, mochila, criação, construção, mapa que se revela, diário, estado do corpo, salvamento e desmaio. Tudo em português e testado de 640 × 360 a 1366 × 700. Com o giro do celular travado, um botão deita o jogo na tela. Os avisos aparecem por cima de qualquer tela. |
 | **Salvamento** (`salvar`) | Automático, ao dormir e em três espaços manuais. Guarda jogador, itens, árvores, pedras, plantas, roça, construções, bichos, clima, mapa e história. Cópia anterior e recuperação de arquivo estragado. |
 | **Desempenho** (`qualidade`) | Baixo, Médio e Alto, mais ajustes separados. Escolha automática, resolução que se adapta e descida de nível se o aparelho não acompanhar. |
 
@@ -82,6 +82,10 @@ Cada um tem um teste para não voltar.
 - A câmera colada ao corpo mostrava a tocha flutuando na frente.
 - Avisos como “Mochila cheia” sumiam atrás de painéis e da pausa. Agora têm camada própria.
 - Em celular pequeno, a barra de atalhos ficava embaixo do botão de esquiva. Agora ela se encaixa no vão.
+- Com o giro automático travado, o jogo ficava preso no aviso “Vire o celular”. Agora um botão deita a imagem inteira.
+- Depois de um arrasto rápido, o Chrome engolia o primeiro toque em botões como “Continuar”. Agora ele não interfere nos gestos do jogo.
+- Com o celular em pé, a partida corria escondida atrás do aviso. Agora ela pausa.
+- Em placas de vídeo que só desenham em meia precisão, o jogo abria com a tela preta. Agora ele usa outro formato de cor, e o aparelho sem suporte nenhum recebe um aviso claro.
 - O teste de telas examinava painéis ainda transparentes e aprovava sem ver nada. Agora espera a tela assentar e recusa exame vazio.
 - Textos que prometiam o que o jogo não fazia: ferver água, sombra contra o calor, cama que salva, uso para concha e enxofre. Tudo passou a funcionar de verdade.
 

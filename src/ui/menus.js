@@ -2,6 +2,7 @@
 import { SLOTS } from '../systems/save.js';
 import { $, el, glyph, esc, chips } from './dom.js';
 import { clock } from './hud.js';
+import { slide } from '../utils/view.js';
 
 export const NOSTORE = 'O navegador bloqueou o armazenamento. O progresso vale só até fechar a página.';
 const Q3 = [[0, 'Baixo'], [1, 'Médio'], [2, 'Alto']], YN = [[true, 'Sim'], [false, 'Não']];
@@ -140,6 +141,7 @@ export class Menus {
           };
           Object.assign(i, { type: 'range', min: a, max: b, step: st, value: V[k], id: 'op-' + k });
           i.setAttribute('aria-label', n);
+          slide(i, () => parseFloat(getComputedStyle(i).height) * 0.7);
           show();
           i.oninput = () => {
             show();

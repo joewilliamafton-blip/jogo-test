@@ -1,10 +1,11 @@
 // Motor gráfico: renderizador, câmera, reflexo planar, sombras, qualidade adaptativa.
-import { WebGLRenderer, Scene, PerspectiveCamera, Vector3, Vector4, Plane, LinearFilter, UnsignedInt101111Type, RGBFormat, NoToneMapping, LinearSRGBColorSpace, DataTexture } from 'three';
+import { WebGLRenderer, Scene, PerspectiveCamera, Vector3, Vector4, Plane, LinearFilter, NoToneMapping, LinearSRGBColorSpace, DataTexture } from 'three';
 import { U } from './render/uniforms.js';
 import { Post } from './render/post.js';
 import { Shadows, LAYER_REFL } from './render/shadows.js';
 import { setQualityDefines } from './render/materials.js';
-import { makeRT } from './render/gpu.js';
+import { makeRT, HDR, pickHDR } from './render/gpu.js';
+import { view } from './utils/view.js';
 
 const PRESETS = [
   { name: 'Baixo', maxH: 480, minScale: 0.6 },
@@ -23,6 +24,7 @@ export class Engine {
   constructor(canvas) {
     this.canvas = canvas;
     const r = (this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }));
+    pickHDR(r);
     r.toneMapping = NoToneMapping;
     r.outputColorSpace = LinearSRGBColorSpace;
     r.autoClear = false;
@@ -84,7 +86,7 @@ export class Engine {
   }
 
   resize(force) {
-    const w = Math.max(64, innerWidth), h = Math.max(64, innerHeight), dpr = Math.min(devicePixelRatio || 1, 3);
+    const w = Math.max(64, view.w), h = Math.max(64, view.h), dpr = Math.min(devicePixelRatio || 1, 3);
     const H = Math.min(h * dpr, 1440), k = H / h;
     if (force || this.cw !== w || this.ch !== h) {
       this.cw = w;
@@ -102,7 +104,7 @@ export class Engine {
       const a = Math.round(rw * f), b = Math.round(rh * f);
       if (!this.refl || this.refl.width !== a || this.refl.height !== b) {
         this.refl?.dispose();
-        this.refl = makeRT(a, b, { format: RGBFormat, type: UnsignedInt101111Type, depthBuffer: true, minFilter: LinearFilter });
+        this.refl = makeRT(a, b, { ...HDR, depthBuffer: true, minFilter: LinearFilter });
         U.uRefl.value = this.refl.texture;
       }
     }

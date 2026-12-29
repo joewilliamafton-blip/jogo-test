@@ -10,6 +10,7 @@ import { Menus, NOSTORE } from './menus.js';
 import { collect, restore } from '../systems/save.js';
 import { REGIONS } from '../world/places.js';
 import { U } from '../render/uniforms.js';
+import { view } from '../utils/view.js';
 
 const _p = new Vector3(), _t = new Vector3();
 const KEYTAB = { inventory: 'mochila', craft: 'criar', build: 'construir', map: 'mapa', journal: 'diario' };
@@ -78,6 +79,8 @@ export class UI {
       this.g.eng.resize();
       this.touch.fit();
       this.frozen = 3;
+      // O aviso de virar o celular tampa o jogo: nada pode acontecer atrás dele
+      if (view.upright) this.pause();
     });
     this.g.eng.onLost = () => this.gone();
   }

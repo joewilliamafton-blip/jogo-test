@@ -3,7 +3,8 @@ import { HALF, SIZE, BIOME } from '../world/world-data.js';
 import { LABELS } from '../world/places.js';
 import { EN } from '../systems/explore.js';
 import { clamp, lerp } from '../utils/math.js';
-import { $, el, glyph } from './dom.js';
+import { $, el, glyph, own } from './dom.js';
+import { px, py, box } from '../utils/view.js';
 
 const PX = 880, S = SIZE / PX;
 const TINT = [[0, [196, 208, 160]], [14, [186, 203, 148]], [34, [214, 209, 150]], [70, [221, 189, 130]], [120, [200, 157, 109]], [190, [176, 133, 101]], [320, [160, 124, 104]]];
@@ -115,35 +116,36 @@ export class MapUI {
     this.ro = new ResizeObserver(() => this.fit());
     this.ro.observe(m);
     this.pt = new Map();
+    own(m);
     m.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
       m.setPointerCapture(e.pointerId);
-      this.pt.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.pt.set(e.pointerId, { x: px(e), y: py(e) });
       this.mv = 0;
       this.t0 = performance.now();
     });
     m.addEventListener('pointermove', (e) => {
       const p = this.pt.get(e.pointerId);
       if (!p) return;
-      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      const dx = px(e) - p.x, dy = py(e) - p.y;
       this.mv += Math.abs(dx) + Math.abs(dy);
       if (this.pt.size === 1) {
         this.cx -= dx / this.k;
         this.cz -= dy / this.k;
       } else {
-        const o = [...this.pt].find(([id]) => id !== e.pointerId)[1], a = Math.hypot(p.x - o.x, p.y - o.y), c = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+        const o = [...this.pt].find(([id]) => id !== e.pointerId)[1], a = Math.hypot(p.x - o.x, p.y - o.y), c = Math.hypot(px(e) - o.x, py(e) - o.y);
         if (a > 8) this.k = clamp(this.k * (c / a), this.kMin, this.kMin * 12);
         this.cx -= dx / this.k / 2;
         this.cz -= dy / this.k / 2;
         this.mv += 20;
       }
-      p.x = e.clientX;
-      p.y = e.clientY;
+      p.x = px(e);
+      p.y = py(e);
       this.draw();
     });
     const end = (e) => {
       if (!this.pt.delete(e.pointerId) || e.type !== 'pointerup' || this.mv > 9 || performance.now() - this.t0 > 500 || this.pt.size) return;
-      const r = m.getBoundingClientRect(), x = this.cx + (e.clientX - r.left - r.width / 2) / this.k, z = this.cz + (e.clientY - r.top - r.height / 2) / this.k;
+      const r = box(m), x = this.cx + (px(e) - r.left - r.width / 2) / this.k, z = this.cz + (py(e) - r.top - r.height / 2) / this.k;
       g.explore.pin(x, z);
       this.ui.sfx('ok');
       this.draw();
@@ -157,7 +159,7 @@ export class MapUI {
   }
   fit() {
     if (!this.box) return;
-    const r = this.box.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    const r = box(this.box), d = Math.min(2, devicePixelRatio || 1);
     if (!r.width) return;
     this.w = r.width;
     this.h = r.height;

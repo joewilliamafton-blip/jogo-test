@@ -1,8 +1,20 @@
 // Todas as telas em vários tamanhos: nada fora da tela, cortado, pequeno demais para o dedo, sobreposto ou com texto quebrado.
 const roteiro = async (H, g) => {
-  const ui = __ui, W = innerWidth, A = innerHeight, toque = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  const ui = __ui, emPe = innerHeight > innerWidth, [W, A] = emPe ? [innerHeight, innerWidth] : [innerWidth, innerHeight], toque = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  // Celular em pé com o giro travado: o botão do aviso deita o jogo, e o exame mede na orientação de quem joga
+  const cx0 = (e) => {
+    const r = e && e.getBoundingClientRect();
+    return r && emPe ? new DOMRect(r.top, innerWidth - r.right, r.height, r.width) : r;
+  }, fis = (x, y) => (emPe ? [innerWidth - y, x] : [x, y]);
+  if (emPe) {
+    document.getElementById('deita').click();
+    for (let i = 0; i < 60 && !document.documentElement.classList.contains('deitado'); i++) await new Promise((r) => setTimeout(r, 50));
+    H.ok('o botão do aviso deita o jogo', document.documentElement.classList.contains('deitado') && getComputedStyle(document.getElementById('gire')).display === 'none');
+    const c = document.getElementById('tela');
+    H.ok('a imagem é desenhada deitada', Math.abs(c.width / c.height - W / A) < 0.01, [c.width, c.height]);
+  }
   const vis = (e) => {
-    const r = e.getBoundingClientRect();
+    const r = cx0(e);
     if (!r.width || !r.height || e.closest('[hidden]')) return false;
     for (let p = e; p && p !== document; p = p.parentElement) {
       const s = getComputedStyle(p);
@@ -27,10 +39,10 @@ const roteiro = async (H, g) => {
     const dlg = document.querySelector('.confirma'), camada = (e) => (dlg ? dlg.contains(e) : true), bts = [...document.querySelectorAll('button, input')].filter((e) => camada(e) && vis(e));
     const caixas = [];
     for (const b of bts) {
-      const r = b.getBoundingClientRect(), s = rola(b), n = nome(b);
+      const r = cx0(b), s = rola(b), n = nome(b);
       let c = r;
       if (s) {
-        const q = s.getBoundingClientRect();
+        const q = cx0(s);
         if (r.bottom <= q.top + 1 || r.top >= q.bottom - 1 || r.right <= q.left + 1 || r.left >= q.right - 1) continue;
         c = { left: Math.max(r.left, q.left), top: Math.max(r.top, q.top), right: Math.min(r.right, q.right), bottom: Math.min(r.bottom, q.bottom) };
       } else if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > A + 1) o.push(`fora da tela: ${n} ${R(r)}`);
@@ -56,7 +68,7 @@ const roteiro = async (H, g) => {
       if (e.closest('.fita, .bussola, .mapa')) continue;
       const g0 = document.createRange();
       g0.selectNodeContents(t);
-      const r = g0.getBoundingClientRect(), sc = /auto|scroll/.test(getComputedStyle(e).overflowY) ? e : rola(e);
+      const r = cx0(g0), sc = /auto|scroll/.test(getComputedStyle(e).overflowY) ? e : rola(e);
       if (!sc && (r.left < -2 || r.right > W + 2 || r.top < -2 || r.bottom > A + 2)) o.push(`texto fora da tela: ${s.slice(0, 40)} ${R(r)}`);
       if (sc && !sc.classList.contains('fichas') && sc.scrollWidth > sc.clientWidth + 3) o.push(`folha rola para o lado: ${s.slice(0, 30)}`);
       const cs = getComputedStyle(e);
@@ -81,11 +93,11 @@ const roteiro = async (H, g) => {
     __bus.emit('gain', { id: 'corda', n: 3, first: true });
     q(1);
     assenta();
-    const L = [...document.querySelectorAll('.aviso, .ganho')], x = document.querySelector('.fecha')?.getBoundingClientRect(), f = [];
+    const L = [...document.querySelectorAll('.aviso, .ganho')], x = cx0(document.querySelector('.fecha')), f = [];
     for (const e of L) {
-      const r = e.getBoundingClientRect(), k = e.className.split(' ')[0];
+      const r = cx0(e), k = e.className.split(' ')[0];
       e.style.pointerEvents = 'auto';
-      const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const t = document.elementFromPoint(...fis(r.left + r.width / 2, r.top + r.height / 2));
       e.style.pointerEvents = '';
       if (!vis(e)) f.push(k + ' invisível');
       else if (!e.contains(t)) f.push(`${k} coberto por ${t?.id || t?.className}`);
@@ -145,7 +157,7 @@ const roteiro = async (H, g) => {
   q(14);
   ve('jogo com tudo aceso: avisos, legenda, placa e medidores');
   assenta();
-  const pl = document.querySelector('.faixa h2').getBoundingClientRect(), av = [...document.querySelectorAll('.aviso')].map((e) => e.getBoundingClientRect().bottom);
+  const pl = cx0(document.querySelector('.faixa h2')), av = [...document.querySelectorAll('.aviso')].map((e) => cx0(e).bottom);
   H.ok('três avisos e a placa do lugar não se cobrem', av.length === 3 && Math.max(...av) <= pl.top + 1, [av.map(Math.round), Math.round(pl.top)]);
   for (const k of Object.keys(__I).slice(0, 30)) if (__I[k].cat !== 'diverso') g.inv.add(k, 3);
   for (const t of ['mochila', 'criar', 'construir', 'mapa', 'diario', 'estado']) {
@@ -174,7 +186,7 @@ const roteiro = async (H, g) => {
         await new Promise((r) => setTimeout(r, 60));
         const tinha = F.classList.contains('mais');
         F.scrollLeft = 9999;
-        const u = F.lastElementChild.getBoundingClientRect(), k = F.getBoundingClientRect();
+        const u = cx0(F.lastElementChild), k = cx0(F);
         H.ok(`${t}: a última ficha fica ao alcance`, tinha && u.right <= k.right + 1 && u.left >= k.left - 1, { tinha, sobra });
         F.scrollLeft = 0;
       }
@@ -248,6 +260,8 @@ export default [
   ['celular comum 851x393', roteiro, { touch: true, tela: { width: 851, height: 393 }, query: Q }],
   ['celular comprido 960x412', roteiro, { touch: true, tela: { width: 960, height: 412 }, query: Q }],
   ['navegador com barras 780x300', roteiro, { touch: true, tela: { width: 780, height: 300 }, query: Q }],
+  ['celular em pé com o giro travado 393x851', roteiro, { touch: true, tela: { width: 393, height: 851 }, query: Q }],
+  ['celular pequeno em pé 360x640', roteiro, { touch: true, tela: { width: 360, height: 640 }, query: Q }],
   ['tablet 1180x820', roteiro, { touch: true, tela: { width: 1180, height: 820 }, query: Q }],
   ['computador 1366x700', roteiro, { tela: { width: 1366, height: 700 }, query: Q }],
 ];

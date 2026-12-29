@@ -1,5 +1,5 @@
 // Passes de tela cheia e alvos de render.
-import { BufferGeometry, BufferAttribute, ShaderMaterial, Mesh, Scene, Camera, WebGLRenderTarget, HalfFloatType, RGBAFormat, LinearFilter, ClampToEdgeWrapping, NoBlending } from 'three';
+import { BufferGeometry, BufferAttribute, ShaderMaterial, Mesh, Scene, Camera, WebGLRenderTarget, HalfFloatType, UnsignedInt101111Type, RGBAFormat, RGBFormat, LinearFilter, ClampToEdgeWrapping, NoBlending } from 'three';
 
 import { SAFE } from './glsl.js';
 
@@ -42,6 +42,16 @@ export class Pass {
   dispose() {
     this.mat.dispose();
   }
+}
+
+// Cor com brilho acima de 1. O formato compacto (R11F_G11F_B10F) pede EXT_color_buffer_float;
+// a placa que só desenha em meia precisão usa RGBA16F, com o dobro da memória
+export const HDR = { format: RGBFormat, type: UnsignedInt101111Type };
+export function pickHDR(renderer) {
+  const e = renderer.extensions;
+  if (e.has('EXT_color_buffer_float')) return;
+  if (!e.has('EXT_color_buffer_half_float')) throw new Error('sem cor em ponto flutuante');
+  Object.assign(HDR, { format: RGBAFormat, type: HalfFloatType });
 }
 
 export function makeRT(w, h, opts = {}) {

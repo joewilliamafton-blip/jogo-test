@@ -104,15 +104,57 @@ export default [
     ok('nada do jogo esbarra na política de segurança', !viol.length, viol);
     ok('Esc pausa e a tela cheia proibida não aparece', (await E('__ui.menus.at')) === 'pausa' && (await f.locator('#pausa .btn', { hasText: 'Tela cheia' }).count()) === 0);
   }), { ...Q, tolera: /pointer lock|sandbox/i }],
+  // Celulares mais simples não têm EXT_color_buffer_float; sem um formato alternativo a tela ficaria preta
+  ['placa que só desenha em meia precisão mostra a mesma imagem', caso(async (p, ok, entra) => {
+    const erros = [], n = await p.context().newPage();
+    n.on('console', (m) => /INVALID_|not valid/.test(m.text()) && erros.push(m.text().slice(0, 160)));
+    n.on('pageerror', (e) => erros.push(String(e).slice(0, 160)));
+    await n.addInitScript(() => {
+      const P = WebGL2RenderingContext.prototype, o = P.getExtension;
+      P.getExtension = function (x) { return x === 'EXT_color_buffer_float' ? null : o.call(this, x); };
+    });
+    await n.goto(p.url());
+    await n.waitForFunction(() => window.__ready, null, { timeout: 150000 });
+    // Cores médias de 8 × 5 pedaços da mesma cena, de dia, olhando a água do lago
+    const cena = () => {
+      const g = __game, gl = g.eng.renderer.getContext(), M = [];
+      g.time.total = 10;
+      __frame(8, 1 / 30);
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b);
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 8; i++) {
+        let s = 0, k = 0;
+        for (let y = ((h * j) / 5) | 0; y < (h * (j + 1)) / 5; y += 2) for (let x = ((w * i) / 8) | 0; x < (w * (i + 1)) / 8; x += 2) {
+          const q = (y * w + x) * 4;
+          s += b[q] + b[q + 1] + b[q + 2];
+          k += 3;
+        }
+        M.push(s / k);
+      }
+      return { M, tipo: g.eng.post.hdr.texture.type, refl: !!g.eng.refl };
+    };
+    const R = [];
+    for (const x of [p, n]) {
+      await x.evaluate(entra);
+      R.push(await x.evaluate(cena));
+    }
+    const [A, B] = R, d = A.M.map((v, i) => Math.abs(v - B.M[i])), luz = A.M.reduce((a, v) => a + v, 0) / 40;
+    ok('as duas páginas usam formatos de cor diferentes, com reflexo ligado', A.tipo !== B.tipo && A.refl && B.refl, [A.tipo, B.tipo, A.refl, B.refl]);
+    ok('a imagem sai igual', luz > 30 && Math.max(...d) < 6, { luz: +luz.toFixed(0), maior: +Math.max(...d).toFixed(1) });
+    ok('sem operação inválida', !erros.length, erros.slice(0, 2));
+    await n.close();
+  }), { ...Q, query: '?q=1&quente&res=0.3' }],
   ['sem WebGL ou WebAssembly, explica o motivo', caso(async (p, ok) => {
     for (const [nome, quebra, espera] of [
       ['sem WebGL 2', "HTMLCanvasElement.prototype.getContext = () => null", /WebGL 2/],
+      ['sem cor em alta precisão', "const P = WebGL2RenderingContext.prototype, o = P.getExtension; P.getExtension = function (x) { return /color_buffer/.test(x) ? null : o.call(this, x); }", /placa de vídeo.*alta precisão/],
       ['sem WebAssembly', "WebAssembly.instantiate = WebAssembly.compile = () => Promise.reject(new WebAssembly.CompileError('WebAssembly.instantiate(): bloqueado'))", /não permite WebAssembly/],
     ]) {
       const n = await p.context().newPage();
       await n.addInitScript(quebra);
       await n.goto(p.url());
-      await n.waitForFunction(() => /Este navegador|Esta página|Não consegui/.test(document.getElementById('cargaT')?.textContent || ''), null, { timeout: 60000 }).catch(() => {});
+      await n.waitForFunction(() => /Este navegador|Esta página|Não consegui|placa de vídeo/.test(document.getElementById('cargaT')?.textContent || ''), null, { timeout: 60000 }).catch(() => {});
       const t = await n.evaluate(() => document.getElementById('cargaT')?.textContent);
       ok(nome + ': a tela de carregamento diz o que fazer', espera.test(t), t);
       await n.close();
