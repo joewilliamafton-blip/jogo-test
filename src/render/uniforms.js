@@ -55,8 +55,3 @@ export const U = {
   uClrN: { value: 0 },
 };
 
-export const pick = (...names) => {
-  const o = {};
-  for (const n of names) o[n] = U[n];
-  return o;
-};

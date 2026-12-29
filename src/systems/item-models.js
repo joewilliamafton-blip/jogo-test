@@ -1,5 +1,5 @@
 // Modelos 3D dos itens (mão, chão, ícones). Origem na empunhadura, +y = cabeça da ferramenta, +z = fio.
-import { Geo, xf, srgb } from '../utils/geo.js';
+import { Geo, srgb } from '../utils/geo.js';
 import { LAYER as L } from '../render/layers.js';
 import { gnoise3, fbm3 } from '../utils/noise.js';
 
@@ -471,4 +471,4 @@ export function itemGeo(id) {
   }
   return cache[id];
 }
-export { fishGeo, C as COL, curve, wrap, handle, xf };
+export { C as COL, curve, wrap };

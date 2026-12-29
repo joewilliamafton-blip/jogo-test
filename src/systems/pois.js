@@ -13,7 +13,7 @@ import { LOOT, lootGeo, noteGeo } from './loot-models.js';
 import { itemGeo } from './item-models.js';
 import { ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
-import { clamp, damp, list, rnd } from '../utils/math.js';
+import { damp, list, rnd } from '../utils/math.js';
 import { xf } from '../utils/geo.js';
 import { FX } from '../world/particles.js';
 
@@ -420,4 +420,3 @@ export class Pois {
     }
   }
 }
-export { clamp };

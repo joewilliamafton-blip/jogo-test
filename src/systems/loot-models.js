@@ -7,7 +7,7 @@ const K = {
   metal: srgb(0xa7abad), metalD: srgb(0x6c7073), iron: srgb(0x565656), rust: srgb(0x8d5a3c), brass: srgb(0xb08a45), black: srgb(0x26262a), wood: srgb(0x9a7850), woodG: srgb(0x8d8576), woodD: srgb(0x5f4630),
   paper: srgb(0xe6dcc0), cream: srgb(0xd9d2bd), white: srgb(0xe4e2d8), green: srgb(0x3f7f52), orange: srgb(0xe07b2a), leather: srgb(0x6d4429), khaki: srgb(0xb3a47c), olive: srgb(0x6f7048), navy: srgb(0x27384e), red: srgb(0xa33a30), stone: srgb(0x98938a), stoneD: srgb(0x6f6c68), dark: srgb(0x1b1a1a),
 };
-export const BAGS = [srgb(0x7c2f2a), srgb(0x2f5a73), srgb(0x4a4f48), srgb(0xb9823a)];
+const BAGS = [srgb(0x7c2f2a), srgb(0x2f5a73), srgb(0x4a4f48), srgb(0xb9823a)];
 
 // Bandeja aberta para cima, com paredes de espessura t
 function tray(g, w, h, d, t, col, inn, layer, o = {}) {
@@ -211,7 +211,7 @@ export function lootGeo(kind, part, ci = 0, o) {
 
 // ---- Papéis, gravador, caderno, placa e foto ----
 const sheet = (g, w, d, col, cu = 0.012, s = 0) => g.set(col, L.PAPER, 1).sheet(5, 6, (u, v) => [(u - 0.5) * w, 0.004 + cu * ((2 * u - 1) ** 2 * 0.7 + gnoise2(u * 2 + s, v * 2, 5) * 0.6 + 0.3), (v - 0.5) * d], { two: true, rect: [0, 0, 1, 1] });
-export const NOTE = {
+const NOTE = {
   folha(g) {
     sheet(g, 0.21, 0.29, K.paper);
     for (let i = 0; i < 9; i++) g.set(srgb(0x4a4438), L.PLASTIC, 1).push(-0.012 + (i % 3) * 0.004, 0.012, -0.10 + i * 0.024).box(0.14 - ((i * 5) % 4) * 0.012, 0.001, 0.0035, { bevel: 0 }).pop();

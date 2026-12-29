@@ -4,7 +4,7 @@ import { Plane, seatZ, winZ, FL, ROW, Z0, Z1, NOSE, CARD } from './intro-plane.j
 import { bus } from '../utils/events.js';
 import { frameShot, ease, mix3 } from '../utils/shot.js';
 import { FX } from '../world/particles.js';
-import { clamp, lerp, smoothstep, damp, TAU } from '../utils/math.js';
+import { clamp, lerp, smoothstep, damp } from '../utils/math.js';
 
 const NIGHT = 3.15, MORNING = 8.4;
 // Cortes da cena, em segundos
@@ -434,4 +434,3 @@ export class Intro {
     } else go();
   }
 }
-export { CUT, TAU };

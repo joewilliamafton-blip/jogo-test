@@ -2,7 +2,7 @@
 import { clamp, lerp } from '../utils/math.js';
 import { bus } from '../utils/events.js';
 
-export const SOLO = { sand: 'areia', grass: 'grama', forest: 'mata', leaves: 'mata', dirt: 'terra', mud: 'lama', snow: 'neve', ice: 'gelo', ash: 'cinza', rock: 'pedra', gravel: 'cascalho', wood: 'madeira', metal: 'metal', water: 'raso' };
+const SOLO = { sand: 'areia', grass: 'grama', forest: 'mata', leaves: 'mata', dirt: 'terra', mud: 'lama', snow: 'neve', ice: 'gelo', ash: 'cinza', rock: 'pedra', gravel: 'cascalho', wood: 'madeira', metal: 'metal', water: 'raso' };
 const SOFT = new Set(['sand', 'grass', 'forest', 'leaves', 'dirt', 'gravel', 'ash']);
 const HOOF = new Set(['veado', 'cabra', 'javali']);
 

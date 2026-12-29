@@ -5,7 +5,7 @@ import { MAT } from './world-data.js';
 import { clamp, lerp, damp, num, rnd, smoothstep } from '../utils/math.js';
 import { bus } from '../utils/events.js';
 
-export const KINDS = {
+const KINDS = {
   limpo: { name: 'Céu limpo', cloud: 0.22, over: 0, haze: 0.12, wet: 0, wind: 0.28, fog: 0, bolt: 0, dur: [4, 9] },
   nublado: { name: 'Nublado', cloud: 0.66, over: 0.45, haze: 0.3, wet: 0, wind: 0.45, fog: 0.05, bolt: 0, dur: [3, 6] },
   vento: { name: 'Ventania', cloud: 0.5, over: 0.15, haze: 0.2, wet: 0, wind: 1.0, fog: 0, bolt: 0, dur: [2, 4] },
@@ -173,4 +173,3 @@ export class Weather {
     this.wetness = num(d.wet, 0, 0, 1);
   }
 }
-export { MAT };

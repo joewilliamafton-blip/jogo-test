@@ -97,6 +97,4 @@ const G = {
   casa: `<path d="M3.500 11.500 12 4l8.500 7.500M6 10v10.500h12V10"/>`,
   caixa: `<path d="M3.500 8 12 4l8.500 4v8.500L12 20.500l-8.500-4zM3.500 8l8.500 4 8.500-4M12 12v8.500"/>`,
 };
-export const has = (n) => n in G;
 export const glyph = (n, cls = '') => `<svg class="g ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G[n] || G.info}</svg>`;
-export const GLYPHS = Object.keys(G);

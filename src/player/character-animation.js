@@ -40,8 +40,6 @@ function compile(c) {
 }
 const BANK = {};
 for (const k in CLIPS) BANK[k] = compile(CLIPS[k]);
-export const clipLen = (n) => BANK[n].T;
-export const clipHit = (n) => BANK[n].hit;
 const CH = { R: 0, RW: 9, L: 10, LW: 19, LG: 20, SP: 21, HP: 24, HD: 27, FR: 29, FL: 30 };
 
 function sample(c, t, o) {
@@ -877,9 +875,6 @@ export class Animator {
   // Posição mundial da cabeça (olhos)
   eyes(out) {
     return out.copy(this.head).applyMatrix4(this.rootM);
-  }
-  boneWorld(name, out) {
-    return out.copy(this.rig.gp[this.B[name]]).applyMatrix4(this.rootM);
   }
 }
 

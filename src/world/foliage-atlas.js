@@ -3,7 +3,7 @@ import { DataTexture, RGBAFormat, UnsignedByteType, LinearMipmapLinearFilter, Li
 import { Rng } from '../utils/noise.js';
 
 // nome: [coluna, linha, largura, altura] em blocos de 1/8
-export const TILE = {
+const TILE = {
   big: [0, 0, 1, 1], small: [1, 0, 1, 1], long: [2, 0, 1, 1], umbrella: [3, 0, 1, 1], bush: [4, 0, 1, 1], acacia: [5, 0, 1, 1], gloom: [6, 0, 1, 1], ipe: [7, 0, 1, 1],
   coco: [0, 1, 1, 2], acai: [1, 1, 1, 2], banana: [2, 1, 1, 2], fern: [3, 1, 1, 2], date: [4, 1, 1, 2], pine: [5, 1, 1, 2], vine: [6, 1, 1, 2], moss: [7, 1, 1, 2],
   agave: [0, 3, 1, 1], twigs: [1, 3, 1, 1], crystal: [2, 3, 1, 1], reeds: [3, 3, 1, 1], flowers: [4, 3, 1, 1], heliconia: [5, 3, 1, 1], algae: [6, 3, 1, 1], tuft: [7, 3, 1, 1],

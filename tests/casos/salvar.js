@@ -219,8 +219,29 @@ export default [
     const w2 = V.meta.auto.when;
     ui.auto = 500;
     __frame(6, 1 / 30);
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
     await new Promise((r) => setTimeout(r, 2500));
-    H.ok('respeita a opção desligada', V.meta.auto.when === w2);
+    H.ok('respeita a opção desligada, no tempo e ao sair, mas ainda pausa', V.meta.auto.when === w2 && ui.paused);
+    ui.resume();
+    // “Deitar e salvar” é um pedido: a cama salva mesmo com a opção desligada
+    const c = g.player.ctrl.pos;
+    H.pop();
+    g.wild.blind = true;
+    H.hora(12);
+    g.sleep({ x: c.x, y: c.y, z: c.z, yaw: 0 });
+    for (let i = 0; i < 90 && g.sleeping; i++) __frame(10, 1 / 20);
+    H.ok('dormiu e acordou', !g.sleeping);
+    const w3 = V.meta.auto.when;
+    __frame(6, 1 / 30);
+    await espera(() => V.meta.auto.when > w3);
+    H.ok('dormir salva mesmo com o automático desligado', V.meta.auto.when > w3);
+    const w4 = V.meta.auto.when;
+    ui.auto = 500;
+    __frame(6, 1 / 30);
+    await new Promise((r) => setTimeout(r, 1500));
+    H.ok('e só daquela vez', V.meta.auto.when === w4);
     ui.set('autosalvar', true);
     H.ok('a foto do salvamento existe', (V.meta.auto.foto || '').startsWith('data:image/jpeg') && V.meta.auto.foto.length > 1500, V.meta.auto.foto?.length);
     // Sem armazenamento nenhum ainda dá para jogar

@@ -5,7 +5,7 @@ import { PARS, VERT, FRAG, SUBMERGE, TRIPLANAR } from './glsl.js';
 
 const GLOBALS = ['uTime', 'uVio', 'uWind', 'uWeather', 'uCam', 'uPlayerPos', 'uNoise', 'uHeightTex', 'uNormTex', 'uSunDir', 'uSunCol', 'uAmb', 'uFog', 'uFogTint', 'uUnder', 'uUnderCol', 'uSkyLut', 'uTerrSh', 'uShN', 'uShF', 'uShNM', 'uShFM', 'uShNP', 'uShFP', 'uCloudSh', 'uPN', 'uPL', 'uPC', 'uAmbK', 'uCvT', 'uCvO', 'uCvS', 'uCvK', 'uCvW'];
 
-export const defines = { SHADOW_Q: 2, FAR_SHADOW: 1, QUALITY: 2 };
+const defines = { SHADOW_Q: 2, FAR_SHADOW: 1, QUALITY: 2 };
 const registry = new Set();
 export const materials = () => registry;
 
@@ -27,7 +27,7 @@ const NMAT = /* glsl */ `
 vec3 nmul(mat4 M, vec3 n) { mat3 m = mat3(M); return normalize(m * (n / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])))); }
 `;
 
-export const BUMP = /* glsl */ `
+const BUMP = /* glsl */ `
 vec3 bumpN(vec3 N, vec3 p, vec2 uv, vec2 nxy, float k) {
   vec3 dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(uv), du2 = dFdy(uv);
   vec3 a = cross(dp2, N), b = cross(N, dp1);

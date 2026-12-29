@@ -27,7 +27,7 @@ function p8(b, o, n, chs, put) {
 }
 const s16 = (v) => (v << 16) >> 16;
 
-export class CaveData {
+class CaveData {
   constructor(pack, id) {
     const d = (this.d = CAVES[id]), m = (this.m = pack.meta(id + '.mesh')), b = pack.get(id + '.mesh'), n = m.v;
     this.id = id;

@@ -1,5 +1,5 @@
 // Barramento de eventos: liga jogabilidade, animação, efeitos e áudio sem dependência direta entre módulos.
-export class Bus {
+class Bus {
   constructor() {
     this.m = new Map();
   }

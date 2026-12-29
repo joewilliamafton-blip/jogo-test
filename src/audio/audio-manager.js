@@ -15,7 +15,7 @@ const put = (p, v, t, k) => {
 };
 
 // Som contínuo: liga sozinho quando fica audível e desliga quando some
-export class Loop {
+class Loop {
   constructor(A, name, o = {}) {
     Object.assign(this, { A, name, bus: 'amb', wide: 0, k: 0.4 }, o);
     this.v = 0;

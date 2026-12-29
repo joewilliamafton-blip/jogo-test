@@ -586,4 +586,3 @@ export class Trees {
   }
 }
 const _v = new Vector3(), _e = new Vector3(), _y = new Vector3(0, 1, 0), _q = new Quaternion(), _r = new Quaternion();
-export { GROUP };

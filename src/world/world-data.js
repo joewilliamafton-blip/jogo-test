@@ -92,14 +92,6 @@ export class WorldData {
     return h[k + N + 1] + (h[k + N] - h[k + N + 1]) * (1 - u) + (h[k + 1] - h[k + N + 1]) * (1 - v);
   }
 
-  normalAt(x, z, out, e = 0.8) {
-    const a = this.heightAt(x - e, z), b = this.heightAt(x + e, z), c = this.heightAt(x, z - e), d = this.heightAt(x, z + e);
-    const nx = a - b, nz = c - d, ny = 2 * e, l = Math.sqrt(nx * nx + ny * ny + nz * nz);
-    out.x = nx / l;
-    out.y = ny / l;
-    out.z = nz / l;
-    return out;
-  }
 
   slopeAt(x, z, e = 1.2) {
     const a = this.heightAt(x - e, z), b = this.heightAt(x + e, z), c = this.heightAt(x, z - e), d = this.heightAt(x, z + e);
@@ -174,9 +166,6 @@ export class WorldData {
     return this.trees[this.qi(x, z)] / 248;
   }
 
-  skyVis(x, z) {
-    return this.ao[this.qi(x, z)] / 255;
-  }
 
   biomeAt(x, z) {
     if (x < -HALF || z < -HALF || x > HALF || z > HALF) return 0;

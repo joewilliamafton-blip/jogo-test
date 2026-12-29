@@ -174,7 +174,7 @@ Então é assim: tire a lente de lá primeiro. O altar se cala, e o farol ganha 
 Março. O módulo do rádio está na estação da serra e a antena, no posto do vulcão. A bateria morreu com o resto.` },
   caetano2: { title: 'Quarto ano', who: C, text: `Acho que é 1983. Perdi a conta dos meses, não das luas.
 
-Fiz horta. Fiz forno. Fiz amizade com um macaco que me rouba fruta e devolve o caroço.
+Fiz horta. Fiz forno. Fiz amizade com um graxaim. Ele rouba o que eu deixo no chão e volta no dia seguinte com a cara mais limpa do mundo.
 
 Todo dia vou até o cabo ver se passa navio, e todo dia agradeço por não passar perto demais.
 
@@ -204,7 +204,7 @@ Desço amanhã e conto para a Irene, se o rádio deixar.` },
 
 Brincadeira. Não apaga. Ele puxa ar da garganta e nunca esfria.
 
-Ferro pede carvão. Cobre derrete sozinho.
+Dois de minério para um de carvão. Vale para o ferro e para o cobre.
 
 A pedra riscada fica no fundo, depois da ponte. Atravesse pelo meio e não olhe para baixo com a boca aberta.` },
   sombra: { title: 'Água debaixo da areia', who: C, text: `Segui um graxaim no pior calor da tarde. No deserto, focinho molhado é endereço.

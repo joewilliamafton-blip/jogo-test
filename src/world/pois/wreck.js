@@ -76,7 +76,7 @@ export function seat(S, x, z, o = {}) {
   S.push(0, 0.78, -0.30, -0.16, 0, 0).cb(0.5, 0.46, 0.08, { mat: 'cloth', thin: true }).pop();
   S.pop();
 }
-export function mask(S, x, y, z, len) {
+function mask(S, x, y, z, len) {
   const g = S.g, k = S.r.range(-0.05, 0.05);
   g.set(C.cream, L.PLASTIC, 0.6).tube([[x, y, z], [x + k * 0.4, y - len * 0.5, z + 0.01], [x + k, y - len, z]], 0.005, 4);
   g.set(C.yellow, L.PLASTIC, 0.6).push(x + k, y - len - 0.09, z, S.r.range(-0.3, 0.3), 0, S.r.range(-0.3, 0.3)).lathe([[0.012, 0.09], [0.034, 0.075], [0.046, 0.0], [0.042, 0.0], [0.028, 0.068]], 9).pop();

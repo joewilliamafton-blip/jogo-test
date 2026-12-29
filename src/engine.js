@@ -1,12 +1,12 @@
 // Motor gráfico: renderizador, câmera, reflexo planar, sombras, qualidade adaptativa.
-import { WebGLRenderer, Scene, PerspectiveCamera, Vector3, Vector4, Plane, Matrix4, LinearFilter, UnsignedInt101111Type, RGBFormat, NoToneMapping, LinearSRGBColorSpace, DataTexture } from 'three';
+import { WebGLRenderer, Scene, PerspectiveCamera, Vector3, Vector4, Plane, LinearFilter, UnsignedInt101111Type, RGBFormat, NoToneMapping, LinearSRGBColorSpace, DataTexture } from 'three';
 import { U } from './render/uniforms.js';
 import { Post } from './render/post.js';
 import { Shadows, LAYER_REFL } from './render/shadows.js';
 import { setQualityDefines } from './render/materials.js';
 import { makeRT } from './render/gpu.js';
 
-export const PRESETS = [
+const PRESETS = [
   { name: 'Baixo', maxH: 480, minScale: 0.6 },
   { name: 'Médio', maxH: 620, minScale: 0.6 },
   { name: 'Alto', maxH: 900, minScale: 0.6 },
@@ -183,4 +183,3 @@ export class Engine {
   }
 }
 const _p = new Vector3(), _x = new Vector3(), _y = new Vector3(), _z = new Vector3(), _n = new Vector3(), _q = new Vector3(), _pl = new Plane(), _v = new Vector4(), _w = new Vector4();
-export { Matrix4 };

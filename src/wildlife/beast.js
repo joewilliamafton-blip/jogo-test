@@ -32,7 +32,7 @@ export const beastMat = (wet, tint, fade) => charMat({
   frag: 's.emis *= uEye; if (uFade > 0.001 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) < uFade) discard;',
 });
 
-export class Body {
+class Body {
   constructor(g, D) {
     this.g = g;
     this.D = D;
@@ -485,4 +485,3 @@ export class Turtle extends Body {
     this.place();
   }
 }
-export { TAU };

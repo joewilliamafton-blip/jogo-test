@@ -1,8 +1,9 @@
 // Menus de tela inteira: capa, pausa, configurações, salvamentos, fim de jogo e confirmação.
 import { SLOTS } from '../systems/save.js';
-import { $, $$, el, glyph, esc, chips } from './dom.js';
+import { $, el, glyph, esc, chips } from './dom.js';
 import { clock } from './hud.js';
 
+export const NOSTORE = 'O navegador bloqueou o armazenamento. O progresso vale só até fechar a página.';
 const Q3 = [[0, 'Baixo'], [1, 'Médio'], [2, 'Alto']], YN = [[true, 'Sim'], [false, 'Não']];
 const OPS = {
   Gráficos: [
@@ -24,7 +25,7 @@ const OPS = {
   Jogo: [
     ['dia', 'Duração de um dia', 'Em minutos reais', [[20, '20'], [30, '30'], [45, '45'], [60, '60']]], ['ritmo', 'Fome, sede e cansaço', '', [['calmo', 'Calmo'], ['normal', 'Normal'], ['duro', 'Duro']]],
     ['medidores', 'Fome, sede e descanso na tela', '', [['sempre', 'Sempre'], ['precisar', 'Quando precisar']]],
-    ['autosalvar', 'Salvar sozinho', 'A cada três minutos, ao dormir e ao sair', YN], ['legendas', 'Legendas da história', '', YN],
+    ['autosalvar', 'Salvar sozinho', 'A cada três minutos e ao sair. Dormir sempre salva', YN], ['legendas', 'Legendas da história', '', YN],
   ],
 };
 const HELP = [
@@ -176,7 +177,7 @@ export class Menus {
         if (mode === 'salvar') this.btn(a, 'Salvar aqui', 'salvar', 'forte', () => {
           const go = async () => {
             const ok = await ui.save(s);
-            ui.hud.toast(ok ? 'Jogo salvo.' : 'O navegador bloqueou o armazenamento. O progresso vale só até fechar a página.', ok ? 'good' : 'warn');
+            ui.hud.toast(ok ? 'Jogo salvo.' : NOSTORE, ok ? 'good' : 'warn');
             draw();
           };
           m ? ui.confirm('Substituir este salvamento?', 'Substituir', go) : go();
@@ -204,4 +205,3 @@ export class Menus {
     this.dlg = c;
   }
 }
-export { $$ };

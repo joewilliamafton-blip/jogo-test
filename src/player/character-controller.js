@@ -1,12 +1,12 @@
 // Movimento físico do personagem: cápsula cinemática com aceleração, atrito por superfície, inclinação, salto, nado, mergulho e escalada curta.
 import { Vector3 } from 'three';
-import { RAPIER, GROUP, STEP } from '../physics/physics-world.js';
-import { clamp, approach, turnTo, angDiff, smoothstep } from '../utils/math.js';
+import { RAPIER, GROUP } from '../physics/physics-world.js';
+import { clamp, turnTo, angDiff, smoothstep } from '../utils/math.js';
 import { bus } from '../utils/events.js';
 
-export const RAD = 0.3, TALL = 1.76, LOW = 1.2, FLOAT = 1.42, STEP_UP = 0.46;
+const RAD = 0.3, TALL = 1.76, LOW = 1.2, FLOAT = 1.42, STEP_UP = 0.46;
 // aderência, freio, multiplicador de velocidade, fator de dano de queda
-export const SURFACE = {
+const SURFACE = {
   sand: [15, 20, 0.90, 0.72], grass: [24, 28, 1, 0.95], forest: [22, 26, 0.97, 0.9], dirt: [24, 28, 1, 1], mud: [11, 13, 0.76, 0.75], snow: [12, 14, 0.80, 0.6], ice: [4.2, 2.2, 0.98, 1.1], ash: [15, 18, 0.88, 0.8], rock: [26, 30, 1, 1.12], gravel: [17, 19, 0.95, 1], wood: [26, 30, 1, 1], metal: [22, 25, 1, 1.12], leaves: [20, 24, 0.95, 0.85], water: [10, 9, 0.8, 0],
 };
 
@@ -429,4 +429,3 @@ export class Controller {
   }
 }
 const _d = { x: 0, y: 0, z: 0 }, _f = { x: 0, z: 0 }, _n = new Vector3();
-export { STEP, approach };

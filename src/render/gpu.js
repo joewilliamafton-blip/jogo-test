@@ -1,5 +1,5 @@
 // Passes de tela cheia e alvos de render.
-import { BufferGeometry, BufferAttribute, ShaderMaterial, Mesh, Scene, Camera, WebGLRenderTarget, HalfFloatType, RGBAFormat, LinearFilter, ClampToEdgeWrapping, NoBlending, GLSL3 } from 'three';
+import { BufferGeometry, BufferAttribute, ShaderMaterial, Mesh, Scene, Camera, WebGLRenderTarget, HalfFloatType, RGBAFormat, LinearFilter, ClampToEdgeWrapping, NoBlending } from 'three';
 
 import { SAFE } from './glsl.js';
 
@@ -67,4 +67,3 @@ export function genMips(renderer, texture, target) {
   gl.bindTexture(target, null);
   renderer.state.reset();
 }
-export { GLSL3 };

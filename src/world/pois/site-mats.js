@@ -1,10 +1,10 @@
 // Materiais dos lugares: cobertura natural por bioma, escorridos de chuva, vidro sujo e peças que acendem.
 import { DoubleSide, Vector4, Vector3 } from 'three';
-import { makeMat, propMat, propTex, U } from '../../render/materials.js';
+import { makeMat, propMat, propTex } from '../../render/materials.js';
 import { CRYSTAL } from '../../render/glsl.js';
 
 // cor da cobertura (linear) + quantidade 0..1
-export const COVER = {
+const COVER = {
   limpo: [0, 0, 0, 0], sal: [0.55, 0.47, 0.34, 0.30], musgo: [0.060, 0.092, 0.022, 0.55], mata: [0.072, 0.080, 0.026, 0.72], neve: [0.80, 0.86, 0.95, 0.90],
   areia: [0.62, 0.40, 0.22, 0.62], violeta: [0.16, 0.085, 0.24, 0.50], cinza: [0.055, 0.050, 0.050, 0.72], praia: [0.60, 0.50, 0.36, 0.42],
 };
@@ -101,4 +101,3 @@ export function poolMat() {
       s.alb = mix(vCol.rgb, vec3(0.62, 0.70, 0.66), ed * 0.55); s.alpha = clamp(vMat.w + fr * 0.5 + ed * 0.25, 0.0, 0.96);`,
   });
 }
-export { U };

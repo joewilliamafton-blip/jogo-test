@@ -1,5 +1,5 @@
 // Protagonista: une controlador físico, animação, câmera, modelo e item na mão.
-import { Vector3, Vector4, Mesh, Matrix4 } from 'three';
+import { Vector3, Vector4, Mesh } from 'three';
 import { Rig, unpackModel, charMat } from '../render/rig.js';
 import { propMat } from '../render/materials.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
@@ -142,4 +142,3 @@ export class Player {
   }
 }
 const _s = new Vector3();
-export { Matrix4, clamp };

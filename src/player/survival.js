@@ -25,6 +25,7 @@ export class Survival {
     this.cause = '';
     this.near = 0;
     this.shelter = false;
+    this.shade = 0;
     this.warned = {};
   }
   get maxSt() {
@@ -163,6 +164,7 @@ export class Survival {
     const wear = g.inv.wear, fire = g.build.heatAt(c.pos), wet = g.player.wet.y;
     let t = w.temp - (this.shelter ? 0 : w.wind * 3.4) - wet * (c.swim ? 5 : 7) + fire * 24 + (this.warm > 0 ? 5 : 0) + (sprint ? 3 : 0) + (g.held?.tool?.kind === 'torch' && g.equip?.lit ? 3 : 0);
     if (this.shelter) t = Math.max(t, Math.min(17, t + 9));
+    if (!c.inCave) t -= this.shade * 9 * clamp((w.temp - 27) / 7); // no calor, a sombra alivia
     if (wear.pescoco) t += t < 17 ? ITEMS[wear.pescoco].cold : 1;
     if (wear.cabeca && t > 28) t = Math.max(28, t - ITEMS[wear.cabeca].heat);
     t += (g.lavaHeat || 0) + (g.bath?.warm || 0) * 24;

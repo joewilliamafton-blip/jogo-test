@@ -3,11 +3,11 @@ import { Vector3 } from 'three';
 import { ITEMS } from '../systems/items.js';
 import { HOT } from '../systems/inventory.js';
 import { bus } from '../utils/events.js';
-import { clamp, damp, angDiff } from '../utils/math.js';
+import { clamp, angDiff } from '../utils/math.js';
 import { $, el, txt, sty, cls, gly, glyph, esc } from './dom.js';
 import { ico } from './icons.js';
 
-const TAU = Math.PI * 2, _v = new Vector3();
+const _v = new Vector3();
 const CARD = [['N', 0], ['NE', 45], ['L', 90], ['SE', 135], ['S', 180], ['SO', 225], ['O', 270], ['NO', 315]];
 const DEG = 2.35; // largura de 1 grau na bússola
 const MED = [['fome', 'food', '--trigo', 'fome', 'Fome'], ['sede', 'water', '--ceu', 'sede', 'Sede'], ['sono', 'rest', '--sal', 'sono', 'Descanso'], ['temp', 'body', '--coral', 'calor', 'Temperatura'], ['ar', 'air', '--ceu', 'ar', 'Ar'], ['mal', 'sick', '--folha', 'mal', 'Enjoo']];
@@ -317,4 +317,3 @@ export class Hud {
     } else if (!E.fps.hidden) E.fps.hidden = true;
   }
 }
-export { TAU, damp };

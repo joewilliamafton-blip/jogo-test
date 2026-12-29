@@ -311,7 +311,7 @@ export function rockMat(uniforms) {
     side: FrontSide,
   });
 }
-export const vegGlow = { value: 1 };
+const vegGlow = { value: 1 };
 
 // ---- Impostores ----
 export function impostorMat(uniforms) {

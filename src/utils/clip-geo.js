@@ -4,7 +4,7 @@ import { LAYER } from '../render/layers.js';
 
 const NA = 16; // pos3 nor3 uv2 cor4 mat4
 // Flexibilidade (aMat.z) a partir da qual a madeira é galho; o tronco macio da bananeira tem 0.1
-export const BRANCH = 0.15;
+const BRANCH = 0.15;
 export function clipTree(geo, y0, y1, o = {}) {
   const A = geo.attributes, ix = geo.index.array, P = A.position.array, N = A.normal.array, U = A.uv.array, C = A.color.array, M = A.aMat.array, out = [], ind = [], cn = A.color.normalized ? 1 / 65535 : 1;
   const rd = (i) => [P[i * 3], P[i * 3 + 1] - (o.shift || 0), P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], U[i * 2], U[i * 2 + 1], C[i * 4] * cn, C[i * 4 + 1] * cn, C[i * 4 + 2] * cn, C[i * 4 + 3] * cn, M[i * 4], M[i * 4 + 1], M[i * 4 + 2], M[i * 4 + 3]];

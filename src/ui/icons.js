@@ -44,7 +44,7 @@ function frame(geo, id) {
   }
   return M;
 }
-export const atlas = { url: '', n: 0, rows: 1, at: {} };
+const atlas = { url: '', n: 0, rows: 1, at: {} };
 
 export function makeIcons(renderer, px = 128) {
   const ids = Object.keys(ITEMS), extra = ['fogueira', 'cama', 'abrigo', 'caixa', 'bancada', 'forno', 'coletor', 'poste', 'cerca'].map((k) => 'b_' + k), all = [...ids, ...extra], rows = Math.ceil(all.length / COLS), W = COLS * px, H = rows * px;

@@ -4,7 +4,7 @@ Jogo de sobrevivência em mundo aberto que roda no navegador, feito para celular
 
 Não há inimigos humanos. O perigo vem do frio, da fome, das quedas, da água, do clima, do vulcão e dos bichos.
 
-Tudo é original e gerado por código: relevo, modelos, animações, texturas, sons e música. O jogo inteiro cabe em um único arquivo, `dist/index.html` (cerca de 12,7 MB), e funciona sem internet depois de aberto.
+Tudo é original e gerado por código: relevo, modelos, animações, texturas, sons e música. O jogo inteiro cabe em um único arquivo, `dist/index.html` (cerca de 13 MB), e funciona sem internet depois de aberto.
 
 ## Como abrir no celular Android
 
@@ -26,6 +26,7 @@ Para desenvolver, com Node 20 ou mais novo:
 | `npm run dev` | abre um servidor em `http://localhost:5173` que remonta o jogo a cada recarga |
 | `npm run build` | gera `dist/index.html`, o arquivo final |
 | `npm test` | joga sozinho num Chromium sem tela e confere os sistemas (precisa do Playwright) |
+| `npm run lint` | procura nomes que não existem, variáveis sem uso e chaves repetidas |
 | `npm run bake` | refaz o mundo, os modelos, as cavernas e os sons em `assets/` |
 
 ## Controles
@@ -49,19 +50,19 @@ Para desenvolver, com Node 20 ou mais novo:
 | Atalhos | tocar no espaço | 1 a 6 | direcional para os lados |
 | Pausar | ícone no alto | Esc | Start |
 
-O controle serve para jogar. Nos menus, use o toque ou o mouse.
+O controle serve para jogar. Nos menus, use o toque ou o mouse. Se o navegador não deixar prender o mouse, a câmera segue o cursor solto e continua girando na borda da tela.
 
-Tamanho, transparência e lado dos botões, manche fixo ou livre, sensibilidade e vibração ficam em **Configurações, Controles**.
+Em **Configurações** dá para mudar tamanho, transparência e lado dos botões, manche fixo ou livre e sua sensibilidade, sensibilidade da câmera, vibração, qualidade gráfica, distância de visão, volumes, duração do dia, ritmo de fome e sede e se esses medidores ficam sempre na tela.
 
 ## O que dá para fazer
 
-- Explorar a ilha: montanhas nevadas a noroeste, vulcão ativo a nordeste, deserto a leste, mata no centro, cristais a oeste e praias ao sul, com 14 lugares, 4 cavernas e 27 textos que contam a história.
+- Explorar a ilha: montanhas nevadas a noroeste, vulcão ativo a nordeste, deserto a leste, mata no centro, cristais a oeste e praias ao sul, com 14 lugares, 5 cavernas e 28 textos que contam a história.
 - Coletar, derrubar árvores, minerar, pescar (11 espécies), plantar (7 cultivos), caçar e se defender.
-- Criar 41 receitas e erguer 9 construções com fogo, água da chuva, cama, baú e abrigo de verdade.
-- Cuidar de fome, sede, sono, fôlego, ar, temperatura, doença e ferimentos.
+- Criar 44 receitas e erguer 9 construções com fogo, água da chuva, cama, baú e abrigo de verdade.
+- Cuidar de fome, sede, sono, fôlego, ar, temperatura, doença e ferimentos. Água de rio pode fazer mal até ser fervida, e a sombra alivia o calor.
 - Resolver o enigma do altar, consertar o farol, chamar o resgate e decidir se vai embora.
 
-O jogo salva sozinho a cada três minutos, ao dormir e ao sair, e há três espaços para salvar à mão.
+O jogo salva sozinho a cada três minutos, ao dormir e ao sair, e há três espaços para salvar à mão. Quem preferir pode desligar o salvamento automático; dormir continua salvando.
 
 ## Documentação
 

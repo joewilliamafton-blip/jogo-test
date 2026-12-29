@@ -1,12 +1,12 @@
 // Gerente da interface: estados do jogo (capa, abertura, jogando, pausa), painéis, salvamento automático e legendas.
 import { Vector3 } from 'three';
 import { bus } from '../utils/events.js';
-import { clamp, damp, smoothstep } from '../utils/math.js';
+import { damp, smoothstep } from '../utils/math.js';
 import { $, sty, txt } from './dom.js';
 import { Hud, clock } from './hud.js';
 import { Touch } from './mobile-ui.js';
 import { Panel, PAUSES } from './panel.js';
-import { Menus } from './menus.js';
+import { Menus, NOSTORE } from './menus.js';
 import { collect, restore } from '../systems/save.js';
 import { REGIONS } from '../world/places.js';
 import { U } from '../render/uniforms.js';
@@ -58,7 +58,11 @@ export class UI {
     });
     on('hurt', (e) => e.n > 3 && this.panel.tab && this.close());
     on('settings', () => this.style());
-    on('slept', () => (this.auto = 1e3));
+    // Deitar é pedir para salvar: vale mesmo com o salvamento automático desligado
+    on('slept', () => {
+      this.auto = 1e3;
+      this.bed = true;
+    });
     on('legend', (e) => this.cfg.v.legendas && this.hud.legend(e.t, e.T));
     on('cine', (e) => this.scene(e.on ? e.k : null, e.skip));
     $('#pular').onclick = () => {
@@ -67,7 +71,7 @@ export class UI {
     };
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden || this.state !== 'jogo') return;
-      if (!this.g.dead) this.save('auto');
+      if (!this.g.dead && this.cfg.v.autosalvar) this.save('auto');
       if (!this.paused && !this.panel.tab && !this.g.dead) this.pause();
     });
     addEventListener('resize', () => {
@@ -259,6 +263,7 @@ export class UI {
     g.menu = false;
     this.scene(null);
     this.auto = 0;
+    this.bed = false;
     this.show(true);
     this.lockInput(false);
     bus.emit('scene', { k: 'jogo' });
@@ -295,6 +300,7 @@ export class UI {
       foto = c.toDataURL('image/jpeg', 0.6);
     } catch {}
     this.auto = 0;
+    this.bed = false;
     return this.saves.write(slot, collect(g), { day: g.time.day, h: g.time.h, place: near?.name || reg?.name || 'Costa da ilha', when: Date.now(), foto });
   }
 
@@ -417,8 +423,9 @@ export class UI {
       g.explore.update(dt);
       g.audio?.update(dt);
       this.auto += dt;
-      if (this.auto > 180 && this.cfg.v.autosalvar && !g.cine && !g.dead && !g.busy && !g.sleeping && !g.trees.falling.size && !g.wild?.threat?.()) {
-        this.save('auto').then((ok) => ok && this.hud.toast('Progresso salvo.', 'good'));
+      if (this.auto > 180 && (this.cfg.v.autosalvar || this.bed) && !g.cine && !g.dead && !g.busy && !g.sleeping && !g.trees.falling.size && !g.wild?.threat?.()) {
+        const bed = this.bed;
+        this.save('auto').then((ok) => (ok ? this.hud.toast('Progresso salvo.', 'good') : bed && this.hud.toast(NOSTORE, 'warn')));
       }
     } else if (this.frozen > 0) {
       g.t += dt;
@@ -457,4 +464,3 @@ export class UI {
     this.hud.goal(o ? o.t : '');
   }
 }
-export { clamp };

@@ -1,6 +1,6 @@
 // Vegetação e rochas: distribuição determinística por bioma, níveis de detalhe instanciados, impostores ao longe e estado persistente.
-import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, Frustum, Matrix4, Vector3, Vector4, Sphere, OrthographicCamera, Scene, LinearMipmapLinearFilter, LinearFilter, NearestFilter, RGBAFormat, UnsignedByteType } from 'three';
-import { hash2, rand2, vnoise2, clamp, smoothstep } from '../utils/noise.js';
+import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferGeometry, BufferAttribute, DynamicDrawUsage, Mesh, Frustum, Matrix4, Vector4, Sphere, OrthographicCamera, Scene, LinearMipmapLinearFilter, LinearFilter, NearestFilter, RGBAFormat, UnsignedByteType } from 'three';
+import { hash2, rand2, vnoise2, clamp } from '../utils/noise.js';
 import { HALF, SIZE, MAT, BIOME } from './world-data.js';
 import { SPECIES, PLANTS, ROCKS } from './tree-models.js';
 import { vegMat, rockMat, impostorMat, captureMat, rockU } from './veg-material.js';
@@ -12,9 +12,9 @@ const RC = 13, RN = Math.floor(SIZE / RC); // células de rochas
 const CH = 32, CN = SIZE / CH; // blocos de 32 m
 const PC = 2, PPC = CH / PC; // células de plantas dentro do bloco
 const BIG = 256, BN = SIZE / BIG; // blocos dos impostores
-export const S = Object.fromEntries(SPECIES.map((s, i) => [s.id, i]));
-export const P = Object.fromEntries(PLANTS.map((s, i) => [s.id, i]));
-export const R = Object.fromEntries(ROCKS.map((s, i) => [s.id, i]));
+const S = Object.fromEntries(SPECIES.map((s, i) => [s.id, i]));
+const P = Object.fromEntries(PLANTS.map((s, i) => [s.id, i]));
+const R = Object.fromEntries(ROCKS.map((s, i) => [s.id, i]));
 const RFAR = { pedra: 120, pedra2: 260, granito: 260, basalto: 230, arenito: 240, ferro: 150, cobre: 150, enxofre: 130, cristal: 280, cristalG: 1100, carvao: 90, obsidiana: 90 };
 const RLAYER = { granito: 12, pedra: 12, pedra2: 12, basalto: 14, arenito: 13, ferro: 12, cobre: 13, enxofre: 14, cristal: 15, cristalG: 15, carvao: 12, obsidiana: 14 };
 
@@ -313,6 +313,15 @@ export class Vegetation {
       return new Vector4(r * 1.02, hi * 1.01, Math.max(lo, -0.3), 0);
     });
     while (this.sp.length < 16) this.sp.push(new Vector4(1, 1, 0, 0));
+    // Copa de cada espécie como um elipsoide medido nas próprias folhas: centro, raio e meia altura
+    this.cp = this.geo.map(([g]) => {
+      const p = g.attributes.position.array, m = g.attributes.aMat.array, c = [0, 0, 0], v = [0, 0, 0], L = [];
+      for (let i = 0; i < m.length; i += 4) if (m[i] < 0) L.push((i / 4) * 3);
+      if (L.length < 60) return null;
+      for (const i of L) for (let k = 0; k < 3; k++) c[k] += p[i + k] / L.length;
+      for (const i of L) for (let k = 0; k < 3; k++) v[k] += (p[i + k] - c[k]) ** 2 / L.length;
+      return [...c, Math.sqrt(1.8 * (v[0] + v[2])), Math.sqrt(3.6 * v[1])];
+    });
   }
 
   // Renderiza 8 vistas de cada espécie para o atlas de impostores
@@ -447,6 +456,21 @@ export class Vegetation {
       const q = (this.tx[t] - x) ** 2 + (this.tz[t] - z) ** 2;
       if (q <= r * r) cb(t, q);
     }
+  }
+  // Parte da luz que as copas seguram entre um ponto e a direção d (0..1)
+  canopy(x, y, z, d, standing) {
+    let T = 0;
+    this.treesNear(x, z, Math.min(34, 24 / Math.max(d.y, 0.2)), (t) => {
+      const C = this.tst[t] === 0 || (this.tst[t] === 2 && standing?.(t)) ? this.cp[this.tk[t]] : null;
+      if (!C) return;
+      const s = this.ts[t], ca = Math.cos(this.ta[t]), sa = Math.sin(this.ta[t]), R = C[3] * s, H = C[4] * s;
+      const ox = (x - this.tx[t] - s * (C[0] * ca + C[2] * sa)) / R, oy = (y - this.ty[t] - s * C[1]) / H, oz = (z - this.tz[t] - s * (C[2] * ca - C[0] * sa)) / R;
+      const dx = d.x / R, dy = d.y / H, dz = d.z / R, a = dx * dx + dy * dy + dz * dz, b = ox * dx + oy * dy + oz * dz, q = b * b - a * (ox * ox + oy * oy + oz * oz - 1);
+      if (q <= 0) return;
+      const r = Math.sqrt(q), t1 = (r - b) / a, t0 = Math.max(0, (-b - r) / a);
+      if (t1 > t0) T += (t1 - t0) * Math.sqrt(a) * 0.8;
+    });
+    return 1 - Math.exp(-T);
   }
   treeRadius(t) {
     return SPECIES[this.tk[t]].r * this.ts[t];
@@ -737,4 +761,3 @@ function order(n) {
   }
   return o;
 }
-export { SPECIES, PLANTS, ROCKS, smoothstep, Vector3 };

@@ -1,5 +1,5 @@
 // Núcleo do jogo: liga todos os sistemas, traduz a entrada em ações, controla tempo, ações do personagem e o ciclo de quadro.
-import { Vector3, Mesh } from 'three';
+import { Mesh } from 'three';
 import { U } from './render/uniforms.js';
 import { propMat } from './render/materials.js';
 import { cast, uncast, LAYER_REFL } from './render/shadows.js';
@@ -11,6 +11,7 @@ import { Weather } from './world/weather.js';
 import { Ambience } from './world/ambience.js';
 import { ClearZones } from './world/clear-zones.js';
 import { PRINT } from './world/ground-fx.js';
+import { GROUP } from './physics/physics-world.js';
 import { Player } from './player/player.js';
 import { CLIPS } from './player/clips.js';
 import { Survival, COST } from './player/survival.js';
@@ -36,12 +37,12 @@ import { Caves } from './world/caves/index.js';
 import { ITEMS } from './systems/items.js';
 import { itemGeo } from './systems/item-models.js';
 import { bus } from './utils/events.js';
-import { angDiff, clamp, damp, lerp, rnd, smoothstep } from './utils/math.js';
+import { clamp, damp, lerp, rnd, smoothstep } from './utils/math.js';
 
 const SOIL = { sand: [0.62, 0.50, 0.34], grass: [0.16, 0.14, 0.06], forest: [0.13, 0.095, 0.055], dirt: [0.23, 0.155, 0.095], mud: [0.12, 0.085, 0.055], snow: [0.85, 0.89, 0.96], ice: [0.8, 0.88, 0.95], ash: [0.085, 0.08, 0.08], rock: [0.32, 0.30, 0.28], gravel: [0.36, 0.33, 0.29] };
 // pegada: profundidade seca, ganho com solo úmido
 const MARK = { sand: [0.80, 0.1], snow: [1, 0], mud: [0.95, 0], ash: [0.65, 0.1], dirt: [0.16, 0.6], forest: [0.10, 0.45], grass: [0.05, 0.35], gravel: [0.12, 0.1] };
-export const NIGHT0 = 18.7, NIGHT1 = 5.4;
+const NIGHT0 = 18.7, NIGHT1 = 5.4;
 
 export class Game {
   constructor(ctx, input) {
@@ -502,6 +503,7 @@ export class Game {
       if (L) d = Math.min(d, Math.hypot(Math.max(0, L.d - L.r), p.y - L.y) + 2);
       this.lavaHeat = 34 * clamp(1 - Math.max(0, d) / 16) ** 1.5;
       this.surv.shelter = c.inCave || this.build.covered(p.x, p.y + 0.8, p.z);
+      this.surv.shade = this.shadeAt(p);
       this.build.refreshCover();
       this.indoorT = c.inCave ? 0 : this.build.roofAt(p.x, p.y + 0.8, p.z)?.dark || 0;
     }
@@ -610,6 +612,15 @@ export class Game {
     } else E.reflOn = Math.max(0, E.reflOn - dt * 5);
   }
 
+  // Quanto do sol não chega ao corpo: relevo, parede, rocha ou copa no caminho (0 em pleno sol, 1 na sombra)
+  shadeAt(p) {
+    const d = this.sky.sun, x = p.x, y = p.y + 1.2, z = p.z;
+    if (this.surv.shelter || d.y < 0.04) return 1;
+    for (let k = 12; k < 420; k *= 1.35) if (this.world.heightAt(x + d.x * k, z + d.z * k) > y + d.y * k) return 1;
+    if (this.phys.cast(x, y, z, d.x, d.y, d.z, 45, GROUP.Q_SUN)) return 1;
+    return this.veg.canopy(x, y, z, d, (t) => this.trees.heroes.has(t));
+  }
+
   // ---- Quadro ----
   update(dt) {
     this.t += dt;
@@ -702,4 +713,3 @@ export class Game {
     this.eng.render(dt, this.focus || this.player.ctrl.view);
   }
 }
-export { angDiff, Vector3 };

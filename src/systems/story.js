@@ -131,7 +131,7 @@ export class Story {
     const base = R.has('marina') || X.has('acampamento'), way = base || R.has('carta') || R.has('rota') || X.has('farol');
     add('Vasculhe os destroços do avião', n >= 3, `${Math.min(n, 3)} de 3 bagagens abertas. Ainda tem comida, remédio e tecido por ali.`, S.queda);
     add('Procure notícias dos outros passageiros', R.has('marina'), 'A frente do avião parou na linha das árvores. Olhe na cabine de comando.', S.queda);
-    add('Beba água doce', F.has('agua'), 'Um riacho desce até a praia, a noroeste dos destroços. Coco também mata a sede.');
+    add('Beba água doce', F.has('agua'), 'Um riacho desce até a praia, a noroeste dos destroços. Fervida, a água não faz mal. Coco também mata a sede.');
     add('Crie um machado de pedra', g.inv.seen.has('machado') || g.inv.seen.has('machadoF'), 'Uma pedra, dois galhos e três fibras. Está em Criar.');
     add('Acenda uma fogueira', F.has('fogo'), 'Monte em Construir e guarde fibra ou folhas para a faísca.');
     if (base) add('Suba a trilha até o acampamento antigo', X.has('acampamento'), 'Marina viu barracas ao norte dos destroços.', S.acampamento);

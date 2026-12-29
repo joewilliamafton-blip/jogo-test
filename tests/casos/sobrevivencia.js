@@ -372,6 +372,64 @@ export default [
     H.until(() => !g.sleeping, 4000, 1 / 30);
     H.ok('acorda de manhã, descansado', !g.sleeping && S.rest > 65 && g.time.h > 4 && g.time.h < 11, `${g.time.h.toFixed(1)} h, descanso ${S.rest.toFixed(0)}`);
   }],
+  ['a sombra refresca de verdade', async (H, g) => {
+    const S = g.surv, V = g.veg, W = g.world, sol = g.sky.sun;
+    g.weather.load({ kind: 'limpo', left: 99, wet: 0 });
+    H.at(600, -150, 0);
+    H.hora(12.5);
+    H.run(30);
+    // Chega com calor e fica parado: dali em diante o corpo esquenta mais ou esfria
+    const sente = (x, z) => {
+      H.at(x, z, 0);
+      S.body = 40;
+      S.water = S.food = 90;
+      H.run(60 * 9, 1 / 30);
+      return { sombra: S.shade, t: S.feel, corpo: S.body, ar: g.weather.temp };
+    };
+    // Tamareira grande e isolada no deserto: a sombra cai do lado oposto ao sol
+    let T = null;
+    for (let i = 0; i < V.tx.length && !T; i++) {
+      if (__SP(V.tk[i]).id !== 'tamareira' || V.tst[i] || V.ts[i] < 0.9) continue;
+      const C = V.cp[V.tk[i]], s = V.ts[i], ca = Math.cos(V.ta[i]), sa = Math.sin(V.ta[i]), k = (V.ty[i] + C[1] * s - W.heightAt(V.tx[i], V.tz[i]) - 1.2) / sol.y;
+      const x = V.tx[i] + s * (C[0] * ca + C[2] * sa) - sol.x * k, z = V.tz[i] + s * (C[2] * ca - C[0] * sa) - sol.z * k;
+      if (Math.abs(W.heightAt(x, z) - V.ty[i]) > 0.8 || W.waterLevel(x, z) > W.heightAt(x, z) - 0.5) continue;
+      // Um ponto aberto perto dali, longe de qualquer copa
+      for (let a = 0; a < 6.28 && !T; a += 0.4) for (const r of [14, 20, 28]) {
+        const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, y = W.heightAt(X, Z);
+        let livre = Math.abs(y - V.ty[i]) < 3 && W.waterLevel(X, Z) < y - 0.5;
+        V.treesNear(X, Z, 13, () => (livre = false));
+        if (livre) {
+          T = { i, x, z, X, Z };
+          break;
+        }
+      }
+    }
+    H.ok('há uma tamareira isolada para testar', !!T);
+    if (!T) return;
+    sente(T.X, T.Z); // o ar da região se assenta antes de medir
+    const aberto = sente(T.X, T.Z), copa = sente(T.x, T.z), txt = (q) => `sombra ${q.sombra.toFixed(2)}, sente ${q.t.toFixed(1)} °C com ar a ${q.ar.toFixed(1)}, corpo ${q.corpo.toFixed(0)}`;
+    H.ok('em campo aberto o sol bate em cheio e o corpo esquenta mais', aberto.sombra < 0.05 && aberto.corpo > 48, txt(aberto));
+    H.ok('debaixo da copa há sombra', copa.sombra > 0.5, txt(copa));
+    H.ok('e nela o corpo esfria', copa.t < aberto.t - 4 && copa.corpo < 28, `${aberto.t.toFixed(1)} → ${copa.t.toFixed(1)} °C, corpo ${aberto.corpo.toFixed(0)} e ${copa.corpo.toFixed(0)}`);
+    // Sem a árvore, a sombra some
+    V.setTree(T.i, 1);
+    const toco = sente(T.x, T.z);
+    H.ok('derrubada a árvore, a sombra acaba', toco.sombra < 0.05 && toco.t > copa.t + 4, txt(toco));
+    V.setTree(T.i, 0);
+    // Parede entre o corpo e o sol
+    H.at(T.X, T.Z, 0);
+    H.run(10);
+    const c = g.player.ctrl.pos, laje = g.phys.collider(__RAPIER.ColliderDesc.cuboid(4, 0.2, 4).setTranslation(c.x + sol.x * 6, c.y + 1.2 + sol.y * 6, c.z + sol.z * 6), { type: 'site', surface: 'rock' });
+    H.run(30);
+    H.ok('uma laje no caminho do sol faz sombra', S.shade === 1, S.shade.toFixed(2));
+    g.phys.rw.removeCollider(laje, false);
+    H.run(30);
+    H.ok('sem a laje, o sol volta', S.shade < 0.05, S.shade.toFixed(2));
+    // De noite não há sol, e a sombra não esfria mais ainda
+    H.hora(1);
+    H.run(60 * 15, 1 / 30);
+    H.ok('de noite a sombra não conta', S.shade === 1 && g.weather.temp < 24 && Math.abs(S.feel - (g.weather.temp - g.weather.wind * 3.4)) < 1.5, `sente ${S.feel.toFixed(1)}, ar ${g.weather.temp.toFixed(1)}`);
+  }],
   ['clima, dia e noite', async (H, g) => {
     const W = g.weather, U = H.U;
     H.at(-20, 190, 0);

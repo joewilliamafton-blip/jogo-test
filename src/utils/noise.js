@@ -11,7 +11,7 @@ export function rand2(ix, iy, seed = 0) {
   return hash2(ix, iy, seed) / 4294967296;
 }
 
-export function hash3(ix, iy, iz, seed = 0) {
+function hash3(ix, iy, iz, seed = 0) {
   return hash2(ix, hash2(iy, iz, seed) | 0, seed + 77);
 }
 
@@ -100,23 +100,6 @@ export function ridged2(x, y, oct = 4, seed = 0, lac = 2.07, gain = 0.5) {
   return s / n;
 }
 
-export function worley2(x, y, seed = 0) {
-  const ix = Math.floor(x), iy = Math.floor(y);
-  let f1 = 9, f2 = 9, id = 0;
-  for (let j = -1; j <= 1; j++) {
-    for (let i = -1; i <= 1; i++) {
-      const h = hash2(ix + i, iy + j, seed);
-      const px = ix + i + (h & 0xffff) / 65536, py = iy + j + (h >>> 16) / 65536;
-      const d = (px - x) * (px - x) + (py - y) * (py - y);
-      if (d < f1) {
-        f2 = f1;
-        f1 = d;
-        id = h;
-      } else if (d < f2) f2 = d;
-    }
-  }
-  return [Math.sqrt(f1), Math.sqrt(f2), id];
-}
 
 const G3 = [1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1, 0, 1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, -1, 0, 1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1, 1, 1, 0, -1, 1, 0, 0, -1, 1, 0, -1, -1];
 
@@ -156,7 +139,7 @@ export const smoothstep = (a, b, x) => {
   const t = clamp((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-export const smin = (a, b, k) => {
+const smin = (a, b, k) => {
   const h = clamp(0.5 + (0.5 * (b - a)) / k);
   return lerp(b, a, h) - k * h * (1 - h);
 };

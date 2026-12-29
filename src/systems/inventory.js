@@ -261,6 +261,5 @@ export class Inventory {
     this.changed();
   }
 }
-export { matches };
 // Sorteio de quantidade entre mínimo e máximo
 export const roll = (a, b) => a + Math.floor(rnd(b - a + 1));

@@ -1,7 +1,6 @@
 // Câmera em terceira e primeira pessoa: segue com suavidade, desvia de obstáculos, zoom, mira no ombro e tremor.
-import { Vector3, Matrix4, Quaternion, Euler } from 'three';
+import { Vector3, Quaternion, Euler } from 'three';
 import { angDiff, clamp, damp, lerp, smoothstep } from '../utils/math.js';
-import { GROUP } from '../physics/physics-world.js';
 
 export class CameraRig {
   constructor(cam, phys, world) {
@@ -167,4 +166,3 @@ export class CameraRig {
   }
 }
 const _one = new Vector3(1, 1, 1), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _f = new Vector3(), _r = new Vector3(), _g = new Vector3(), _h = new Vector3(), _q = new Quaternion(), _e = new Euler();
-export { Matrix4, GROUP };

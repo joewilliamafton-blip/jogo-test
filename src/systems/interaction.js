@@ -1,5 +1,5 @@
 // Interação contextual: cada sistema oferece alvos próximos e o melhor vira o aviso na tela.
-import { angDiff, clamp } from '../utils/math.js';
+import { angDiff } from '../utils/math.js';
 import { bus } from '../utils/events.js';
 
 export class Interaction {
@@ -65,4 +65,3 @@ export class Interaction {
     return true;
   }
 }
-export { clamp };

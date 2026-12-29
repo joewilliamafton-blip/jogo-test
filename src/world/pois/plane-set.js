@@ -3,9 +3,9 @@
 import { CanvasTexture, SRGBColorSpace, LinearFilter } from 'three';
 import { C, L, TAU, srgb } from './kit.js';
 import { dRect } from './decals.js';
-import { cabin, seat, bin, nose, foil, engine, shell, extrude, face, hullDecal, skinCol, suitcase, R0, FL, PITCH, PANEL, PRIMER, VINYL } from './wreck.js';
+import { cabin, seat, nose, foil, engine, shell, extrude, hullDecal, skinCol, suitcase, R0, FL, PITCH, PANEL, VINYL } from './wreck.js';
 
-export { FL, PITCH, R0 };
+export { FL };
 export const ROWS = 12, Z0 = (-ROWS * PITCH) / 2, Z1 = -Z0, NOSE = Z1 + 1.35, ROW = 3; // ROW: fileira 14, contada do fundo
 export const seatZ = (r) => Z0 + (r + 0.42) * PITCH;
 export const winZ = (r) => Z0 + r * PITCH + 0.43;
@@ -296,4 +296,4 @@ export const screenRect = (k) => {
   const [a, b, w, h] = TELA[k];
   return [a / 512, 1 - b / 512, (a + w) / 512, 1 - (b + h) / 512];
 };
-export { BINS, CARD, face, bin, PRIMER };
+export { BINS, CARD };

@@ -196,10 +196,6 @@ export class Rig {
     m.frustumCulled = false;
     return m;
   }
-  // Matriz de um ponto de apoio (ex.: mão) no espaço do modelo
-  boneMatrix(i, out) {
-    return out.compose(this.gp[i], this.gq[i], _s.setScalar(this.gs[i]));
-  }
 }
 const _I = new Matrix4(), _t = new Vector3(), _d = new Vector3(), _p = new Vector3(), _m = new Vector3(), _e = new Vector3(), _u = new Vector3(), _z = new Vector3(0, 0, 1), _s = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _bx = new Vector3(), _by = new Vector3(), _bz = new Vector3(), _bm = new Matrix4();
 // Quaternion cujo eixo y = dir e z ≈ pole

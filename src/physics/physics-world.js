@@ -5,7 +5,7 @@ import { N, HALF } from '../world/world-data.js';
 import { SPECIES, PLANTS, ROCKS } from '../world/tree-models.js';
 import { trunkLobes, rootHulls } from '../utils/clip-geo.js';
 
-export const G = { STATIC: 1, PLAYER: 2, DYN: 4, ANIMAL: 8, DEBRIS: 16, NOCAM: 32, WATER: 64, TREE: 128 };
+const G = { STATIC: 1, PLAYER: 2, DYN: 4, ANIMAL: 8, DEBRIS: 16, NOCAM: 32, WATER: 64, TREE: 128 };
 const grp = (m, f) => ((m << 16) | f) >>> 0;
 export const GROUP = {
   STATIC: grp(G.STATIC, 0xffff),
@@ -18,6 +18,7 @@ export const GROUP = {
   ANIMAL: grp(G.ANIMAL, G.STATIC | G.TREE | G.DYN | G.PLAYER),
   Q_SOLID: grp(0xffff, G.STATIC | G.TREE | G.NOCAM),
   Q_CAM: grp(0xffff, G.STATIC | G.TREE),
+  Q_SUN: grp(0xffff, G.STATIC),
   Q_ALL: grp(0xffff, G.STATIC | G.TREE | G.NOCAM | G.DYN | G.ANIMAL),
   Q_HIT: grp(0xffff, G.STATIC | G.TREE | G.NOCAM | G.DYN | G.ANIMAL),
 };
@@ -32,7 +33,7 @@ export async function initPhysics() {
 // Além desta distância do jogador os corpos param; colisores fixos só somem depois dela
 export const FREEZE = 26;
 
-export class PhysBody {
+class PhysBody {
   constructor(rb, o) {
     this.rb = rb;
     this.o = o;
@@ -368,7 +369,7 @@ function rotV(q, v) {
   const { x, y, z, w } = q, ix = w * v[0] + y * v[2] - z * v[1], iy = w * v[1] + z * v[0] - x * v[2], iz = w * v[2] + x * v[1] - y * v[0], iw = -x * v[0] - y * v[1] - z * v[2];
   return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x];
 }
-export function mulQ(a, b) {
+function mulQ(a, b) {
   return { x: a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], y: a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], z: a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], w: a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2] };
 }
 // Pontos extremos em 38 direções: casco convexo leve
@@ -391,4 +392,4 @@ export function hullOf(p, n = 38) {
   }
   return new Float32Array(o);
 }
-export { rotV, STEP };
+export { STEP };

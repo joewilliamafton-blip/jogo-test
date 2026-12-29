@@ -2,7 +2,7 @@
 import { BufferGeometry, BufferAttribute, Matrix4, Vector3, Quaternion, Euler } from 'three';
 import { gnoise3, fbm3, hash2 } from './noise.js';
 
-const V = new Vector3(), VN = new Vector3(), Qn = new Quaternion(), E = new Euler(), S1 = new Vector3(1, 1, 1);
+const V = new Vector3(), VN = new Vector3(), E = new Euler();
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => {
@@ -313,4 +313,4 @@ export class Geo {
   }
 }
 export const srgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => Math.pow(v / 255, 2.2));
-export { Qn, S1, norm, cross, sub };
+export { norm, cross, sub };

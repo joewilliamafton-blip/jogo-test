@@ -1,5 +1,5 @@
 // Marcas no chão: campo de grama pisada (recupera sozinho) e pegadas persistentes que o vento e a chuva apagam.
-import { UnsignedByteType, RGBAFormat, RGFormat, LinearFilter, NearestFilter, Vector4, Vector2, InstancedBufferGeometry, InstancedBufferAttribute, BufferAttribute, DynamicDrawUsage, ShaderMaterial, CustomBlending, MaxEquation, OneFactor, Mesh, Scene, Camera, DoubleSide } from 'three';
+import { UnsignedByteType, RGBAFormat, RGFormat, LinearFilter, Vector4, Vector2, InstancedBufferGeometry, InstancedBufferAttribute, BufferAttribute, DynamicDrawUsage, ShaderMaterial, CustomBlending, MaxEquation, OneFactor, Mesh, Scene, Camera, DoubleSide } from 'three';
 import { Pass, makeRT } from '../render/gpu.js';
 import { U } from '../render/uniforms.js';
 
@@ -168,4 +168,3 @@ export class Prints {
     this.q.length = 0;
   }
 }
-export { NearestFilter };

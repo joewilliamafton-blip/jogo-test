@@ -1,9 +1,9 @@
 // Água: oceano com ondas de Gerstner, rios e lagos com correnteza, cachoeiras e lava. A mesma função de onda roda na CPU para flutuação.
 import { ORDER } from '../render/order.js';
 import { BufferGeometry, BufferAttribute, Mesh, DoubleSide, FrontSide, Group, Vector3 } from 'three';
-import { NC, HALF, Q } from './world-data.js';
+import { NC, HALF } from './world-data.js';
 import { makeMat, U } from '../render/materials.js';
-import { clamp, smoothstep, lerp } from '../utils/noise.js';
+import { clamp, smoothstep } from '../utils/noise.js';
 
 // [direção x, z, comprimento, amplitude relativa, inclinação]
 const WAVES = [[0.92, 0.39, 41, 0.42, 0.6], [0.55, 0.83, 27, 0.27, 0.62], [0.98, -0.18, 17, 0.15, 0.7], [0.21, 0.97, 10.5, 0.08, 0.7], [-0.4, 0.91, 6.3, 0.042, 0.75]];
@@ -402,4 +402,3 @@ export class Water {
     return b ? { fall: b, d } : null;
   }
 }
-export { lerp, Q };

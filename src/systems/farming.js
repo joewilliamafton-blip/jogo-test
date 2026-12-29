@@ -3,7 +3,7 @@ import { Geo, srgb, xf } from '../utils/geo.js';
 import { Rng } from '../utils/noise.js';
 import { LAYER } from '../render/layers.js';
 import { Inst } from '../world/vegetation.js';
-import { crossed, strip, card, leafy, wood } from '../world/tree-models.js';
+import { crossed, strip, card, wood } from '../world/tree-models.js';
 import { vegMat } from '../world/veg-material.js';
 import { cast } from '../render/shadows.js';
 import { ITEM_GEO } from './item-models.js';
@@ -380,4 +380,3 @@ export class Farming {
     this.dirty = true;
   }
 }
-export { leafy };

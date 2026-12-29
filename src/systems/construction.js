@@ -16,7 +16,7 @@ const box = (hx, hy, hz, x, y, z, rz = 0) => ({ t: 'box', hx, hy, hz, x, y, z, r
 const cyl = (h, r, x, y, z) => ({ t: 'cyl', h, r, x, y, z });
 const POSTS = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => cyl(0.7, 0.05, x * 0.64, 0.7, z * 0.64));
 // align: acompanha a inclinação do chão. half: caixa de teste de espaço livre
-export const DEF = {
+const DEF = {
   fogueira: { parts: ['fogueira', 'lenha'], cols: [cyl(0.07, 0.5, 0, 0.05, 0)], thin: 1, align: 1, half: [0.5, 0.35, 0.5], fire: { max: 900, rate: 1, y: 0.26, r: 20, c: [17, 6.3, 1.6], heat: 1, s: 1 }, start: 200 },
   cama: { parts: ['cama'], leaf: 1, cols: [box(0.5, 0.06, 1.0, 0, 0.07, 0)], thin: 1, align: 1, half: [0.5, 0.35, 1.0] },
   abrigo: { parts: ['abrigo'], leaf: 1, cols: [box(0.05, 1.08, 1.36, -0.63, 0.90, 0, -0.60), box(0.05, 1.08, 1.36, 0.63, 0.90, 0, 0.60), box(0.62, 0.55, 0.05, 0, 0.55, -1.3)], half: [1.0, 0.7, 1.25], roof: [1.05, 1.35, 1.8] },

@@ -1,5 +1,5 @@
 // Diário (objetivos, anotações, descobertas, números) e estado do corpo.
-import { ITEMS, FISH } from '../systems/items.js';
+import { FISH } from '../systems/items.js';
 import { clamp } from '../utils/math.js';
 import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { ico } from './icons.js';
@@ -93,8 +93,9 @@ export class StatusUI {
     const eff = [];
     if (s.sick > 0) eff.push('Enjoo: a saúde não se recupera sozinha até passar. Remédio resolve.');
     if (s.wetT > 0.3 || g.player.wet.y > 0.4) eff.push('Roupa molhada: você sente mais frio. Fique perto do fogo.');
-    if (g.build.heatAt(g.player.ctrl.pos) > 0.1) eff.push('Aquecido pelo fogo: secando e se recuperando.');
+    if (g.build.heatAt(g.player.ctrl.pos) > 0.1) eff.push('Aquecido pelo fogo: a roupa seca e o frio passa.');
     if (s.shelter) eff.push('Abrigado da chuva e do vento.');
+    if (W.temp > 30 && !g.player.ctrl.inCave) eff.push(s.shade > 0.5 ? 'Na sombra: o calor pesa menos.' : 'Sol forte: sombra, chapéu ou roupa molhada aliviam.');
     if (g.inv.weight() / g.inv.cap > 0.85) eff.push('Carga pesada: você anda mais devagar.');
     this.at.innerHTML = `<div class="sinais">${[
       bar('saude', '--coral', 'Saúde', s.hp / 100, pc(s.hp), 'Volta aos poucos quando você está alimentado, hidratado e aquecido.'),
@@ -106,4 +107,3 @@ export class StatusUI {
     ].join('')}</div>${eff.length ? `<ul class="metas" style="margin-top:calc(var(--u)*14)">${eff.map((e) => `<li class="feito">${glyph('info')}<div>${esc(e)}</div></li>`).join('')}</ul>` : ''}`;
   }
 }
-export { ITEMS };

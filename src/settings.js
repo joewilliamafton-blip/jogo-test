@@ -4,7 +4,7 @@ import { bus } from './utils/events.js';
 import { clamp } from './utils/math.js';
 
 const KEY = 'ilha-config';
-export const DEFAULTS = {
+const DEFAULTS = {
   preset: 'auto', sombras: 1, vegetacao: 1, distancia: 1, relevo: 1, efeitos: 1, agua: 1, resolucao: 100, fps: 60, dinamica: true, mostrarFps: false,
   musica: 60, ambiente: 85, efeitosSom: 90, interface: 60,
   sens: 100, sensMira: 80, inverterY: false, tamanho: 100, opacidade: 90, canhoto: false, vibrar: true, manche: 'fixo', mancheSens: 100,

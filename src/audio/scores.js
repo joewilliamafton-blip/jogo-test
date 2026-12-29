@@ -160,7 +160,7 @@ export const SCORES = {
 const rand = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
 // Melodia escrita → [[início, duração, notas, força]…] em tempos; recusa compasso que não fecha
-export function read(s, m) {
+function read(s, m) {
   const o = [];
   let bar = 0;
   for (const b of s.split('|')) {

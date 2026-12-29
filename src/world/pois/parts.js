@@ -1,5 +1,5 @@
 // Peças grandes dos lugares: torres com escada em caracol, cabanas, telhados, mastros, cristais, piscinas, estátuas e agulhas.
-import { Site, C, TAU, L, srgb, Matrix4, Vector3, vnoise2 } from './kit.js';
+import { Site, C, TAU, L, srgb, vnoise2 } from './kit.js';
 import { gnoise2, smoothstep } from '../../utils/noise.js';
 
 const P = Site.prototype, pol = (r, a) => [Math.cos(a) * r, Math.sin(a) * r];
@@ -360,4 +360,4 @@ def({
     return this.pop();
   },
 });
-export { Site, C, TAU, L, srgb, Matrix4, Vector3, vnoise2, gnoise2, smoothstep, pol };
+export { Site, C, TAU, L, srgb, vnoise2, gnoise2, pol };

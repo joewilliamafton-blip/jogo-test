@@ -1,5 +1,5 @@
 // Modelos das construções: madeira roliça amarrada, pedra empilhada, folhas trançadas e pano esticado.
-import { Geo, srgb, xf } from '../utils/geo.js';
+import { Geo, srgb } from '../utils/geo.js';
 import { Rng, hash2 } from '../utils/noise.js';
 import { LAYER as L } from '../render/layers.js';
 import { COL as C, curve, wrap } from './item-models.js';
@@ -7,19 +7,19 @@ import { strip, card } from '../world/tree-models.js';
 
 const TAU = Math.PI * 2;
 // Tora roliça entre dois pontos, com casca e topos cortados
-export function pole(g, a, b, r0, r1 = r0 * 0.88, o = {}) {
+function pole(g, a, b, r0, r1 = r0 * 0.88, o = {}) {
   const n = o.n ?? 6, w = o.wob ?? 0.012, s = (o.seed ?? a[0] * 3.1 + b[2] * 7.7) % 9;
   g.set(o.col || C.bark, o.layer ?? L.BARK, 1).tube(curve(n, (t) => [a[0] + (b[0] - a[0]) * t + Math.sin(t * 7 + s) * w, a[1] + (b[1] - a[1]) * t + Math.cos(t * 5 + s) * w * 0.6, a[2] + (b[2] - a[2]) * t + Math.cos(t * 8 + s * 2) * w]), (t, q) => (r0 + (r1 - r0) * t) * (1 + 0.07 * Math.sin(q * 3 + t * 11 + s)), o.seg ?? 8, { us: 0.8, vs: 1.6, cap0: true, cap1: true, capMat: [srgb(0xb58a58), L.RINGS, 1] });
   return g;
 }
 // Amarração de corda num ponto, ao redor de um eixo
-export function lash(g, x, y, z, r, o = {}) {
+function lash(g, x, y, z, r, o = {}) {
   g.push(x, y, z, o.rx || 0, o.ry || 0, o.rz || 0);
   wrap(g, 0, r, o.n ?? 4, C.rope, 0.013);
   g.pop();
   return g;
 }
-export function plank(g, x, y, z, w, h, d, o = {}) {
+function plank(g, x, y, z, w, h, d, o = {}) {
   const k = hash2((x * 97) | 0, (z * 89 + y * 31) | 0, 7) / 4294967296;
   g.set((o.col || C.wood).map((v) => v * (0.82 + k * 0.36)), L.PLANK, 1).push(x, y, z, o.rx || 0, o.ry || 0, (o.rz || 0) + (k - 0.5) * (o.jit ?? 0.012)).box(w, h, d, { bevel: 0.006, us: 1.4, ou: k * 5, ov: k * 3, ao: o.ao ?? 1 }).pop();
   return g;
@@ -219,5 +219,3 @@ M.cerca = () => {
 
 const cache = {};
 export const buildGeo = (k) => (cache[k] ??= M[k]().build());
-export const BUILD_GEO = M;
-export { xf, stone };

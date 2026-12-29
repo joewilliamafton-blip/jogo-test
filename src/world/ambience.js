@@ -3,7 +3,6 @@ import { SPECIES } from './tree-models.js';
 import { BIOME } from './world-data.js';
 import { FX } from './particles.js';
 import { clamp, rnd, TAU } from '../utils/math.js';
-import { Vector3 } from 'three';
 
 const LEAF = { ipe: ['petal', [1, 0.80, 0.10]], lumina: ['leaf0', [0.5, 0.3, 0.85]], pinheiro: null, carbonizada: null, coqueiro: null, tamareira: null, acai: null, bananeira: null };
 export class Ambience {
@@ -118,4 +117,3 @@ export class Ambience {
     if (c.slide && c.grounded) this.every('sl', 24, dt, () => P.dust(p.x + rnd(-0.3, 0.3), p.y + 0.05, p.z + rnd(-0.3, 0.3), g.soil(p.x, p.z), 0.8));
   }
 }
-export { Vector3 };

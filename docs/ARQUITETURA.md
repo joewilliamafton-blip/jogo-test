@@ -16,7 +16,7 @@ index.html, styles.css, fontes ─────┘
 | --- | --- | --- |
 | `world.pack` | relevo de 2048 × 2048 m, biomas, solos, rios, lagos, lava, oclusão | `bake-world.mjs`, a partir da geografia traçada em `geo.mjs` sobre a imagem de referência |
 | `models.pack` | protagonista e animais com esqueleto, esculpidos por funções de distância | `bake-models.mjs` |
-| `caves.pack` | malha, piso e luz assada das quatro cavernas | `bake-caves.mjs` |
+| `caves.pack` | malha, piso e luz assada das cinco cavernas | `bake-caves.mjs` |
 | `sounds.pack` | 233 sons sintetizados, 596 amostras em MP3 | `bake-sounds.mjs` |
 
 Texturas de solo, rocha, madeira, couro e folhas são geradas na placa de vídeo durante o carregamento (`render/textures.js`, `world/foliage-atlas.js`).
@@ -53,7 +53,7 @@ O teste “todo evento tem som e todo som tem uso” garante que nenhum evento f
 - **Vegetação** (`world/vegetation.js`): posição determinística por bioma, instâncias com três níveis de detalhe e fotos 3D ao longe. O estado de cada árvore e pedra (viva, toco, quebrada) fica guardado.
 - **Lugares** (`systems/pois.js`, `world/pois/`): cada lugar é uma função que usa o kit de peças (`kit.js`, `parts.js`). Uma única descrição gera malha, silhueta distante e colisão. A montagem é fatiada em passos curtos e o lugar é descartado quando o jogador se afasta.
 - **Cavernas** (`world/caves/`): o terreno abre um buraco na boca, a rocha é uma malha própria e a luz foi assada com o que emite luz lá dentro.
-- **Água** (`world/water.js`): as ondas são calculadas igual na placa de vídeo e no processador, por isso barcos, itens e o nadador flutuam onde a onda aparece.
+- **Água** (`world/water.js`): as ondas são calculadas igual na placa de vídeo e no processador, por isso barcos, itens e o nadador flutuam onde a onda aparece. No nível Baixo não há reflexo planar: a margem e o céu refletidos são aproximados no próprio shader.
 - **Clima** (`world/weather.js`): chuva, tempestade, neve, névoa e cinza mudam vento, umidade do chão, temperatura, fogo, plantas e bichos.
 
 ## Imagem
@@ -68,7 +68,7 @@ Um só modelo de iluminação (`render/glsl.js`), usado por todos os materiais d
 | 4. Oclusão de ambiente | por vértice nos modelos, assada no relevo, em tela no nível alto |
 | 5. Sombras suaves | `render/shadows.js`, duas cascatas |
 | 6. Luz através da matéria | pele, folhas, cera, gelo e água (`s.sss`) |
-| 7. Reflexo planar | `engine.js`, em lagos, mar e poças |
+| 7. Reflexo planar | `engine.js`, em lagos, mar e poças, nos níveis Médio e Alto |
 | 8. Luz de contorno | `s.rim` |
 | 9. Névoa volumétrica acesa por dentro | `render/post.js` com as luzes de `render/lights.js` |
 | 10. Profundidade de campo | `post.js`, ao mirar, conversar e nos filmes |
@@ -82,7 +82,17 @@ Ordem do que é transparente: `render/order.js`. Nada translúcido pode ficar ab
 - `character-controller.js`: cápsula física com inclinação, degraus, escalada curta, nado e mergulho.
 - `character-animation.js`: marcha com pés travados no chão por IK, mistura de posturas e 38 ações por quadros-chave de `clips.js`. A ferramenta segue o osso da mão.
 - `camera.js`: primeira e terceira pessoa, desvio de paredes e teto, zoom e mira no ombro.
-- `survival.js`: necessidades, temperatura, ferimentos e causas de dano.
+- `survival.js`: necessidades, temperatura, ferimentos e causas de dano. A sombra é medida por um raio até o sol contra relevo, paredes, rochas e a copa de cada árvore (`game.js`, `shadeAt`).
+- `equipment.js`: a ferramenta procura o ponto exato do golpe no tronco, na raiz ou na pedra, e o corte pode ser aberto dos dois lados da árvore.
+
+## Interface
+
+`ui/ui.js` controla os estados (capa, abertura, jogo, pausa) e quem recebe o toque. `panel.js` abre as abas de mochila, criação, construção, mapa, diário e estado; `menus.js` cuida das telas inteiras.
+
+- Avisos e ganhos ficam em uma camada própria (`#notas`), por cima de painéis e menus, para “Mochila cheia” ou “Jogo salvo” aparecerem onde a pessoa está olhando.
+- `mobile-ui.js` mede a tela e encaixa a barra de atalhos entre o manche e os botões, em qualquer tamanho e lado escolhidos.
+- Se o navegador recusar prender o mouse ou abrir tela cheia, comum em página dentro de outra página, a câmera segue o cursor solto e o botão some.
+- Se o Android descarregar os gráficos, `ui.gone()` salva a partida e pede para recarregar.
 
 ## Bichos
 
@@ -90,7 +100,7 @@ Ordem do que é transparente: `render/order.js`. Nada translúcido pode ficar ab
 
 ## Salvamento
 
-`systems/save.js` grava só dados, em IndexedDB com cópia em `localStorage`. Cada arquivo tem versão e soma de verificação, e a cópia anterior fica guardada. Na leitura, cada parte é validada sozinha: se uma estiver estragada, o jogo abre com o resto e avisa o que se perdeu.
+`systems/save.js` grava só dados em IndexedDB. Se o navegador não deixar, usa `localStorage` e, por último, a memória da página, avisando o jogador. Cada arquivo tem versão e soma de verificação, e a cópia anterior fica guardada. Na leitura, cada parte é validada sozinha: se uma estiver estragada, o jogo abre com o resto e avisa o que se perdeu.
 
 ## Desempenho
 
@@ -107,6 +117,8 @@ Ordem do que é transparente: `render/order.js`. Nada translúcido pode ficar ab
 node tests/run.mjs corpo fogo          só casos com esse nome
 node tests/run.mjs --tudo --jobs=4     mostra cada verificação, quatro navegadores
 node tests/run.mjs --pagina=$PWD/dist/index.html   testa o arquivo final
+node tests/run.mjs acaso --semente=7   repete a mesma sequência de sorteios
+npm run lint                           confere nomes e variáveis no código
 ```
 
 `tests/kit.js` tem os ajudantes. Um deles explora cada lugar com as mesmas regras do jogador e só aprova se todas as caixas e anotações puderem ser alcançadas a pé.
@@ -117,6 +129,6 @@ O Chromium de teste desenha por software. Ele prova a lógica e a imagem, mas n�
 
 - **Item:** `systems/items.js` e, para o modelo, `item-models.js`. O ícone é fotografado do modelo.
 - **Receita ou construção:** `items.js`. A tela de criação lê dali.
-- **Som:** receita em `tools/`, depois `npm run bake`, e a ligação em `audio/sound-events.js`.
+- **Som:** receita em `tools/sounds/`, depois `npm run bake`, e a ligação em `audio/sound-events.js`.
 - **Lugar:** função em `world/pois/`, entrada em `world/pois/index.js` e nome em `world/places.js`.
 - **Material que só aparece durante o jogo:** um exemplar em `render/late-mats.js`, senão o teste de compilação acusa.

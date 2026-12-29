@@ -228,7 +228,7 @@ export class People {
 }
 
 // Pessoa viva: respira, pisca, olha para alguém e faz gestos. Pode andar presa a um barco (matriz pai)
-export class Actor {
+class Actor {
   constructor(P, o) {
     Object.assign(this, P.animator());
     this.g = P.g;

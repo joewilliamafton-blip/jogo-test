@@ -233,7 +233,7 @@ function paint() {
   x.stroke();
   return c;
 }
-export function decalTexture(aniso = 4) {
+function decalTexture(aniso = 4) {
   if (tex) return tex;
   tex = new CanvasTexture(paint());
   tex.colorSpace = SRGBColorSpace;

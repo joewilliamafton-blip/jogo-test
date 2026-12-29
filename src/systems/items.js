@@ -133,7 +133,6 @@ for (const k in FISH) {
   I[k] = { id: k, name: f.name, cat: 'comida', w: (f.w[0] + f.w[1]) / 2, max: 8, model: k, den: 0.95, fish: 1, desc: f.bad ? 'Bonito, mas venenoso. Não coma.' : f.glow ? 'Brilha no escuro. Só existe nos lagos de cristal.' : 'Fresco. Asse antes de comer.', food: { h: Math.round(5 * (f.food || 1)), w: 0, bad: f.bad ? 1 : 0.35, ...(f.bad ? { hurt: 25 } : {}) } };
 }
 export const ITEMS = I;
-export const item = (id) => I[id];
 
 // ---- Receitas ----
 const R = (out, n, need, o = {}) => ({ id: out, out, n, need, t: 1.6, group: 'mao', ...o });
@@ -192,7 +191,7 @@ export const STATION = { bancada: 'bancada', fogo: 'fogueira acesa', forno: 'for
 export const BUILDS = {
   fogueira: { name: 'Fogueira', desc: 'Luz, calor e comida quente. Apaga na chuva sem cobertura.', need: [['galho', 5], ['pedra', 4], ['fibra', 2]], r: 0.7, slope: 0.35, hp: 60 },
   cama: { name: 'Saco de dormir', desc: 'Durma até amanhecer e salve o jogo.', need: [['folhas', 12], ['fibra', 8], ['galho', 2]], r: 1.0, slope: 0.3, hp: 50 },
-  abrigo: { name: 'Abrigo de folhas', desc: 'Protege da chuva, do vento e do frio.', need: [['galhoG', 6], ['folhas', 20], ['corda', 2], ['madeira', 2]], r: 1.9, slope: 0.28, hp: 160 },
+  abrigo: { name: 'Abrigo de folhas', desc: 'Protege da chuva, do vento, do frio e do sol.', need: [['galhoG', 6], ['folhas', 20], ['corda', 2], ['madeira', 2]], r: 1.9, slope: 0.28, hp: 160 },
   caixa: { name: 'Caixa de madeira', desc: 'Guarda 20 pilhas de itens.', need: [['tabua', 5], ['corda', 1]], r: 0.7, slope: 0.35, hp: 120 },
   bancada: { name: 'Bancada', desc: 'Libera ferramentas de metal, tábuas e equipamentos.', need: [['madeira', 5], ['pedra', 4], ['corda', 2]], r: 1.1, slope: 0.25, hp: 150 },
   forno: { name: 'Forno de pedra', desc: 'Funde minério em lingotes.', need: [['pedra', 14], ['madeira', 3], ['fibra', 4]], r: 1.0, slope: 0.25, hp: 220 },

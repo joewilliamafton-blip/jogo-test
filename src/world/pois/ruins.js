@@ -497,8 +497,7 @@ export function* needles(S) {
 }
 
 // ---------------------------------------------------------------- altar de cristal
-export const ORDER = ['chama', 'onda', 'lua', 'vento'];
-export const PILLARS = [['onda', 0.785], ['lua', 2.356], ['vento', 3.927], ['chama', 5.498]];
+const PILLARS = [['onda', 0.785], ['lua', 2.356], ['vento', 3.927], ['chama', 5.498]];
 export function* altar(S) {
   const ST = C.dark, st = (c = ST) => S.set(c, L.BRICK, 1), Y = 1.08;
   st(C.darkL);
