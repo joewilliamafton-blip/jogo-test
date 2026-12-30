@@ -1,5 +1,5 @@
 // Controles na tela: manche analógico, câmera por arrasto, botões multitoque e avisos de interação.
-import { ITEMS } from '../systems/items.js';
+import { ITEMS, CASA } from '../systems/items.js';
 import { bus } from '../utils/events.js';
 import { clamp } from '../utils/math.js';
 import { $, el, cls, gly, sty, txt, glyph, own } from './dom.js';
@@ -10,6 +10,7 @@ const BT = [
   ['attack', 'soco', 68, 68, 82, 'Atacar ou usar o item da mão'], ['jump', 'pular', 152, 46, 60, 'Pular'], ['block', 'bloquear', 138, 116, 54, 'Bloquear'],
   ['use', 'usar', 62, 150, 52, 'Usar item'], ['dodge', 'esquivar', 212, 40, 46, 'Esquivar'], ['crouch', 'agachar', 202, 96, 46, 'Agachar'],
 ];
+const OBRA = { use: 'rotate', dodge: 'use', crouch: 'encaixe' };
 const DEAD = 0.13;
 
 export class Touch {
@@ -57,7 +58,11 @@ export class Touch {
       b.classList.add('corre');
       b.style.cssText = `--d:${d}`;
     } else b.style.cssText = `--x:${x};--y:${y};--d:${d}`;
-    const act = () => (this.g.build.mode && a === 'use' ? 'rotate' : a);
+    // No modo de construção os botões mudam de função
+    const act = () => {
+      const m = this.g.build.mode;
+      return (m && (m.casa ? OBRA[a] : a === 'use' && 'rotate')) || a;
+    };
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -158,8 +163,15 @@ export class Touch {
   fit() {
     const at = this.nav.inventory.parentElement, D = this.b.dodge.style, hid = D.display, page = document.documentElement.style;
     let kb = this.ui.cfg.v.tamanho / 100;
+    const bar = this.ui.bar?.root.style, same = () => {
+      // A barra da obra fica no mesmo vão, com casas do mesmo tamanho
+      if (!bar) return;
+      bar.left = at.style.left;
+      bar.setProperty('--q', at.style.getPropertyValue('--q'));
+    };
     at.style.cssText = '';
     page.setProperty('--kb', kb);
+    same();
     if (this.root.hidden) return;
     D.display = '';
     const n = at.querySelectorAll('.casa, .bt').length, w = at.offsetWidth, g = parseFloat(getComputedStyle(at).columnGap) || 0, m = g * 1.6;
@@ -172,6 +184,7 @@ export class Touch {
       }
       page.setProperty('--kb', (kb -= 0.04).toFixed(2));
     }
+    same();
     D.display = hid;
   }
   look() {
@@ -305,22 +318,26 @@ export class Touch {
       const u = B ? 'girar' : k === 'hammer' ? 'construir' : k === 'torch' || k === 'flare' ? 'tocha' : k === 'water' ? 'beber' : it?.food || it?.use ? 'comer' : it && ITEMS[it.id].wear ? 'vestir' : 'usar';
       gly(this.b.use, u);
       cls(this.b.use, 'nada', u === 'usar');
+      const K = B?.casa ? g.build.casa : null, solto = K && !B.tool && B.k === 'piso';
       gly(this.b.jump, c.swim ? 'subir' : 'pular');
-      gly(this.b.crouch, c.swim ? 'mergulhar' : 'agachar');
-      cls(this.b.crouch, 'on', c.crouch);
+      gly(this.b.dodge, K ? 'virar' : 'esquivar');
+      gly(this.b.crouch, K ? 'encaixe' : c.swim ? 'mergulhar' : 'agachar');
+      cls(this.b.crouch, 'on', K ? solto && !K.solta : c.crouch);
       cls(this.b.sprint, 'on', g.run);
       cls(this.stick, 'corre', g.run);
       cls(this.b.block, 'on', g.combat.blocking);
-      const h = !!B;
-      for (const a of ['jump', 'dodge', 'crouch']) sty(this.b[a], 'display', h ? 'none' : '');
+      // Na casa por peças dá para pular e continuar a obra; virar e encaixe só aparecem quando servem
+      const h = { jump: B && !K, dodge: B && !(K && !B.tool && K.pose()), crouch: B && !solto, use: K && B.tool };
+      for (const a in h) sty(this.b[a], 'display', h[a] ? 'none' : '');
     }
     // Avisos de interação
     const a = g.sitting ? { text: 'Levantar' } : g.busy || B ? null : g.inter.cur, b = g.sitting || g.busy || B ? null : g.inter.alt;
     this.show(this.p1, a, 'mao', touch);
     this.show(this.p2, b, 'usar', touch);
     if (B) {
-      this.show(this.p1, { text: B.ok ? 'Construir aqui' : B.why, off: !B.ok }, 'construir', touch);
-      if (!touch) this.show(this.p2, { text: 'Girar com R, cancelar com B', off: 1 }, 'girar', true);
+      const K = B.casa && g.build.casa, sim = !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
+      this.show(this.p1, { text: B.ok ? sim : B.why || 'Olhe para onde a peça vai', off: !B.ok }, 'construir', touch);
+      if (!touch) this.show(this.p2, { text: !K ? 'Girar com R, cancelar com B' : B.tool ? 'Sair com B' : `Girar com R${K.pose() ? ', virar com F' : ''}, material com Q, sair com B`, off: 1 }, 'girar', true);
     }
     cls(this.nav.journal, 'novo', this.ui.fresh);
     const rel = g.player.watch.on;

@@ -8,7 +8,7 @@ import { LAYER as L } from '../render/layers.js';
 export const G = 2.4, H = 2.4, LAJE = 0.14, AP = H - LAJE, SOBE = 1.2; // célula, andar, espessura do piso, altura da parede, subida do telhado
 const RAMPA = Math.hypot(G, SOBE), INCL = -Math.PI / 2 + Math.atan2(SOBE, G), M = G / 2;
 const h01 = (a, b, c = 0) => hash2(Math.round(a * 131) | 0, Math.round(b * 137) | 0, c) / 4294967296;
-const COR = { casca: srgb(0x7a5f45), palha: srgb(0xc6a45c), corda: srgb(0xb59a68), bambu: srgb(0xc6a862), bambuV: srgb(0x8f9a4a), tabua: srgb(0xa87b4c), tabuaE: srgb(0x7d5836), pedra: [srgb(0x9a968d), srgb(0x858079), srgb(0xa9a294), srgb(0x75736f)], reboco: srgb(0x6b655b), aco: srgb(0x8d9397), acoE: srgb(0x5c6266), ferrugem: srgb(0xa39c96) };
+const COR = { casca: srgb(0x7a5f45), palha: srgb(0xab9468), corda: srgb(0xb59a68), bambu: srgb(0xbca574), bambuV: srgb(0x9c9a62), tabua: srgb(0xa07c58), tabuaE: srgb(0x7d5836), pedra: [srgb(0x9a968d), srgb(0x858079), srgb(0xa9a294), srgb(0x75736f)], reboco: srgb(0x6b655b), aco: srgb(0x8d9397), acoE: srgb(0x5c6266), ferrugem: srgb(0xa39c96) };
 const varia = (c, k) => c.map((v) => v * k);
 const sombra = (y) => 0.60 + 0.40 * Math.min(1, Math.max(0, y / 0.45));
 
@@ -65,7 +65,7 @@ const tora = (g, a, b, r, k = 0) => {
 };
 const bambu = (g, a, b, r, k = 0, seg = 6) => {
   const q = h01(a[0] * 3 + b[1], a[2] * 5 + a[1], 21 + k);
-  g.set(varia(q > 0.78 ? COR.bambuV : COR.bambu, 0.74 + 0.40 * h01(a[0], a[2] + a[1], 22 + k)), L.CANA, 0.95);
+  g.set(varia(q > 0.86 ? COR.bambuV : COR.bambu, 0.74 + 0.40 * h01(a[0], a[2] + a[1], 22 + k)), L.CANA, 0.95);
   return vara(g, a, b, r * (0.92 + 0.16 * q), seg, { vs: 2.5 + q * 0.5, v0: h01(a[2] + b[0], a[0], 23 + k) });
 };
 // Amarração: duas voltas de corda cruzadas em torno de um miolo de meia altura hy e meia espessura hz, com o eixo em x
@@ -130,9 +130,10 @@ const PANO = {
     }
   },
   madeira(g, x0, x1, y0, y1, o) {
+    // Tábuas uma por dentro e outra por fora, com as beiradas sobrepostas: sem fresta
     const h = 0.1883;
     for (let j = Math.floor(y0 / h + 1e-3); j * h < y1 - 0.01; j++) {
-      const a = Math.max(y0, j * h) + 0.003, b = Math.min(y1, (j + 1) * h) - 0.003, k = h01(j, 5), z = (h01(j, 6) - 0.5) * 0.008;
+      const a = Math.max(y0, j * h - 0.009), b = Math.min(y1, (j + 1) * h + 0.009), k = h01(j, 5), z = (j % 2 ? 0.010 : -0.010) + (h01(j, 6) - 0.5) * 0.006;
       if (b - a < 0.015) continue;
       let P = ret(x0, x1, a, b);
       if (o.corte) P = corta(P, o.corte);

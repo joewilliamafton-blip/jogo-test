@@ -5,6 +5,7 @@ import { damp, smoothstep } from '../utils/math.js';
 import { $, sty, txt } from './dom.js';
 import { Hud, clock } from './hud.js';
 import { Touch } from './mobile-ui.js';
+import { BuildBar } from './build-bar.js';
 import { Panel, PAUSES } from './panel.js';
 import { Wheel } from './wheel.js';
 import { Menus, NOSTORE } from './menus.js';
@@ -31,6 +32,7 @@ export class UI {
     this.tt = 0;
     this.hud = new Hud(g, this);
     this.touch = new Touch(g, this);
+    this.bar = new BuildBar(g, this);
     this.panel = new Panel(g, this);
     this.wheel = new Wheel(g, this);
     this.menus = new Menus(this);
@@ -490,6 +492,7 @@ export class UI {
     if (this.frozen > 0) this.frozen--;
     this.hud.update(dt);
     this.touch.update();
+    this.bar.update();
     this.panel.update(dt);
     this.goal();
     // Sono e desmaio

@@ -1,5 +1,6 @@
 // Criação e construção: lista filtrável, materiais disponíveis e motivo claro quando falta algo.
-import { RECIPES, BUILDS, ITEMS, STATION } from '../systems/items.js';
+import { RECIPES, BUILDS, CASA, MATS, ITEMS, STATION } from '../systems/items.js';
+import { FAMILIA, ORDEM } from '../systems/house.js';
 import { bus } from '../utils/events.js';
 import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { ico } from './icons.js';
@@ -151,13 +152,20 @@ export class CraftUI extends ListUI {
 
 export class BuildUI extends ListUI {
   mount(at, head) {
-    this.base(at, head, 'Construir');
+    this.cat = null;
+    this.base(at, head, 'Construir', ['Casa', 'Acampamento']);
+    if (this.cur && !this.cur.casa) $$('button', at)[1].click();
     this.draw();
     this.enter();
   }
+  // Material da casa: o último usado, ou o melhor que dá para pagar
+  get mat() {
+    const C = this.g.build.casa;
+    return (this.t ??= C.t || [...ORDEM].reverse().find((t) => this.g.inv.has(CASA.parede.need[t])) || 'palha');
+  }
   draw() {
-    const g = this.g, L = Object.values(BUILDS);
-    this.cur ??= L[0];
+    const g = this.g, casa = this.cat !== 'Acampamento', t = this.mat, L = casa ? FAMILIA.flat().map((k) => ({ casa: 1, id: k, name: CASA[k].name, desc: CASA[k].desc, need: CASA[k].need[t] })) : Object.values(BUILDS);
+    this.cur = L.find((b) => b.id === this.cur?.id) || L[0];
     this.l.innerHTML = '';
     for (const b of L) {
       const ok = g.inv.has(b.need), e = el('button', ok ? '' : 'nao', `${ico('b_' + b.id)}<span>${esc(b.name)}</span>${ok ? glyph('sim', 'pronto') : ''}`, this.l);
@@ -170,14 +178,30 @@ export class BuildUI extends ListUI {
       };
     }
     const D = this.det, b = this.cur, ok = g.inv.has(b.need);
-    this.top(b, 'b_' + b.id, b.name, b.desc);
+    this.top(b.id, 'b_' + b.id, b.name, b.desc);
+    if (casa) this.escolha(D, b);
     this.mats(b.need, D);
     const k = el('button', 'btn larga forte', `${glyph('construir')}<span>${ok ? 'Escolher o lugar' : 'Faltam materiais'}</span>`, D);
     k.style.marginTop = 'auto';
     k.disabled = !ok || g.player.ctrl.swim;
     k.onclick = () => {
       this.ui.close();
-      g.build.start(b.id);
+      g.build.start(b.id, casa ? this.mat : undefined);
     };
+  }
+  // Os cinco materiais, com a resistência de cada um
+  escolha(D, b) {
+    const f = el('div', 'escolhe', '', D), M = MATS[this.mat], max = MATS.ferro.hp;
+    for (const t of ORDEM) {
+      const e = el('button', (t === this.mat ? 'on' : '') + (this.g.inv.has(CASA[b.id].need[t]) ? '' : ' nao'), `${ico(MATS[t].item)}<span>${MATS[t].name}</span>`, f);
+      e.setAttribute('aria-label', `${MATS[t].name}, resistência ${MATS[t].hp}`);
+      e.onclick = () => {
+        this.t = t;
+        this.ui.sfx('toque');
+        this.draw();
+      };
+    }
+    el('div', 'forca', `<span>Resistência</span><div class="trilho"><i style="transform:scaleX(${Math.sqrt(M.hp / max).toFixed(3)})"></i></div><b>${M.hp}</b>`, D);
+    el('p', 'fraco', esc(M.desc), D);
   }
 }

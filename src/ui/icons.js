@@ -2,9 +2,10 @@
 import { Scene, PerspectiveCamera, ShaderMaterial, Mesh, Vector3, Vector4, Matrix4, WebGLRenderTarget, RGBAFormat, UnsignedByteType, DoubleSide } from 'three';
 import { propTex } from '../render/materials.js';
 import { settle } from '../render/gpu.js';
-import { ITEMS } from '../systems/items.js';
+import { ITEMS, CASA } from '../systems/items.js';
 import { itemGeo } from '../systems/item-models.js';
 import { buildGeo } from '../systems/build-models.js';
+import { casaGeo, junta, lugar } from '../systems/house-models.js';
 
 const COLS = 11;
 const VS = /* glsl */ `uniform mat4 uVP; uniform vec4 uTile; attribute vec4 color; attribute vec4 aMat; varying vec2 vUv; varying vec4 vC; varying vec4 vM; varying vec3 vN; varying vec3 vP;
@@ -45,17 +46,19 @@ function frame(geo, id) {
   }
   return M;
 }
+// Uma água só de telhado parece um piso: o ícone mostra as duas, com a cumeeira no meio
+const casinha = (k) => (k === 'telhado' ? junta([[1, 0], [0, 2]].map(([j, q]) => ({ k, t: 'madeira', M: lugar(k, 0, j, 0, 0, q) }))) : casaGeo(k, 'madeira'));
 const atlas = { url: '', n: 0, rows: 1, at: {} };
 
 export async function makeIcons(renderer, px = 128) {
   await settle(renderer);
-  const ids = Object.keys(ITEMS), extra = ['fogueira', 'cama', 'abrigo', 'caixa', 'bancada', 'forno', 'coletor', 'poste', 'cerca'].map((k) => 'b_' + k), all = [...ids, ...extra], rows = Math.ceil(all.length / COLS), W = COLS * px, H = rows * px;
+  const ids = Object.keys(ITEMS), extra = ['fogueira', 'cama', 'abrigo', 'caixa', 'bancada', 'forno', 'coletor', 'poste', 'cerca', ...Object.keys(CASA)].map((k) => 'b_' + k), all = [...ids, ...extra], rows = Math.ceil(all.length / COLS), W = COLS * px, H = rows * px;
   const rt = new WebGLRenderTarget(W, H, { format: RGBAFormat, type: UnsignedByteType, depthBuffer: true, samples: 4 });
   const scene = new Scene(), cam = new PerspectiveCamera(22, 1, 0.01, 200), used = [];
   const mat = new ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { ...propTex, uEye: { value: null }, uVP: { value: null }, uTile: { value: null } }, side: DoubleSide, toneMapped: false });
   // Tudo em um só desenho: cada objeto é projetado dentro do próprio quadro do atlas
   all.forEach((id, i) => {
-    const b = id.startsWith('b_'), geo = b ? buildGeo(id.slice(2)) : itemGeo(ITEMS[id].model), m = frame(geo, id), p = geo.attributes.position, mesh = new Mesh(geo, mat);
+    const b = id.startsWith('b_'), peca = b && !!CASA[id.slice(2)], geo = peca ? casinha(id.slice(2)) : b ? buildGeo(id.slice(2)) : itemGeo(ITEMS[id].model), m = frame(geo, id), p = geo.attributes.position, mesh = new Mesh(geo, mat);
     mesh.matrixAutoUpdate = mesh.frustumCulled = false;
     mesh.matrix.copy(m);
     used.push(geo);
@@ -95,7 +98,7 @@ export async function makeIcons(renderer, px = 128) {
   renderer.setRenderTarget(null);
   renderer.setClearColor(0x000000, 1);
   // As geometrias voltam para a placa só quando o jogo precisar delas
-  for (const q of used) q.dispose();
+  for (const q of new Set(used)) q.dispose();
   // Ler antes de a placa terminar prenderia a página
   await settle(renderer);
   const buf = new Uint8Array(W * H * 4);
