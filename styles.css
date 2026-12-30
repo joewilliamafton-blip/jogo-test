@@ -135,6 +135,10 @@ ul { list-style: none; }
 body.mouse .pil { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) + var(--u) * 84); justify-items: center; }
 body.canhoto .pil { right: auto; left: calc(var(--sl) + var(--u) * 24); justify-items: start; }
 .cima { position: absolute; right: calc(var(--sr) + var(--u) * 12); top: calc(var(--st) + var(--u) * 10); display: flex; gap: calc(var(--u) * 7); pointer-events: auto; }
+.modoR { position: absolute; left: 66%; bottom: calc(var(--sb) + var(--u) * 92); display: flex; align-items: center; gap: calc(var(--u) * 8); height: calc(var(--u) * 44); padding: 0 calc(var(--u) * 22); border-radius: calc(var(--u) * 22); background: rgba(16, 17, 19, .88); color: var(--sal); font-weight: 700; font-size: calc(var(--u) * 14); letter-spacing: .06em; pointer-events: auto; touch-action: none; }
+.modoR[hidden] { display: none; }
+.modoR kbd { font: 700 calc(var(--u) * 11)/1 B612, sans-serif; border: 1.500px solid currentColor; border-radius: 4px; padding: .25em .5em; letter-spacing: 0; }
+body:not(.mouse) .modoR kbd { display: none; }
 .cima .bt { width: calc(var(--u) * 38); height: calc(var(--u) * 38); font-size: calc(var(--u) * 20); border-radius: calc(var(--u) * 10); }
 .novo::after { content: ''; position: absolute; right: calc(var(--u) * -2); top: calc(var(--u) * -2); width: calc(var(--u) * 9); height: calc(var(--u) * 9); border-radius: 50%; background: var(--rota); }
 .cima .bt, .atalhos .bt { position: relative; }

@@ -31,7 +31,12 @@ export class Touch {
     this.p2 = this.pill('use', 'alt', 'F');
     this.top = el('div', 'cima', '', h);
     this.nav = {};
-    for (const [a, gl, l] of [['view', 'olho', 'Trocar câmera'], ['journal', 'diario', 'Diário'], ['map', 'mapa', 'Mapa'], ['pause', 'pausa', 'Pausar']]) this.nav[a] = this.simple(this.top, a, gl, l);
+    for (const [a, gl, l] of [['watch', 'relogio', 'Olhar o relógio'], ['view', 'olho', 'Trocar câmera'], ['journal', 'diario', 'Diário'], ['map', 'mapa', 'Mapa'], ['pause', 'pausa', 'Pausar']]) this.nav[a] = this.simple(this.top, a, gl, l);
+    // Com o braço levantado: troca a página do relógio
+    this.modo = this.simple(h, 'watchPage', 'relogio', 'Trocar a página do relógio');
+    this.modo.className = 'modoR';
+    this.modo.innerHTML = 'MODO<kbd>clique</kbd>';
+    this.modo.hidden = true;
     const at = $('.atalhos');
     this.nav.inventory = this.hold(at, 'inventory', 'mochila', 'Mochila');
     this.nav.craft = this.hold(at, 'craft', 'criar', 'Criar');
@@ -318,6 +323,9 @@ export class Touch {
       if (!touch) this.show(this.p2, { text: 'Girar com R, cancelar com B', off: 1 }, 'girar', true);
     }
     cls(this.nav.journal, 'novo', this.ui.fresh);
+    const rel = g.player.watch.on;
+    cls(this.nav.watch, 'on', rel);
+    if (this.modo.hidden === rel) this.modo.hidden = !rel;
   }
   show(p, o, gl, touch) {
     if (p.b.hidden === !!o) p.b.hidden = !o;

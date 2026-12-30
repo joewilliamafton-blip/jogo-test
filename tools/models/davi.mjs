@@ -499,46 +499,8 @@ export function makeDavi() {
       M.geo(G, { bones: [osso + S], skip: true });
     });
   }
-  // Relógio de campo: caixa redonda e pulseira de lona que acompanha a medida do pulso
-  const wq = lp(EL, WR, 0.915), wg = new Geo();
-  {
-    const y = faD, zc = norm(sub(mul(hN, -1), mul(faD, -dot(hN, faD)))), x = norm(cross(y, zc));
-    const at = (a, r, h) => add(add(add(wq, x, Math.sin(a) * r), zc, Math.cos(a) * r), y, h), nn = (a) => add(mul(x, Math.sin(a)), zc, Math.cos(a));
-    const pulso = (a, h) => {
-      let r = 0.06;
-      for (let i = 0; i < 30; i++) r -= mx(0.00005, limb(...at(a, r, h)) * 0.95);
-      return r + 0.0006;
-    }, topo = pulso(0, 0);
-    wg.set(srgb(0x3a3b33), L.CANVAS, 0.95);
-    const n = 24;
-    for (let i = 0; i <= n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      for (const [h, e, k] of [[-0.0095, 0, 0], [-0.0095, 0.0024, 1], [0.0095, 0.0024, 1], [0.0095, 0, 0]]) wg.v(...at(a, pulso(a, h) + e, h), ...(k ? nn(a) : mul(y, Math.sign(h))), i * 0.2, h * 10);
-    }
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
-      const a = i * 4 + k, b = a + 4;
-      wg.i.push(a, b, a + 1, b, b + 1, a + 1);
-    }
-    const disc = (r, h0, h1, col, ly, ro, me, gl = 0) => {
-      wg.set(col, ly, ro, me, gl);
-      const c = wg.count, c0 = add(wq, zc, h1), m = 20;
-      wg.v(...c0, ...zc, 0.5, 0.5);
-      for (let i = 0; i <= m; i++) {
-        const a = (i / m) * Math.PI * 2, d = add(mul(x, Math.cos(a)), y, Math.sin(a));
-        wg.v(...add(c0, d, r), ...zc, 0.5 + Math.cos(a) * 0.4, 0.5 + Math.sin(a) * 0.4);
-        wg.v(...add(c0, d, r), ...d, i * 0.1, 0);
-        wg.v(...add(add(wq, zc, h0), d, r), ...d, i * 0.1, 0.1);
-      }
-      for (let i = 0; i < m; i++) {
-        const q = c + 1 + i * 3;
-        wg.i.push(c, q, q + 3, q + 1, q + 2, q + 4, q + 2, q + 5, q + 4);
-      }
-    };
-    disc(0.0190, topo - 0.003, topo + 0.0085, srgb(0x6f716c), L.RUST, 0.45, 0.85);
-    disc(0.0162, topo + 0.007, topo + 0.0088, srgb(0x10151a), L.PLASTIC, 0.15, 0);
-    M.pts.rel = [add(wq, zc, topo + 0.0092), zc, y, 0.0160]; // centro, normal e 12 h do mostrador, raio
-  }
-  M.geo(wg, { bones: ['farmL'] });
+  // Onde o relógio MARÉ assenta: tools/models/mare.mjs veste a pulseira nesta medida e o jogo a prende ao antebraço
+  M.pulso = { c: lp(EL, WR, 0.875), mao: faD, dorso: norm(sub(mul(hN, -1), mul(faD, -dot(hN, faD)))), pele: limb };
 
   // ---------- Calça, cinto ----------
   const jeans = (X, y, z) => {

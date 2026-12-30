@@ -8,6 +8,7 @@ import { Animator } from './character-animation.js';
 import { gripOf } from './hands.js';
 import { CameraRig } from './camera.js';
 import { itemGeo } from '../systems/item-models.js';
+import { Watch } from './watch.js';
 import { U } from '../render/uniforms.js';
 import { damp, clamp } from '../utils/math.js';
 
@@ -49,6 +50,7 @@ export class Player {
     this.anim = new Animator(this.rig, g.world, g.phys);
     this.cam = new CameraRig(g.camera, g.phys, g.world);
     this.itemMat = g.itemMat ??= propMat();
+    this.watch = new Watch(g, this.rig);
     this.item = null;
     this.itemMesh = null;
     this.tip = null;
@@ -103,6 +105,7 @@ export class Player {
     // Câmera colada no corpo: some também o que está na mão e o que é vestido
     this.close = this.near.value > 0.45;
     this.shade.visible = this.visible;
+    this.watch.frame(dt, an.rootM, m.visible && !this.close, fp || cam.dist < 1.6);
     if (this.itemMesh) {
       this.itemMesh.visible = !!showItem && this.visible && !this.close;
       this.itemMesh.matrix.copy(an.itemM);
@@ -132,7 +135,7 @@ export class Player {
 
   camera(dt, o = {}) {
     const c = this.ctrl;
-    this.cam.update(dt, c, { head: this.eye, speed: c.speed, low: c.low, swim: c.swim, under: c.under, cave: c.inCave, gate: this.g?.caves?.gate, focus: this.anim.clip?.touch, ...o });
+    this.cam.update(dt, c, { head: this.eye, speed: c.speed, low: c.low, swim: c.swim, under: c.under, cave: c.inCave, gate: this.g?.caves?.gate, focus: this.anim.clip?.touch, watch: this.watch.k, ...o });
   }
   // Direção do olhar no plano
   dir(out) {

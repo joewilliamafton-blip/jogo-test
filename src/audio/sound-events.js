@@ -193,6 +193,7 @@ export const SOUNDS = {
   note: (e, A) => A.play('ui_pagina', { bus: 'ui', wait: 0.4 }),
   readNote: (e, A) => A.play('papel', { v: 0.8, wait: 0.4 }),
   select: (e, A) => A.play('ui_toque', { bus: 'ui', v: 0.55, rate: 0.9 }),
+  watchPage: (e, A) => A.play('ui_toque', { bus: 'ui', v: 0.6, rate: 1.5 }),
 
   // ---- Criar e construir ----
   craftStart: (e, A) => A.play('trabalho', me(A, 1, { v: 1, wait: 0.4 })),
@@ -336,7 +337,7 @@ export const SOUNDS = {
   ui: (e, A) => A.play('ui_' + e.k, { bus: 'ui', dr: 0.02 }),
 };
 // Eventos que não têm som de propósito: estado interno, texto na tela ou assunto da trilha
-export const SILENT = new Set(['rompeu', 'toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'filmAsk', 'filmDo', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
+export const SILENT = new Set(['rompeu', 'watch', 'toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'filmAsk', 'filmDo', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
 
 export function wire(A) {
   for (const k in SOUNDS) bus.on(k, (e) => SOUNDS[k](e || {}, A));

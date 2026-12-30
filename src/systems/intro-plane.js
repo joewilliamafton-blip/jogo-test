@@ -3,6 +3,7 @@
 import { Group, Mesh, InstancedMesh, BufferGeometry, BufferAttribute, Matrix4, Vector3, Quaternion, Euler, AdditiveBlending, DoubleSide } from 'three';
 import { propMat, makeMat, dropMat } from '../render/materials.js';
 import { cabinLight } from '../render/cabin-light.js';
+import { Watch } from '../player/watch.js';
 import { Trail } from '../render/blaze.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { ORDER } from '../render/order.js';
@@ -221,6 +222,8 @@ export class Plane {
     const cabM = { uniforms: L0.u, fpars: L0.fpars, frag: L0.frag };
     this.davi = new People(g, g.quality ? 'davi0' : 'davi1').actor({ barba: true, pose: 'seat', mat: cabM });
     remenda(this.davi.geo);
+    this.relogio = new Watch(g, this.davi.rig, { mat: inn, film: true });
+    this.relogio.visor.mostra(0, [['01', 'lua', '22°C', '0309', 1, 1]]);
     yield;
     this.marina = P.actor({ ...MARINA, mat: cabM });
     yield;
@@ -470,6 +473,7 @@ export class Plane {
     this.dyn.janelas.q.visible = fora;
     this.dyn.telas.q.visible = !fora;
     this.davi.mesh.visible = this.marina.mesh.visible = cab;
+    for (const m of this.relogio.m) m.visible = cab;
     for (const a of this.pilotos) a.mesh.visible = k === 'cockpit';
   }
   update(dt) {
@@ -526,6 +530,7 @@ export class Plane {
   // Ator preso ao avião: x, z no chão do corredor, da poltrona ou do cockpit
   actor(a, dt, x, z, y = FL, yaw = 0, rx = 0, rz = 0) {
     a.update(dt, _m.multiplyMatrices(this.G.matrix, at(x, y, z, rx, yaw, rz)));
+    if (a === this.davi) this.relogio.prende(a.mesh.matrix, a.mesh.visible);
   }
   dispose() {
     const seen = new Set();
@@ -535,6 +540,7 @@ export class Plane {
       seen.add(m.geometry);
       if (m.isInstancedMesh) m.dispose();
     }
+    this.relogio?.dispose();
     for (const a of this.atores || []) a.dispose();
     for (const r of [this.rastro, this.rastroR]) r?.dispose();
     for (const t of this.tex || []) t.dispose();

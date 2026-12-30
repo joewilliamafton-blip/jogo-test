@@ -421,6 +421,13 @@ export class Game {
       cam.pitch = clamp(cam.pitch, -1.2, 1.1);
       bus.emit('view', { first: cam.first });
     }
+    // Relógio: levanta o braço; com ele à frente, o botão de golpe troca a página
+    const rel = this.player.watch;
+    if (P.watch) rel.toggle();
+    else if (rel.on && (P.watchPage || P.attack)) {
+      rel.modo();
+      P.attack = false;
+    } else if (rel.on && (P.jump || P.dodge || P.interact || P.use || P.block || P.view || c.swim)) rel.baixa();
     const mx = I.move.x, my = I.move.y, m = Math.hypot(mx, my);
     if (this.sitting && (m > 0.4 || P.jump || P.interact)) {
       this.stand();

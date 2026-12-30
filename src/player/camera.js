@@ -136,7 +136,7 @@ export class CameraRig {
     this.pos.lerpVectors(_c, _g.copy(this.head).addScaledVector(_f, 0.03), k);
 
     // Campo de visão responde à velocidade
-    const tf = lerp(this.baseFov, this.baseFov + 6, k) + clamp((o.speed - 4) / 3, 0, 1) * 6 - this.aim * 7;
+    const tf = lerp(this.baseFov, this.baseFov + 6, k) + clamp((o.speed - 4) / 3, 0, 1) * 6 - this.aim * 7 - (o.watch || 0) * k * 33;
     this.fov = damp(this.fov, tf, 6, dt);
     if (Math.abs(cam.fov - this.fov) > 0.02) {
       cam.fov = this.fov;

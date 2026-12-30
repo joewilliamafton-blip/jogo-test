@@ -667,4 +667,30 @@ export default [
     H.run(10);
     delete navigator.getGamepads;
   }],
+  ['relógio no pulso: sobe à frente dos olhos, mostra os valores reais e troca as cinco páginas', async (H, g) => {
+    await H.plano();
+    const w = g.player.watch;
+    H.ok(w.m.every((m) => m.visible || g.player.close), 'o relógio aparece no braço');
+    g.surv.water = 41;
+    g.player.cam.first = false;
+    H.run(20);
+    H.tap('watch');
+    H.run(90);
+    H.ok(w.on && g.busy === 'watch' && g.player.cam.first, 'o braço sobe e a câmera vai para os olhos');
+    H.run(240);
+    H.ok(w.on && g.player.anim.clip?.name === 'relogio', 'o braço fica parado enquanto se lê');
+    const v = new (g.player.eye.constructor)(0, 0, 0.0044).applyMatrix4(w.m[1].matrixWorld).project(g.camera);
+    H.ok(Math.abs(v.x) < 0.12 && Math.abs(v.y) < 0.2, `a tela fica no meio da vista (${v.x.toFixed(2)}, ${v.y.toFixed(2)})`);
+    const ks = new Set();
+    for (let i = 0; i < 5; i++) {
+      ks.add(w.visor.k);
+      if (i === 1) H.ok(w.visor.k.includes('"ÁGUA",41') || w.visor.k.includes('"ÁGUA",40'), 'a barra de água é a do jogador: ' + w.visor.k);
+      H.tap('watchPage');
+      H.run(20);
+    }
+    H.ok(ks.size === 5 && w.page === 0, 'cinco páginas diferentes e volta à primeira');
+    H.tap('watch');
+    H.run(90);
+    H.ok(!w.on && !g.busy && !g.player.cam.first, 'o braço desce e a câmera volta');
+  }],
 ];

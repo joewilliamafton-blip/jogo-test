@@ -10,6 +10,7 @@ async function bake(name) {
   const t = Date.now(), { encode } = await import('./lib/sdf.mjs');
   let M;
   if (name === 'davi') M = (await import('./models/davi.mjs')).makeDavi();
+  else if (name === 'relogio') M = (await import('./models/mare.mjs')).makeRelogio();
   else M = (await import('./models/animals.mjs')).ANIMALS[name]();
   const out = [], inf = [];
   for (const lod of [0, 1]) {
@@ -17,7 +18,7 @@ async function bake(name) {
     out.push(encode(`${name}${lod}`, R, M));
     inf.push(`${R.i.length / 3} tri / ${R.p.length / 3} vert`);
   }
-  return { out, info: `${name}: ${inf.join(' | ')} — ${((Date.now() - t) / 1000).toFixed(1)}s` };
+  return { out, info: `${name}: ${inf.join(' | ')} — ${((Date.now() - t) / 1000).toFixed(1)}s${M.info ? ' — ' + M.info : ''}` };
 }
 
 if (!isMainThread) {
@@ -25,7 +26,7 @@ if (!isMainThread) {
   parentPort.postMessage(r);
 } else {
   mkdirSync(cache, { recursive: true });
-  let names = ['davi'];
+  let names = ['davi', 'relogio'];
   try {
     names = names.concat(Object.keys((await import('./models/animals.mjs')).ANIMALS));
   } catch (e) {
