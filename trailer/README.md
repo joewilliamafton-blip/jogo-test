@@ -18,3 +18,7 @@ Os arquivos ficam em `fonte/`. É preciso ter Node 22, Python 3 (numpy, scipy, P
 6. `python3 final.py 4` e depois `python3 final.py junta`: monta o vídeo.
 
 As cenas estão em `planos.js` e `planos2.js` (tomadas de fora) e em `planos3.js` (primeira pessoa).
+
+## Trailer 3 — a história do Ethan
+
+`island-survival-3d-trailer-3.mp4` (2 min 59 s, 1080p, 24 quadros por segundo). Fontes em `fonte3/`: `roteiro.txt` (narração), `falas.json` (instante de cada palavra), `p/` (planos de câmera filmados dentro do jogo), `trio.py` (lista de cortes, legendas, cartelas e montagem), `som.js` + `mix.py` (trilha, efeitos e mixagem). O que ainda não existe no jogo aparece com a etiqueta "Em desenvolvimento".

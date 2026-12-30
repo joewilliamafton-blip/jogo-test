@@ -86,6 +86,8 @@ def foto(i,k):
 @lru_cache(16)
 def fundo(i,k,e=.35): return foto(i,k).resize((240,135)).filter(ImageFilter.GaussianBlur(5)).resize((W,H),Image.BICUBIC).point(lambda v:int(v*e))
 def corta(im,x,y,z): w,h=im.size; bw=min(w,h*16/9)/z; bh=bw*9/16; x=max(0,min(x-bw/2,w-bw)); y=max(0,min(y-bh/2,h-bh)); return im.resize((W,H),Image.BICUBIC,box=(x,y,min(w,x+bw),min(h,y+bh)))
+def fone(im):
+    b=im.resize((240,135)).filter(ImageFilter.GaussianBlur(6)).resize((W,H),Image.BICUBIC).point(lambda v:int(v*.34)); w=1640; h=int(w*im.height/im.width); x,y=(W-w)//2,122; d=ImageDraw.Draw(b); d.rounded_rectangle((x-16,y-16,x+w+15,y+h+15),60,fill=(9,10,12),outline=(96,100,110),width=4); m=Image.new('L',(w,h)); ImageDraw.Draw(m).rounded_rectangle((0,0,w-1,h-1),44,fill=255); b.paste(im.resize((w,h),Image.BICUBIC),(x,y),m); return b
 # ---- cartelas ----
 KM=18.11320754716981; P=lambda lo,la:((lo+72)*KM,(16-la)*KM-60)
 @lru_cache(1)
@@ -197,7 +199,8 @@ def quadro(n):
     if i is None: im=Image.new('RGB',(W,H))
     else:
         card='c_'+i in globals(); im=globals()['c_'+i](k,N,n) if card else foto(i,round(f0)); roda=i in('rItens','rCriar'); z=1+o.get('z',0)+o.get('lento',0)*u+(0 if lb or card or roda else .05*exp(-k/2.2)); cx,cy=o.get('foco',(.5,.5)); s=sst(0,1,u) if 'foco' in o and 'fixo' not in o else 1
-        if z>1.001 or im.size!=(W,H): im=corta(im,lerp(.5,cx,s)*im.width,lerp(.5,cy,s)*im.height,z)
+        if roda: im=fone(im)
+        elif z>1.001 or im.size!=(W,H): im=corta(im,lerp(.5,cx,s)*im.width,lerp(.5,cy,s)*im.height,z)
         if i in REG and k<2: im=im.resize((60 if k==0 else 160,H),Image.BOX).resize((W,H),Image.BILINEAR)
         if not card and not roda:
             if o.get('vhs'): im=ImageEnhance.Color(im).enhance(.5).point(LF); im=im.resize((960,540),Image.BILINEAR).resize((W,H),Image.BILINEAR)
