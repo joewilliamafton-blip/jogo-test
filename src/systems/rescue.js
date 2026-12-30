@@ -1,4 +1,4 @@
-// Resgate: o rebocador Estrela do Sul responde ao farol, fundeia diante do cabo, manda o bote à praia e leva Davi para casa.
+// Resgate: o rebocador Estrela do Sul responde ao farol, fundeia diante do cabo, manda o bote à praia e leva Ethan para casa.
 import { ORDER } from '../render/order.js';
 import { Group, Mesh, Matrix4, Quaternion, Vector3, Euler, BufferGeometry, BufferAttribute, MeshBasicMaterial, DoubleSide } from 'three';
 import { RAPIER, GROUP } from '../physics/physics-world.js';
@@ -21,14 +21,16 @@ const HOME = [[LAND.x, LAND.z], [-506, 850], [-452, 868], [-448, 934]], LEAVE = 
 // O rádio fica na torre; quem fala é o operador do rebocador e, no fim, Marina
 const CALL = [
   ['— Cabo Só, Cabo Só, aqui é o rebocador Estrela do Sul. Esse farol não acende desde 1979. Quem está aí? Câmbio.', 6.4],
-  ['— Davi. Passageiro do voo 417, poltrona 6A.', 3.8],
-  ['— Quatorze C? Tem uma comissária que liga para nós toda noite. Ela garantiu que você ia fazer luz.', 6],
-  ['— E os outros? Chegaram?', 2.8],
+  ['— Ethan Brandt. Passageiro do voo 417, poltrona 6A.', 4.2, 1],
+  ['— Seis A? Tem uma comissária que liga para nós toda noite. Ela garantiu que você ia fazer luz.', 6],
+  ['— E os outros? Chegaram?', 2.8, 1],
   ['— Os sessenta e dois. Achamos as balsas no segundo dia.', 4.2],
+  ['— Brandt… O radiotelegrafista do Albatroz também era Brandt.', 4.2],
+  ['— Era meu avô. A luz é dele.', 3.4, 1],
   ['— Desça para a praia ao pé do farol. Estamos a caminho.', 4.4],
 ];
 const END = [
-  [2.6, '— Davi? Aqui é Marina.', 3.2], [7.0, '— Contei três vezes. Agora a conta fecha.', 4.6], [13.4, '— Sessenta e três.', 3.4], [21, '— Vocês têm telefone a bordo? Preciso ligar para a minha mãe.', 5.4],
+  [2.6, '— Ethan? Aqui é Marina.', 3.2], [7.0, '— Contei três vezes. Agora a conta fecha.', 4.6], [13.4, '— Sessenta e três.', 3.4], [21, '— Vocês têm telefone a bordo? Preciso ligar para a minha mãe.', 5.4],
 ];
 const bez = (P, t) => {
   const a = (1 - t) ** 3, b = 3 * t * (1 - t) ** 2, c = 3 * t * t * (1 - t), d = t ** 3;
@@ -311,7 +313,7 @@ export class Rescue {
         A.an.play('wave', {});
       }
     } else A.look = [0, 0];
-    // Cada um no seu lugar: piloto na caixa do motor, Davi no banco do meio
+    // Cada um no seu lugar: piloto na caixa do motor, Ethan no banco do meio
     A.update(dt, _m.copy(this.boat.G.matrix).multiply(SEAT));
     this.davi?.update(dt, _m.copy(this.boat.G.matrix).multiply(BENCH));
   }
@@ -349,7 +351,7 @@ export class Rescue {
     const l = CALL[this.li++];
     if (!l) return this.go(2);
     bus.emit('legend', { t: l[0], T: l[1] });
-    bus.emit('radio', { x: F.x, y: F.y + 1.4, z: F.z, T: l[1], me: l[0].includes('Davi') || l[0].includes('outros?') ? 1 : 0 });
+    bus.emit('radio', { x: F.x, y: F.y + 1.4, z: F.z, T: l[1], me: l[2] || 0 });
     this.lt = l[1] + 0.5;
     this.t = 0;
   }
@@ -401,7 +403,7 @@ export class Rescue {
     }
     const F = this.story.at.farol, D = this.davi;
     if (t < 11.5) {
-      // Rosto de Davi, com a praia e o farol ficando para trás
+      // Rosto de Ethan, com a praia e o farol ficando para trás
       const k = ease(clamp(t / 11.5)), p = B.pt(1.25 - 0.5 * k, 1.42 + 0.1 * k, 2.9 + 0.5 * k, _p).toArray(), q = B.pt(0.08, 0.95 + 0.25 * k, -0.3, _w).toArray();
       frameShot(cam, p, q, 46 - 4 * k, 0.012 * Math.sin(t * 0.9), 0.08);
       D.face(...(t < 6 ? [this.ship.x, 8, this.ship.z] : [F.x, F.y + 12, F.z]));

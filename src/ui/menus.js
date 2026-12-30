@@ -98,7 +98,7 @@ export class Menus {
   }
   ending() {
     const ui = this.ui, g = ui.g, s = g.stats, X = g.explore, R = g.story.read.size, min = Math.floor((g.played || 0) / 60), row = (a, b) => `<li><span>${a}</span><b>${b}</b></li>`;
-    const p = this.page('final', `<div class="rola"><h1>Sessenta e três</h1><p>Davi saiu da ilha no dia ${g.time.day}, com a luz do farol ainda acesa nas costas. A primeira ligação foi para a mãe.</p><ul class="dados">${[
+    const p = this.page('final', `<div class="rola"><h1>Sessenta e três</h1><p>Ethan saiu da ilha no dia ${g.time.day}, com a luz do farol ainda acesa nas costas. A primeira ligação foi para a mãe.</p><ul class="dados">${[
       row('Tempo de jogo', min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`), row('Lugares encontrados', `${X.seen.size} de ${X.places.length}`), row('Mapa revelado', `${Math.round(X.pct * 100)}%`), row('Anotações lidas', R),
       row('Distância a pé', `${(s.walked / 1000).toFixed(1).replace('.', ',')} km`), row('Estruturas erguidas', s.built), row('Peixes pescados', s.fish ?? 0), row('Desmaios', s.deaths ?? 0),
     ].join('')}</ul></div><div class="menu"></div>`), m = $('.menu', p);

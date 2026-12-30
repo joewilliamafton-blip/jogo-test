@@ -1,4 +1,4 @@
-// Relógio MARÉ: parte do modelo original (assets/fonte/relogio/mare.glb), veste a pulseira na medida do pulso do Davi,
+// Relógio MARÉ: parte do modelo original (assets/fonte/relogio/mare.glb), veste a pulseira na medida do pulso do Ethan,
 // tira o que fica escondido, reduz sem perder o desenho e grava nos materiais do jogo.
 // Eixos da peça: +x para a mão, +y para as 12 h, +z para fora do dorso do pulso.
 import { readFileSync } from 'node:fs';

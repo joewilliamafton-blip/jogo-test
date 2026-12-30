@@ -99,7 +99,7 @@ export default [
     H.ok('um clarão por noite escura', p.length === 1 && Y.pk > 0.5, p);
     H.ok('a bússola se desvia', Math.abs(Y.mag) > 0.5, Y.mag);
     H.ok('os cristais da ilha acendem', H.U.uVio.value > 0.2, H.U.uVio.value);
-    H.ok('Davi comenta uma única vez', Y.q.some((q) => /bússola/i.test(q.t)) || H.pop(['legend']).some((e) => /bússola/i.test(e[1].t)));
+    H.ok('Ethan comenta uma única vez', Y.q.some((q) => /bússola/i.test(q.t)) || H.pop(['legend']).some((e) => /bússola/i.test(e[1].t)));
     H.run(540);
     H.ok('depois tudo volta ao normal', Y.mag === 0 && Y.pk === 0 && H.U.uVio.value === 0, [Y.mag, Y.pk]);
     H.at(300, 330, 0);
@@ -148,7 +148,7 @@ export default [
     H.ok('o rádio responde em segundos', R.s === 1 && n < 700, n);
     H.until(() => R.s === 2, 3600);
     const l = H.pop(['legend']).map((e) => e[1].t).filter(Boolean);
-    H.ok('a conversa inteira passa na legenda', l.length >= 6 && l.some((q) => /Davi/.test(q)), l);
+    H.ok('a conversa inteira passa na legenda', l.length >= 6 && l.some((q) => /Ethan/.test(q)), l);
     H.run(2);
     H.ok('o navio parte', R.s === 2 && R.ship?.ready && R.ship.G.visible, R.s);
     // Acompanha a rota: sempre em água funda e sem saltos

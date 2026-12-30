@@ -23,7 +23,7 @@ export const LEITURA = [[6, 1, 1], [3, -1, 0], [9, -1, 2], [4, 1, 2], [8, 1, 0]]
 export const BINS = [[-1, 1], [1, 0], [-1, 2]], BIN = (k) => [zs(ST.divisa + 0.05 + (k + 1) * 2.132), zs(ST.divisa + 0.05 + k * 2.132)];
 // Motor esquerdo: centro da ventoinha e boca de entrada
 export const ENG = [MOTOR.e, MOTOR.y, zs(MOTOR.s)];
-// Mesinha de Davi (6A), no referencial do avião: dobradiça presa à poltrona da frente
+// Mesinha de Ethan (6A), no referencial do avião: dobradiça presa à poltrona da frente
 export const MESA = { x: COL[2], y: FL + 0.685, z: seatZ(6) + 0.455, prof: 0.40 };
 export const MALAS = [[0.46, 0.27, 0.22, 0xa8432f], [0.40, 0.24, 0.20, 0x2f5a62], [0.36, 0.26, 0.20, 0xc09a4a], [0.44, 0.24, 0.24, 0x3d4a35], [0.32, 0.20, 0.16, 0x7a4a68]];
 // Assento de cada piloto e recuo do manche
@@ -61,7 +61,7 @@ export function* plane(S) {
     antepara(S, zs(ST.divisa), 0.60, { enfeite: true });
     for (const s of [1, -1]) cortina(S, s * 0.515, zs(ST.divisa), 0.13, 4, 0.034);
     S.g.set(ALU, L.BRUSHED, 0.8, 0.85).push(0, 1.448, zs(ST.divisa), 0, 0, Math.PI / 2).push(0, -0.60, 0).cyl(0.008, 0.008, 1.20, 8).pop().pop();
-    // As duas filas mais perto dos olhos de Davi: a da frente, com as costas detalhadas e a mesinha à parte, e a dele
+    // As duas filas mais perto dos olhos de Ethan: a da frente, com as costas detalhadas e a mesinha à parte, e a dele
     trio(S, COL[1], seatZ(5), { nivel: 2, det: 2 });
     trio(S, COL[1], seatZ(6), { nivel: 2 });
     S.camada();
@@ -250,7 +250,7 @@ export function* plane(S) {
     const th = 0.55 + 0.62 * v, ch = 0.25 + 0.13 * Math.sin(v * 2.4), q = (u - 0.5) * ch, l = [0.62, 0.45, 0.30, 0.52][k];
     return [(v - 0.5) * l, q * Math.cos(th), q * Math.sin(th) + 0.09 * v * v];
   }, { two: true, rect: [0, 0, 0.3, 0.7] }));
-  // Janela de Davi depois do segundo estouro: o vidro de dentro trinca a partir de um ponto
+  // Janela de Ethan depois do segundo estouro: o vidro de dentro trinca a partir de um ponto
   S.dyn('trinca', () => {
     const k = nearWin(M0 - seatZ(6) + 0.02), R = new Rng(29), c = [0.018, 0.055], pt = (u, v) => {
       const p = hp(TILT + v / R0, winS(k) - u, 0.041);
@@ -309,7 +309,7 @@ function copo(g, x, y, z, n) {
   g.set(srgb(0xf6f3ea), L.PLASTIC, 0.5).push(0, 0.070, 0).cyl(0.013, 0.011, 0.014, 10, { cap1: true }).pop();
   g.pop();
 }
-// Tudo que passa pelas mãos de Davi. Cada peça tem a origem no ponto por onde se move
+// Tudo que passa pelas mãos de Ethan. Cada peça tem a origem no ponto por onde se move
 function objetos(S) {
   // Mesinha aberta: origem na dobradiça, tampo para trás (−z)
   S.push(MESA.x, MESA.y, MESA.z);
@@ -508,7 +508,7 @@ export const telaRect = (k) => {
   const [a, b, w, h] = TELA[k];
   return [(a + 1) / 512, 1 - (b + 1) / 192, (a + w - 1) / 512, 1 - (b + h - 1) / 192];
 };
-// Notebook: a mensagem vai aparecendo enquanto Davi digita
+// Notebook: a mensagem vai aparecendo enquanto Ethan digita
 export const CARTA = 'Mãe,\n\nDeu certo! Consegui o trabalho e já estou voando.\nAqui dentro está um silêncio, todo mundo dorme.\nQuando pousar eu ligo. Guarda um pedaço do bolo.\n\nUm beijo,\nDavi';
 export function notebook() {
   const t = pinta(640, 416, () => {});

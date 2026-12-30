@@ -1,4 +1,4 @@
-// Abertura: a última noite do voo 417, a queda e o despertar de Davi preso à poltrona, dentro dos destroços.
+// Abertura: a última noite do voo 417, a queda e o despertar de Ethan preso à poltrona, dentro dos destroços.
 // O filme em si está em intro-film.js; aqui ficam o relógio, a lente, o despertar e a passagem para o jogo.
 import { Euler, Quaternion, Vector3 } from 'three';
 import { Plane } from './intro-plane.js';
@@ -11,7 +11,7 @@ import { clamp, lerp, smoothstep, damp } from '../utils/math.js';
 
 const NIGHT = 3.15, MORNING = 8.4;
 const _a = new Vector3(), _q = new Quaternion(), _e = new Euler();
-// Para onde Davi olha ao acordar: [segundo, giro para a esquerda, para cima, inclinação da cabeça]
+// Para onde Ethan olha ao acordar: [segundo, giro para a esquerda, para cima, inclinação da cabeça]
 const OLHAR = [
   [0, 0.10, -0.92, 0.12], [2.3, 0.08, -0.88, 0.09], [3.6, 0.02, -0.16, 0.03], [4.1, 0.0, -0.10, 0], [5.2, 1.82, -0.44, -0.04], [6.1, 1.92, -0.42, -0.04], [7.7, -1.92, -0.06, 0.03], [8.5, -2.08, -0.10, 0.03],
   [9.4, -0.35, -0.72, 0], [10.2, -0.55, -0.30, -0.02], [11.4, -0.10, -0.06, 0], [12.0, 0, -0.05, 0],

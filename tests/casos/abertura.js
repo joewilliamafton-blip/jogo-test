@@ -52,7 +52,7 @@ const gestos = async (p) => {
   ok('o terceiro pedido espera', (await caixas()).b.on);
   await ate(59.7);
   const f = await E(() => window.__passo.slice());
-  ok('sem resposta, Davi baixa a cabeça sozinho', f.length === 3 && f[2][0] === 'abaixa' && f[2][1] >= 59.3 && f[2][1] < 59.5, f);
+  ok('sem resposta, Ethan baixa a cabeça sozinho', f.length === 3 && f[2][0] === 'abaixa' && f[2][1] >= 59.3 && f[2][1] < 59.5, f);
   ok('e o botão não fica para trás', !(await caixas()).b.on);
   // Pular com um pedido na tela
   await E(() => __ui.skip());

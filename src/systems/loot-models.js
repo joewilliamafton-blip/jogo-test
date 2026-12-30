@@ -248,6 +248,17 @@ const NOTE = {
     g.set(K.stone, L.ROCK, 1).push(0, 0.42, 0, -0.10, 0, 0).box(0.66, 0.9, 0.12, { bevel: 0.03, us: 0.8 }).pop();
     for (let i = 0; i < 6; i++) g.set(K.stoneD.map((v) => v * 0.4), L.ROCK, 1).push(0, 0.70 - i * 0.075, 0.093 - i * 0.0075, -0.10, 0, 0).box(0.44 - ((i * 5) % 3) * 0.05, 0.018, 0.01, { bevel: 0 }).pop();
   },
+  // Crachá de plástico com cordão: faixa da empresa, retrato e duas linhas de texto
+  cracha(g) {
+    g.set(K.white, L.PLASTIC, 0.35).push(0, 0.0035, 0).box(0.060, 0.0022, 0.092, { bevel: 0.0008 }).pop();
+    g.set(srgb(0x1f4b63), L.PLASTIC, 0.35).push(0, 0.0048, -0.034).box(0.059, 0.0006, 0.020, { bevel: 0 }).pop();
+    g.set(srgb(0xa9bcc6), L.PLASTIC, 0.35).push(-0.013, 0.0048, -0.004).box(0.026, 0.0006, 0.032, { bevel: 0 }).pop();
+    g.set(srgb(0x6b4a36), L.PLASTIC, 0.6).push(-0.013, 0.0052, -0.007).cyl(0.0062, 0.0062, 0.0006, 14).pop();
+    g.set(srgb(0x2f3f35), L.PLASTIC, 0.6).push(-0.013, 0.0052, 0.007).box(0.020, 0.0006, 0.010, { bevel: 0 }).pop();
+    for (const [z, w, h] of [[0.022, 0.044, 0.0050], [0.032, 0.050, 0.0024], [0.038, 0.036, 0.0024]]) g.set(srgb(0x22282c), L.PLASTIC, 0.6).push(0, 0.0048, z).box(w, 0.0006, h, { bevel: 0 }).pop();
+    g.set(K.metal, L.STEEL, 0.35, 1).push(0, 0.005, -0.050).box(0.010, 0.004, 0.012, { bevel: 0.001 }).pop();
+    g.set(srgb(0xc9702a), L.CLOTH, 0.9).tube([[0, 0.005, -0.056], [0.030, 0.004, -0.085], [0.085, 0.004, -0.080], [0.120, 0.004, -0.030], [0.098, 0.004, 0.030], [0.060, 0.007, 0.040], [0.028, 0.009, 0.018], [-0.030, 0.009, 0.052], [-0.075, 0.004, 0.028], [-0.070, 0.004, -0.050], [-0.028, 0.004, -0.084], [0, 0.005, -0.056]], 0.0026, 5);
+  },
   foto(g) {
     sheet(g, 0.13, 0.10, K.white, 0.012, 7);
     g.set(srgb(0x7a6a52), L.PLASTIC, 0.4).push(0, 0.0165, -0.004).box(0.11, 0.001, 0.072, { bevel: 0 }).pop();

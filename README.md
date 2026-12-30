@@ -1,6 +1,6 @@
 # Island Survival 3D
 
-Jogo de sobrevivência em mundo aberto que roda no navegador, feito para celular Android na horizontal e também jogável no computador. O voo 417 cai perto de uma ilha que não está nas cartas. Davi acorda na praia com fome, molhado e sozinho, e precisa viver tempo suficiente para acender o farol e ser encontrado.
+Jogo de sobrevivência em mundo aberto que roda no navegador, feito para celular Android na horizontal e também jogável no computador. O voo 417 cai perto de uma ilha que não está nas cartas. Ethan acorda na praia com fome, molhado e sozinho, e precisa viver tempo suficiente para acender o farol e ser encontrado.
 
 ![O personagem na praia, diante dos destroços do avião](docs/imagens/praia.jpg)
 
@@ -70,7 +70,7 @@ Em **Configurações** dá para mudar tamanho, transparência e lado dos botões
 
 ## O que dá para fazer
 
-- Explorar a ilha: montanhas nevadas a noroeste, vulcão ativo a nordeste, deserto a leste, mata no centro, cristais a oeste e praias ao sul, com 14 lugares, 5 cavernas e 28 textos que contam a história.
+- Explorar a ilha: montanhas nevadas a noroeste, vulcão ativo a nordeste, deserto a leste, mata no centro, cristais a oeste e praias ao sul, com 14 lugares, 5 cavernas e 30 textos que contam a história.
 - Coletar, derrubar árvores, minerar, pescar (11 espécies), plantar (7 cultivos), caçar e se defender.
 - Criar 44 receitas e erguer 9 construções com fogo, água da chuva, cama, baú e abrigo de verdade.
 - Cuidar de fome, sede, sono, fôlego, ar, temperatura, doença e ferimentos. Água de rio pode fazer mal até ser fervida, e a sombra alivia o calor.

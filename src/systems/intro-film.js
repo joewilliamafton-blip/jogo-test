@@ -1,4 +1,4 @@
-// Filme da abertura: o voo 417 pelos olhos de Davi, os pilotos lutando com o avião e a queda vista de fora.
+// Filme da abertura: o voo 417 pelos olhos de Ethan, os pilotos lutando com o avião e a queda vista de fora.
 // Quase tudo é uma tomada só: OLHOS diz para onde ele olha, ETAPAS o que as mãos fazem, ENERGIA e voo() o que acontece em volta.
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { seatZ, zs, BINS, COL, ENG, FL, MESA, NOSE, PILOTO, RACHA, MALAS } from './intro-plane.js';
@@ -27,7 +27,7 @@ export const CUES = [
   [0, 'cabine'], [11.4, 'clarao'], [15.9, 'estilhaco'], [BOOM, 'explode'], [CUT.estouro, 'estouro'], [BOOM2, 'explode2'], [22.8, 'panico'], [24, 'sino'], [24.4, 'mascaras'], [27.05, 'fecha'], [29.5, 'guarda'], [30.5, 'cockpit'], [37.8, 'terreno'], [CUT.queda, 'queda'], [45.9, 'cabine2'], [59.9, 'gritos'],
   [62.9, 'fora'], [PONTA_T, 'rasga'], [RABO_T, 'rasga2'], [70.9, 'mergulho'], [75.3, 'dentro'], [HIT1, 'batida'], [HIT2, 'batida2'], [77.9, 'agua'], [80.1, 'praia'],
 ];
-// O que o jogador cumpre junto com Davi: [nome, quando aparece, quando ele faz sozinho, duração do gesto, texto do botão]
+// O que o jogador cumpre junto com Ethan: [nome, quando aparece, quando ele faz sozinho, duração do gesto, texto do botão]
 export const PASSOS = [['mascara', 49.8, 51.5, 1.25, 'Colocar a máscara'], ['cinto', 53.8, 55.6, 1.4, 'Apertar o cinto'], ['abaixa', 57.8, 59.3, 0.8, 'Baixar a cabeça']];
 
 const SX = COL[2], SZ = seatZ(6) - 0.03, CX = PILOTO.x, CZ = PILOTO.z;
@@ -35,7 +35,7 @@ const FORA = { estouro: 1, queda: 1, fora: 1, rasga: 1, mergulho: 1 };
 // Planos em que a ilha de verdade aparece; nos outros ela nem é desenhada
 const PERTO = { rasga: 1, mergulho: 1, impacto: 1, preto: 1 };
 export const deFora = (S) => !!FORA[S];
-// Olhos de Davi: [segundo, giro para a esquerda, para cima, inclinação, campo de visão, corpo para a esquerda, alto, frente]
+// Olhos de Ethan: [segundo, giro para a esquerda, para cima, inclinação, campo de visão, corpo para a esquerda, alto, frente]
 const OLHOS = [
   [0, 0.05, -0.90, 0, 56, 0, 0, 0], [5.4, 0.03, -0.86, 0, 58, 0, 0, 0], [6.5, 0.03, -0.80, 0, 58, 0, 0, 0], [7.45, -1.40, 0.13, 0.02, 56, 0, 0, 0], [9.6, -1.52, 0.12, 0.02, 56, 0, 0, 0],
   [10.9, 1.05, -0.08, 0, 62, 0.03, 0, 0], [12.3, 1.58, -0.30, -0.02, 62, 0.07, -0.05, 0], [13.9, 1.88, -0.51, -0.03, 58, 0.08, -0.06, 0], [15.1, 1.90, -0.52, -0.03, 57, 0.08, -0.06, 0],
@@ -313,7 +313,7 @@ export class Film {
     P.uCl.uClK.value = S === 'janela' || S === 'motor' ? 0.22 : 0;
   }
 
-  // ---- Objetos nas mãos de Davi ----
+  // ---- Objetos nas mãos de Ethan ----
   coisas(t, dt, S) {
     const P = this.P, dentro = !deFora(S) && S !== 'cockpit', x = SX, y = FL, z = SZ;
     if (!dentro) return;
@@ -367,7 +367,7 @@ export class Film {
     this.mascara(t, dt);
     this.bagagem(t, dt);
   }
-  // Máscara de Davi: pendurada pela mangueira, depois na mão, depois no rosto
+  // Máscara de Ethan: pendurada pela mangueira, depois na mão, depois no rosto
   mascara(t, dt) {
     const P = this.P, on = t > 24.45, m = this.pend, G = P.baixo;
     P.mostra(on, 'minhaMascara', 'mangueira');
@@ -512,7 +512,7 @@ export class Film {
     const P = this.P, D = P.davi, M = P.marina;
     if (S === 'cockpit') return this.pilotos(t, dt);
     if (deFora(S)) return;
-    // Davi: corpo de quem olha; a cabeça não aparece para os próprios olhos
+    // Ethan: corpo de quem olha; a cabeça não aparece para os próprios olhos
     const o = keys(OLHOS, t), p = D.pose;
     const h = this.maos(t);
     p.hands.R = h.R;

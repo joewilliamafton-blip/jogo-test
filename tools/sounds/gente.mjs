@@ -1,4 +1,4 @@
-// Davi: esforço, dor, fôlego, comer e beber. E as vozes do rádio, que chegam sem palavras por baixo do chiado.
+// Ethan: esforço, dor, fôlego, comer e beber. E as vozes do rádio, que chegam sem palavras por baixo do chiado.
 import { buf, N, SR, TAU, white, pink, drift, band, bp, lp, hp, svf, env, shape, mix, unit, top, modes, hit, puff, bubble, sat, lerp, voice } from './dsp.mjs';
 import { thud, grains, crackle } from './passos.mjs';
 

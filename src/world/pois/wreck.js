@@ -62,6 +62,9 @@ export function* wreck(S) {
     // Poltrona 6A: a mochila de quem acorda, a lista presa na mesinha da frente e a mala trancada mais adiante
     S.box('mochila', 1.50, FL + 0.01, zs(rowS(6)) + 0.44, 0.3, [['barra', 1], ['agua', 1]], { id: 'm0', text: 'Abrir sua mochila' });
     S.note('assento', 1.535, FL + 0.862, zs(rowS(5)) - 0.402, Math.PI, 'bilhete', { rx: 1.771 });
+    // O que voou da mochila ficou nas duas poltronas ao lado
+    S.note('cracha', 1.06, FL + 0.484, zs(rowS(6)) + 0.05, 2.5, 'cracha', { text: 'Ver o crachá' });
+    S.note('avo', 0.55, FL + 0.484, zs(rowS(6)) + 0.03, 3.5, 'foto', { text: 'Ver a foto' });
     S.box('mala', -0.98, FL + 0.01, zs(rowS(3)) + 0.02, -1.35, [['faca', 1], ['tecido', 1]], { id: 'm9', col: 2, lock: 'cadeado' });
     S.box('mala', 0.05, FL + 0.01, zs(rowS(5)) - 0.05, 0.5, [['tecido', 2], ['bandagem', 1]], { id: 'm1', col: 0 });
     claro(S, 0, 0.95, zs(8.4)).lamp(0, 0.95, zs(11.6), 5, DIA, 1, LUZ);

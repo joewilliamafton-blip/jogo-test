@@ -1,4 +1,4 @@
-// Davi Moreno, técnico de telecomunicações: protagonista original esculpido por campos de distância.
+// Ethan Brandt, técnico de torres de rádio: protagonista original esculpido por campos de distância.
 import { Geo } from '../../src/utils/geo.js';
 import { LAYER as L } from '../../src/render/layers.js';
 import { gnoise3 } from '../../src/utils/noise.js';

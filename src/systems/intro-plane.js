@@ -181,7 +181,7 @@ export class Plane {
     }
     yield;
     const dynC = (id) => S.dyns.find((d) => d.id === id).c;
-    // Poltronas repetidas na placa de vídeo: detalhadas em volta de Davi, simples no fundo. As duas ao lado dele são peças únicas
+    // Poltronas repetidas na placa de vídeo: detalhadas em volta de Ethan, simples no fundo. As duas ao lado dele são peças únicas
     const perto = [], longe = [], ate = g.quality ? 8 : 7;
     for (let r = 1; r <= FILAS; r++) for (const s of [1, -1]) if (s < 0 || (r !== 5 && r !== 6)) (r > 1 && r < ate ? perto : longe).push([s, r]);
     for (const [id, l] of [['poltrona1', perto], ['poltrona0', longe]]) for (const m of all(dynC(id), cab, inn, { n: l.length, shade: false })) {
@@ -197,7 +197,7 @@ export class Plane {
       const T = R.range(0, 0.42);
       this.tampas.push({ M: eixoTampa(s, seatZ(r)), d: T, a: 0, k: R.range(1.38, 1.52), f: R.range(9, 13) });
       for (const x of r > 1 && r < 10 ? [1.03, 1.118, 1.206] : [1.07, 1.17]) {
-        if (r === 6 && s > 0 && x > 1.06) continue; // a de Davi é uma peça à parte, e as vizinhas ficariam em cima dos olhos dele
+        if (r === 6 && s > 0 && x > 1.06) continue; // a de Ethan é uma peça à parte, e as vizinhas ficariam em cima dos olhos dele
         this.masks.push({ x: s * (x + R.range(-0.012, 0.012)), z: seatZ(r) + R.range(0.165, 0.265), d: T + R.range(0.04, 0.16), a: 0, va: 0, b: 0, vb: 0, l: R.range(0.74, 1.0), w: R.range(0.85, 1.2) });
       }
     }
@@ -218,7 +218,7 @@ export class Plane {
       }
       yield;
     }
-    // Davi, Marina e os dois pilotos têm esqueleto e atuam
+    // Ethan, Marina e os dois pilotos têm esqueleto e atuam
     const cabM = { uniforms: L0.u, fpars: L0.fpars, frag: L0.frag };
     this.davi = new People(g, g.quality ? 'davi0' : 'davi1').actor({ barba: true, pose: 'seat', mat: cabM });
     remenda(this.davi.geo);
@@ -319,7 +319,7 @@ export class Plane {
         s.emis = uCaV.rgb; s.alpha = pow(1.0 - vB.x, 1.4) * smoothstep(0.0, 0.10, vB.x) * (1.0 - v * v) * (1.0 - vB.z * vB.z) * (0.35 + 1.3 * n) * 0.075 * uBe * smoothstep(0.35, 1.5, length(vWP - uCam));`,
     })), this.parts.cabine, { shade: false, order: ORDER.LUZ });
     this.beam.frustumCulled = false;
-    // Nuvens: folhas macias que correm para trás, do lado da janela de Davi
+    // Nuvens: folhas macias que correm para trás, do lado da janela de Ethan
     const P = [], A = [], B = [], I = [], R = new Rng(5);
     for (let i = 0; i < 20; i++) {
       const b = P.length / 3, x = R.range(9, 46), a = [R.range(0, 1), R.range(-9, 3) - x * 0.20, R.range(5, 13) * (0.6 + x * 0.03), R.range(0.75, 1.3)];

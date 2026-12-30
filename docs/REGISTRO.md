@@ -8,10 +8,10 @@ Os nomes entre parênteses são os grupos de `npm test` que conferem cada parte.
 
 | Parte | O que existe |
 | --- | --- |
-| **Abertura e história** (`abertura`, `historia`) | Filme da queda do voo 417 em 62 segundos, que pode ser pulado, e o despertar na praia. 28 anotações, objetivos no diário, enigma do altar, conserto do farol, chamada do navio, bote e final. Dá para embarcar ou continuar na ilha. |
+| **Abertura e história** (`abertura`, `historia`) | Filme da queda do voo 417 em 62 segundos, que pode ser pulado, e o despertar na praia. 30 anotações, objetivos no diário, enigma do altar, conserto do farol, chamada do navio, bote e final. Dá para embarcar ou continuar na ilha. |
 | **Ilha** (`lugares`, `mundo`) | 2 × 2 km contínuos, sem tela de carregamento: mata, campo, montanha nevada, vulcão com lava, deserto com oásis, região de cristais, praias, ilhotas, rios, lagos e cachoeira. 14 lugares construídos e 5 cavernas, todos com colisão. |
 | **Física** (`corpo`, `mundo`) | Rapier com passo fixo e interpolação. Gravidade, atrito, massa, empuxo, correnteza, objetos rápidos sem atravessar paredes. O resultado é o mesmo de 20 a 144 quadros por segundo. |
-| **Davi** (`corpo`) | Modelo próprio com esqueleto, dedos e roupas gastas do acidente. Marcha com pés travados no chão, nado, mergulho, queda, escalada curta, 38 ações e 11 posturas. A ferramenta encosta no ponto exato do golpe. |
+| **Ethan** (`corpo`) | Modelo próprio com esqueleto, dedos e roupas gastas do acidente. Marcha com pés travados no chão, nado, mergulho, queda, escalada curta, 38 ações e 11 posturas. A ferramenta encosta no ponto exato do golpe. |
 | **Câmera e controles** (`corpo`, `toque`, `telas`, `quadro`) | Terceira e primeira pessoa, desvio de paredes e teto, zoom. Toque com vários dedos, teclado, mouse e controle. |
 | **Árvores e pedras** (`corpo`, `mundo`, `sobrevivencia`) | 13 espécies de árvore: o corte aparece na madeira, a árvore cai para o lado certo, bate no chão e vira toras. 12 tipos de pedra trincam, quebram em pedaços físicos e se esgotam. O cristal gigante só cede à picareta de ferro. Plantas colhidas, tocos e pedras se refazem em 4 a 11 dias, longe dos olhos. |
 | **Criar e construir** (`sobrevivencia`, `toque`) | 96 itens, todos com uso, 44 receitas e 9 construções com prévia, regra de terreno e conserto. As receitas pedidas usam as quantidades do pedido. |

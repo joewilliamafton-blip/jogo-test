@@ -27,6 +27,20 @@ Faça luz. A primeira pessoa que me ouvir vai saber onde você está.` },
 4. Ligar para a mãe quando chegar.
 
 Não esquecer de ligar para a mãe.` },
+  cracha: { title: 'Seu crachá', who: 'Preso na alça da mochila', text: `ETHAN BRANDT, 27 anos
+Técnico de torres de rádio
+Salvador, Bahia
+
+No verso, o contrato: seis meses em Luanda, torre 3. Primeiro trabalho fora do Brasil.
+
+Você aceitou no mesmo dia em que viu a rota do voo.` },
+  avo: { title: 'Foto do seu avô', who: 'Verso da foto', text: `Caetano e o rádio dele no convés do Albatroz, setembro de 1978. “Volto antes do seu aniversário, Lúcia.”
+
+Embaixo, na letra da sua mãe:
+
+Ethan, leve o vovô com você. Eu tinha oito anos. As duas colegas dele voltaram e contaram que ele quis ficar, numa ilha que nenhum mapa mostra. Ninguém acreditou nelas. Tirei o seu nome do meio do nome dele.
+
+E, na sua letra, uma conta: a última mensagem do rádio veio do meio do Atlântico Sul, em 13 de janeiro de 1979. O voo para Luanda passa bem em cima.` },
   caixa: { title: 'Gravador de voz da cabine', who: 'Voo 417, últimos minutos', text: `03h09
 — Que luz é aquela?
 — Relâmpago.
@@ -91,7 +105,9 @@ A encosta desceu ontem e levou metade da casa. O mastro caiu para o lado certo e
 
 O módulo na serra, a antena no vulcão. Assim ninguém acende aquele farol por engano.
 
-Tem uma garganta na rocha a oeste daqui, quente feito forno. Dá para trabalhar ferro lá dentro.` },
+Tem uma garganta na rocha a oeste daqui, quente feito forno. Dá para trabalhar ferro lá dentro.
+
+Se tiver alguém me ouvindo: não acende o farol. Não antes de calar o altar.` },
   mirante: { title: 'Do alto do mirante', who: I, text: `Daqui se vê quase tudo. A luneta é da Noemi, por favor não tirem do lugar.
 
 Contei quatro bocas de caverna: uma na praia do sul, uma no bosque violeta, uma na neve e uma ao pé do vulcão.

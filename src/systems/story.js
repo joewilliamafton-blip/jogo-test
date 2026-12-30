@@ -93,7 +93,7 @@ export class Story {
     bus.emit('open', { menu: 'note', id });
     if (first) {
       bus.emit('note', { id, title: n.title });
-      const r = { marina: 'Todo mundo saiu. Só falta eu.', caetano: 'Primeiro a lente, depois a luz.', altar: 'Chama é um, onda é dois. Faltam duas.', manual: 'Isso eu sei consertar.' }[id];
+      const r = { marina: 'Todo mundo saiu. Só falta eu.', cracha: 'Primeiro dia de trabalho. Já estou atrasado.', avo: 'Não passou em cima. Caiu em cima.', irene1: 'Caetano cuida do rádio… Vô?', foto: 'Esse sorriso eu conheço. É o meu avô.', caetano2: 'Quatro anos sozinho aqui, vô.', caetano: 'Primeiro a lente, depois a luz.', altar: 'Chama é um, onda é dois. Faltam duas.', manual: 'Isso eu sei consertar.' }[id];
       if (r) this.say(r, 3.6, 0.8);
     }
   }
