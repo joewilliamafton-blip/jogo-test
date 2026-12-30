@@ -1,9 +1,9 @@
 // Animação do personagem: marcha com pés travados no chão, IK de pernas e braços, ações por quadros-chave, nado, queda, escalada e posturas.
 import { Vector3, Quaternion, Euler, Matrix4 } from 'three';
 import { basis } from '../render/rig.js';
-import { NOCK } from '../systems/bow-model.js';
 import { CLIPS, POSES } from './clips.js';
 import { setupHand, grasp, poseFingers } from './hands.js';
+import { LADO } from './archer.js';
 import { clamp, lerp, smoothstep, damp, angDiff, rnd, TAU } from '../utils/math.js';
 import { bus } from '../utils/events.js';
 
@@ -142,8 +142,7 @@ export class Animator {
     this.armOrder = [this.arm[1], this.arm[0]]; // direita primeiro: a esquerda pode segurar o mesmo cabo
     this.armArco = [this.arm[0], this.arm[1]]; // com o arco é o contrário: a direita vai até a corda dele
     this.arcoM = new Matrix4();
-    this.corda = 0; // 0..1: dedos presos na corda
-    this.puxa = 0.2; // distância da mão ao punho do arco
+    this.arq = null; // postura de quem atira com arco (Arqueiro)
     this.itemLocal = new Matrix4();
     this.tAxis = new Vector3(0, 1, 0);
     this.tEdge = new Vector3(0, 0, 1);
@@ -326,7 +325,7 @@ export class Animator {
         if (crossed) this.startSwing(f, Math.max(0.14, (1 - duty) / freq));
         else if (!moving && !g.sw) {
           const e = Math.hypot(tx - f.p.x, tz - f.p.z), a = Math.abs(angDiff(f.yaw, ty));
-          if (e > (st ? 0.05 : 0.13) || a > (st ? 14 : 38) * D) this.startSwing(f, 0.24 + Math.min(0.12, e * 0.2));
+          if (e > (st ? (st.folga ?? 0.05) : 0.13) || a > (st ? (st.giro ?? 14) : 38) * D) this.startSwing(f, 0.24 + Math.min(0.12, e * 0.2));
         }
       }
       if (f.sw) {
@@ -358,7 +357,7 @@ export class Animator {
         const roll = q < 0.22 ? lerp(f.pitch, 0, 1 - Math.exp(-26 * dt)) : lerp(0, off, smoothstep(lerp(0.60, 0.42, this.run), 1.02, q));
         f.pitch = pi < duty ? roll : f.pitch;
         // Terreno que cede: o pé acompanha a encosta sem deslizar
-      } else f.pitch = damp(f.pitch, st ? (i ? st.R[3] : st.L[3]) : this.crouchK * (f.s < 0 ? 34 : 0), 12, dt);
+      } else f.pitch = damp(f.pitch, st && st !== LADO ? (i ? st.R[3] : st.L[3]) : this.crouchK * (f.s < 0 ? 34 : 0), 12, dt);
     }
     return moving;
   }
@@ -443,6 +442,9 @@ export class Animator {
       }
     }
     const cw = C ? smoothstep(0, 1, this.cw) : 0;
+    // Tiro com arco: o corpo inteiro se arruma pela geometria da flecha
+    const aq = this.arq?.ativo && !c.climb ? this.arq : null, ak = aq ? clamp(aq.e.x) * (1 - this.swimK) * (1 - pk) : 0;
+    if (ak > 0.3 && c.speed < 0.4) this.stance = LADO;
     // Aproxima a ferramenta da altura real do alvo no instante do contato
     const near = cl?.dy && C?.hit ? smoothstep(C.hit * 0.45, C.hit, cl.t) * (1 - smoothstep(C.hit + 0.08, C.T * 0.92, cl.t)) : 0;
     this.dy = near ? cl.dy * near : 0;
@@ -465,7 +467,6 @@ export class Animator {
 
     // ---- Quadril ----
     const ph = this.phase * TAU, run = this.run || 0, gk = clamp(v / 1.2) * (free ? 0 : 1), sinp = Math.sin(ph), cosp = Math.cos(ph);
-    const aim = (o.aimPitch || 0) * (o.aimK || 0);
     let hx = 0, hz = 0, hy = -(0.010 + gk * lerp(0.020, 0.052, run)) - this.crouchK * 0.43 + this.sq;
     hy += gk * (run > 0.5 ? 1 : 0.6) * lerp(0.014, -0.034, run) * -Math.cos(ph * 2 - lerp(0.9, 0.9, run));
     const idle = 1 - gk;
@@ -481,6 +482,7 @@ export class Animator {
       this.str = damp(this.str || 0, clamp(a, -1.0, 1.0) * 0.55, 8, dt);
     } else this.str = damp(this.str || 0, 0, 8, dt);
     hyaw += this.str;
+    if (ak) hyaw += aq.quadril(gk) * ak;
     if (cw) {
       hx += buf[CH.HP] * cw;
       hy += buf[CH.HP + 1] * cw;
@@ -543,7 +545,7 @@ export class Animator {
 
     // ---- Coluna ----
     let sp = hp * lerp(0.5, 0.75, run) + this.crouchK * 0.50 + this.lean.x * 0.8 + Math.sin(this.breath) * 0.006, sw = -hyaw * 1.75, sr = -hr * 1.3 - clamp(this.turn * v * 0.012, -0.22, 0.22);
-    sp += gk * run * 0.13 + aim * -0.55;
+    sp += gk * run * 0.13;
     if (c.sprint && run > 0.8) sp += 0.05;
     if (pk > 0 && PO) {
       sp = lerp(sp, mx('sp', 0) * D + Math.sin(this.breath * 0.7) * 0.012, pk);
@@ -590,7 +592,7 @@ export class Animator {
       for (let i = 0; i < 2; i++) {
         const f = this.foot[i];
         if (f.sw > 0.12 && f.sw < 0.85) continue;
-        const X = f.p.x - root.x, Z = f.p.z - root.z, lx = X * cy - Z * sy - f.s * 0.092 - hx, lz = X * sy + Z * cy - hz, hh = Math.hypot(lx, lz + (f.pitch > 5 ? 0.06 : 0)), an = f.p.y - root.y + 0.098 + (f.pitch > 0 ? Math.sin(Math.min(1.1, f.pitch * D)) * 0.125 : 0), mxv = Math.sqrt(Math.max(0.09, LEG * LEG - hh * hh));
+        const X = f.p.x - root.x, Z = f.p.z - root.z, lx = X * cy - Z * sy - f.s * 0.092 * Math.cos(hyaw) - hx, lz = X * sy + Z * cy + f.s * 0.092 * Math.sin(hyaw) - hz, hh = Math.hypot(lx, lz + (f.pitch > 5 ? 0.06 : 0)), an = f.p.y - root.y + 0.098 + (f.pitch > 0 ? Math.sin(Math.min(1.1, f.pitch * D)) * 0.125 : 0), mxv = Math.sqrt(Math.max(0.09, LEG * LEG - hh * hh));
         need = Math.min(need, an + mxv - (0.925 + hy));
       }
       this.drop = need < this.drop ? damp(this.drop, need, 30, dt) : damp(this.drop, need, 9, dt);
@@ -641,7 +643,12 @@ export class Animator {
       this.ex = rnd(-0.16, 0.16);
       this.ey = rnd(-0.07, 0.07);
     }
-    const gy = clamp(ly - (bodyYaw * kl + hY), -0.4, 0.4) + this.ex * 0.6, gp = this.ey;
+    let gy = clamp(ly - (bodyYaw * kl + hY), -0.4, 0.4) + this.ex * 0.6, gp = this.ey;
+    if (ak) {
+      aq.corpo(o.lookYaw === undefined ? 0 : angDiff(yaw, o.lookYaw), o.lookPitch || 0, ak, k1);
+      gy = lerp(gy, 0.10, ak);
+      gp *= 1 - ak;
+    }
     rig.l[B.eyeL].setFromEuler(_e.set(gp, gy, 0));
     rig.l[B.eyeR].setFromEuler(_e.set(gp, gy, 0));
 
@@ -729,8 +736,6 @@ export class Animator {
       _qf.setFromEuler(_e.set(-(o.lookPitch || 0), angDiff(yaw, o.lookYaw ?? yaw) + (C?.mira ? 0 : sw * 0.55 * cw), 0, 'YXZ'));
       _c.set(0, cw > 0.02 && !C?.fp ? lerp(0, -0.09, cw) : 0, 0).applyQuaternion(_qf).add(this.head);
     }
-    // Mirando para cima ou para baixo os braços completam o que o tronco não inclina
-    if (arco && aim) _qc.premultiply(_q3.setFromAxisAngle(_g.set(1, 0, 0), -aim * 0.45));
     if (this.lado !== arco) {
       this.lado = arco;
       this.ck = 0;
@@ -840,25 +845,13 @@ export class Animator {
         const po = C.po;
         A.pole.lerp(_g.set(s * (po ? po[0] : 0.62), po ? po[1] : -0.62, po ? po[2] : -0.42).applyQuaternion(_qc), w);
       }
-      // Dedos na corda: a direita segue a puxada no referencial do arco, que já está no lugar
-      if (arco && Rr && this.corda > 0.002) {
-        const k = this.corda * (1 - pk), M = this.arcoM;
-        _d.setFromMatrixColumn(M, 1);
-        _u.setFromMatrixColumn(M, 2);
-        basis(_q2, _d, _u).multiply(A.rq);
-        _b.set(0, NOCK - 0.012, -this.puxa).applyMatrix4(M).sub(_g.copy(A.go).applyQuaternion(_q2));
-        A.W.lerp(_b, k);
-        if (hw < 0.01) A.Q.copy(_q2);
-        else A.Q.slerp(_q2, k);
-        hw = Math.max(hw, k);
-        // Cotovelo para trás, na linha da flecha e um pouco acima dela; de dentro dos olhos ele desce, para não tapar a vista
-        A.pole.lerp(_g.set(-0.45, lerp(0.10, -0.75, k1), 0).applyQuaternion(_qc).addScaledVector(_u, -0.9).normalize(), k);
-      }
+      const ka = ak && arco ? aq.peso(A) : 0;
+      if (ka) hw = aq.braco(A, hw, k1, _o, _qc);
       // Clavícula acompanha braço erguido
       _d.subVectors(A.W, sh);
       const el = clamp(_d.y / (this.L1 + this.L2)), fw = clamp((_d.x * Math.sin(bodyYaw) + _d.z * Math.cos(bodyYaw)) / 0.6, -0.5, 1);
       if (el > 0.02 || fw > 0.4) {
-        rig.l[A.cl].setFromEuler(_e.set(0, -s * Math.max(0, fw - 0.4) * 0.5, s * el * 0.42, 'YXZ'));
+        rig.l[A.cl].slerp(_q2.setFromEuler(_e.set(0, -s * Math.max(0, fw - 0.4) * 0.5, s * el * 0.42, 'YXZ')), 1 - ka);
         rig.fkFrom(A.cl);
       }
       if (A.pole.lengthSq() < 1e-4) A.pole.set(0, 0, -1);
@@ -889,7 +882,9 @@ export class Animator {
         if (v2 >= 0) want = lerp(want, v2, cw);
       }
       if (c.climb) want = 0.45;
-      const kf = 1 - Math.exp(-(C?.fast ? 30 : 16) * dt);
+      const ad = ka && Rr ? aq.dedos() : null;
+      if (ad !== null) want = lerp(want, ad, ka);
+      const kf = 1 - Math.exp(-(C?.fast || ad !== null ? 34 : 16) * dt);
       A.fw += (want - A.fw) * kf;
       A.gk += ((cabo ? 1 : 0) - A.gk) * kf;
       poseFingers(A, rig, clamp(A.fw));

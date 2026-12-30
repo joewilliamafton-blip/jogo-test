@@ -134,6 +134,13 @@ export class Rig {
       this.gs[j] = this.gs[p] * this.s[j];
     }
   }
+  // Refaz o osso i, depois de mudar a rotação local dele, e tudo o que vem preso a ele
+  fkOn(i) {
+    const p = this.par[i];
+    this.gq[i].multiplyQuaternions(this.gq[p], this.l[i]);
+    this.gp[i].copy(this.off[i]).add(this.t[i]).multiplyScalar(this.gs[p]).applyQuaternion(this.gq[p]).add(this.gp[p]);
+    this.fkFrom(i);
+  }
   // Define rotação global e atualiza a local
   setG(i, q) {
     this.gq[i].copy(q);

@@ -6,6 +6,7 @@ import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { Controller } from './character-controller.js';
 import { Animator } from './character-animation.js';
 import { gripOf } from './hands.js';
+import { Arqueiro } from './archer.js';
 import { CameraRig } from './camera.js';
 import { itemGeo } from '../systems/item-models.js';
 import { Watch } from './watch.js';
@@ -50,6 +51,7 @@ export class Player {
     this.anim = new Animator(this.rig, g.world, g.phys);
     this.cam = new CameraRig(g.camera, g.phys, g.world);
     this.itemMat = g.itemMat ??= propMat();
+    this.arq = new Arqueiro(g, this.anim);
     this.watch = new Watch(g, this.rig);
     this.item = null;
     this.itemMesh = null;
@@ -77,7 +79,7 @@ export class Player {
     if (!def) return;
     this.anim.hold(gripOf(itemGeo(def.model)) * (def.s || 1));
     // O arco na mão tem forma própria, que verga com a corda
-    const m = (this.itemMesh = new Mesh(def.carry === 'bow' ? this.g.bow.vivo.geo : itemGeo(def.model), def.carry === 'rod' && this.g.rodMat ? this.g.rodMat : this.itemMat));
+    const m = (this.itemMesh = new Mesh(def.carry === 'bow' ? this.arq.vivo.geo : itemGeo(def.model), def.carry === 'rod' && this.g.rodMat ? this.g.rodMat : this.itemMat));
     m.matrixAutoUpdate = false;
     m.frustumCulled = false;
     cast(m, true, false);
@@ -94,8 +96,8 @@ export class Player {
     c.frame(alpha);
     const showItem = this.item && !this.hideItem && !(an.clip && (an.clip.c.tool === 'hide')) && !c.climb && !(an.poseK > 0.5);
     const bow = this.g.bow, arco = this.item?.carry === 'bow';
-    bow?.pose(dt, an);
-    an.update(dt, c, { k1: cam.k1, lookYaw: o.lookYaw ?? cam.yaw + Math.PI, lookPitch: cam.pitch, held: showItem ? this.item : null, aimPitch: cam.pitch, aimK: arco && bow ? bow.k : 0, effort: this.effort, lid: o.lid || 0, gripAny: !!this.item });
+    if (bow) this.arq.pose(dt, bow.estado(arco && showItem));
+    an.update(dt, c, { k1: cam.k1, lookYaw: o.lookYaw ?? cam.yaw + Math.PI, lookPitch: cam.pitch, held: showItem ? this.item : null, effort: this.effort, lid: o.lid || 0, gripAny: !!this.item });
     const m = this.mesh;
     m.matrix.copy(an.rootM);
     m.matrixWorld.copy(an.rootM);
@@ -115,7 +117,8 @@ export class Player {
       if (this.item.s) this.itemMesh.matrix.scale(_s.setScalar(this.item.s));
       this.itemMesh.matrixWorld.copy(this.itemMesh.matrix);
     }
-    bow?.frame(an, arco && this.itemMesh?.visible);
+    // Aljava nas costas de quem tem arco; de dentro dos olhos ela não aparece
+    if (bow) this.arq.frame(arco && this.itemMesh?.visible, this.visible && !this.close && !fp && (arco || bow.temArco));
     an.eyes(this.eye);
     // Roupa molhada: sobe até a linha d'água e seca aos poucos
     const deep = c.depth > 0.05 ? (c.swim ? 2.2 : c.depth + 0.12) : 0, W = this.wet, rain = o.rain || 0;

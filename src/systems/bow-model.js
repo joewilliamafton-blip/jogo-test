@@ -3,13 +3,14 @@
 // Origem no punho, +y = lâmina de cima, +z = para onde a flecha vai. A corda fica do lado de quem atira (-z).
 import { BufferAttribute } from 'three';
 import { Geo, srgb } from '../utils/geo.js';
+import { Vector3 } from 'three';
 import { LAYER as L } from '../render/layers.js';
-import { TINTA as T, lascada, cabo, voltas, betume, no, punho, tira } from './craft-geo.js';
+import { TINTA as T, lascada, cabo, voltas, betume, no, punho, tira, sorte } from './craft-geo.js';
 
 // H: meia altura  M: meio punho rígido  F0/F1: quanto a ponta vira em repouso e na puxada inteira (rad)
-const H = 0.68, M = 0.08, F0 = 0.5, F1 = 1.16, LAM = H - M, FIO = H - 0.02;
+const H = 0.745, M = 0.08, F0 = 0.5, F1 = 1.20, LAM = H - M, FIO = H - 0.02;
 // Flecha: origem no meio da haste. rabo: encaixe da corda; ponta: bico da pedra
-export const FLECHA = { rabo: -0.36, ponta: 0.385 };
+export const FLECHA = { rabo: -0.383, ponta: 0.407 };
 // Altura da flecha na corda e distância da palma até a dobra dos dedos que a seguram
 export const NOCK = 0.066, GANCHO = 0.052;
 
@@ -52,7 +53,7 @@ function reto() {
   const g = new Geo();
   // Vara tirada de um galho longo: estreita e alta no punho, larga e fina nas lâminas
   const p = [];
-  for (const [y, rx, rz] of [[0, 0.0142, 0.0178], [0.05, 0.0144, 0.0172], [0.095, 0.0172, 0.0138], [0.17, 0.0188, 0.0116], [0.30, 0.0172, 0.0104], [0.44, 0.0142, 0.0092], [0.57, 0.0106, 0.0079], [0.645, 0.0082, 0.0070], [H, 0.0062, 0.0060]]) {
+  for (const [y, rx, rz] of [[0, 0.0142, 0.0178], [0.05, 0.0144, 0.0172], [0.095, 0.0172, 0.0140], [0.18, 0.0190, 0.0120], [0.33, 0.0175, 0.0107], [0.48, 0.0146, 0.0095], [0.63, 0.0108, 0.0081], [0.71, 0.0082, 0.0070], [H, 0.0062, 0.0060]]) {
     p.push([0, y, 0, rx, rz]);
     if (y) p.unshift([0, -y, 0, rx, rz]);
   }
@@ -63,7 +64,7 @@ function reto() {
     voltas(g, { y0: s * FIO - 0.007, y1: s * FIO + 0.007, n: 4, rx: 0.0088, rz: 0.0080, w: 0.0036, t: 0.0014, col: T.tendao, seed: 66 + s, layer: L.ROPE });
     // Tendão que segura a lâmina onde ela trabalha mais
     voltas(g, { y0: s * 0.128, y1: s * 0.150, n: 5, rx: 0.0182, rz: 0.0126, w: 0.0048, t: 0.0013, col: T.tendao, seed: 68 + s });
-    voltas(g, { y0: s * 0.402, y1: s * 0.418, n: 4, rx: 0.0152, rz: 0.0097, w: 0.0044, t: 0.0012, col: T.tendao, seed: 70 + s });
+    voltas(g, { y0: s * 0.442, y1: s * 0.458, n: 4, rx: 0.0152, rz: 0.0097, w: 0.0044, t: 0.0012, col: T.tendao, seed: 70 + s });
   }
   no(g, 0.0155, 0.139, -0.007, 0.0044, { a: 0.6, l: 0.034 });
   punho(g, -0.062, 0.056, (y) => 0.0150 + Math.abs(y) * 0.02, (y) => 0.0186 - Math.abs(y) * 0.03, { seed: 73 });
@@ -127,6 +128,57 @@ export const ARCOS = {
     return g;
   },
 };
+
+// Aljava: tubo de couro cru costurado, preso ao lado direito da mochila, com as flechas de ponta para baixo.
+// Modelada no lugar em que o personagem a veste (espaço do modelo, osso da mochila). rabo: encaixe da flecha mais à mão
+const FUNDO = new Vector3(-0.188, 0.880, -0.300), BOCAL = new Vector3(-0.238, 1.372, -0.226);
+const EIXO = new Vector3().subVectors(FUNDO, BOCAL).normalize();
+export const ALJAVA = { eixo: EIXO, rabo: new Vector3().copy(FUNDO).addScaledVector(EIXO, -0.725) };
+let ALJ = null;
+export function aljavaGeo() {
+  if (ALJ) return ALJ;
+  const g = new Geo(), R = sorte(97), P = (t, a = 0, r = 0) => {
+    // Ponto na altura t do tubo, ao redor do eixo
+    const q = new Vector3().lerpVectors(FUNDO, BOCAL, t);
+    return q.addScaledVector(LX, Math.cos(a) * r).addScaledVector(LZ, Math.sin(a) * r).toArray();
+  }, LX = new Vector3(1, 0, 0).addScaledVector(EIXO, -EIXO.x).normalize(), LZ = new Vector3().crossVectors(LX, EIXO).normalize();
+  const raio = (t) => 0.034 + 0.010 * t;
+  g.set(srgb(0x7a4e2e), L.LEATHER, 1).tube([0, 0.02, 0.12, 0.3, 0.5, 0.7, 0.88, 1].map((t) => P(t)), (t) => raio(t) * (1 + 0.025 * Math.sin(t * 23)), 12, { up: [0, 0, 1], us: 0.7, vs: 3, cap0: true, tint: (t, a) => 0.9 + 0.16 * Math.sin(a * 6.28 + t * 9) });
+  // Boca: borda virada e o escuro de dentro
+  const aro = (t, r, w, col, layer) => g.set(col, layer, 1).tube(Array.from({ length: 13 }, (_, i) => P(t, (i / 12) * Math.PI * 2, r)), w, 5, { up: EIXO.toArray(), us: 0.2, vs: 6 });
+  aro(1, raio(1), 0.0062, srgb(0x4e301c), L.LEATHER);
+  g.set(srgb(0x120c08), L.LEATHER, 1.3).tube([P(0.93), P(0.985)], raio(1) - 0.004, 10, { up: [0, 0, 1], cap1: true });
+  // Cintas de couro que a prendem à mochila e a costura do lado
+  for (const t of [0.22, 0.80]) {
+    aro(t, raio(t) + 0.002, 0.0052, srgb(0x35210f), L.LEATHER);
+    const a = P(t), b = [-0.120, a[1] + 0.012, -0.262];
+    g.set(srgb(0x35210f), L.LEATHER, 1).tube([P(t, 0.2, raio(t)), [(a[0] + b[0]) / 2 + 0.01, a[1] + 0.008, (a[2] + b[2]) / 2 + 0.012], b], 0.0062, 4, { up: [0, 1, 0], flat: 0.4, us: 0.3, vs: 3 });
+  }
+  g.set(T.tendao, L.ROPE, 1);
+  for (let i = 0; i < 11; i++) {
+    const t = 0.08 + i * 0.082, A = 2.4;
+    g.tube([P(t, A - 0.13, raio(t) + 0.0016), P(t + 0.022, A + 0.13, raio(t) + 0.0016)], 0.0013, 4, { us: 0.2, vs: 5 });
+  }
+  const tubo = g.i.length, max = 8;
+  // Só o que sai da boca do tubo: ponta da haste, encaixe e penas
+  for (let k = 0; k < max; k++) {
+    const a = k * 2.4 + 0.4, r = k ? 0.010 + 0.017 * Math.sqrt(k / max) : 0, up = 0.725 + (k ? R() * 0.045 - 0.030 : 0), b = P(0.96, a, r), e = new Vector3().copy(FUNDO).addScaledVector(EIXO, -up).addScaledVector(LX, Math.cos(a) * r * 1.7).addScaledVector(LZ, Math.sin(a) * r * 1.7), d = new Vector3().fromArray(b).sub(e).normalize();
+    g.set(srgb(0xc3a87a), L.PLANK, 1).tube([e.toArray(), b], 0.0043, 5, { us: 0.3, vs: 3, cap0: true, tint: () => 0.86 + R() * 0.02 });
+    const x = new Vector3(1, 0, 0).addScaledVector(d, -d.x).normalize(), z = new Vector3().crossVectors(x, d);
+    for (let j = 0; j < 3; j++) {
+      const w = a + j * 2.0944, ox = x.x * Math.cos(w) + z.x * Math.sin(w), oy = x.y * Math.cos(w) + z.y * Math.sin(w), oz = x.z * Math.cos(w) + z.z * Math.sin(w);
+      g.set(j ? srgb(0xd8d0be) : srgb(0xd9772b), L.HAIR, 1).sheet(1, 5, (u, v) => {
+        const h = 0.0040 + u * 0.0132 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + v * 0.95) ** 0.72), 0.7), s = 0.022 + v * 0.112 - u * 0.006;
+        return [e.x + d.x * s + ox * h, e.y + d.y * s + oy * h, e.z + d.z * s + oz * h];
+      }, { two: true, rect: [0, 0, 0.3, 0.6], tint: (u, v) => (Math.sin(v * 23 + a) > 0.45 ? 0.62 : 1) * (0.84 + 0.16 * u) });
+    }
+    if (!k) ALJ = { uma: g.i.length - tubo };
+  }
+  const { uma } = ALJ;
+  ALJ = g.build();
+  ALJ.userData = { tubo, uma, max };
+  return ALJ;
+}
 
 // Arco da mão: geometria própria, refeita só quando a corda anda
 export class ArcoVivo {

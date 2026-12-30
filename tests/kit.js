@@ -222,7 +222,7 @@ export function kit() {
       }
     },
     // Puxa a corda por n quadros e solta; antes: o que fazer a cada quadro (seguir o alvo)
-    atira(n = 85, antes) {
+    atira(n = 115, antes) {
       this.key('attack', 1);
       for (let i = 0; i < n; i += antes ? 5 : 1) {
         antes?.();

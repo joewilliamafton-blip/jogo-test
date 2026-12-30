@@ -7,9 +7,9 @@ export default [
     H.key('attack', 1);
     H.run(3);
     H.ok('primeiro encaixa a flecha', B.st === 'encaixa' && g.busy === 'charge', [B.st, g.busy]);
-    H.run(40);
+    H.run(50);
     const a = B.charge, D0 = B.vivo.D;
-    H.run(40);
+    H.run(60);
     H.ok('depois puxa, cada vez mais', B.st === 'puxa' && a > 0.1 && B.charge > a && B.charge > 0.98, [a, B.charge].map((v) => +v.toFixed(2)));
     H.draw(2);
     H.ok('a corda anda e o arco verga', B.vivo.D > 0.6 && B.vivo.D > D0, [D0, B.vivo.D].map((v) => +v.toFixed(2)));
@@ -18,7 +18,7 @@ export default [
     H.run(1);
     H.ok('soltar lança uma flecha', B.voando.length === 1 && B.n === 11, [B.voando.length, B.n]);
     const v = B.voando[0]?.v.length();
-    H.ok('a puxada inteira dá velocidade de arco de madeira', v > 44 && v < 50, v);
+    H.ok('a puxada inteira dá velocidade de arco de madeira', v > 47 && v < 52, v);
     H.ok('gasta o arco e o fôlego', I.s[I.sel].d === d0 - 1 && g.surv.st < st0 + 1, [d0, I.s[I.sel].d, g.surv.st]);
     H.until(() => !g.busy, 90);
     H.ok('as mãos ficam livres logo depois', !g.busy && !B.on, g.busy);
@@ -31,7 +31,7 @@ export default [
     H.key('attack', 0);
     let f = null;
     H.until(() => (f = f || B.voando[0]), 90);
-    H.ok('toque curto também atira, mais fraco', f && f.v.length() < 34, f?.v.length());
+    H.ok('toque curto também atira, bem mais fraco', f && f.v.length() < 24, f?.v.length());
     H.run(90);
     H.ok('dois tiros, duas flechas', B.n === 10, B.n);
   }],
@@ -40,7 +40,7 @@ export default [
       H.arco(12, { first });
       const B = g.bow, an = g.player.anim, V3 = __U.V3 || g.player.ctrl.pos.constructor, nome = first ? '1ª pessoa' : '3ª pessoa', R = [], F = [], P = [];
       H.key('attack', 1);
-      for (let i = 0; i < 95; i++) {
+      for (let i = 0; i < 130; i++) {
         H.run(1);
         if (B.st !== 'puxa' || B.t < 0.05) continue;
         // Fio na altura da flecha contra a dobra dos dedos da mão direita
@@ -48,7 +48,7 @@ export default [
         R.push(fio.distanceTo(mao));
         const cabo = new V3(0, 0.066, 0).applyMatrix4(an.itemL), eixo = new V3(e[4], e[5], e[6]), d = cabo.sub(new V3(e[12], e[13], e[14]));
         F.push(d.addScaledVector(eixo, -d.dot(eixo)).length());
-        P.push(new V3(e[12], e[13], e[14]).addScaledVector(eixo, -0.36).distanceTo(fio));
+        P.push(new V3(e[12], e[13], e[14]).addScaledVector(eixo, -0.383).distanceTo(fio));
       }
       H.ok(`${nome}: os dedos seguem a corda`, R.length > 40 && Math.max(...R) < 0.05, `até ${(Math.max(...R) * 100).toFixed(1)} cm`);
       H.ok(`${nome}: a flecha passa rente ao punho`, Math.max(...F) < 0.035, `até ${(Math.max(...F) * 100).toFixed(1)} cm`);
@@ -70,7 +70,7 @@ export default [
       B.limpa();
       const c = g.camera, alvo = new V3();
       let M;
-      H.atira(85, () => {
+      H.atira(115, () => {
         H.mira(T.X, T.y, T.Z);
         M = c.matrixWorld.elements.slice();
       });
@@ -83,7 +83,7 @@ export default [
         erros.push([d, 'não cravou', B.voando.length, g.drops.list.size]);
         continue;
       }
-      const m = s.M.elements, ponta = new V3(m[12] + m[4] * 0.385, m[13] + m[5] * 0.385, m[14] + m[6] * 0.385), q = ponta.clone().sub(alvo);
+      const m = s.M.elements, ponta = new V3(m[12] + m[4] * 0.407, m[13] + m[5] * 0.407, m[14] + m[6] * 0.407), q = ponta.clone().sub(alvo);
       q.addScaledVector(f, -q.dot(f));
       if (q.length() > 0.14) erros.push([d, `${(q.length() * 100).toFixed(0)} cm`]);
     }
@@ -134,7 +134,7 @@ export default [
     };
     const a = H.traz('javali', 12, 0, { sozinho: true });
     H.run(10);
-    H.atira(85, () => {
+    H.atira(115, () => {
       a.aw = 1; // já sabe que tem gente ali: sem o bônus de pegar desprevenido
       quieto(a)();
     });
@@ -153,7 +153,7 @@ export default [
     const v = H.traz('veado', 14, 0, { sozinho: true });
     H.run(10);
     const n = B.n;
-    H.atira(85, quieto(v));
+    H.atira(115, quieto(v));
     H.run(90);
     H.ok('um tiro inteiro derruba o veado', v.st === 'dead', v.hp);
     const q = B.presas.find((k) => k.a === v), e = q?.m.matrix.elements;
@@ -172,7 +172,7 @@ export default [
     const B = g.bow;
     const t = H.traz('tartaruga', 8, 0, { sozinho: true });
     H.run(10);
-    H.atira(85, () => {
+    H.atira(115, () => {
       t.want = 0;
       H.mira(t.x, t.y + t.D.h * t.scale * 0.55, t.z);
     });
@@ -207,6 +207,14 @@ export default [
       ['levar um golpe', () => g.player.anim.hurt(1, 0) || g.stopAct()], ['abrir a mochila', () => __ui.open('mochila')], ['guardar o arco', () => g.select(g.inv.sel)],
     ]) for (const q of [10, 60]) {
       H.arco(5);
+      if (nome === 'abrir a mochila' && __ui.state !== 'jogo') {
+        // Só com o jogo aberto a mochila abre
+        __ui.menus.clear();
+        __save.restore(g, null);
+        __ui.enter();
+        H.run(30);
+        H.arco(5);
+      }
       const B = g.bow;
       H.key('attack', 1);
       H.run(q);
@@ -236,7 +244,7 @@ export default [
     g.god = false;
     g.surv.st = 60;
     H.key('attack', 1);
-    H.run(60 * 5);
+    H.run(60 * 6.5);
     const st = g.surv.st;
     H.ok('o braço cansa com a corda puxada', g.bow.on && st < 50, st);
     H.until(() => !g.bow.on, 60 * 14);
@@ -277,7 +285,7 @@ export default [
     if (!H.ok('achou tronco', T)) return;
     H.at(T.x, T.z, T.a);
     H.give('flecha', 1, false);
-    H.atira(85, () => H.mira(T.X, T.y, T.Z));
+    H.atira(115, () => H.mira(T.X, T.y, T.Z));
     H.run(40);
     if (!H.ok('cravou no tronco', B.presas.length === 1, B.presas.length)) return;
     g.trees.hero(T.i);

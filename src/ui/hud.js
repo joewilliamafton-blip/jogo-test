@@ -41,7 +41,7 @@ export class Hud {
       </div>
       <div class="bussola"><div class="fita"></div></div>
       <div class="meta"><span>${glyph('alfinete')}</span><span id="hmeta"></span></div>
-      <div class="mira"></div><div class="ponto"></div><div class="golpeDir"></div><div class="perigoDir"></div>
+      <div class="mira"></div><div class="forca"></div><div class="ponto"></div><div class="golpeDir"></div><div class="perigoDir"></div>
       <div class="alvoB"><span></span><div class="trilho"><i></i></div></div>
       <div class="pescaria" hidden><div><span id="pnome"></span><span id="pdist"></span></div><div class="tensao"><i></i></div><div><span>Resistência da linha</span><span id="plinha"></span></div></div>
       <div class="faixa"><h2></h2><p></p></div>
@@ -51,7 +51,7 @@ export class Hud {
     const q = (s) => $(s, r);
     this.e = {
       vida: q('#hvida'), vI: q('#hvida i:last-child'), vE: q('#hvida .eco'), vN: q('#hvida b'), ener: q('#hener'), eI: q('#hener i'), eT: q('#hener .teto'), eN: q('#hener b'),
-      ceu: q('#hceu'), hora: q('#hhora'), grau: q('#hgrau'), fita: q('.fita'), bus: q('.bussola'), meta: q('.meta'), metaT: q('#hmeta'), av: $('#notas .avisos'), gan: $('#notas .ganhos'), mira: q('.mira'), ponto: q('.ponto'), dir: q('.golpeDir'), per: q('.perigoDir'),
+      ceu: q('#hceu'), hora: q('#hhora'), grau: q('#hgrau'), fita: q('.fita'), bus: q('.bussola'), meta: q('.meta'), metaT: q('#hmeta'), av: $('#notas .avisos'), gan: $('#notas .ganhos'), mira: q('.mira'), forca: q('.forca'), ponto: q('.ponto'), dir: q('.golpeDir'), per: q('.perigoDir'),
       alvo: q('.alvoB'), alvoT: q('.alvoB span'), alvoI: q('.alvoB i'), pesca: q('.pescaria'), pN: q('#pnome'), pD: q('#pdist'), pT: q('.tensao i'), pL: q('#plinha'), faixa: q('.faixa'), leg: q('.legenda'), fps: q('.fps'), at: q('.atalhos'), nome: q('.nomeH'),
     };
     this.med = MED.map((m) => ({ k: m[1], id: m[0], el: q(`[data-m=${m[0]}]`), ring: q(`[data-m=${m[0]}] circle + circle`), g: q(`[data-m=${m[0]}] span`) }));
@@ -281,6 +281,14 @@ export class Hud {
       if (on) sty(P, 'transform', `translate(${((_v.x * 0.5 + 0.5) * view.w).toFixed(1)}px,${((0.5 - _v.y * 0.5) * view.h).toFixed(1)}px)`);
     } else sty(P, 'opacity', '0');
     sty(E.mira, 'opacity', cam.k1 > 0.5 || g.combat.charging || g.bow.on || g.held?.tool?.kind === 'rod' ? '.9' : '0');
+    // Corda do arco: o anel fecha e se enche conforme a puxada; cheio, o tiro sai com tudo
+    const fz = g.bow.st === 'puxa' ? Math.round(g.bow.forca * 40) / 40 : -1;
+    if (fz !== this.fz) {
+      this.fz = fz;
+      sty(E.forca, 'opacity', fz < 0 ? '0' : '1');
+      if (fz >= 0) E.forca.style.setProperty('--f', fz);
+      E.forca.classList.toggle('cheio', fz >= 1);
+    }
     if (this.perT > 0) {
       this.perT -= dt;
       const c = this.g.player.ctrl.pos, a = Math.atan2(this.perA[0] - c.x, this.perA[1] - c.z);

@@ -2,26 +2,23 @@
 // crava onde acerta e pode ser recolhida.
 import { Mesh, Matrix4, Vector3, Quaternion } from 'three';
 import { itemGeo } from '../systems/item-models.js';
-import { ArcoVivo, FLECHA, REPOUSO, PUXADA, NOCK, GANCHO } from '../systems/bow-model.js';
+import { FLECHA } from '../systems/bow-model.js';
+import { monta } from './archer.js';
 import { FREEZE, GROUP } from '../physics/physics-world.js';
-import { cast, uncast } from '../render/shadows.js';
+import { uncast } from '../render/shadows.js';
 import { SPECIES } from '../world/tree-models.js';
 import { light } from '../utils/simplify.js';
 import { bus } from '../utils/events.js';
-import { clamp, damp, lerp, list, rnd, smoothstep } from '../utils/math.js';
+import { clamp, lerp, list, rnd } from '../utils/math.js';
 
-const ENCAIXA = 0.5, PUXAR = 0.62, MIN = 0.42; // segundos até a flecha estar na corda e até a puxada inteira; menor puxada que atira
-const V0 = 24, V1 = 48, G = 9.8, ZERO = 22; // m/s do tiro fraco e do inteiro; até ZERO metros a flecha chega onde a mira aponta
+const PUXAR = 1.05, MIN = 0.4; // segundos até a puxada inteira; menor puxada que atira
+const V0 = 20, V1 = 50, G = 9.8, ZERO = 22; // m/s do tiro fraco e do inteiro; até ZERO metros a flecha chega onde a mira aponta
 const MAX = 24; // flechas cravadas guardadas na ilha
 
 export class Archery {
   constructor(g) {
     this.g = g;
-    this.vivo = new ArcoVivo();
     this.geo = itemGeo('flecha');
-    this.mao = this.nova();
-    cast(this.mao, true, false);
-    this.mao.visible = false;
     this.voando = [];
     this.presas = [];
     this.st = null; // encaixa | puxa | solta
@@ -31,10 +28,7 @@ export class Archery {
     this.firme = 0; // tempo com a corda toda puxada
     this.larga = false; // o botão já foi solto: atira assim que a puxada mínima chegar
     this.fila = false;
-    this.k = 0; // 0..1: arco erguido (câmera e tronco)
-    this.corda = 0; // 0..1: dedos presos na corda
-    this.vib = 9;
-    this.amp = 0;
+    this.S = { fase: null, t: 0, q: 0, n: 0, treme: 0 }; // o que o corpo precisa saber do gesto
     this.chk = 0;
   }
   nova() {
@@ -49,6 +43,20 @@ export class Archery {
   }
   get n() {
     return this.g.inv.count('flecha');
+  }
+  // Flecha na mão e arco que verga são do corpo de quem atira
+  get mao() {
+    return this.g.player.arq.mao;
+  }
+  get vivo() {
+    return this.g.player.arq.vivo;
+  }
+  get temArco() {
+    return this.g.inv.count('arco') > 0;
+  }
+  // Força do tiro se a corda fosse solta agora: 0 no mínimo, 1 na puxada inteira
+  get forca() {
+    return this.st === 'puxa' ? clamp((this.charge - MIN) / (1 - MIN)) : 0;
   }
   get frente() {
     return this.g.player.cam.yaw + Math.PI;
@@ -86,6 +94,7 @@ export class Archery {
   }
   update(dt, held) {
     const g = this.g, c = g.player.ctrl;
+    if (this.st === 'solta') this.t += dt;
     if (!this.on) return;
     if (g.held?.tool?.kind !== 'bow' || g.busy !== 'charge') return this.desiste();
     c.face = this.frente;
@@ -165,11 +174,8 @@ export class Archery {
     // Antes de mudar de estado: o gesto novo encerra o de mirar, que zera tudo
     g.act('arcoSolta', { tag: 'tiro', force: true, faceYaw: this.frente, end: () => this.depois(), cancel: () => (this.st = null) });
     this.st = 'solta';
-    this.t = 0;
-    this.corda = 0;
-    this.vib = 0;
-    this.amp = 0.012 + 0.020 * k;
-    this.charge = this.p = 0;
+    this.t = this.p = 0;
+    this.charge = 0;
     this.larga = false;
     this.ultima = f;
     g.surv.spend(4 + 4 * k, 0.5);
@@ -186,41 +192,15 @@ export class Archery {
     this.fila = false;
   }
 
-  // ---- Corda e flecha na mão. Roda depois do corpo, com as mãos já no lugar ----
-  pose(dt, an) {
-    const on = this.on, arma = this.st === 'encaixa';
-    this.k = damp(this.k, on ? 1 : this.st === 'solta' ? 0.8 : 0, on ? 9 : 5, dt);
-    this.vib += dt;
-    // Os dedos só pegam a corda no fim do encaixe
-    this.corda = on ? (arma ? smoothstep(ENCAIXA - 0.13, ENCAIXA - 0.02, this.t) : 1) : 0;
-    an.corda = this.corda;
-    const D = this.D = lerp(REPOUSO, PUXADA * 0.985, this.charge);
-    an.puxa = D + GANCHO;
-    this.treme = on && this.p >= 1 ? 0.0016 + clamp((this.firme - 2) / 4) * 0.005 : 0;
-  }
-  frame(an, ver) {
-    const arma = this.st === 'encaixa', v = this.vib, B = an.itemL, mao = this.mao;
-    const D = this.on ? this.D : REPOUSO + (v < 0.5 ? this.amp * Math.exp(-v * 13) * Math.cos(v * 170) : 0);
-    this.vivo.puxa(this.corda > 0.5 || !this.on ? D : REPOUSO, 0, NOCK);
-    mao.visible = !!ver && (this.st === 'puxa' || (arma && this.t > 0.20));
-    if (!mao.visible) return;
-    // Rabo da flecha: na mão que vem das costas e, depois, na corda
-    const k = arma ? smoothstep(ENCAIXA - 0.15, ENCAIXA - 0.03, this.t) : 1, R = an.itemM.elements;
-    _p.set(0, 0.012, GANCHO).applyMatrix4(an.itemM);
-    _c.set(0, NOCK, -this.vivo.D).applyMatrix4(B);
-    _p.lerp(_c, k);
-    _t.set(0.021, NOCK + 0.001, 0.004).applyMatrix4(B).sub(_p).normalize();
-    // Vindo das costas ela aponta para a frente e para baixo, e só então deita no apoio
-    if (k < 1) _t.lerp(_d.set(R[8] * 0.8 + R[4] * 0.2, R[9] * 0.8 + R[5] * 0.2, R[10] * 0.8 + R[6] * 0.2).normalize(), 1 - smoothstep(0, 1, k)).normalize();
-    this.monta(mao.matrix, _p, _t, _x.setFromMatrixColumn(B, 0), -FLECHA.rabo);
-    mao.matrixWorld.copy(mao.matrix);
-  }
-  // Matriz da flecha: ponto p a uma distância u do meio, haste em d, pena de cor virada para x
-  monta(M, p, d, x, u) {
-    _x.copy(x).addScaledVector(d, -x.dot(d));
-    if (_x.lengthSq() < 1e-6) _x.set(d.z, 0, -d.x);
-    _z.crossVectors(_x.normalize(), d);
-    return M.makeBasis(_x, d, _z).setPosition(p.x + d.x * u, p.y + d.y * u, p.z + d.z * u);
+  // Estado do gesto para o corpo: simples de mandar pela rede
+  estado(arco) {
+    const S = this.S;
+    S.fase = arco ? this.st : null;
+    S.t = this.t;
+    S.q = this.charge;
+    S.n = this.n;
+    S.treme = this.on && this.p >= 1 ? 0.25 + clamp((this.firme - 2) / 4) * 0.75 : 0;
+    return S;
   }
 
   // ---- Voo ----
@@ -281,7 +261,7 @@ export class Archery {
         f.giro += dt * 14;
         _d.copy(f.v).normalize();
         _y.set(0, 1, 0);
-        this.monta(f.m.matrix, f.p, _d, _x2.crossVectors(_y, _d).applyAxisAngle(_d, f.giro), -FLECHA.ponta);
+        monta(f.m.matrix, f.p, _d, _x2.crossVectors(_y, _d).applyAxisAngle(_d, f.giro), -FLECHA.ponta);
         f.m.matrixWorld.copy(f.m.matrix);
       }
     }
@@ -327,9 +307,9 @@ export class Archery {
     // Pescoço e peito, na frente do corpo e no alto, ferem mais
     const u = ((x - a.x) * Math.sin(a.yaw) + (z - a.z) * Math.cos(a.yaw)) / Math.max(0.1, a.D.len * a.scale), vital = u > 0.45 && y - y0 > a.D.h * a.scale * 0.5;
     f.p.set(x, y, z).addScaledVector(_d, 0.10 + 0.08 * e);
-    this.monta(f.m.matrix, f.p, _d, _x2.set(_d.z, 0, -_d.x), -FLECHA.ponta);
+    monta(f.m.matrix, f.p, _d, _x2.set(_d.z, 0, -_d.x), -FLECHA.ponta);
     this.crava(f, { a });
-    g.wild.hit(a, (15 + 31 * e * e) * (vital ? 1.45 : 1) * rnd(0.95, 1.1), x - _d.x * 6, z - _d.z * 6, { heavy: f.k > 0.7, kind: 'bow', vital });
+    g.wild.hit(a, (6 + 40 * e * e) * (vital ? 1.45 : 1) * rnd(0.95, 1.1), x - _d.x * 6, z - _d.z * 6, { heavy: f.k > 0.7, kind: 'bow', vital });
     bus.emit('arrowHit', { x, y, z, mat: 'carne', vital });
     return true;
   }
@@ -359,7 +339,7 @@ export class Archery {
       return true;
     }
     f.p.set(r.x, r.y, r.z).addScaledVector(_d, chao ? 0.09 + 0.08 * e : 0.035 + 0.05 * e);
-    this.monta(f.m.matrix, f.p, _d, _x2.set(_d.z, 0, -_d.x), -FLECHA.ponta);
+    monta(f.m.matrix, f.p, _d, _x2.set(_d.z, 0, -_d.x), -FLECHA.ponta);
     this.crava(f, {});
     return true;
   }
@@ -455,7 +435,6 @@ export class Archery {
     for (const s of this.presas) this.some(s.m);
     this.voando.length = this.presas.length = 0;
     this.baixa();
-    this.corda = this.k = 0;
   }
   save() {
     return this.presas.filter((s) => !s.a).map((s) => {
@@ -471,9 +450,9 @@ export class Archery {
       if (_d.lengthSq() < 0.5) continue;
       _d.normalize();
       const m = this.nova();
-      this.monta(m.matrix, _p.set(v[0], v[1], v[2]), _d, _x2.set(_d.z, 0, -_d.x), 0);
+      monta(m.matrix, _p.set(v[0], v[1], v[2]), _d, _x2.set(_d.z, 0, -_d.x), 0);
       this.crava({ m }, { fixa: true });
     }
   }
 }
-const _f = new Vector3(), _c = new Vector3(), _d = new Vector3(), _p = new Vector3(), _t = new Vector3(), _x = new Vector3(), _x2 = new Vector3(), _y = new Vector3(), _z = new Vector3(), _s = new Vector3(), _o = {}, _q = new Quaternion(), _m = new Matrix4(), _m2 = new Matrix4();
+const _f = new Vector3(), _c = new Vector3(), _d = new Vector3(), _p = new Vector3(), _t = new Vector3(), _x2 = new Vector3(), _y = new Vector3(), _s = new Vector3(), _o = {}, _q = new Quaternion(), _m = new Matrix4(), _m2 = new Matrix4();
