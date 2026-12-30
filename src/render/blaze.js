@@ -89,6 +89,7 @@ export class Trail {
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.visible = false;
+    this.mesh.userData.cena = true;
     scene.add(this.mesh);
   }
   // x, y, z: onde nasce agora; v: velocidade herdada; on: ainda sai fumaça
@@ -135,6 +136,18 @@ export class Trail {
       }
     }
     this.pa.needsUpdate = this.sa.needsUpdate = true;
+  }
+  // Rastro já formado no primeiro quadro de um plano. f(s) = [x, y, z] do ponto de saída há s segundos
+  enche(f) {
+    const Q = this.q, n = Math.min(this.n - 1, Math.floor(this.vida / this.passo)), base = this.len || 0;
+    Q.length = 0;
+    for (let i = 1; i <= n; i++) {
+      const s = i * this.passo, a = f(s - 0.05), b = f(s + 0.05), l = base + n - i + 1, fr = Math.exp(-this.freio * s), k = (1 - fr) / this.freio;
+      const v = [0, 1, 2].map((e) => ((a[e] - b[e]) / 0.1) * 0.30 + Math.sin(l * [1.7, 2.3, 1.3][e] + (e === 2 ? 1.57 : 0)) * 0.8), p = f(s);
+      Q.push({ x: p[0] + v[0] * k, y: p[1] + v[1] * k + this.sobe * s, z: p[2] + v[2] * k, vx: v[0] * fr, vy: v[1] * fr, vz: v[2] * fr, t: s, l });
+    }
+    this.len = base + n;
+    this.acc = 0;
   }
   // Recomeça do zero: a câmera cortou para outro lugar
   clear() {

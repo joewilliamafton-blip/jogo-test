@@ -173,7 +173,7 @@ export class Post {
     set(this.pFin, { AO: q >= 2 ? 1 : 0, CHROMA: q >= 1 ? 1 : 0 });
     set(this.pMix, { AO: q >= 2 ? 1 : 0 });
     set(this.pVol, { VSTEPS: BUDGET.vol[q], FAR_SHADOW: q > 0 ? 1 : 0 });
-    set(this.pAA, { FXAA: q >= 1 ? 1 : 0, SHARP: mobile ? '0.60' : '0.45' });
+    set(this.pAA, { FXAA: 1, SHARP: mobile ? '0.60' : '0.45' });
     this.w = 0;
   }
 
@@ -214,7 +214,12 @@ export class Post {
     this.D.uCP.value.setFromMatrixPosition(camera.matrixWorld);
     this.uVol.uFrame.value = this.frame;
     this.uVol.uVolK.value = this.vol;
-    this.pVol.render(r, this.vo);
+    if (this.vol > 0) this.pVol.render(r, this.vo);
+    else if (this.vazio !== this.vo) {
+      r.setRenderTarget(this.vo);
+      r.clear(true, false, false);
+    }
+    this.vazio = this.vol > 0 ? null : this.vo;
     if (this.ao) {
       this.uAO.uTx.value.copy(this.texel);
       this.uAO.uPS.value = 1 / Math.tan((camera.fov * Math.PI) / 360) / 2;

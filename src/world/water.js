@@ -62,16 +62,18 @@ export class Water {
   constructor(world, scene, q) {
     this.world = world;
     this.sea = { value: 1 };
+    this.map = { value: 1 }; // 0: mar aberto por toda parte, como se a ilha não existisse (cena do voo)
     this.group = new Group();
     scene.add(this.group);
-    const shared = { uSea: this.sea, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uReflM: U.uReflM, uCvF: U.uCvF, uCvG: U.uCvG };
+    const shared = { uSea: this.sea, uMapa: this.map, uWaterTex: U.uWaterTex, uRefl: U.uRefl, uReflP: U.uReflP, uReflM: U.uReflM, uCvF: U.uCvF, uCvG: U.uCvG };
     this.uni = shared;
 
     // ---- oceano: grade radial que acompanha a câmera
     const rings = [90, 130, 170][q], seg = [72, 104, 144][q];
     const pos = new Float32Array((rings + 1) * seg * 3), idx = [];
     for (let i = 0; i <= rings; i++) {
-      const t = i / rings, r = 0.4 + 60 * t * 0.9 + 2600 * Math.pow(t, 6);
+      // Os últimos anéis vão até 48 km: visto de cima de um morro ou do avião, o mar chega no horizonte
+      const t = i / rings, r = 0.4 + 60 * t * 0.9 + 2600 * Math.pow(t, 6) + 45400 * Math.pow(t, 46);
       for (let j = 0; j < seg; j++) {
         const a = ((j + (i & 1) * 0.5) / seg) * Math.PI * 2, o = (i * seg + j) * 3;
         pos[o] = Math.cos(a) * r;
@@ -91,16 +93,16 @@ export class Water {
       name: 'oceano', noNormal: true, transparent: true, premultiplied: true, depthWrite: true, side: DoubleSide, noSea: true, shadow: false,
       uniforms: shared,
       varyings: 'varying vec4 vW;\nvarying vec2 vBase;\n',
-      vpars: WAVE_GLSL + 'uniform vec4 uCvG;\n',
-      vert: `vec2 xz = uCam.xz + position.xz; float r = position.y; float th = terrainH(clamp(xz, vec2(-1022.0), vec2(1022.0))); float dep = max(-th, 0.0); if (max(abs(xz.x), abs(xz.y)) > 1020.0) dep = 45.0;
+      vpars: WAVE_GLSL + 'uniform vec4 uCvG; uniform float uMapa;\n',
+      vert: `vec2 xz = uCam.xz + position.xz; float r = position.y; float th = terrainH(clamp(xz, vec2(-1022.0), vec2(1022.0))); float dep = max(-th, 0.0); if (max(abs(xz.x), abs(xz.y)) > 1020.0) dep = 45.0; if (uMapa < 0.5) { th = -45.0; dep = 45.0; }
         float att = smoothstep(0.1, 9.0, dep) * smoothstep(1500.0, 500.0, r); vec3 nr; vec3 o = gerst(xz, att, nr);
         // Vaivém da maré na praia
         float sw = sin(uTime * 0.62 + (texture(uNoise, xz * 0.0021).r) * 14.0); o.y += (sw * 0.5 + 0.35) * 0.22 * uSea * smoothstep(5.0, 0.3, dep) * step(-0.9, th);
         if (uCvG.w > 0.0) { vec2 cq = (xz - uCvG.xy) * uCvG.zw; if (all(greaterThan(cq, vec2(0.0))) && all(lessThan(cq, vec2(1.0)))) o.y = mix(o.y, 0.05 + 0.05 * sin(uTime * 0.62 + xz.x * 0.05), smoothstep(-0.3, 0.8, th)); }
         vBase = xz; vW = vec4(nr.xy, nr.z, dep); wp = vec3(xz.x + o.x, o.y, xz.y + o.z); wn = vec3(0.0, 1.0, 0.0);`,
-      fpars: LOOK,
+      fpars: LOOK + 'uniform float uMapa;\n',
       frag: `
-        vec2 muv = vBase / 2048.0 + 0.5; bool inMap = all(greaterThan(muv, vec2(0.001))) && all(lessThan(muv, vec2(0.999)));
+        vec2 muv = vBase / 2048.0 + 0.5; bool inMap = uMapa > 0.5 && all(greaterThan(muv, vec2(0.001))) && all(lessThan(muv, vec2(0.999)));
         if (inMap) { vec2 wl = texture(uWaterTex, muv).rg; if (wl.y > 0.5 && wl.x > 0.12) discard; }
         float th = inMap ? terrainH(vWP.xz) : -45.0, d0 = vWP.y - th;
         // Mar que entra pela gruta: o fundo passa a ser o piso da caverna
@@ -108,7 +110,8 @@ export class Water {
         float dep = vWP.y - th; if (dep < -0.6) discard; float dist = distance(cameraPosition, vWP);
         vec2 rp = rip(vWP.xz, uTime) * (0.24 + 0.20 * uSea) * smoothstep(900.0, 60.0, dist) + rip(vWP.xz * 0.13, uTime * 0.6) * 0.10; if (uWeather.y > 0.02 && dist < 40.0) rp += rings(vWP.xz, uTime) * uWeather.y * 0.22;
         vec3 N = normalize(vec3(vW.x * 0.9 + rp.x, 1.0, vW.y * 0.9 + rp.y)); bool under = !gl_FrontFacing;
-        float nv = saturate(abs(dot(N, V))); float shal = saturate(dep / 9.0);
+        // Longe, cada ponto da tela junta centenas de ondas: o mar deixa de ser espelho, escurece contra o céu e o brilho do sol se espalha
+        float lj = smoothstep(350.0, 5000.0, dist), nv = saturate(abs(dot(N, V))); nv = mix(nv, sqrt(nv * nv + 0.045), lj); float shal = saturate(dep / 9.0);
         // Cor do volume: turquesa no raso, azul profundo no fundo
         float path = max(dep, 0.0) * (1.0 + 0.9 / max(V.y, 0.2)); vec3 T = exp(-vec3(0.42, 0.088, 0.07) * path); float trn = dot(T, vec3(0.2, 0.45, 0.35));
         float sv = sunVis(vWP, vec3(0.0, 1.0, 0.0)); vec3 light = uSunCol * saturate(uSunDir.y * 1.1 + 0.05) * sv / PI + uAmb[2] * uAmbK * cl.a + cl.rgb; vec3 body = mix(vec3(0.018, 0.215, 0.215), vec3(0.004, 0.052, 0.098), smoothstep(0.0, 22.0, dep)) * light * (1.0 - T * 0.9);
@@ -117,7 +120,10 @@ export class Water {
         float F = 0.02 + 0.98 * pow(1.0 - nv, 5.0); vec3 wc; float al;
         if (under) { vec3 R = refract(-V, -N, 1.33); vec3 ab = dot(R, R) < 0.01 ? uUnderCol * 0.8 : skyL(normalize(vec3(R.x, abs(R.y), R.z)), 1.0) * 0.85 * cl.a + cl.rgb + uSunCol * sv * pow(saturate(dot(R, uSunDir)), 220.0) * 6.0; s.emis = ab; s.alpha = 1.0; }
         else {
-          vec3 rf = reflectW(V, N, vWP.y, 0.05); vec3 H = normalize(uSunDir + V); float sp = min(ggx(saturate(dot(N, H)), saturate(dot(N, uSunDir)), max(nv, 0.05), 0.085 + 0.05 * smoothstep(50.0, 500.0, dist)), 90.0); vec3 spec = uSunCol * sv * sp * saturate(dot(N, uSunDir)) * (0.02 + 0.98 * pow(1.0 - saturate(dot(V, H)), 5.0));
+          // Cintilação: faíscas de sol ou de lua que acendem e apagam na esteira de luz. O desenho cresce com a distância, em oitavas que se fundem
+          float ce = log2(max(dist, 300.0) / 300.0), ci = floor(ce); vec2 cp = vWP.xz * 0.012 * exp2(-ci), cv = uTime * vec2(0.011, -0.008);
+          float cint = mix(textureLod(uNoise, cp + cv, 1.0).r, textureLod(uNoise, cp * 0.5 + cv, 1.0).r, ce - ci) * 0.5 + mix(textureLod(uNoise, cp.yx * 2.3 - cv, 1.0).g, textureLod(uNoise, cp.yx * 1.15 - cv, 1.0).g, ce - ci) * 0.5; cint = 0.25 + 3.4 * smoothstep(0.46, 0.70, cint);
+          vec3 rf = reflectW(V, N, vWP.y, 0.05); vec3 H = normalize(uSunDir + V); float sp = min(ggx(saturate(dot(N, H)), saturate(dot(N, uSunDir)), max(nv, 0.05), 0.085 + 0.05 * smoothstep(50.0, 500.0, dist) + 0.13 * lj), 90.0); sp *= mix(1.0, cint, smoothstep(250.0, 900.0, dist)); vec3 spec = uSunCol * sv * sp * saturate(dot(N, uSunDir)) * (0.02 + 0.98 * pow(1.0 - saturate(dot(V, H)), 5.0));
           for (int i = 0; i < 4; i++) { if (i >= uPN) break; vec3 pd; vec3 pl = pointLight(i, vWP, N, 0.2, pd); vec3 ph = normalize(pd + V); spec += pl * min(ggx(saturate(dot(N, ph)), saturate(dot(N, pd)), nv, 0.12), 30.0) * 0.06; }
           // Espuma: beira, arrebentação e cristas
           float ft = foamTex(vWP.xz + vW.xy * 1.5, uTime), edge = 0.0, band = 0.0;
@@ -136,7 +142,8 @@ export class Water {
           float soft = smoothstep(0.0, 0.10, dep + foam * 0.05); al = mix(1.0 - trn, 1.0, F); wc = body * (1.0 - F) + rf * F + spec; vec3 fc = vec3(0.80, 0.85, 0.86) * light * (0.82 + 0.18 * ft); wc = mix(wc, fc, foam * 0.92); al = mix(al, 1.0, foam * 0.9); s.emis = wc * soft; s.alpha = al * soft;
         }`,
       unlit: true,
-      post: `float fa = s.alpha; vec3 fogged = applyFog(col / max(fa, 0.02), vWP) * fa; col = fogged;`,
+      // Nos últimos quilômetros a água vira a cor da bruma: a borda da malha some dentro dela
+      post: `float fa = s.alpha; vec3 fogged = applyFog(col / max(fa, 0.02), vWP); if (dist > 9000.0) fogged = mix(fogged, horizonte(vWP - cameraPosition), smoothstep(9000.0, 40000.0, dist)); col = fogged * fa;`,
       noFog: true,
     }));
     this.ocean.frustumCulled = false;
@@ -191,6 +198,11 @@ export class Water {
     this.buildFalls();
   }
 
+  // Cena do voo: só o mar aberto; rios, lagos, lava e cachoeiras ficam com a ilha, fora de cena
+  sozinho(on) {
+    this.map.value = on ? 0 : 1;
+    for (const m of this.group.children) m.visible = !on || m === this.ocean;
+  }
   gridMesh(level, extra, mat, name, lift = 0) {
     const B = 64, out = [];
     for (let bj = 0; bj < NC / B; bj++) {

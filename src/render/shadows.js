@@ -69,7 +69,7 @@ class Cascade {
     return out.multiplyMatrices(BIAS, this.cam.projectionMatrix).multiply(this.cam.matrixWorldInverse);
   }
 }
-const _x = new Vector3(), _y = new Vector3(), _c = new Vector3(), _f = new Vector3();
+const _x = new Vector3(), _y = new Vector3(), _c = new Vector3(), _f = new Vector3(), _nada = new Matrix4().makeScale(0, 0, 0);
 
 export class Shadows {
   constructor(renderer, scene) {
@@ -171,7 +171,16 @@ export class Shadows {
     U.uShF.value = this.far.rt.depthTexture;
     this.farT = 2.5;
   }
+  // Cena que não usa sombra projetada (dentro do avião, a luz é calculada pelas janelas): os mapas descansam e tudo conta como iluminado
+  folga(on) {
+    if (on === this.off) return;
+    this.off = on;
+    this.job = null;
+    this.near.center.x = this.far.center.x = 1e9;
+    for (const M of [U.uShNM.value, U.uShFM.value]) M.makeTranslation(9, 9, 9).multiply(_nada);
+  }
   update(camera, focus, dt) {
+    if (this.off) return;
     const sun = U.uSunDir.value, strength = U.uSunCol.value.x + U.uSunCol.value.y;
     if (strength < 0.004) return;
     this.frame++;

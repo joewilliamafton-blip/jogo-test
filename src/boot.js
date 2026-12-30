@@ -64,8 +64,9 @@ export async function boot(canvas, q, progress = () => {}) {
   await step(0.82, 'Espalhando a grama');
   const grass = new Grass(world, eng.scene, ground, tex.mats, q);
   const trample = new Trample(eng.renderer), prints = new Prints(eng.renderer, q);
-  eng.shadows.hooks.push((c, l) => veg.shadow(c, l));
-  eng.beforeMain.push((c) => terrain.select(c, U.uCam.value));
+  // Na cena do voo o relevo sai da cena, e a mata com ele
+  eng.shadows.hooks.push((c, l) => terrain.mesh.parent && veg.shadow(c, l));
+  eng.beforeMain.push((c) => terrain.mesh.parent && terrain.select(c, U.uCam.value));
   eng.beforeRefl.push((c) => terrain.select(c, U.uCam.value));
   await step(0.88, 'Ligando a gravidade');
   const models = new Pack(embedded('models'));

@@ -225,6 +225,7 @@ export class Plane {
     this.panel();
     this.outside();
     this.fogo();
+    for (const o of [this.G, ...this.atores.map((a) => a.mesh)]) o.userData.cena = true;
     g.scene.add(this.G);
     this.ready = true;
   }

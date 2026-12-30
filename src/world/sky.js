@@ -121,7 +121,7 @@ void main() {
   float sd = dot(d, uS); vec3 sun = uSunDisc * (smoothstep(0.99990, 0.99996, sd) * 26.0 + pow(saturate(sd), 900.0) * 0.35 + pow(saturate(sd), 90.0) * 0.030); c += sun * smoothstep(-0.02, 0.01, d.y);
   float cv = 0.0; if (d.y > 0.0) { vec2 uv = domeUv(d); vec4 cl = vec4(0.0); vec2 px = 0.667 / vec2(textureSize(uPanA, 0)); for (int i = 0; i < 4; i++) { vec2 o = uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * px; cl += mix(texture(uPanA, o), texture(uPanB, o), uPanK) * 0.25; } float hz = smoothstep(0.0, 0.05, d.y); c = c * mix(1.0, cl.a, hz) + cl.rgb * hz; cv = (1.0 - cl.a) * hz; }
   // Funde o horizonte com a mesma névoa que cobre o relevo distante
-  vec3 hzc = textureLod(uSkyLut, skyUvD(normalize(vec3(d.x, 0.035, d.z))), 1.0).rgb; hzc = mix(hzc, uFogTint.rgb * dot(hzc, vec3(0.33)), uFogTint.a); float fg = 1.0 - exp(-uFog.x * 9000.0 * exp(-max(d.y, 0.0) * 14.0)); fg = saturate(fg) * smoothstep(0.30, 0.0, d.y); c = mix(c, hzc, fg);
+  vec3 hzc = textureLod(uSkyLut, skyUvD(normalize(vec3(d.x, 0.035, d.z))), 3.4).rgb; hzc = mix(hzc, uFogTint.rgb * dot(hzc, vec3(0.33)), uFogTint.a); float fg = 1.0 - exp(-uFog.x * 9000.0 * exp(-max(d.y, 0.0) * 14.0)); fg = saturate(fg) * smoothstep(0.30, 0.0, d.y); /* logo abaixo do horizonte, onde a malha do mar já acabou, só existe a bruma */ fg = max(fg, smoothstep(0.004, -0.002, d.y)); c = mix(c, hzc, fg);
   if (uFl.r + uFl.g + uFl.b + uRa.w > 0.004) c += raio(d, d.xz / max(length(d.xz), 1e-3), max(cv, fg), px0);
   if (uUnder.x > 0.5) { float up = saturate((uUnder.z - cameraPosition.y) * 0.06); c = uUnderCol * (0.55 + 0.45 * saturate(d.y * 0.7 + 0.5)) * exp(-up * 0.7); }
   gl_FragColor = vec4(min(c * uDomeK, vec3(60.0)), 1.0);

@@ -100,6 +100,8 @@ vec2 skyUv(vec3 d) {
   return vec2(turn(d.xz) * 0.15915494 + 0.5, 0.5 + 0.5 * sign(d.y) * sqrt(max(e, 0.0)));
 }
 vec3 skyL(vec3 d, float lod) { return textureLod(uSkyLut, skyUv(d), lod).rgb; }
+// Nível da tabela para a cor da bruma: borrada de propósito, senão cada nuvem rente ao horizonte vira uma faixa em pé
+#define BRUMA 3.4
 // A tabela do céu tem 256×128: espelhada na água de perto ela aparece ampliada, e o filtro cúbico tira os quadrados
 vec3 skyS(vec3 d) {
   vec2 z = vec2(256.0, 128.0), p = skyUv(d) * z - 0.5, f = fract(p), f2 = f * f, f3 = f2 * f;
@@ -324,6 +326,11 @@ vec3 shade(Surf s, vec3 wp, vec3 V, vec3 ng) {
 
 float hgPhase(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 
+// Cor da bruma no horizonte naquele rumo: a mesma para o céu, o mar e as montanhas
+vec3 horizonte(vec3 rd) {
+  vec3 hz = skyL(normalize(vec3(normalize(rd.xz), 0.035).xzy), BRUMA);
+  return mix(hz, uFogTint.rgb * dot(hz, vec3(0.33)), uFogTint.a);
+}
 // Extinção: névoa de altura + perspectiva aérea azulada. Submerso: absorção da água.
 // T = quanto da cor atravessa; C = cor que o ar (ou a água) soma
 void fogAt(vec3 wp, out vec3 T, out vec3 C) {
@@ -343,7 +350,7 @@ void fogAt(vec3 wp, out vec3 T, out vec3 C) {
   float od = abs(dy * k) > 0.001 ? fh * (1.0 - exp(-dy * k)) / (rd.y * k) : fh * L;
   od = max(od, 0.0) * smoothstep(0.0, uFog.z, L);
   T = exp(-vec3(od) - vec3(0.55, 1.05, 2.1) * L * uFog.w);
-  vec3 hz = skyL(normalize(vec3(rd.x, max(rd.y, 0.0) * 0.6 + 0.035, rd.z)), 1.0);
+  vec3 hz = skyL(normalize(vec3(rd.x, max(rd.y, 0.0) * 0.6 + 0.035, rd.z)), BRUMA);
   C = mix(hz, uFogTint.rgb * dot(hz, vec3(0.33)), uFogTint.a) * (1.0 - T);
 }
 vec3 applyFog(vec3 col, vec3 wp) {

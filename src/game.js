@@ -68,6 +68,7 @@ export class Game {
     this.windDir = U.uWind.value;
     this.run = false;
     this.menu = false; // interface aberta sobre o jogo
+    this.voo = 0; // cena do voo: 1 só céu e mar, 2 ilha à vista; nas duas a vida da ilha espera parada
     this.blur = 0;
     this.hz = 0;
     const s = this.scene, q = this.quality;
@@ -569,7 +570,8 @@ export class Game {
       this.camUnder = un;
       bus.emit('camUnder', { on: un });
     }
-    if (this.eng.rq >= 1) this.reflect(dt, x, y, z);
+    if (this.voo) this.eng.reflOn = 0;
+    else if (this.eng.rq >= 1) this.reflect(dt, x, y, z);
     // Cavernas: a luz assada já escurece a cena; a pupila abre conforme o que sobra dela
     const ck = this.caves.k, lum = this.caves.lum;
     // Sob a copa fechada chega luz rebatida pelas folhas
@@ -650,11 +652,35 @@ export class Game {
     return this.veg.canopy(x, y, z, d, (t) => this.trees.heroes.has(t));
   }
 
+  // Cena do voo. A ilha inteira sai de cena enquanto a câmera só vê céu e mar: nada dela é desenhado nem calculado
+  voar(k) {
+    if (this.voo === k) return;
+    const s = this.scene, w = this.water;
+    this.voo = k;
+    if (k === 1) {
+      const fica = new Set([this.sky.mesh, w.group, this.parts.mesh]);
+      this.guardada = s.children.filter((o) => !fica.has(o) && !o.userData.cena);
+      s.remove(...this.guardada);
+    } else if (this.guardada) {
+      s.add(...this.guardada);
+      this.guardada = null;
+      this.veg.stamp = -1;
+    }
+    w.sozinho(k === 1);
+  }
+
   // ---- Quadro ----
   update(dt) {
     this.t += dt;
     U.uTime.value += dt;
     this.control(dt);
+    if (this.voo) {
+      const p = this.player.ctrl.pos;
+      this.advance(0);
+      this.weather.update(dt, 0, p, { h: this.time.h, night: this.sky.night || 0 }, { cave: undefined });
+      this.player.camera(dt);
+      return this.ambient(dt);
+    }
     // Relógio: noites um pouco mais curtas; sentado o tempo corre
     let hours = (dt * 24) / (this.dayMin * 60) * (this.time.night ? 1.4 : 1);
     if (this.cine) hours = 0;
@@ -724,6 +750,8 @@ export class Game {
       this.sky.update(dt, T.h, T.day, W.sky);
       W.applyFlash(this.sky.exposure);
       this.sky.glow(W);
+    }
+    if (!this.lite && this.voo !== 1) {
       this.zones.update(c.pos.x, c.pos.z);
       this.veg.update(cam, dt);
       this.grass.update(cam);
@@ -731,12 +759,12 @@ export class Game {
       this.trample.update(dt, c.view.x, c.view.z);
       // Vento, chuva e neve apagam pegadas em ritmos diferentes
       this.prints.update(dt, c.view.x, c.view.z, 150 / (0.6 + W.wind * 1.5 + W.rain * 3 + W.snow * 3));
-    } else this.sky.setTime(T.h, T.day, W.sky);
+    } else if (this.lite) this.sky.setTime(T.h, T.day, W.sky);
     for (let i = this.flashes.length - 1; i >= 0; i--) if ((this.flashes[i].t -= dt) <= 0) this.flashes.splice(i, 1);
-    this.amb.update(dt);
+    if (!this.voo) this.amb.update(dt);
     const dry = c.inCave ? (this.caves.sees ? 0 : 60) : this.surv.shelter ? 2.6 : 0;
-    this.precip.update(dt, W, dry, this.parts, c.pos, this.world);
-    this.eruption?.update(dt);
+    if (!this.voo) this.precip.update(dt, W, dry, this.parts, c.pos, this.world);
+    if (!this.voo) this.eruption?.update(dt);
     this.parts.update(this.eng.post.exposure);
     this.flames.flush();
     this.lights.update(dt, { x: e[12], y: e[13], z: e[14] });

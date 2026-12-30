@@ -7,6 +7,7 @@ const pick = (cel, pc) => (mobile ? cel : pc);
 // Cada lista: nível baixo, médio e alto
 export const BUDGET = {
   lines: pick([480, 600, 720], [480, 620, 900]), // linhas desenhadas em 100% de resolução
+  film: pick(640, 0), // linhas mínimas de uma cena de cinema, que roda a 30 quadros por segundo
   canvas: pick([720, 900, 1080], [1440, 1440, 1440]), // linhas da tela onde a imagem final é ampliada e afiada
   minScale: 0.6,
   shadowTaps: pick([1, 1, 1], [1, 2, 2]), // 1 = 4 leituras por ponto, 2 = 9 leituras

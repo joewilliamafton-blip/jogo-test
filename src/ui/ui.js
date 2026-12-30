@@ -126,7 +126,7 @@ export class UI {
   // Qualidade automática: se nem a menor resolução segura a fluidez por vários segundos, desce um nível e guarda para a próxima vez
   watch(ms) {
     const E = this.g.eng, c = this.cfg;
-    if (this.state !== 'jogo' || this.paused || this.tuning || c.v.preset !== 'auto' || !c.v.dinamica || c.base < 1) return;
+    if (this.state !== 'jogo' || this.g.voo || this.paused || this.tuning || c.v.preset !== 'auto' || !c.v.dinamica || c.base < 1) return;
     const bad = E.scale <= E.min + 0.01 && E.fpsAvg < (E.cap === 30 ? 23 : 26);
     this.slow = Math.max(0, (this.slow || 0) + (bad ? ms : -2 * ms));
     if (this.slow < 10000) return;

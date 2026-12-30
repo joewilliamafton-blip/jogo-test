@@ -10,28 +10,30 @@ import { FX } from '../world/particles.js';
 import { clamp, lerp, smoothstep, damp } from '../utils/math.js';
 
 // Cortes da cena, em segundos
-export const CUT = { notebook: 0, janela: 8.6, motor: 15.0, panico: 20.2, cockpit: 28.0, cartao: 38.0, mascara: 41.4, cinto: 45.6, abaixa: 49.6, fora: 55.0, rasga: 59.6, mergulho: 63.0, impacto: 66.4, preto: 69.0, olhos: 71.2, levanta: 80.4, fim: 83.2 };
+export const CUT = { notebook: 0, janela: 8.6, motor: 15.0, estouro: 19.9, panico: 22.7, cockpit: 30.5, queda: 40.5, cartao: 45.9, mascara: 49.3, cinto: 53.5, abaixa: 57.5, fora: 62.9, rasga: 67.5, mergulho: 72.8, impacto: 75.3, preto: 77.9, olhos: 80.1, levanta: 89.3, fim: 92.1 };
 export const ORDER = Object.keys(CUT);
 export const LINES = [
   [0.8, '— Sessenta e um… sessenta e dois…', 3.2], [4.2, '— Sessenta e três. Fechou a conta.', 2.5], [6.9, '— E o seis A, não dorme?', 1.9], [8.9, '— Só quando pousar.', 1.8],
-  [11.6, '— Que luz é aquela?', 2.0], [17.9, '— O motor! O motor está pegando fogo!', 2.7], [21.0, '— Que porra é essa? Justo no dia que eu ia viajar.', 3.7], [25.2, '— Todo mundo sentado! Cintos! Agora!', 2.5],
-  [28.3, '— Fogo no motor um!', 1.7], [30.2, '— Não apaga! Está puxando para a esquerda!', 2.5], [32.9, '— Controle, Rotasul quatro um sete. Controle?', 2.8], [35.9, '— Terra… tem terra embaixo!', 2.0],
-  [38.2, '— O cartão! Façam o que está no cartão!', 2.9], [41.6, '— Máscara no rosto! Respira!', 2.8], [45.8, '— Aperta o cinto! Mais forte!', 2.8], [49.8, '— Posição de impacto! Cabeça baixa!', 2.6], [52.6, '— Cabeça baixa! Ninguém levanta!', 2.3],
-  [73.8, 'Fumaça. Gosto de sangue na boca. Estou vivo.', 3.4], [78.4, 'O corredor fechou. Preciso sair daqui.', 3.2],
+  [11.6, '— Que luz é aquela?', 2.0], [17.9, '— O motor! O motor está pegando fogo!', 2.7], [23.5, '— Que porra é essa? Justo no dia que eu ia viajar.', 3.7], [27.7, '— Todo mundo sentado! Cintos! Agora!', 2.5],
+  [30.8, '— Fogo no motor um!', 1.7], [32.7, '— Não apaga! Está puxando para a esquerda!', 2.5], [35.4, '— Controle, Rotasul quatro um sete. Controle?', 2.8], [38.4, '— Terra! Tem terra à frente!', 2.0],
+  [46.1, '— O cartão! Façam o que está no cartão!', 2.9], [49.5, '— Máscara no rosto! Respira!', 2.8], [53.7, '— Aperta o cinto! Mais forte!', 2.8], [57.7, '— Posição de impacto! Cabeça baixa!', 2.6], [60.5, '— Cabeça baixa! Ninguém levanta!', 2.3],
+  [82.7, 'Fumaça. Gosto de sangue na boca. Estou vivo.', 3.4], [87.3, 'O corredor fechou. Preciso sair daqui.', 3.2],
 ];
-export const BOOM = 17.2, PONTA_T = 60.1, RABO_T = 61.3, HIT1 = 66.75, HIT2 = 68.1;
+export const BOOM = 17.2, BOOM2 = 20.75, PONTA_T = 68.0, RABO_T = 69.2, HIT1 = 75.65, HIT2 = 77.0;
 // Deixas de som, disparadas uma vez quando o relógio passa por elas
 export const CUES = [
-  [0, 'cabine'], [11.4, 'clarao'], [15.9, 'estilhaco'], [BOOM, 'explode'], [20.3, 'panico'], [21.5, 'sino'], [21.9, 'mascaras'], [24.55, 'fecha'], [27.0, 'guarda'], [28, 'cockpit'], [35.3, 'terreno'], [38, 'cabine2'], [52.0, 'gritos'],
-  [55, 'fora'], [PONTA_T, 'rasga'], [RABO_T, 'rasga2'], [63, 'mergulho'], [66.4, 'dentro'], [HIT1, 'batida'], [HIT2, 'batida2'], [69, 'agua'], [71.2, 'praia'],
+  [0, 'cabine'], [11.4, 'clarao'], [15.9, 'estilhaco'], [BOOM, 'explode'], [22.8, 'panico'], [24, 'sino'], [24.4, 'mascaras'], [27.05, 'fecha'], [29.5, 'guarda'], [30.5, 'cockpit'], [37.8, 'terreno'], [45.9, 'cabine2'], [59.9, 'gritos'],
+  [62.9, 'fora'], [PONTA_T, 'rasga'], [RABO_T, 'rasga2'], [70.9, 'mergulho'], [75.3, 'dentro'], [HIT1, 'batida'], [HIT2, 'batida2'], [77.9, 'agua'], [80.1, 'praia'],
 ];
 // O que o jogador cumpre junto com Davi: [nome, quando aparece, quando ele faz sozinho, duração do gesto, texto do botão]
-export const PASSOS = [['mascara', 41.9, 43.6, 1.25, 'Colocar a máscara'], ['cinto', 45.9, 47.7, 1.4, 'Apertar o cinto'], ['abaixa', 49.9, 51.4, 0.8, 'Baixar a cabeça']];
+export const PASSOS = [['mascara', 49.8, 51.5, 1.25, 'Colocar a máscara'], ['cinto', 53.8, 55.6, 1.4, 'Apertar o cinto'], ['abaixa', 57.8, 59.3, 0.8, 'Baixar a cabeça']];
 
 const SX = COL[2], SZ = seatZ(6) - 0.03, CX = PILOTO.x, CZ = PILOTO.z;
 // Bola de fogo: fumaça acesa que incha e apaga
 const BOLA = { ...FX.smoke, add: 3.2, a: 0.55, g: -1, drag: 1.6 };
-const FORA = { fora: 1, rasga: 1, mergulho: 1 };
+const FORA = { estouro: 1, queda: 1, fora: 1, rasga: 1, mergulho: 1 };
+// Planos em que a ilha de verdade aparece; nos outros ela nem é desenhada
+const PERTO = { rasga: 1, mergulho: 1, impacto: 1 };
 export const deFora = (S) => !!FORA[S];
 // Olhos de Davi: [segundo, giro para a esquerda, para cima, inclinação, campo de visão, corpo para a esquerda, alto, frente]
 const OLHOS = [
@@ -39,26 +41,37 @@ const OLHOS = [
   [10.9, 1.05, -0.08, 0, 62, 0.03, 0, 0], [12.3, 1.58, -0.30, -0.02, 62, 0.07, -0.05, 0], [13.9, 1.88, -0.51, -0.03, 58, 0.08, -0.06, 0], [15.1, 1.90, -0.52, -0.03, 57, 0.08, -0.06, 0],
   [15.85, 1.42, -0.22, -0.02, 60, 0.08, -0.05, 0], [16.4, 1.46, -0.25, -0.02, 60, 0.08, -0.05, 0], [17.05, 1.82, -0.49, -0.02, 58, 0.08, -0.06, 0], [BOOM + 0.02, 1.88, -0.51, -0.02, 58, 0.08, -0.06, 0],
   [BOOM + 0.26, 1.50, -0.14, 0.15, 66, -0.06, 0.03, -0.05], [18.35, 1.88, -0.50, 0.03, 60, 0.08, -0.05, 0], [19.9, 1.95, -0.50, 0.02, 57, 0.09, -0.05, 0],
-  [20.9, -0.46, 0.02, 0.02, 64, 0, 0, 0], [22.0, -0.60, 0.03, -0.03, 64, 0, 0, 0], [22.9, -1.72, -0.02, 0.05, 64, -0.04, 0.02, 0], [23.4, -1.62, -0.05, 0.03, 64, -0.03, 0.02, 0],
-  [24.0, 0.03, -0.80, 0, 60, 0, 0, 0], [25.3, 0.0, -0.80, 0, 60, 0, 0, 0], [26.2, -0.06, -0.80, 0, 60, 0, 0, 0], [26.9, 0.0, -0.98, 0.02, 60, 0, 0, 0.02], [27.6, -0.40, -0.02, 0, 64, 0, 0, 0], [28.0, -0.46, 0.0, 0, 64, 0, 0, 0],
-  [38.0, 0.02, -0.76, 0, 52, 0, 0, 0], [40.9, -0.02, -0.73, 0.02, 48, 0, 0, 0.02], [41.6, -0.74, -0.20, 0.02, 62, 0, 0, 0], [43.4, -0.70, -0.22, 0, 62, 0, 0, 0], [44.6, -0.52, 0.0, 0.02, 64, 0, 0, 0], [45.3, -0.95, 0.0, 0.03, 64, 0, 0, 0],
-  [46.1, 0.0, -1.25, 0, 62, 0, 0.02, 0], [48.8, 0.0, -1.27, 0, 60, 0, 0.02, 0], [49.5, -0.55, -0.06, 0, 64, 0, 0, 0], [50.2, -0.70, -0.04, 0.02, 64, 0, 0, 0],
-  [51.0, -0.62, -0.22, 0.04, 66, 0, 0, 0], [52.1, -1.02, -0.12, 0.10, 66, 0, 0, -0.10], [53.6, -1.24, -0.08, 0.12, 64, 0, 0, -0.10], [55.0, -0.95, -0.12, 0.06, 64, 0, 0, -0.10],
-  [66.4, -0.98, -0.06, 0.08, 66, 0, 0.02, -0.10], [HIT1, -0.92, -0.08, 0.05, 66, 0, 0.02, -0.10], [HIT1 + 0.18, -0.80, -0.36, -0.16, 72, 0, -0.04, -0.04], [67.7, -0.95, 0.02, 0.16, 70, 0, 0.02, -0.10], [HIT2, -0.85, -0.06, 0.05, 68, 0, 0.02, -0.10],
-  [HIT2 + 0.2, -0.60, -0.60, -0.40, 76, 0, -0.06, -0.04], [69.2, -0.50, -0.70, -0.45, 76, 0, -0.08, -0.04],
+  [23.4, -0.46, 0.02, 0.02, 64, 0, 0, 0], [24.5, -0.60, 0.03, -0.03, 64, 0, 0, 0], [25.4, -1.72, -0.02, 0.05, 64, -0.04, 0.02, 0], [25.9, -1.62, -0.05, 0.03, 64, -0.03, 0.02, 0],
+  [26.5, 0.03, -0.80, 0, 60, 0, 0, 0], [27.8, 0.0, -0.80, 0, 60, 0, 0, 0], [28.7, -0.06, -0.80, 0, 60, 0, 0, 0], [29.4, 0.0, -0.98, 0.02, 60, 0, 0, 0.02], [30.1, -0.40, -0.02, 0, 64, 0, 0, 0], [30.5, -0.46, 0.0, 0, 64, 0, 0, 0],
+  [45.9, 0.02, -0.76, 0, 52, 0, 0, 0], [48.8, -0.02, -0.73, 0.02, 48, 0, 0, 0.02], [49.5, -0.74, -0.20, 0.02, 62, 0, 0, 0], [51.3, -0.70, -0.22, 0, 62, 0, 0, 0], [52.5, -0.52, 0.0, 0.02, 64, 0, 0, 0], [53.2, -0.95, 0.0, 0.03, 64, 0, 0, 0],
+  [54, 0.0, -1.25, 0, 62, 0, 0.02, 0], [56.7, 0.0, -1.27, 0, 60, 0, 0.02, 0], [57.4, -0.55, -0.06, 0, 64, 0, 0, 0], [58.1, -0.70, -0.04, 0.02, 64, 0, 0, 0],
+  [58.9, -0.62, -0.22, 0.04, 66, 0, 0, 0], [60, -1.02, -0.12, 0.10, 66, 0, 0, -0.10], [61.5, -1.24, -0.08, 0.12, 64, 0, 0, -0.10], [62.9, -0.95, -0.12, 0.06, 64, 0, 0, -0.10],
+  [75.3, -0.98, -0.06, 0.08, 66, 0, 0.02, -0.10], [HIT1, -0.92, -0.08, 0.05, 66, 0, 0.02, -0.10], [HIT1 + 0.18, -0.80, -0.36, -0.16, 72, 0, -0.04, -0.04], [76.6, -0.95, 0.02, 0.16, 70, 0, 0.02, -0.10], [HIT2, -0.85, -0.06, 0.05, 68, 0, 0.02, -0.10],
+  [HIT2 + 0.2, -0.60, -0.60, -0.40, 76, 0, -0.06, -0.04], [78.1, -0.50, -0.70, -0.45, 76, 0, -0.08, -0.04],
 ];
 // Notebook no referencial de quem está sentado: [segundo, x, y, z, giros x y z, abertura da tampa]. Origem na dobradiça
 const NB = [
-  [0, 0, 0.687, 0.385, 0, 0, 0, 0.28], [23.95, 0, 0.687, 0.385, 0, 0, 0, 0.28], [24.6, 0, 0.687, 0.385, 0, 0, 0, -1.552], [24.85, 0, 0.687, 0.385, 0, 0, 0, -1.552], [25.45, -0.30, 0.83, 0.33, 0.30, 0.10, 0.16, -1.552],
-  [26.0, -0.29, 0.82, 0.31, 0.45, 0.06, 0.12, -1.552], [26.5, -0.01, 0.76, 0.43, 1.20, 0, 0, -1.552], [27.0, 0, 0.475, 0.535, 1.385, 0, 0, -1.552],
+  [0, 0, 0.687, 0.385, 0, 0, 0, 0.28], [26.45, 0, 0.687, 0.385, 0, 0, 0, 0.28], [27.1, 0, 0.687, 0.385, 0, 0, 0, -1.552], [27.35, 0, 0.687, 0.385, 0, 0, 0, -1.552], [27.95, -0.30, 0.83, 0.33, 0.30, 0.10, 0.16, -1.552],
+  [28.5, -0.29, 0.82, 0.31, 0.45, 0.06, 0.12, -1.552], [29, -0.01, 0.76, 0.43, 1.20, 0, 0, -1.552], [29.5, 0, 0.475, 0.535, 1.385, 0, 0, -1.552],
 ];
-const MESA_K = [[25.35, 0], [26.05, 1.37]];
+const MESA_K = [[27.85, 0], [28.55, 1.37]];
 // Inclinação do avião: [segundo, giro (negativo derruba a asa esquerda), nariz para cima]
 const ATIT = [
-  [0, 0.01, 0.02], [BOOM, 0, 0.02], [17.7, -0.22, -0.10], [18.7, -0.09, -0.03], [20.4, -0.15, -0.07], [24, -0.26, -0.13], [28, -0.36, -0.19], [38, -0.34, -0.22], [42, -0.50, -0.26], [45.6, -0.40, -0.30], [50, -0.52, -0.36], [55, -0.66, -0.44],
+  [0, 0.01, 0.02], [BOOM, 0, 0.02], [17.7, -0.22, -0.10], [18.7, -0.09, -0.03], [22.9, -0.15, -0.07], [26.5, -0.26, -0.13], [30.5, -0.36, -0.19], [45.9, -0.34, -0.22], [49.9, -0.50, -0.26], [53.5, -0.40, -0.30], [57.9, -0.52, -0.36], [62.9, -0.66, -0.44],
 ];
-const COCK = [[28, -0.30, -0.12], [30, -0.44, -0.17], [32, -0.34, -0.20], [35, -0.52, -0.25], [38, -0.60, -0.32]];
-const QUEDA = [[55, -0.34, 0.0], [57.4, -0.50, 0.0], [59.6, -0.62, 0.0], [PONTA_T, -0.66, 0], [61.2, -1.00, 0.0], [63, -1.24, 0.0], [64.6, -1.05, 0.0], [66.4, -0.80, 0.0]];
+const COCK = [[30.5, -0.30, -0.12], [32.5, -0.44, -0.17], [34.5, -0.34, -0.20], [37.5, -0.52, -0.25], [40.5, -0.60, -0.32]];
+// O mergulho visto de fora, depois dos pilotos
+const TOMBO = [[40.5, -0.36, -0.40], [42.4, -0.58, -0.56], [45.9, -0.98, -0.88]];
+const QUEDA = [[62.9, -0.34, 0.0], [65.3, -0.50, 0.0], [67.5, -0.62, 0.0], [PONTA_T, -0.66, 0], [69.1, -1.00, 0.0], [70.9, -1.24, 0.0], [72.5, -1.05, 0.0], [75.3, -0.80, 0.0]];
+// Antes da explosão o avião está em mar aberto, com a ilha longe e atrás da asa direita: pelas janelas só se vê mar, nuvem e estrela
+const VOO = { x: -3000, z: 1900, y: 1400, rumo: 2.7, v: 62 };
+// Nuvens de cada trecho: onde ficam, para que lado se abrem, distâncias e alturas
+const CAMPO = {
+  notebook: { x: -2650, z: 1150, rumo: -1.25, abre: 1.35, d0: 420, d1: 9500, y0: 480, y1: 940, n: 52, s: 1 },
+  cockpit: { x: -180, z: 4500, rumo: 0, abre: 1.0, d0: 420, d1: 8200, y0: 420, y1: 1080, n: 46, s: 2 },
+  queda: { x: 1350, z: 2900, rumo: 0, abre: 1.35, d0: 520, d1: 9000, y0: 230, y1: 480, n: 44, s: 3 },
+  fora: { x: 100, z: 1300, rumo: 1.2, abre: 2.4, d0: 700, d1: 9000, y0: 430, y1: 860, n: 46, s: 4 },
+};
 // Trajetória da queda: curva que sai do mar ao sul e desce na praia
 const ROTA = [[330, 470, 1720], [210, 455, 1290], [-70, 250, 800], [-84, 9, 400]];
 
@@ -103,8 +116,8 @@ const preso = (M, h) => {
 };
 
 export class Film {
-  constructor(g, P) {
-    Object.assign(this, { g, P, k: 0, n: 0, feito: {}, pede: null, fogoK: 0, sp: 0, shakeV: 0, foco: new Vector3() });
+  constructor(g, P, C) {
+    Object.assign(this, { g, P, C, k: 0, n: 0, feito: {}, pede: null, fogoK: 0, sp: 0, shakeV: 0, foco: new Vector3() });
     this.olho = new Vector3();
     this.nbM = new Matrix4();
     this.pend = { a: 0, va: 0, b: 0, vb: 0 };
@@ -145,7 +158,7 @@ export class Film {
     this.passos(t);
     // Turbulência: quase nada, a explosão, a queda e as duas batidas
     const b1 = pulse(t, HIT1 - 0.03, HIT1 + 0.05, HIT1 + 1.0), b2 = pulse(t, HIT2 - 0.03, HIT2 + 0.05, HIT2 + 1.6), ex = pulse(t, BOOM - 0.02, BOOM + 0.05, BOOM + 1.3);
-    let r = 0.05 + ex * 2.2 + 0.42 * smoothstep(BOOM, BOOM + 0.6, t) + 0.35 * smoothstep(38, 44, t) + 0.25 * smoothstep(49, 54, t) + b1 * 2.8 + b2 * 4;
+    let r = 0.05 + ex * 2.2 + 0.42 * smoothstep(BOOM, BOOM + 0.6, t) + 0.35 * smoothstep(CUT.cartao, CUT.cartao + 6, t) + 0.25 * smoothstep(56.9, 61.9, t) + b1 * 2.8 + b2 * 4;
     if (deFora(S)) r = 0.12;
     this.shakeV = r;
     P.sway = [wob(t * 0.55, 8) * r * 0.7 - ex * 1.4, wob(t * 0.5, 9) * r * 0.35 + b1 * 2.4 + b2 * 3.4, wob(t * 0.8, 10) * r];
@@ -157,13 +170,27 @@ export class Film {
     this.energia(t, S, dt);
     this.coisas(t, dt, S);
     this.elenco(t, dt, S);
-    P.maskK = Math.max(0, t - 21.95);
+    P.maskK = Math.max(0, t - 24.45);
     P.update(dt);
     this.fogo(t, dt, S, cam, first);
     if (deFora(S)) this[S](cam, t - CUT[S], t, dt);
     else if (S === 'cockpit') this.cockpit(cam, t - CUT.cockpit, t);
     else this.olhar(cam, t, dt);
     this.foco.copy(S === 'mergulho' ? cam.position : P.pos);
+    this.cenario(t, S, cam, first);
+  }
+
+  // ---- O que há em volta: mar aberto no voo; depois dos pilotos, a ilha e as serras no horizonte ----
+  cenario(t, S, cam, first) {
+    const g = this.g, C = this.C, fora = deFora(S), perto = !!PERTO[S];
+    if (first) {
+      const terra = t >= CUT.cockpit && (S === 'cockpit' || fora || perto);
+      g.voar(perto ? 2 : 1);
+      g.eng.shadows.folga(!fora);
+      C.mostra({ serras: terra, ilha: terra && !perto, nuvens: t < CUT.cartao || fora || perto });
+      if (CAMPO[S]) C.semeia(CAMPO[S]);
+    }
+    C.update(cam, this.P.pos, t < BOOM ? 0 : this.fogoK * (fora ? 1 : 0.45), fora ? 1 : 0);
   }
 
   // ---- Onde o avião está e como ele voa ----
@@ -171,8 +198,11 @@ export class Film {
     const P = this.P, ra = wob(t * 0.16, 11) * r * 0.05, pa = wob(t * 0.13, 12) * r * 0.02;
     if (S === 'cockpit') {
       const q = t - CUT.cockpit, [ro, pi] = keys(COCK, t);
-      P.fly(120 - 4 * q, 900 - 6 * q - 2.6 * q * q, 2350 - 62 * q, Math.PI + 0.02 * q, pi + pa, ro + ra * 1.3, 62);
-    } else if (deFora(S)) {
+      P.fly(-160 - 3 * q, 1240 - 9 * q - 2.9 * q * q, 4900 - 66 * q, Math.PI - 0.42 + 0.032 * q, pi + pa, ro + ra * 1.3, 66);
+    } else if (S === 'queda') {
+      const q = t - CUT.queda, [ro, pi] = keys(TOMBO, t);
+      P.fly(...this.tomba(q), -Math.PI / 2 - 0.07, pi + pa * 2, ro + ra, 0, _d.set(-84, -46 - 12 * q, -6));
+    } else if (deFora(S) && S !== 'estouro') {
       const u = clamp((t - CUT.fora) / (CUT.impacto - CUT.fora)), [ro] = keys(QUEDA, t);
       bez(u, _a);
       bez(u, _d, 1).multiplyScalar(1 / (CUT.impacto - CUT.fora));
@@ -184,18 +214,24 @@ export class Film {
       const y = t < HIT1 ? lerp(7.5, 2.3, q / (HIT1 - CUT.impacto)) : t < HIT2 ? 2.3 + 1.7 * Math.sin(k * Math.PI) : 1.9;
       P.fly(-84, y, z, Math.PI, t < HIT1 ? -0.16 : 0.05 * Math.sin(k * 3), -0.34 + 0.16 * k + ra, v);
     } else {
-      const [ro, pi] = keys(ATIT, t), B = t >= CUT.cartao, q = B ? t - CUT.cartao : t;
-      const y = B ? 520 - 9 * q - 0.35 * q * q : 900 - 24 * Math.max(0, t - BOOM);
-      P.fly(B ? 700 - 62 * q : 1044 - 62 * q, y, B ? -1400 : -1500, -Math.PI / 2, pi + pa, ro + ra, 62);
+      const [ro, pi] = keys(ATIT, t), V = VOO;
+      if (t >= CUT.cartao) {
+        const q = t - CUT.cartao;
+        P.fly(900 - 62 * q, 520 - 9 * q - 0.35 * q * q, 2600, -Math.PI / 2, pi + pa, ro + ra, 62);
+      } else P.fly(V.x + Math.sin(V.rumo) * V.v * t, V.y - 22 * Math.max(0, t - BOOM), V.z + Math.cos(V.rumo) * V.v * t, V.rumo, pi + pa, ro + ra, V.v);
     }
+  }
+  // Posição no tombo, q segundos depois do corte. Antes dele o avião vinha perdendo altura devagar
+  tomba(q) {
+    return [1560 - 84 * q, q > 0 ? 800 - 46 * q - 6 * q * q : 800 + 138 * (1 - Math.exp(q / 3)), 2950 - 6 * q];
   }
 
   // ---- Luzes: a cabine calma, o clarão do fogo pelas janelas e a emergência ----
   energia(t, S, dt) {
     const P = this.P, I = this.I, L = I.L, F = P.u.uCaF.value, V = P.u.uCaV.value, D = P.u.uCaD.value, cock = S === 'cockpit', fora = deFora(S), fk = this.fogoK;
     const pisca = Math.sin(t * 61) * Math.sin(t * 37 + 1) > 0.1 ? 1 : 0.12;
-    const on = t < BOOM ? 1 : t < BOOM + 1.1 ? pisca : t < 21.2 ? (Math.sin(t * 3.1) > 0.92 ? pisca : 0.85) : t < 22.1 ? pisca * 0.6 : t < 28 ? 0.10 : 0;
-    const em = smoothstep(21.4, 21.9, t) * (t > HIT1 ? (Math.sin(t * 47) > -0.1 ? 0.9 : 0.15) : 1) * (t > HIT2 ? 0.4 : 1), beat = 0.5 + 0.5 * Math.sin(t * 4.6), red = em * (0.5 + 0.5 * beat * beat);
+    const on = t < BOOM ? 1 : t < BOOM + 1.1 ? pisca : t < 23.7 ? (Math.sin(t * 3.1) > 0.92 || (t > BOOM2 && t < BOOM2 + 0.9) ? pisca : 0.85) : t < 24.6 ? pisca * 0.6 : t < CUT.cockpit ? 0.10 : 0;
+    const em = smoothstep(23.9, 24.4, t) * (t > HIT1 ? (Math.sin(t * 47) > -0.1 ? 0.9 : 0.15) : 1) * (t > HIT2 ? 0.4 : 1), beat = 0.5 + 0.5 * Math.sin(t * 4.6), red = em * (0.5 + 0.5 * beat * beat);
     const roxo = t < 15 ? pulse(t, 11.2, 11.9, 14.6) : 0;
     P.power('sanca', 0.55 * on);
     P.power('leitura', 9 * on);
@@ -231,13 +267,13 @@ export class Film {
     } else {
       const tela = clamp((keys(NB, t)[6] + 1.3) / 1.4), calmo = t < BOOM;
       put([SX - 0.28, 0.86, SZ + 0.16], 2.1, [0.85, 0.62, 0.40], on);
-      put([SX, 0.26, SZ + 0.20], 1.25, [0.40, 0.52, 0.64], tela * (S === 'cartao' ? 0 : 1) * (t < 28 ? 1 : 0));
+      put([SX, 0.26, SZ + 0.20], 1.25, [0.40, 0.52, 0.64], tela * (t < CUT.cockpit ? 1 : 0));
       if (calmo) put([2.5, 0.1, 8.0], 10, [1.0, 1.05, 1.15], 1.0); // farol que ilumina a asa e o motor
       else put([ENG[0] - 0.2, ENG[1] + 1.5, ENG[2] - 0.6], 11, [5.0, 2.0, 0.5], fk * lerp(0.10, 1, smoothstep(0.6, 1.2, this.mira?.[0] || 0)));
-      if (t > 21) put([0, 1.5, 7.4], 5.5, [0.60, 0.07, 0.04], red);
-      if (t >= 21.4) put([SX - 0.55, 1.08, SZ + 0.02], 2.7, [0.66, 0.52, 0.40], 0.8 * em); // luz de emergência sobre a poltrona
+      if (t > 23.5) put([0, 1.5, 7.4], 5.5, [0.60, 0.07, 0.04], red);
+      if (t >= 23.9) put([SX - 0.55, 1.08, SZ + 0.02], 2.7, [0.66, 0.52, 0.40], 0.8 * em); // luz de emergência sobre a poltrona
     }
-    const gl = clamp(pulse(t, 28.2, 28.6, 29.6) + 0.8 * pulse(t, 33.8, 34.2, 35.2), 0, 1);
+    const gl = clamp(pulse(t, 30.7, 31.1, 32.1) + 0.8 * pulse(t, 36.3, 36.7, 37.7), 0, 1);
     P.scr.uPow.value = 1.05 * (gl > 0.3 && Math.sin(t * 71) > 0.4 ? 0.3 : 1);
     P.scr.uGl.value = gl;
     P.nbU.uPow.value = 0.55;
@@ -298,11 +334,16 @@ export class Film {
     }
     P.chamaAsa.visible = !!this.ponta;
     P.chamaRabo.visible = !!this.rabo;
-    if (first && (S === 'fora' || S === 'cartao' || S === 'cockpit' || S === 'impacto')) {
+    const q = P.pt(ENG[0], ENG[1] + 0.2, ENG[2] - 3.4), on = t >= BOOM && S !== 'cockpit';
+    if (first && t > CUT.panico) {
       P.rastro.clear();
       P.rastroR.clear();
+      Object.assign(P.rastro, S === 'queda' ? { passo: 0.15, vida: 6.4, abre: 2.9 } : { passo: 0.09, vida: 4.2, abre: 1.9 });
+      // Visto de longe, o rastro já vem de trás: não nasce no corte
+      const e = [q[0] - P.pos.x, q[1] - P.pos.y, q[2] - P.pos.z], n = 1 / (CUT.impacto - CUT.fora), u = (t - CUT.fora) * n;
+      if (S === 'queda') P.rastro.enche((s) => this.tomba(t - CUT.queda - s).map((v, i) => v + e[i]));
+      else if (S === 'fora' || S === 'rasga' || S === 'mergulho') P.rastro.enche((s) => bez(u - s * n, _v).toArray().map((v, i) => v + e[i]));
     }
-    const q = P.pt(ENG[0], ENG[1] + 0.2, ENG[2] - 3.4), on = t >= BOOM && S !== 'cockpit';
     P.rastro.update(dt, ...q, P.vel, on, cam.position);
     if (this.rabo && fora) {
       const f = P.livres.rabo.p;
@@ -331,7 +372,7 @@ export class Film {
     poeM('nbBase', base);
     poeM('nbTampa', _l.copy(base).multiply(new Matrix4().makeRotationX(N[6]).setPosition(0, 0.0165, 0)));
     // Mesinha: aberta, depois dobrada contra a poltrona da frente
-    this.mesaA = t < 28 ? keys(MESA_K, t)[0] : MESA_K[1][1];
+    this.mesaA = t < CUT.cockpit ? keys(MESA_K, t)[0] : MESA_K[1][1];
     P.poe('mesa', MESA.x, MESA.y, MESA.z, this.mesaA, 0, 0);
     // Copo de café: escorrega e voa na explosão
     const c = (this.copo ??= { p: [x - 0.150, MESA.y, z + 0.150], v: [0, 0, 0], r: [0, 0, 0], w: [0, 0, 0] });
@@ -343,7 +384,7 @@ export class Film {
     P.mostra(t < BOOM + 0.9, 'copo');
     P.poe('copo', ...c.p, ...c.r);
     // Cartão de segurança seguro pelas duas mãos
-    const card = t > CUT.cartao - 0.1 && t < 41.75, desce = smoothstep(41.1, 41.7, t);
+    const card = t > CUT.cartao - 0.1 && t < 49.65, desce = smoothstep(49.0, 49.6, t);
     P.mostra(card, 'cartao');
     if (card) {
       this.cardM ??= new Matrix4();
@@ -368,10 +409,10 @@ export class Film {
   }
   // Máscara de Davi: pendurada pela mangueira, depois na mão, depois no rosto
   mascara(t, dt) {
-    const P = this.P, on = t > 21.95, m = this.pend, G = P.baixo;
+    const P = this.P, on = t > 24.45, m = this.pend, G = P.baixo;
     P.mostra(on, 'minhaMascara', 'mangueira');
     if (!on) return;
-    const T = t - 22.2, cai = T <= 0 ? 0 : 1 - Math.exp(-T * 5) * Math.cos(T * 15), A = [SX - 0.44, 0.935, SZ + 0.14], l = 0.52 * cai;
+    const T = t - 24.7, cai = T <= 0 ? 0 : 1 - Math.exp(-T * 5) * Math.cos(T * 15), A = [SX - 0.44, 0.935, SZ + 0.14], l = 0.52 * cai;
     for (const [k, v, f] of [['a', 'va', Math.atan2(G.z, -G.y)], ['b', 'vb', Math.atan2(G.x, -G.y)]]) {
       m[v] += (-(m[k] - f) * 22 - m[v] * 1.5 + Math.sin(t * 13 + (k === 'a' ? 0 : 2)) * this.shakeV * 1.2) * dt;
       m[k] = clamp(m[k] + m[v] * dt, -0.6, 0.6);
@@ -393,7 +434,7 @@ export class Film {
   }
   // Bagagem: um compartimento cede no pânico, os outros na batida
   bagagem(t, dt) {
-    const P = this.P, T = [22.35, HIT1 + 0.05, HIT1 + 0.1], B = [[0, -0.98, 1.10, 0.9], [1, 1.12, 1.10, 0.5], [2, -1.1, 1.10, 0.6], [1, 1.05, 1.10, 1.4], [2, -1.05, 1.10, 1.5]];
+    const P = this.P, T = [24.85, HIT1 + 0.05, HIT1 + 0.1], B = [[0, -0.98, 1.10, 0.9], [1, 1.12, 1.10, 0.5], [2, -1.1, 1.10, 0.6], [1, 1.05, 1.10, 1.4], [2, -1.05, 1.10, 1.5]];
     BINS.forEach((_, i) => {
       const s = t - T[i];
       P.folha(i, s < 0 ? 0 : clamp(s * 7) * (1 - 0.18 * Math.exp(-s * 3) * Math.cos(s * 20)));
@@ -419,7 +460,7 @@ export class Film {
       if (Math.abs(q.p[0]) > 1.55) (q.p[0] = Math.sign(q.p[0]) * 1.55), (q.v[0] *= -0.3);
       P.poe('mala' + i, ...q.p, ...q.r);
     });
-    if (t > HIT1 && t < 69 && (this.sq = (this.sq || 0) - dt) <= 0) {
+    if (t > HIT1 && t < CUT.preto && (this.sq = (this.sq || 0) - dt) <= 0) {
       this.sq = 0.07;
       const p = P.pt((Math.random() - 0.5) * 1.8, 1.45, SZ + 0.6 + Math.random() * 4), v = P.vel;
       const voa = (n, sp, o) => {
@@ -443,8 +484,8 @@ export class Film {
   }
   get ETAPAS() {
     return (this.et ??= [
-      [-9, 0.1, this.digita], [DIGITA_FIM + 0.05, 0.4, this.descansa], [11.0, 0.8, this.parede], [BOOM + 0.03, 0.16, this.agarra], [18.05, 0.35, this.parede], [20.25, 0.4, this.agarra], [23.35, 0.55, this.tampa], [24.72, 0.35, this.ergue], [26.98, 0.45, this.agarra],
-      [38.0, 0.01, this.segura], [41.35, 0.55, this.pega], [44.75, 0.6, this.fivela], [49.05, 0.5, this.agarra], [51.0, 0.7, this.protege],
+      [-9, 0.1, this.digita], [DIGITA_FIM + 0.05, 0.4, this.descansa], [11.0, 0.8, this.parede], [BOOM + 0.03, 0.16, this.agarra], [18.05, 0.35, this.parede], [CUT.panico, 0.05, this.agarra], [25.85, 0.55, this.tampa], [27.22, 0.35, this.ergue], [29.48, 0.45, this.agarra],
+      [CUT.cartao, 0.01, this.segura], [49.25, 0.55, this.pega], [52.65, 0.6, this.fivela], [56.95, 0.5, this.agarra], [58.9, 0.7, this.protege],
     ]);
   }
   digita(t) {
@@ -484,7 +525,7 @@ export class Film {
   }
   ergue(t) {
     // A direita leva o notebook por baixo; a esquerda dobra a mesinha e volta para ajudar a guardar
-    const R = preso(this.nbM, [-0.128, -0.022, -0.115, 0.1, 0, 1, 1, 0.05, 0.1]), a = this.mesaA, d = MESA.prof * 0.92, sol = smoothstep(26.10, 26.45, t);
+    const R = preso(this.nbM, [-0.128, -0.022, -0.115, 0.1, 0, 1, 1, 0.05, 0.1]), a = this.mesaA, d = MESA.prof * 0.92, sol = smoothstep(28.60, 28.95, t);
     const m = [0.10, MESA.y - FL + d * Math.sin(a) - 0.012 * Math.cos(a), MESA.z - SZ - d * Math.cos(a) - 0.020, -0.85, 0.35 * Math.sin(a), 0.2, 0.05, 0.25 + 0.65 * Math.sin(a), 0.75 - 0.3 * Math.sin(a)];
     const L = preso(this.nbM, [0.128, -0.022, -0.150, -0.1, 0, 1, -1, 0.05, 0.1]);
     return { R, L: mixH(m, L, sol), dR: 0.38, dL: lerp(0.30, 0.38, sol) };
@@ -518,13 +559,13 @@ export class Film {
     p.hands.L = h.L;
     p.dedos.R = h.dR;
     p.dedos.L = h.dL;
-    p.sp[0] = 6 + 2 * (1 - smoothstep(6.3, 7, t)) + 6 * smoothstep(23.4, 24, t) * (1 - smoothstep(27, 27.6, t)) + 20 * ease(this.gesto('abaixa'));
+    p.sp[0] = 6 + 2 * (1 - smoothstep(6.3, 7, t)) + 6 * smoothstep(25.9, 26.5, t) * (1 - smoothstep(29.5, 30.1, t)) + 20 * ease(this.gesto('abaixa'));
     p.sp[1] = clamp(o[0] * 16, -22, 22);
     p.sp[2] = clamp(-o[4] * 60, -10, 10);
     D.look = [clamp(o[0], -1.1, 1.1) * 0.75, clamp(o[1], -0.6, 0.4) * 0.6];
     D.geo.setDrawRange(0, D.geo.userData.body);
     P.actor(D, dt, SX, SZ);
-    P.u.uBr.value = damp(P.u.uBr.value, t > 50.4 ? 2 : t > BOOM + 0.35 ? 1 : 0, t > 50 ? 2.6 : 3.4, dt);
+    P.u.uBr.value = damp(P.u.uBr.value, t > 58.3 ? 2 : t > BOOM + 0.35 ? 1 : 0, t > 57.9 ? 2.6 : 3.4, dt);
     P.u.uTr.value = damp(P.u.uTr.value, t > BOOM ? 1 : 0, 2, dt);
     // Marina vem contando pelo corredor, para ao lado do 6A e segue; depois da explosão, segura-se nos encostos
     const a = M.an, c = M.c, para = 6.62, z0 = para + 0.70 * 6.2;
@@ -544,7 +585,7 @@ export class Film {
       const k = clamp((t - HIT1 - 0.12) / 0.5);
       c.view.set(0.02 + 0.08 * k, 0, 8.35 + 0.5 * k);
       c.viewYaw = Math.PI + 0.12 * Math.sin(t * 0.9);
-      M.look = [Math.PI + 0.7 * Math.sin(t * 1.7) - (t > 25 && t < 28 ? 0.35 : 0), -0.12];
+      M.look = [Math.PI + 0.7 * Math.sin(t * 1.7) - (t > 27.5 && t < CUT.cockpit ? 0.35 : 0), -0.12];
       if (!this.mar) {
         this.mar = 1;
         a.plant(c, true);
@@ -621,21 +662,32 @@ export class Film {
     frameShot(cam, q, a, fov, o.roll || 0, 0.25);
     this.I.pull(0.08, 30, 60, 0);
   }
+  // Ao lado do motor que queima, com mar e estrelas atrás; a segunda explosão empurra a câmera para longe
+  estouro(cam, s, t) {
+    const u = ease(clamp(s / 2.8)), k = 1 - Math.exp(-3.2 * Math.max(0, t - BOOM2)), tr = pulse(t, BOOM2, BOOM2 + 0.05, BOOM2 + 1.1);
+    this.segue(cam, [ENG[0] - 0.6 * u, ENG[1] + 0.4 + 0.5 * k, ENG[2] - 1.0 - 1.2 * k], [lerp(12.5, 13.5, u) + 9 * k + wob(t * 2.1, 71) * tr * 0.7, lerp(-3.4, -2.6, u) + 0.8 * k + wob(t * 2.3, 72) * tr * 0.7, ENG[2] + lerp(8.5, 6.0, u) + 3 * k], lerp(46, 50, u) + 5 * tr, { roll: -0.05 + wob(t * 1.9, 73) * tr * 0.05 });
+  }
+  // O avião despenca de perfil, da direita para a esquerda, com as serras no horizonte e o mar embaixo
+  queda(cam, s) {
+    const c = [1546 - 71 * s + wob(s * 0.7, 75) * 0.4, 807 - 41 * s - 5.0 * s * s + wob(s * 0.8, 76) * 0.4, 3022 + 9 * s], az = lerp(0.03, -0.17, ease(clamp(s / 5.2))), pi = lerp(-0.035, -0.17, ease(clamp(s / 5.2)));
+    frameShot(cam, c, [c[0] + Math.sin(az) * 200, c[1] + Math.tan(pi) * 200, c[2] - Math.cos(az) * 200], lerp(42, 46, clamp(s / 5.2)), 0.02 * Math.sin(s * 0.9), 0.5);
+    this.I.pull(0.05, 90, 140, 0);
+  }
   fora(cam, s) {
     const u = ease(clamp(s / 4.6));
-    this.segue(cam, [lerp(4.6, 1.5, u), lerp(-1.6, -0.6, u), lerp(3.4, 0.5, u)], [lerp(17, 27, u), lerp(-0.5, 2.5, u), lerp(17, 23, u)], lerp(44, 50, u));
+    this.segue(cam, [lerp(4.6, 1.5, u), lerp(-1.6, -0.6, u), lerp(3.4, -1.0, u)], [lerp(22, 30, u), lerp(-1.5, 4.5, u), lerp(24, -9, u)], lerp(46, 52, u));
   }
   rasga(cam, s) {
     const u = clamp(s / 3.4);
     this.segue(cam, [lerp(3.5, 0, u), 0.4, lerp(-3, -9, u)], [lerp(23, 19, u), lerp(8, 7, u), lerp(-20, -38, u)], lerp(54, 56, u));
   }
   mergulho(cam, s) {
-    // Da praia, olhando para cima: o que sobrou do avião passa por cima da câmera
-    const P = this.P.pos, x = -119, z = 452, h = Math.max(1.2, this.g.world.heightAt(x, z) + 1.6);
-    // Teleobjetiva que abre conforme ele chega: o avião nunca vira um pontinho no céu
-    const d = Math.hypot(P.x - x, P.y - h, P.z - z), tr = smoothstep(1.4, 3.4, s);
-    frameShot(cam, [x + 0.2 * s, h + 0.1 * s, z], [P.x, P.y + wob(s, 61) * tr * 1.4, P.z + wob(s, 62) * tr * 1.4], clamp((2 * Math.atan(24 / d) * 180) / Math.PI, 7, 52), 0.05 * Math.sin(s * 9) * tr, 0.2);
-    this.I.pull(0.05, 80, 120, 0);
+    // Rente à água, no canal em frente à praia: o que sobrou do avião entra por cima da câmera e mergulha na areia,
+    // com a mata, o vulcão e as serras ao fundo
+    const P = this.P.pos, c = [-70 + 0.4 * s, 2.3 + 0.18 * Math.sin(s * 1.9), 626 - 2.2 * s], el = Math.atan2(P.y - c[1], c[2] - P.z), tr = smoothstep(0.2, 2.4, s);
+    const pi = clamp(el * 0.80 - 0.10, 0.085, 1.06) + wob(s * 1.3, 62) * 0.010 * tr, az = Math.atan2(P.x - c[0], Math.max(60, c[2] - P.z)) * 0.7 - 0.03 + wob(s * 1.3, 61) * 0.010 * tr;
+    frameShot(cam, c, [c[0] + Math.sin(az) * 300, c[1] + Math.tan(pi) * 300, c[2] - Math.cos(az) * 300], lerp(62, 33, smoothstep(0.6, 2.3, s)), 0.015 * Math.sin(s * 1.7), 0.2);
+    this.I.pull(0.05, 120, 200, 0);
   }
   dispose() {
     this.off?.();

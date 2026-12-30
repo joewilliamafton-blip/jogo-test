@@ -9,6 +9,9 @@ import { BUDGET, mobile } from './render/budget.js';
 import { Pace } from './render/pace.js';
 import { view } from './utils/view.js';
 
+// O mar e as montanhas da abertura vão até quase 50 km. A precisão da profundidade depende do plano de perto, não deste
+const FAR = 55000;
+
 export function detectQuality() {
   const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
   if (!mobile) return cores >= 6 ? 2 : 1;
@@ -28,7 +31,7 @@ export class Engine {
     r.debug.checkShaderErrors = typeof __DEV__ !== 'undefined' && __DEV__;
     this.scene = new Scene();
     this.scene.matrixWorldAutoUpdate = false;
-    this.camera = new PerspectiveCamera(62, 1, 0.12, 3200);
+    this.camera = new PerspectiveCamera(62, 1, 0.12, FAR);
     this.camera.matrixAutoUpdate = false;
     this.camera.layers.set(0);
     this.post = new Post(r);
@@ -82,7 +85,26 @@ export class Engine {
   }
   // Menor escala que a resolução dinâmica usa
   get min() {
-    return Math.min(this.top ?? 1, BUDGET.minScale);
+    return Math.min(this.top ?? 1, this.solta ? 0.75 : BUDGET.minScale);
+  }
+  // Cena de cinema: 30 quadros por segundo constantes e a folga vira nitidez, no lugar de 60 com a imagem borrada
+  cinema(on) {
+    if (on === !!this.solta) return;
+    const P = this.pace, a = this.solta;
+    if (on) {
+      this.solta = { maxH: this.maxH, scale: this.scale, fps: P.fps, slow: P.slow };
+      this.maxH = Math.max(this.maxH, BUDGET.film);
+      this.scale = Math.min(this.top ?? 1, Math.max(this.scale, 0.9));
+      P.fps = Math.min(P.fps, 30);
+      P.slow = 0;
+    } else {
+      this.solta = null;
+      Object.assign(this, { maxH: a.maxH, scale: a.scale });
+      P.fps = a.fps;
+      P.slow = a.slow;
+    }
+    P.reset(1500);
+    this.resize(true);
   }
 
   resize(force) {

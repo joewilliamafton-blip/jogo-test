@@ -2,6 +2,7 @@
 // O filme em si está em intro-film.js; aqui ficam o relógio, a lente, o despertar e a passagem para o jogo.
 import { Euler, Quaternion, Vector3 } from 'three';
 import { Plane } from './intro-plane.js';
+import { Cenario } from './intro-scenery.js';
 import { Film, CUT, CUES, LINES, ORDER, HIT2, deFora, keys, pulse } from './intro-film.js';
 import { ALCANCE } from '../render/post.js';
 import { bus } from '../utils/events.js';
@@ -28,28 +29,34 @@ export class Intro {
     for (const n of ORDER) if (this.t >= CUT[n]) k = n;
     return k;
   }
-  // Monta o avião em fatias, com a tela ainda escura, e começa a cena
+  // Monta o avião e o cenário em fatias, com a tela ainda escura, e começa a cena
   async start() {
     const g = this.g;
     if (this.on) return;
     this.on = true;
     g.cine = 'abertura';
+    // A noite entra antes: a sombra das serras depende de onde a lua está
+    this.clock(NIGHT);
+    g.weather.load({ kind: 'limpo', left: 5, wet: 0 });
+    g.sky.setTime(NIGHT, g.time.day, g.weather.sky);
     this.P = new Plane(g);
+    this.C = new Cenario(g);
     let t0 = performance.now();
-    for (const _ of this.P.it) if (performance.now() - t0 > 30) {
+    for (const it of [this.P.it, this.C.it]) for (const _ of it) if (performance.now() - t0 > 30) {
       await new Promise((r) => (g.lite ? r() : requestAnimationFrame(r)));
       t0 = performance.now();
     }
-    await g.warm?.run(undefined, this.P.G);
+    for (const G of [this.P.G, this.C.G]) await g.warm?.run(undefined, G);
     if (!this.on) return;
     this.t = -0.5;
     this.line = this.cue = 0;
     this.last = '';
     this.wake = false;
-    this.F = new Film(g, this.P);
+    this.F = new Film(g, this.P, this.C);
     g.pois.oculta('queda', true); // os destroços só existem depois da queda
-    this.clock(NIGHT);
-    g.weather.load({ kind: 'limpo', left: 5, wet: 0 });
+    g.voar(1);
+    g.eng.cinema(true);
+    g.eng.post.vol = 0; // no alto o ar é limpo: sem feixes de névoa atravessando o céu
     g.player.visible = false;
     g.focus = this.focus;
     g.lights.film = this.L = [];
@@ -154,6 +161,11 @@ export class Intro {
     this.lid = 1;
     this.F.dispose();
     this.P.dispose();
+    this.C.dispose();
+    g.voar(0);
+    g.eng.cinema(false);
+    g.eng.shadows.folga(false);
+    g.eng.post.vol = 1;
     g.lights.film = null;
     g.pois.oculta('queda', false);
     this.clock(MORNING);
@@ -197,7 +209,7 @@ export class Intro {
         m.snap(g.player.ctrl);
       } else m.release(0.8);
       g.cine = null;
-      this.P = this.F = null;
+      this.P = this.F = this.C = null;
       bus.emit('cine', { on: false, k: 'abertura' });
       bus.emit('scene', { k: 'jogo' });
       g.story?.begin?.(!skip);
