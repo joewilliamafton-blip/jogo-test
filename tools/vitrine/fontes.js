@@ -7,3 +7,23 @@ export const item = (id) => itemGeo(id);
 export const obra = (id) => buildGeo(id);
 export const leve = (id) => light(itemGeo(id));
 export { aviao, vistas } from './aviao.js';
+
+import { casaGeo, junta, lugar, arremates } from '../../src/systems/house-models.js';
+// peça_material, ou `montada_material` / `montada2_material` para uma casa inteira (longe_ no começo: versão de longe)
+const CASINHA = (t, alt) => {
+  const L = [], p = (k, i, j, n, d = 0, q = 0) => L.push({ k, t, i, j, n, d, q, M: lugar(k, i, j, n, d, q) });
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) for (let a = 0; a <= (alt ? 2 : 0); a += 2) if (!(a && i === 0 && j === 0)) p('piso', i, j, a, 0, a / 2);
+  for (let a = 0; a <= (alt ? 2 : 0); a += 2) {
+    for (let i = 0; i < 3; i++) p(a || i !== 1 ? (i === 1 ? 'porta' : 'janela') : 'parede', i, 0, a, 0, 1), p(i === 1 ? (a ? 'janela' : 'porta') : 'parede', i, 2, a);
+    for (let j = 0; j < 2; j++) p(j ? 'janela' : 'parede', 0, j, a, 1), p(j ? 'parede' : 'janela', 3, j, a, 1);
+  }
+  const n = alt ? 4 : 2;
+  for (let i = 0; i < 3; i++) p('telhado', i, 1, n), p('telhado', i, 0, n, 0, 2);
+  for (const i of [0, 3]) p('empena', i, 0, n, 1, 1), p('empena', i, 1, n, 1, 0);
+  if (alt) p('escada', 0, 0, 0, 0, 1);
+  return [...L, ...arremates(L)];
+};
+export const casa = (id) => {
+  const [k, t, longe] = id.split('_');
+  return k.startsWith('montada') ? junta(CASINHA(t, k.endsWith('2')), longe ? 1 : 0) : casaGeo(k, t, longe ? 1 : 0);
+};
