@@ -98,6 +98,33 @@ export const RECURSOS = {
     for (const [y, a] of [[-0.36, 0.4], [-0.12, 2.6], [0.14, 4.4], [0.36, 1.2], [0.54, 3.3]]) g.push(Math.sin(a) * 0.013, y, Math.cos(a) * 0.013, 0, a, 0).push(0, 0, 0, 0.9).set(C.casca, L.SMOOTH, 1).tube([[0, -0.006, 0], [0, 0.012, 0]], [0.0105, 0.0078], 7, { us: 0.4, vs: 4, cap1: true, capMat: [C.cerne, L.RINGS, 1] }).pop().pop();
     return g;
   },
+  // Feixe de colmos cortados: ocos, com um nó por palmo, amarrados com cipó
+  bambu: () => {
+    const g = new Geo();
+    [[0.027, -0.012, 0.0265, -0.55, 0.52, 0xb9a04e, 0.1], [-0.027, -0.010, 0.0245, -0.50, 0.57, 0x9aa04a, 0.45], [0.001, 0.034, 0.0225, -0.57, 0.48, 0xc4aa62, 0.75]].forEach(([x, z, r, a, b, c, v0], k) => {
+      const e = 0.006 * (k - 1);
+      g.set(srgb(c), L.CANA, 0.85).tube([[x, a, z], [x * 1.04, 0, z * 1.04], [x + e, b, z]], (t) => r * (1.03 - 0.08 * t), 10, { us: 1, vs: 3.1, v0 });
+      // Boca serrada: anel claro da parede e o oco escuro
+      for (const s of [-1, 1]) {
+        g.push(s > 0 ? x + e : x, s > 0 ? b : a, z, s > 0 ? 0 : Math.PI, 0, 0);
+        const R = r * (s > 0 ? 0.95 : 1.03);
+        g.set(srgb(0xe2d3a0), L.SMOOTH, 1).lathe([[R * 0.70, 0.0004], [R, 0.0]], 10);
+        g.set(srgb(0x4a3c22), L.SMOOTH, 1.1).lathe([[0.0001, -0.012, 0.35], [R * 0.72, 0.0002, 0.8]], 10);
+        g.pop();
+      }
+    });
+    for (const y of [-0.30, 0.27]) {
+      g.set(srgb(0xa98d58), L.ROPE, 1);
+      for (let i = 0; i < 3; i++) g.push(0.001, y + i * 0.0085, 0.003, 0, 0, 0.03 * (i - 1)).tube(Array.from({ length: 13 }, (_, q) => {
+        const t = (q / 12) * Math.PI * 2, R = 0.0555 + 0.005 * Math.cos(3 * t - 1.57);
+        return [Math.cos(t) * R, 0, Math.sin(t) * R];
+      }), 0.0046, 5, { us: 0.3, vs: 22 }).pop();
+    }
+    // Um ramo que ficou no nó, com folhas de lança
+    g.set(srgb(0x8f9a4a), L.BAMBOO, 1).tube([[-0.045, 0.36, -0.018], [-0.075, 0.42, -0.03], [-0.095, 0.50, -0.036]], [0.0045, 0.0032, 0.002], 5, { us: 0.3, vs: 6 });
+    for (const [y, a, q, w] of [[0.41, 3.6, 0.4, 0.15], [0.455, 5.0, 0.7, 0.13], [0.50, 4.3, 1.0, 0.16]]) g.push(-0.080 - (y - 0.41) * 0.16, y, -0.032, -q, a, 0, 1), folha(g, 0.021, w, { col: srgb(0x6f9a3a), p: 0.55, cai: 0.3, n: 5 }), g.pop();
+    return g;
+  },
   pedra: () => {
     const g = new Geo();
     g.set(C.pedra, L.ROCK, 1).rock(0.054, 0.040, 0.047, 5, 16, { cuts: 6, rough: 0.34, us: 1.6, vs: 1 });

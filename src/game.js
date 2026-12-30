@@ -455,7 +455,7 @@ export class Game {
     }
     this.wasSwim = c.swim;
     c.jumpHeld = !!H.jump;
-    if (P.jump && !this.build.mode) {
+    if (P.jump && (!this.build.mode || this.build.mode.casa)) {
       if (this.busy === 'block' || this.busy === 'charge') this.stopAct();
       if (this.surv.st < COST.jump * 0.6 && !c.swim) {
         c.jumpMul = 0.72;
@@ -463,6 +463,7 @@ export class Game {
       }
       c.jumpBuf = 0.16;
     }
+    if (this.build.mode?.casa) return this.build.casa.controla(P, H, dt);
     for (let i = 0; i < HOT; i++) if (P['slot' + i]) this.select(i);
     if (P.slotNext || P.slotPrev) this.select((Math.max(0, this.inv.sel) + (P.slotNext ? 1 : HOT - 1)) % HOT);
     if (P.dodge) this.combat.dodge();
@@ -539,6 +540,7 @@ export class Game {
       if (L) d = Math.min(d, Math.hypot(Math.max(0, L.d - L.r), p.y - L.y) + 2);
       this.lavaHeat = 34 * clamp(1 - Math.max(0, d) / 16) ** 1.5;
       this.surv.shelter = c.inCave || this.build.covered(p.x, p.y + 0.8, p.z);
+      this.seco = c.inCave ? 0 : this.build.casa.seco(p);
       this.surv.shade = this.shadeAt(p);
       this.build.refreshCover();
       this.indoorT = c.inCave ? 0 : this.build.roofAt(p.x, p.y + 0.8, p.z)?.dark || 0;
@@ -769,7 +771,7 @@ export class Game {
     } else if (this.lite) this.sky.setTime(T.h, T.day, W.sky);
     for (let i = this.flashes.length - 1; i >= 0; i--) if ((this.flashes[i].t -= dt) <= 0) this.flashes.splice(i, 1);
     if (!this.voo) this.amb.update(dt);
-    const dry = c.inCave ? (this.caves.sees ? 0 : 60) : this.surv.shelter ? 2.6 : 0;
+    const dry = c.inCave ? (this.caves.sees ? 0 : 60) : this.surv.shelter ? Math.max(2, this.seco || 2.6) : 0;
     if (!this.voo) this.precip.update(dt, W, dry, this.parts, c.pos, this.world);
     if (!this.voo) this.eruption?.update(dt);
     this.parts.update(this.eng.post.exposure);

@@ -6,7 +6,8 @@ import { makeMat, propMat } from '../render/materials.js';
 import { vegMat, vegU } from '../world/veg-material.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { buildGeo } from './build-models.js';
-import { BUILDS, ITEMS, RECIPES } from './items.js';
+import { BUILDS, CASA, ITEMS, RECIPES } from './items.js';
+import { Casa } from './house.js';
 import { Inventory } from './inventory.js';
 import { FX } from '../world/particles.js';
 import { bus } from '../utils/events.js';
@@ -55,10 +56,12 @@ export class Construction {
       fpars: 'uniform vec3 uGhost; uniform sampler2D uFA;',
       frag: 'if (vMat.x < -0.5 && texture2D(uFA, vUv).a < 0.42) discard; float rm = pow(1.0 - abs(dot(ng, V)), 2.0), ln = 0.75 + 0.25 * sin(vWP.y * 60.0 - uTime * 5.0); s.emis = uGhost * (ambient(vec3(0.0, 1.0, 0.0)) * uAmbK * 1.1 + 0.03) * (0.6 + rm * 1.6) * ln; s.alpha = 0.40 + rm * 0.35;',
     });
+    this.casa = new Casa(g, this);
   }
 
   // ---- Modo de posicionamento ----
-  start(k) {
+  start(k, t) {
+    if (CASA[k]) return this.casa.start(k, t);
     this.cancel(true);
     const d = DEF[k];
     this.mode = { k, rot: 0, ok: false, why: null, x: 0, y: 0, z: 0, yaw: 0, M: new Matrix4(), m: [] };
@@ -74,6 +77,7 @@ export class Construction {
     bus.emit('buildMode', { k });
   }
   rotate(s = 1) {
+    if (this.mode?.casa) return this.casa.gira(s);
     if (this.mode) this.mode.rot += s * 0.2618;
   }
   cancel(quiet) {
@@ -95,7 +99,7 @@ export class Construction {
     return b;
   }
   matrix(k, x, y, z, yaw, out, cave) {
-    const d = DEF[k], g = this.g, H = (a, b) => (cave ? g.caves.floorNear(x + a, z + b, y) ?? y : this.ground(x + a, z + b, y));
+    const d = DEF[k], g = this.g, plano = !cave && this.casa.piso(x, z, y) !== null, H = (a, b) => (plano ? y : cave ? g.caves.floorNear(x + a, z + b, y) ?? y : this.ground(x + a, z + b, y));
     if (d.shear) {
       const c = Math.cos(yaw), s = Math.sin(yaw), a = H(-c, s), b = H(c, -s), k2 = (b - a) / 2;
       return out.set(c, 0, s, x, k2, 1, 0, (a + b) / 2, -s, 0, c, z, 0, 0, 0, 1);
@@ -108,10 +112,10 @@ export class Construction {
     }
     return out.compose(_v.set(x, y, z), _q, _one);
   }
-  // Altura do piso: terreno ou chão de caverna
+  // Altura do piso: casa, terreno ou chão de caverna
   ground(x, z, near) {
     const g = this.g, h = g.world.heightAt(x, z);
-    if (!g.player.ctrl.inCave) return h;
+    if (!g.player.ctrl.inCave) return this.casa.piso(x, z, near) ?? h;
     const f = g.phys.floor(x, near + 1.2, z, 4);
     return f ? f.y : h;
   }
@@ -119,13 +123,19 @@ export class Construction {
     const g = this.g, d = DEF[m.k], b = BUILDS[m.k], w = g.world, p = g.player.ctrl;
     if (!g.inv.has(b.need)) return 'Faltam materiais';
     if (this.list.filter((q) => !q.fixed).length >= 160) return 'Limite de construções atingido';
-    if (!p.inCave) {
+    const chao = p.inCave ? null : this.casa.chao(m.x, m.z, m.y);
+    if (chao) {
+      if (m.k === 'fogueira' && ['palha', 'bambu', 'madeira'].includes(chao.t)) return 'Fogo em piso que queima não dá. Use piso de pedra ou de ferro';
+      // O móvel inteiro precisa caber no piso
+      const [a, , c] = d.half, s = Math.sin(m.yaw), k = Math.cos(m.yaw);
+      for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if (this.casa.piso(m.x + (a * i * k + c * j * s) * 0.9, m.z + (c * j * k - a * i * s) * 0.9, m.y) !== m.y) return 'Passa da borda do piso';
+    } else if (!p.inCave) {
       const l = w.waterLevel(m.x, m.z);
       if (l > m.y - 0.04 || m.y < 0.45) return 'Não dá para construir na água';
       if (w.lavaLevel(m.x, m.z) > -900) return 'Quente demais aqui';
     } else if (!['fogueira', 'cama', 'caixa', 'poste', 'bancada'].includes(m.k)) return 'Só ao ar livre';
     const r = Math.max(0.45, Math.min(b.r, 1.4)), hs = [[r, 0], [-r, 0], [0, r], [0, -r]].map(([a, c]) => this.ground(m.x + a, m.z + c, m.y));
-    if (Math.max(...hs) - Math.min(...hs) > 2 * r * b.slope) return 'Terreno inclinado demais';
+    if (!chao && Math.max(...hs) - Math.min(...hs) > 2 * r * b.slope) return 'Terreno inclinado demais';
     if (Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < 0.5) return 'Perto demais de você';
     // Espaço livre: árvores, rochas, ruínas e outras construções
     const [hx, hy, hz] = d.half;
@@ -141,6 +151,7 @@ export class Construction {
     return null;
   }
   preview(dt) {
+    if (this.mode.casa) return this.casa.preview(dt);
     const m = this.mode, g = this.g, c = g.player.ctrl, P = g.player.cam, b = BUILDS[m.k];
     if (g.dead || c.swim) return this.cancel();
     const y = P.yaw + Math.PI;
@@ -177,6 +188,7 @@ export class Construction {
   }
   confirm() {
     const m = this.mode, g = this.g;
+    if (m?.casa) return this.casa.confirm();
     if (!m || g.busy) return;
     m.why = this.check(m);
     if (m.why) {
@@ -221,7 +233,7 @@ export class Construction {
     }
     this.pose(b);
     this.collide(b);
-    if (!g.player.ctrl.inCave && !o.cave) g.zones.add(b.id, x, z, k === 'cerca' ? 0.35 : k === 'poste' ? 0.3 : Math.max(d.half[0], d.half[2]) + 0.15);
+    if (!g.player.ctrl.inCave && !o.cave && this.casa.piso(x, z, y) === null) g.zones.add(b.id, x, z, k === 'cerca' ? 0.35 : k === 'poste' ? 0.3 : Math.max(d.half[0], d.half[2]) + 0.15);
     for (const [id, n] of (b.inv && o.items) || []) b.inv.add(id, n);
     if (b.fixed) b.s0 = this.state(b);
     this.list.push(b);
@@ -278,7 +290,7 @@ export class Construction {
     return this.list.some((b) => {
       const d = DEF[b.k].half;
       return Math.hypot(b.x - x, b.z - z) < Math.max(d[0], d[2]) + r * 0.7;
-    });
+    }) || this.casa.ocupa(x, z, r * 0.7);
   }
 
   // ---- Fogo ----
@@ -357,17 +369,18 @@ export class Construction {
     }
     return !!this.roofAt(x, y, z);
   }
-  // Interior de um lugar da ilha que contém o ponto
+  // Interior de uma casa ou de um lugar da ilha que contém o ponto
   roofAt(x, y, z) {
-    return this.roofs.find((r) => inBox(x - r.x, y - r.y, z - r.z, r.yaw, r.hx, r.hz, r.h));
+    return this.casa.teto(x, y, z) || this.roofs.find((r) => inBox(x - r.x, y - r.y, z - r.z, r.yaw, r.hx, r.hz, r.h));
   }
 
   // ---- Interação ----
   provide(p, add) {
     const g = this.g, h = g.held, ham = h?.tool?.kind === 'hammer', s = g.inv.held;
+    this.casa.provide(p, add);
     for (const b of this.list) {
       const dx = b.x - p.x, dz = b.z - p.z;
-      if (dx * dx + dz * dz > 14) continue;
+      if (dx * dx + dz * dz > 14 || Math.abs(b.y - p.y) > 1.9) continue;
       const d = DEF[b.k], N = BUILDS[b.k].name, base = { x: b.x, y: b.y + Math.min(0.7, d.half[1]), z: b.z, r: Math.max(d.half[0], d.half[2]) + 1.55 };
       if (ham && !b.fixed) {
         if (b.hp < BUILDS[b.k].hp * 0.9) add({ ...base, text: `Consertar ${N.toLowerCase()}`, item: 'martelo', clip: 'build', pr: 0.3, fn: () => this.repair(b) });
@@ -497,6 +510,7 @@ export class Construction {
       // Encostar no fogo queima
       if (!f.inner && b.k === 'fogueira' && D < 0.42 && Math.abs(p.y - b.y) < 0.6 && !g.dead) g.surv.tick('burn', dt, 0.6, () => g.surv.damage(4, 'fogo'));
     }
+    this.casa.update(dt, hours);
   }
   refreshCover() {
     for (const b of this.list) b.cov = undefined;
@@ -506,10 +520,12 @@ export class Construction {
   save() {
     const r = (v) => +v.toFixed(3), fx = {};
     for (const b of this.list) if (b.fixed) fx[b.id] = this.state(b);
-    return { l: this.list.filter((b) => !b.fixed).map((b) => ({ k: b.k, p: [r(b.x), r(b.y), r(b.z), r(b.yaw)], c: b.cave ? 1 : 0, ...this.state(b) })), fx };
+    return { l: this.list.filter((b) => !b.fixed).map((b) => ({ k: b.k, p: [r(b.x), r(b.y), r(b.z), r(b.yaw)], c: b.cave ? 1 : 0, ...this.state(b) })), fx, h: this.casa.save() };
   }
   load(d) {
     for (const b of [...this.list]) if (!b.fixed) this.remove(b);
+    // A casa vem antes: os móveis se apoiam no piso dela
+    this.casa.load(d?.h);
     const put = (b, s) => {
       if (Number.isFinite(s.h)) b.hp = clamp(s.h, 1, BUILDS[b.k]?.hp || 999);
       b.fuel = num(s.f, 0, 0, 999);

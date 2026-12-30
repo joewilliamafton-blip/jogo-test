@@ -14,6 +14,7 @@ add('recurso', [
   ['pedra', 'Pedra pequena', 0.5, 30, 'Cabe na mão e lasca bem.', { den: 2.6, snd: 'pedra' }],
   ['fibra', 'Fibra vegetal', 0.05, 60, 'Fios resistentes de plantas. Servem para amarrar.', { fuel: 8, den: 0.4 }],
   ['folhas', 'Folhas largas', 0.05, 60, 'Boas para cobrir abrigos.', { fuel: 6, den: 0.3 }],
+  ['bambu', 'Bambu', 0.6, 30, 'Leve e muito forte. Cresce em touceiras na mata. Bom para paredes, pisos e telhados.', { fuel: 45, den: 0.35 }],
   ['casca', 'Casca de árvore', 0.12, 40, 'Seca, acende fácil.', { fuel: 26, den: 0.4 }],
   ['madeira', 'Lenha', 1.1, 20, 'Madeira rachada de um tronco derrubado.', { fuel: 150, den: 0.62 }],
   ['resina', 'Resina', 0.1, 20, 'Seiva endurecida. Cola e mantém o fogo aceso.', { fuel: 90, den: 0.9 }],
@@ -203,6 +204,39 @@ export const BUILDS = {
 };
 for (const k in BUILDS) BUILDS[k].id = k;
 
+// ---- Casa por peças: cinco materiais, do mais frágil ao mais forte ----
+// hp: durabilidade. vao: quantas células a peça avança sem apoio embaixo. item: o que representa o material na tela
+export const MATS = {
+  palha: { name: 'Palha', de: 'de palha', hp: 80, vao: 1, item: 'folhas', desc: 'Rápida e barata. A tempestade estraga.' },
+  bambu: { name: 'Bambu', de: 'de bambu', hp: 180, vao: 2, item: 'bambu', desc: 'Leve e resistente. O vento forte desgasta devagar.' },
+  madeira: { name: 'Madeira', de: 'de madeira', hp: 320, vao: 2, item: 'tabua', desc: 'Firme. Aguenta tempestade e bicho.' },
+  pedra: { name: 'Pedra', de: 'de pedra', hp: 800, vao: 1, item: 'pedra', desc: 'Muito forte e pesada: precisa de apoio por perto.' },
+  ferro: { name: 'Ferro', de: 'de ferro', hp: 1400, vao: 4, item: 'lingote', desc: 'A mais forte. Vence vãos grandes sem pilar.' },
+};
+const SUC = 'sucata|tabua';
+export const CASA = {
+  piso: { name: 'Piso', curto: 'Piso', desc: 'Toda casa começa por ele. Ganha estacas sozinho em terreno torto ou na beira da água, e serve de andar de cima.',
+    need: { palha: [['galho', 4], ['folhas', 4]], bambu: [['bambu', 5], ['corda', 1]], madeira: [['tabua', 5], ['madeira', 1]], pedra: [['pedra', 10]], ferro: [['lingote', 2], [SUC, 2]] } },
+  parede: { name: 'Parede', curto: 'Parede', desc: 'Encaixa na borda do piso ou em cima de outra parede. Pode ficar em pé, de lado ou deitada.',
+    need: { palha: [['galho', 3], ['folhas', 6], ['fibra', 2]], bambu: [['bambu', 5], ['corda', 1]], madeira: [['tabua', 5], ['madeira', 1]], pedra: [['pedra', 12], ['madeira', 1]], ferro: [['lingote', 3], [SUC, 2]] } },
+  janela: { name: 'Parede com janela', curto: 'Janela', de: 'parede', desc: 'Deixa entrar luz e dá para ver quem chega. Deitada, vira um alçapão.' },
+  porta: { name: 'Parede com porta', curto: 'Porta', de: 'parede', mais: ['corda', 1], desc: 'Vem com a porta pronta, que abre e fecha. Fechada, nenhum bicho entra.' },
+  mureta: { name: 'Meia parede', curto: 'Mureta', de: 'parede', k: 0.5, desc: 'Para varanda e sacada. Também sobe o telhado meio andar.' },
+  empena: { name: 'Empena', curto: 'Empena', de: 'parede', k: 0.5, desc: 'O triângulo que fecha a lateral embaixo do telhado.' },
+  telhado: { name: 'Telhado', curto: 'Telhado', desc: 'Protege da chuva e do sol. A cumeeira e as pontas se fecham sozinhas quando as águas se encontram.',
+    need: { palha: [['galho', 3], ['folhas', 8], ['fibra', 2]], bambu: [['bambu', 6], ['corda', 1]], madeira: [['tabua', 6], ['madeira', 1]], pedra: [['pedra', 8], ['tabua', 3]], ferro: [['lingote', 2], [SUC, 3]] } },
+  escada: { name: 'Escada', curto: 'Escada', desc: 'Sobe um andar inteiro. Deixe um vão no piso de cima para passar.',
+    need: { palha: [['galhoG', 4], ['fibra', 4]], bambu: [['bambu', 5], ['corda', 2]], madeira: [['tabua', 6], ['madeira', 2]], pedra: [['pedra', 16]], ferro: [['lingote', 3], [SUC, 3]] } },
+  pilar: { name: 'Pilar', curto: 'Pilar', desc: 'Sustenta o andar de cima sem fechar a vista. Deitado, vira viga.',
+    need: { palha: [['galhoG', 2], ['fibra', 1]], bambu: [['bambu', 3], ['corda', 1]], madeira: [['madeira', 2]], pedra: [['pedra', 6]], ferro: [['lingote', 1]] } },
+};
+for (const k in CASA) {
+  const c = CASA[k];
+  c.id = k;
+  if (!c.need) c.need = Object.fromEntries(Object.entries(CASA[c.de].need).map(([t, L]) => [t, L.map(([id, n]) => [id, Math.ceil(n * (c.k || 1))]).concat(c.mais && !L.some(([id]) => id === c.mais[0]) ? [c.mais] : [])]));
+}
+CASA.viga = { ...CASA.pilar, id: 'viga', name: 'Viga', solta: 1 };
+
 // ---- Plantações: tempo total em horas de jogo ----
 export const CROPS = {
   batata: { name: 'Batata', time: 26, tile: 'potato', h: 0.62, out: [['batata', 2, 4]], seed: 's_batata', water: 0.9 },
@@ -244,6 +278,7 @@ export const CROWN = {
   carbonizada: [['galho', 2, 4], ['carvao', 2, 4]],
   lumina: [['fruta', 1, 3], ['galho', 2, 3], ['cristal', 0, 1]],
   ipe: [['galho', 4, 6], ['galhoG', 2, 4], ['folhas', 3, 5]],
+  bambu: [['bambu', 7, 10], ['folhas', 2, 4]],
 };
 // Frutas ao alcance ou derrubadas sacudindo a árvore
 export const SHAKE = { coqueiro: ['coco', 1, 2], bananeira: ['banana', 1, 2], acai: ['acai', 1, 2], tamareira: ['tamara', 1, 2], figueira: ['figo', 1, 3], lumina: ['fruta', 1, 1] };

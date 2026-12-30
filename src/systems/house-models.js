@@ -410,7 +410,7 @@ const PECA = {
       }
     }
   },
-  pilar(g, t, h = AP) {
+  pilar(g, t, h = H - 0.012) {
     if (t === 'palha') tora(g, [0, -0.02, 0], [0, h, 0], 0.085);
     else if (t === 'bambu') {
       for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bambu(g, [x * 0.05, -0.02, z * 0.05], [x * 0.05, h, z * 0.05], 0.052, x + z * 2, 7);
@@ -533,7 +533,7 @@ const LONGE = {
     for (let i = 0; i < n; i++) g.push(0, ((i + 0.5) / n) * H, M - ((i + 0.5) / n) * G).box(2.2, t === 'pedra' ? 0.5 : 0.10, 0.44, { bevel: 0, us }).pop();
     if (t !== 'pedra') for (const s of [-1, 1]) g.push(s * 1.08, H / 2 - 0.09, 0, -Math.PI / 4, 0, 0).box(0.07, Math.hypot(H, G) - 0.1, 0.16, { bevel: 0, us: ul }).pop();
   },
-  pilar(g, t, h = AP) {
+  pilar(g, t, h = H - 0.012) {
     const [c, , , us] = PELE[t], w = t === 'pedra' ? 0.33 : 0.16;
     g.set(c, t === 'pedra' ? L.ROCK : t === 'ferro' ? L.STEEL : t === 'palha' ? L.BARK : L.GRAIN, 1, t === 'ferro' ? 0.7 : 0).push(0, h / 2, 0).box(w, h, w, { bevel: 0, us }).pop();
   },
@@ -587,7 +587,7 @@ export function junta(L0, lod = 0, luz = null) {
       P[v * 3] = x1, P[v * 3 + 1] = y1, P[v * 3 + 2] = z1;
       N[v * 4] = sinal(a1), N[v * 4 + 1] = sinal(b1), N[v * 4 + 2] = sinal(c1);
       U[v * 2] = u[k * 2], U[v * 2 + 1] = u[k * 2 + 1];
-      const w = luz ? luz(x1, y1, z1, a1, b1, c1) : null;
+      const w = luz ? luz(x1, y1, z1, a1, b1, c1, L0[q]) : null;
       for (let j = 0; j < 3; j++) C[v * 4 + j] = byte(c[k * 4 + j]);
       C[v * 4 + 3] = byte(c[k * 4 + 3] * (w ? w[0] : 1));
       A[v * 4] = m[k * 4] + (w ? w[1] * 0.2 : 0);
@@ -643,8 +643,35 @@ export function arremates(L) {
   return o;
 }
 const ABA = new Matrix4().makeTranslation(-G - 0.277, 0, 0);
-// Pose da peça: 0 em pé, 1 de lado (desenho girado), 2 deitada
+// Pose da peça: 0 em pé, 1 de lado (girada um quarto de volta no próprio plano), 2 deitada, no lugar de um piso
+const MEIO = (AP - LAJE) / 2;
 export const POSE = [null,
-  new Matrix4().makeTranslation(0, AP / 2, 0).multiply(new Matrix4().makeRotationZ(Math.PI / 2)).multiply(_a.makeScale(AP / G, G / AP, 1)).multiply(new Matrix4().makeTranslation(0, -AP / 2, 0)),
-  new Matrix4().makeTranslation(0, -0.07, M).multiply(new Matrix4().makeRotationX(-Math.PI / 2)).multiply(new Matrix4().makeScale(1, G / AP, 1)),
+  new Matrix4().makeTranslation(0, MEIO, 0).multiply(new Matrix4().makeRotationZ(Math.PI / 2)).multiply(new Matrix4().makeTranslation(0, -MEIO, 0)),
+  new Matrix4().makeTranslation(0, -LAJE / 2, M - LAJE).multiply(new Matrix4().makeRotationX(-Math.PI / 2)),
 ];
+// ---- Colisão ----
+// Caixas { c, h } alinhadas à peça ou cascos { P } de pontos, no espaço da própria peça
+const GROSSO = { palha: 0.07, bambu: 0.055, madeira: 0.05, pedra: 0.10, ferro: 0.045 };
+const cx = (x0, x1, y0, y1, e) => ({ c: [(x0 + x1) / 2, (y0 + y1) / 2, 0], h: [(x1 - x0) / 2, (y1 - y0) / 2, e] });
+const casco = (P, w) => ({ P: P.flatMap(([y, z]) => [[-w, y, z], [w, y, z]]) });
+export function solidos(k, t) {
+  const e = GROSSO[t], r = t === 'pedra' ? 0.17 : 0.09;
+  if (k === 'parede') return [cx(-M, M, -LAJE, AP, e)];
+  if (k === 'janela' || k === 'porta') {
+    const [x, a, b] = k === 'porta' ? POR : JAN;
+    return [cx(-M, -x, -LAJE, AP, e), cx(x, M, -LAJE, AP, e), cx(-x, x, b, AP, e), cx(-x, x, -LAJE, a, e)];
+  }
+  if (k === 'mureta') return [cx(-M, M, -LAJE, SOBE - LAJE, e)];
+  if (k === 'empena') return [{ P: [[-M, -LAJE], [M, -LAJE], [M, SOBE], [-M, 0]].flatMap(([x, y]) => [[x, y, -e], [x, y, e]]) }];
+  if (k === 'piso') return [{ c: [0, -LAJE / 2, 0], h: [M, LAJE / 2, M] }];
+  if (k === 'telhado') {
+    const s = Math.sin(Math.atan2(SOBE, G)), c = Math.cos(Math.atan2(SOBE, G));
+    return [casco([[-0.30, 0], [-0.30, 0.10], [RAMPA, 0], [RAMPA, 0.10]].map(([u, h]) => [0.02 + u * s + h * c, M - u * c + h * s]), M)];
+  }
+  // Rampa por cima dos degraus: subir não faz a câmera tremer
+  if (k === 'escada') return [casco([[0, M + 0.12], [-0.25, M - 0.1], [H, -M + 0.12], [H, -M], [H - 0.34, -M]], 1.10)];
+  if (k === 'pilar') return [{ c: [0, H / 2, 0], h: [r, H / 2, r] }];
+  if (k === 'viga') return [{ c: [0, 0, 0], h: [M, r, r] }];
+  return [];
+}
+export const VAO = { porta: POR, janela: JAN };

@@ -511,12 +511,28 @@ export class Trees {
       for (const [t, r] of this.hp) if (!this.heroes.has(t) && v.tst[t] === 0 && (v.tx[t] - p.x) ** 2 + (v.tz[t] - p.z) ** 2 < 32 * 32) this.notch(this.hero(t), r);
     }
   }
+  // Toco embaixo de um piso sai do chão de vez
+  enterra(x, z, r) {
+    const v = this.v;
+    v.treesNear(x, z, r + 1, (t, q) => {
+      if (v.tst[t] !== 1 || q > (r + v.treeRadius(t)) ** 2) return;
+      v.setTree(t, 3);
+      if (!this.stumps.has(t)) return;
+      this.drop(this.stumps.get(t));
+      this.stumps.delete(t);
+    });
+  }
   // Rebrota: depois de cinco dias o toco vira muda e cresce até o décimo primeiro
   daily(day) {
     const v = this.v, p = this.g.player.ctrl.pos;
     for (const [t, d] of [...this.cutDay]) {
       const age = day - d;
       if (age < 5) continue;
+      // Debaixo de uma casa nada brota: o prazo recomeça quando ela sair
+      if (this.g.build.blocks(v.tx[t], v.tz[t], 1.5)) {
+        this.cutDay.set(t, day - 4.9);
+        continue;
+      }
       if (v.tst[t] === 1 && (v.tx[t] - p.x) ** 2 + (v.tz[t] - p.z) ** 2 < 1600 && age < 9) continue;
       if (this.stumps.has(t)) {
         this.drop(this.stumps.get(t));

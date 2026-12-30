@@ -5,7 +5,7 @@ import { view, px, py, mx, my } from '../utils/view.js';
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', KeyE: 'interact', KeyF: 'use', KeyV: 'view', KeyQ: 'dodge',
-  Tab: 'inventory', KeyI: 'inventory', KeyK: 'craft', KeyM: 'map', KeyJ: 'journal', KeyB: 'build', Escape: 'pause', KeyR: 'rotate', KeyX: 'drop', KeyT: 'watch',
+  Tab: 'inventory', KeyI: 'inventory', KeyK: 'craft', KeyM: 'map', KeyJ: 'journal', KeyB: 'build', KeyG: 'encaixe', Escape: 'pause', KeyR: 'rotate', KeyX: 'drop', KeyT: 'watch',
   Digit1: 'slot0', Digit2: 'slot1', Digit3: 'slot2', Digit4: 'slot3', Digit5: 'slot4', Digit6: 'slot5',
 };
 

@@ -152,6 +152,7 @@ export class Animal {
       const d = Math.hypot(b.x - this.x, b.z - this.z);
       if (d < 12) o.push({ x: b.x, z: b.z, r: (BUILDS[b.k]?.r || 0.8) * 0.9, hard: 1, fire: b.lit && (b.k === 'fogueira' || b.k === 'poste' || b.k === 'forno') ? 1 : 0 });
     }
+    g.build.casa.cerca(this.x, this.z, R + 2, o);
     for (const L of g.trees.logs) if (L.rest) {
       const p = L.m.position;
       if (Math.hypot(p.x - this.x, p.z - this.z) < 7) o.push({ x: p.x, z: p.z, r: 0.5 });
@@ -191,7 +192,7 @@ export class Animal {
       if (h && h.info?.type !== 'terrain' && h.ny < 0.6) {
         if (this.st === 'charge') {
           // Cego de raiva não desvia: vai de cabeça no tronco ou na parede
-          if (h.d < 0.9 + D.len * S) this.crash({ x: h.x, z: h.z, tree: h.info?.type === 'tree' ? h.info.i : undefined });
+          if (h.d < 0.9 + D.len * S) this.crash({ x: h.x, z: h.z, tree: h.info?.type === 'tree' ? h.info.i : undefined, peca: h.info?.type === 'build' ? h.info.p : undefined });
         } else {
           const n = Math.atan2(h.nx, h.nz), s = angDiff(n, best) > 0 ? 1 : -1;
           best = n + s * 1.25;
@@ -651,6 +652,7 @@ export class Animal {
     this.hp -= 8;
     const y = this.yy + 0.6;
     if (o.tree !== undefined) this.g.trees.shake?.(o.tree, 0.7);
+    if (o.peca) this.g.build.casa.fere(o.peca, 40, o.x, y, o.z);
     this.g.parts.chips(o.x, y, o.z, -Math.sin(this.yaw), -Math.cos(this.yaw), [0.35, 0.26, 0.18], 8, this.yy);
     this.g.player.cam.shake(clamp(0.6 - this.dp / 30) * 0.5);
     this.emit('crash');

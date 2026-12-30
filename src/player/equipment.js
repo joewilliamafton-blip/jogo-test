@@ -286,7 +286,8 @@ export class Equipment {
   }
 
   update(dt) {
-    const g = this.g, inv = g.inv, s = inv.held, it = s && ITEMS[s.id];
+    // Na obra a mão é do martelo; a tocha acesa continua iluminando
+    const g = this.g, inv = g.inv, s = g.build.mode?.casa && !this.lit ? inv.s.find((q) => q && ITEMS[q.id].tool?.kind === 'hammer') || null : inv.held, it = s && ITEMS[s.id];
     // Troca de item visível
     const key = s ? s.id + (it.tool?.cap && s.w > 0 ? '+' : '') : '';
     if (this.sel !== key && !g.busy) {
