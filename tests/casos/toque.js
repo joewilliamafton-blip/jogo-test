@@ -241,6 +241,8 @@ export default [
     await q(150, 1 / 30);
     ok('fabrica o machado gastando o material', await E(() => __game.inv.count('machado') === 1 && __game.inv.count('pedra') === 7));
     await bt('.trilha button', 'Construir');
+    await q(2);
+    await bt('.fichas button', 'Acampamento');
     await bt('.lista button', 'Fogueira');
     await p.locator('.det .btn').first().tap();
     await q(20, 1 / 30);

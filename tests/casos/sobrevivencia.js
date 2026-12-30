@@ -86,6 +86,8 @@ export default [
     __RC.forEach((r) => junta(r.need));
     Object.values(__B).forEach((b) => junta(b.need));
     Object.values(__CASA).forEach((p) => Object.values(p.need).forEach(junta));
+    // Munição: gasta por uma arma (o disparo e a perda da flecha são conferidos em arco.js)
+    if (__I.arco?.tool) usa.add('flecha');
     const parados = Object.keys(__I).filter((k) => !usa.has(k) && !['food', 'use', 'tool', 'wear', 'seed', 'bait', 'key'].some((p) => __I[k][p]));
     H.ok('todo item serve para alguma coisa', !parados.length, parados);
     H.ok('cada receita tem identidade própria', new Set(__RC.map((r) => r.id)).size === __RC.length);
