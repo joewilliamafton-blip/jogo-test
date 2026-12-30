@@ -87,6 +87,12 @@ export class Geo {
   get count() {
     return this.p.length / 3;
   }
+  // Entrega o que já foi desenhado e continua vazia, na mesma matriz: quem guardou esta malha numa variável segue desenhando certo
+  solta() {
+    const o = new Geo();
+    for (const k of 'pnucmi') [o[k], this[k]] = [this[k], o[k]];
+    return o;
+  }
   v(x, y, z, nx, ny, nz, u, v, ao = 1, tint = 1) {
     const e = this.M.elements, c = this.col, m = this.mat, X = e[0] * nx + e[4] * ny + e[8] * nz, Y = e[1] * nx + e[5] * ny + e[9] * nz, Z = e[2] * nx + e[6] * ny + e[10] * nz, l = Math.sqrt(X * X + Y * Y + Z * Z) || 1;
     this.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);

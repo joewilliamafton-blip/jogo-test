@@ -108,9 +108,7 @@ export class Casa {
     if (!m) return;
     m.tool = null;
     this.k = m.k = k;
-    if (!POSES[k]) m.o = 0;
-    m.o = Math.min(m.o, (POSES[k]?.length || 1) - 1);
-    m.rot = 0;
+    m.o = m.rot = 0;
     this.troca();
   }
   // Botão da família: a mesma escolha de novo passa para a próxima variação
@@ -279,7 +277,7 @@ export class Casa {
         soma(at('r', i + x, j + z, n + 1), 1);
         soma(at('r', i - x, j - z, n - 1), 1);
         soma(at('f', i, j, n), 0);
-      } else soma(at('s', i - 0, j - 0, n - 1), 9);
+      } else soma(at('s', i, j, n - 1), 9);
     } else if (c === 'w') {
       soma(muro(i, j, n - 1, d), 0);
       soma(at('v', i, j, n, d), 0);
@@ -453,7 +451,11 @@ export class Casa {
     const b = (m.nova ??= { M: new Matrix4(), S: new Map(), L: new Set(), inv: new Matrix4() });
     b.M.makeRotationY(m.yaw).setPosition(m.x, 0, m.z);
     const R = this.relevo(b, 0, 0), l = w.waterLevel(m.x, m.z), molhado = l > R.z;
-    Object.assign(b, { x: m.x, z: m.z, yaw: m.yaw, y: molhado ? Math.max(R.a + 0.09, l + 0.42) : R.a + 0.09 });
+    // Em terreno inclinado o piso já nasce um pouco mais alto, para a casa poder crescer para os quatro lados
+    let alto = R.a;
+    for (const [i, j] of LADO) alto = Math.max(alto, this.relevo(b, i * 1.6, j * 1.6).a);
+    alto = Math.min(alto, R.a + 0.34) + 0.09;
+    Object.assign(b, { x: m.x, z: m.z, yaw: m.yaw, y: molhado ? Math.max(alto, l + 0.42) : alto });
     b.M.setPosition(m.x, b.y, m.z);
     m.b = b;
     m.p = { k: this.peca, t: this.t, o: m.k === 'pilar' ? 0 : m.o, i: 0, j: 0, n: 0, d: 0, q: 0 };
@@ -475,7 +477,7 @@ export class Casa {
   }
   // Reforçar e desmontar: a peça para onde se olha acende
   mira(m) {
-    const g = this.g, h = g.phys.cast(_E.x, _E.y, _E.z, _D.x, _D.y, _D.z, 9, GROUP.Q_ALL, g.player.ctrl.col), p = h?.info?.p, perto = p && p.w.distanceTo(_P) < 5.4;
+    const g = this.g, h = g.phys.cast(_E.x, _E.y, _E.z, _D.x, _D.y, _D.z, 9, GROUP.Q_SOLID, g.player.ctrl.col), p = h?.info?.p, perto = p && p.w.distanceTo(_P) < 5.4;
     const alvo = perto && p.b.L.has(p) ? p : null, lista = alvo && m.tool === 'reforca';
     if (alvo !== m.alvo) {
       for (const x of m.m) g.scene.remove(x);
@@ -763,7 +765,7 @@ export class Casa {
       return B.get(k);
     };
     for (const p of b.L) if (!p.novo) at(p.i, p.j).push({ k: p.k, t: p.t, M: p.ML, s: p.id + p.t });
-    for (const a of [...arremates([...b.L].filter((p) => !p.novo)), ...this.estacas(b)]) {
+    for (const a of [...arremates([...b.L].filter((p) => !p.novo)), ...this.estacas(b), ...this.degraus(b)]) {
       const e = a.M.elements;
       at(Math.round(e[12] / G), Math.round(e[14] / G)).push({ ...a, s: `${a.k}${a.t}${e[12].toFixed(1)},${e[13].toFixed(1)},${e[14].toFixed(1)},${e[0].toFixed(1)}` });
     }
@@ -797,6 +799,40 @@ export class Casa {
         if (vao < 0.10 || (c === 'p' && p.v === 0 && b.S.has(vaga('f', p.i, p.j, p.n)))) continue;
         for (let m = 1; m <= Math.ceil(vao + 0.15); m++) o.push({ k: 'pe', t: p.t, M: lugar('pe', i, j, 0).setPosition((i - 0.5) * G, y - m, (j - 0.5) * G) });
       }
+    }
+    return o;
+  }
+  // Porta que dá para fora, acima do chão, ganha degraus sozinha
+  degraus(b) {
+    const o = [], w = this.g.world, ph = this.g.phys;
+    let sig = '';
+    for (const p of b.L) {
+      if (p.k !== 'porta' || p.o || p.novo) continue;
+      lados(p.i, p.j, p.d).forEach(([i, j], s) => {
+        if ([0, -1].some((n) => b.S.has(vaga('f', i, j, p.n + n)) || b.S.has(vaga('s', i, j, p.n + n)))) return;
+        // Para fora: da borda para dentro da célula sem piso
+        const nx = p.d ? (s ? -1 : 1) : 0, nz = p.d ? 0 : s ? -1 : 1, cx = (p.i - (p.d ? 0.5 : 0)) * G, cz = (p.j - (p.d ? 0 : 0.5)) * G, y = p.n * SOBE;
+        const cai = (d) => (_v.set(cx + nx * d, 0, cz + nz * d).applyMatrix4(b.M), b.y + y - w.heightAt(_v.x, _v.z));
+        let m = 0;
+        while (m < 6 && cai(0.12 + m * 0.3 + 0.1) / (m + 1) > 0.27) m++;
+        const alto = cai(0.12 + m * 0.3 + 0.1) / (m + 1);
+        if (!m || alto > 0.36) return;
+        for (let k = 1; k <= m; k++) {
+          const d = 0.10 + (k - 0.5) * 0.3;
+          o.push({ k: 'degrau', t: p.t, p, M: new Matrix4().makeRotationY(p.d ? Math.PI / 2 : 0).setPosition(cx + nx * d, y - k * alto, cz + nz * d) });
+        }
+      });
+    }
+    for (const q of o) sig += q.t + q.M.elements.slice(12, 15).map((v) => v.toFixed(2)).join();
+    if (sig !== (b.dg || '')) {
+      for (const id of b.D || []) ph.removeStatic(id);
+      b.dg = sig;
+      b.D = o.map((q, i) => {
+        const id = `${b.id}d${i}`, info = { type: 'build', p: q.p, mat: SOM[q.t], surface: PISA[q.t] };
+        _v.setFromMatrixPosition(q.M).applyMatrix4(b.M);
+        ph.addStatic(id, _v.x, _v.z, 1, (f) => [f.collider(this.forma(b.M, q.M, { c: [0, -0.45, 0], h: [0.55, 0.45, 0.155] }), info, GROUP.STATIC)], info);
+        return id;
+      });
     }
     return o;
   }
@@ -975,12 +1011,13 @@ export class Casa {
       q.m.matrix.copy(_m.makeTranslation(0, q.y, 0)).multiply(q.W).multiply(_a.makeTranslation(q.c.x, q.c.y, q.c.z)).multiply(_m.makeRotationX(q.a * q.t * 1.6)).multiply(_m.makeRotationZ(q.e * q.t * 1.2)).multiply(_a.makeTranslation(-q.c.x, -q.c.y, -q.c.z));
       q.m.matrixWorld.copy(q.m.matrix);
     }
-    // Tempestade desgasta palha e bambu
-    if (W.wind > 1.15 && hours > 0) for (const b of [...this.bases]) for (const p of [...b.L]) {
+    // Vento de tempestade desgasta palha e bambu
+    const vento = clamp((W.wind - 0.6) / 0.25);
+    if (vento > 0 && hours > 0) for (const b of [...this.bases]) for (const p of [...b.L]) {
       const k = { palha: 7, bambu: 2.2 }[p.t];
       if (!k) continue;
       const max = MATS[p.t].hp, antes = p.hp / max;
-      p.hp -= hours * k * (classe(p) === 'r' ? 1.4 : 1);
+      p.hp -= hours * vento * k * (classe(p) === 'r' ? 1.4 : 1);
       if (antes >= 0.35 && p.hp / max < 0.35 && (this.aviso || -1e9) < g.t - 90) {
         this.aviso = g.t;
         bus.emit('toast', { t: 'A tempestade está desfazendo a casa. Conserte com o martelo ou reforce o material.', k: 'warn' });
@@ -1055,6 +1092,7 @@ export class Casa {
     for (const p of [...b.L]) this.some(p);
     for (const o of b.B.values()) this.solta1(o), this.fila.delete(o);
     for (const id of b.Z) this.g.zones.remove(id);
+    for (const id of b.D || []) this.g.phys.removeStatic(id);
     const i = this.bases.indexOf(b);
     if (i >= 0) this.bases.splice(i, 1);
   }

@@ -127,6 +127,51 @@ export function kit() {
       g.phys.refresh();
       this.run(2);
     },
+    // Terreno plano com a mochila cheia de material de obra, em primeira pessoa
+    canteiro(r = 9) {
+      const P = this.plano(-600, 215, r);
+      g.inv.s.fill(null);
+      ['martelo', 'bambu', 'corda', 'tabua', 'madeira', 'galho', 'galhoG', 'folhas', 'fibra', 'pedra', 'lingote', 'sucata'].forEach((id, i) => (g.inv.s[i] = { id, n: id === 'martelo' ? 1 : 400, ...(id === 'martelo' ? { d: 200 } : {}) }));
+      this.at(P.x, P.z, 0);
+      g.player.cam.first = true;
+      g.player.cam.k1 = 1;
+      this.run(30);
+      return P;
+    },
+    // Vira os olhos para um ponto do mundo
+    olha(x, y, z) {
+      const e = g.player.ctrl.pos, dx = x - e.x, dz = z - e.z;
+      g.player.cam.yaw = Math.atan2(-dx, -dz);
+      g.player.cam.pitch = Math.atan2(y - e.y - 1.62, Math.hypot(dx, dz));
+      this.run(14);
+    },
+    naCasa: (b, x, y, z) => g.camera.position.clone().set(x, y, z).applyMatrix4(b.M),
+    // Coloca uma peça de casa como o jogador: escolhe na barra, olha para o lugar e confirma
+    peca(b, k, i, j, n, d = 0, alto = 1) {
+      const C = g.build.casa, m = g.build.mode, G = 2.4, w = ['parede', 'janela', 'porta', 'mureta', 'empena'].includes(k), v = this.naCasa(b, (i - (d === 1 && w ? 0.5 : 0) - (k === 'pilar' ? 0.5 : 0)) * G, n * 1.2 + (w || k === 'pilar' ? alto : k === 'telhado' ? 0.6 : 0), (j - (d === 0 && w ? 0.5 : 0) - (k === 'pilar' ? 0.5 : 0)) * G);
+      if (m.k !== k || m.tool) C.escolhe(k);
+      this.olha(v.x, v.y, v.z);
+      const p = m.p && { k: m.p.k, i: m.p.i, j: m.p.j, n: m.p.n, d: m.p.d }, why = m.why, a = C.n;
+      g.build.confirm();
+      this.run(62);
+      return { certo: !!p && p.k === k && p.i === i && p.j === j && p.n === n && (!w || p.d === d), p, why, novas: C.n - a };
+    },
+    // Casa pronta de uma vez, para os casos que não testam a obra: 3 x 2 células
+    pronta(x, z, t, alt = 0, yaw = 0) {
+      const C = g.build.casa, b = C.base(x, g.world.heightAt(x, z) + 0.35, z, yaw), p = (k, i, j, n, d = 0, q = 0) => C.poe(b, { k, t, i, j, n, d, q });
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) for (let a = 0; a <= (alt ? 2 : 0); a += 2) if (!(a && !i && !j)) p('piso', i, j, a);
+      for (let a = 0; a <= (alt ? 2 : 0); a += 2) {
+        for (let i = 0; i < 3; i++) p(i === 1 ? 'parede' : 'janela', i, 0, a), p(i === 1 && !a ? 'porta' : 'parede', i, 2, a);
+        for (let j = 0; j < 2; j++) p('parede', 0, j, a, 1), p('parede', 3, j, a, 1);
+      }
+      const n = alt ? 4 : 2;
+      for (let i = 0; i < 3; i++) p('telhado', i, 1, n), p('telhado', i, 0, n, 0, 2);
+      for (const i of [0, 3]) p('empena', i, 0, n, 1, 1), p('empena', i, 1, n, 1, 0);
+      if (alt) p('escada', 0, 0, 0, 0, 1);
+      C.muda(b, true);
+      g.phys.refresh();
+      return b;
+    },
     // Traz um animal da espécie (com o grupo) para perto do jogador e deixa só ele ativo
     traz(sp, d, ang, o = {}) {
       const W = g.wild, p = g.player.ctrl.pos;

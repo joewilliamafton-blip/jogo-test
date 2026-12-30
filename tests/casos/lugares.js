@@ -261,6 +261,36 @@ export default [
     H.run(60);
     H.ok('a tampa termina aberta', L.k === 1, L.k);
   }],
+  ['a montagem em partes não tira nada do lugar, e a porta dos pilotos está livre', async (H, g) => {
+    // Cada lugar é montado inteiro e depois partido em toda pausa: os vértices precisam cair no mesmo ponto
+    const { Site } = __KIT, CH = ['g', 'gl', 'em', 'dc', 'gd', 'cr', 'wa', 'mo'], rnd = Math.random, fora = [];
+    const soma = (o, parte) => {
+      let s = 7;
+      Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const S = new Site(o.w, o.id, o.s, o.d.o);
+      for (const _ of o.d.f(S, g)) if (parte) S.part();
+      S.secao();
+      Math.random = rnd;
+      return CH.map((k) => {
+        const r = [0, 0, 0, 0, 0];
+        for (const p of S.parts) for (let P = p[k].p, i = 0; i < P.length; i += 3) r[0]++, r[1] += P[i], r[2] += P[i + 1], r[3] += P[i + 2], r[4] += P[i] ** 2 + P[i + 1] ** 2 + P[i + 2] ** 2;
+        return r;
+      });
+    };
+    for (const [id, o] of g.pois.sites) {
+      const a = soma(o, 0), b = soma(o, 1);
+      if (a.some((r, k) => r.some((v, i) => Math.abs(v - b[k][i]) > 1e-3 * (1 + Math.abs(v))))) fora.push(id);
+    }
+    H.ok('todos os lugares saem iguais', !fora.length && g.pois.sites.size > 15, fora);
+    const a = g.pois.spot('queda', 'acordar'), f = [Math.sin(a.yaw || 0), Math.cos(a.yaw || 0)];
+    H.at(a.x + f[0] * 4, a.z + f[1] * 4, a.yaw || 0, a.y);
+    H.run(20);
+    const r = H.walk(null, [[a.x + f[0] * 7.5, a.z + f[1] * 7.5]], { tol: 0.3, stall: 90 });
+    H.ok('dá para entrar andando na cabine dos pilotos', r.ok, r);
+    // Nada na frente dos olhos no vão da porta, em três alturas
+    const vao = [0.5, 1.0, 1.5].map((y) => g.phys.cast(a.x + f[0] * 5, a.y + y, a.z + f[1] * 5, f[0], 0, f[1], 2.6)?.d ?? 9);
+    H.ok('o vão da porta não tem banco nem colisor', vao.every((d) => d > 2.5), vao);
+  }],
   ['do lado de fora: o começo é seguro e tem o que fazer', async (H, g) => {
     __save.restore(g, null);
     const f = g.pois.spot('queda', 'fora');

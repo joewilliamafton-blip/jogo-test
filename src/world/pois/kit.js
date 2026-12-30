@@ -72,12 +72,12 @@ export class Site {
       for (const k of CH) this[k] = mute;
       return this;
     }
-    const old = this.g && this.chans();
-    if (old && CH.some((k) => old[k].count)) this.parts.push(Object.assign({}, old, { miolo: this.cam === 'miolo' }));
-    // A cor e o material escolhidos continuam valendo na malha seguinte
-    for (const k of CH) {
-      this[k] = new Geo();
-      if (old) [this[k].col, this[k].mat] = [old[k].col, old[k].mat];
+    // As malhas em uso continuam as mesmas, com cor, material e posição: a divisão pode cair no meio de uma peça
+    if (!this.g) for (const k of CH) this[k] = new Geo();
+    else if (CH.some((k) => this[k].count)) {
+      const q = { miolo: this.cam === 'miolo' };
+      for (const k of CH) q[k] = this[k].solta();
+      this.parts.push(q);
     }
     this.setM(this.M);
     return this;

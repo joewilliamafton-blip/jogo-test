@@ -429,6 +429,25 @@ const PECA = {
     g.pop();
   },
   pe: (g, t) => PECA.pilar(g, t, 1),
+  // Degrau solto na frente das portas: a face de cima fica em y = 0 e os pés entram no chão
+  degrau(g, t) {
+    if (t === 'palha' || t === 'bambu') {
+      const f = t === 'palha' ? tora : bambu, r = 0.048;
+      for (const x of [-0.42, 0.42]) for (const z of [-0.09, 0.09]) f(g, [x, -0.9, z], [x, -0.07, z], 0.042, x + z);
+      for (let i = 0; i < 3; i++) f(g, [-0.55, -r, (i - 1) * 0.098], [0.55, -r, (i - 1) * 0.098], r, i);
+    } else if (t === 'madeira') {
+      for (const x of [-0.46, 0.46]) caibro(g, x, -0.47, 0, 0.05, 0.86, 0.25);
+      g.set(varia(COR.tabua, 0.92), L.GRAIN, 1).push(0, 0, 0, -Math.PI / 2, 0, 0);
+      placa(g, ret(-0.56, 0.56, -0.155, 0.155), -0.045, 0, { us: 1.9, ul: 0.42, deita: true, ou: 2.1, ov: 0.4, ch: 0.007, so: 1 });
+      g.pop();
+    } else if (t === 'pedra') {
+      g.set(varia(COR.pedra[1], 0.92), L.ROCK, 1).push(0, -0.50, 0).box(1.04, 0.80, 0.30, { bevel: 0.02, us: 0.75, ou: 0.3 }).pop();
+      g.set(varia(COR.pedra[2], 1.02), L.ROCK, 1).push(0, -0.05, 0).box(1.14, 0.10, 0.34, { bevel: 0.022, us: 0.75, ou: 0.8 }).pop();
+    } else {
+      g.set(COR.aco, L.STEEL, 1, 0.8).push(0, -0.012, 0).box(1.12, 0.024, 0.31, { bevel: 0.004, us: 0.8 }).pop();
+      for (const x of [-0.5, 0.5]) viga(g, x, -0.46, 0, 0.03, 0.88, 0.22);
+    }
+  },
   // Arremates que a casa põe sozinha: canto onde duas paredes se encontram, aba do telhado na ponta e cumeeira
   quina(g, t) {
     g.push(0, -LAJE, 0);
@@ -546,6 +565,10 @@ const LONGE = {
   folha: (g, t) => chapa(g, t, ret(0, 0.93, 0.01, 1.97)),
 };
 LONGE.pe = (g, t) => LONGE.pilar(g, t, 1);
+LONGE.degrau = (g, t) => {
+  const [c, , , us] = PELE[t];
+  g.set(c, t === 'pedra' ? L.ROCK : t === 'ferro' ? L.STEEL : t === 'palha' ? L.BARK : L.GRAIN, 1, t === 'ferro' ? 0.7 : 0).push(0, -0.45, 0).box(1.1, 0.9, 0.30, { bevel: 0, us }).pop();
+};
 LONGE.aba = (g, t) => LONGE.telhado(g, t, M, M + 0.277);
 LONGE.quina = (g, t) => LONGE.pilar(g.push(0, -LAJE, 0), t, H) || g.pop();
 LONGE.quininha = (g, t) => LONGE.pilar(g.push(0, -LAJE, 0), t, SOBE) || g.pop();

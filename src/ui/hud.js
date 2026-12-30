@@ -61,6 +61,7 @@ export class Hud {
     }
     this.e.fita.innerHTML = h;
     this.rumos = new Map();
+    this.arco = 56; // graus que cabem de cada lado da bússola
     this.hot = [];
     for (let i = 0; i < HOT; i++) {
       const b = el('button', 'casa', '', this.e.at);
@@ -262,8 +263,8 @@ export class Hud {
       let e = this.rumos.get(m.id);
       if (!e) this.rumos.set(m.id, (e = el('div', 'rumo ' + (m.c || ''), glyph(m.g || 'alfinete'), E.bus)));
       const a = Math.atan2(m.x - c.pos.x, -(m.z - c.pos.z)), d = angDiff(mag - cam.yaw, a) * (180 / Math.PI);
-      sty(e, 'transform', `translateX(calc(var(--u)*${(clamp(d, -56, 56) * DEG * 0.9).toFixed(1)}))`);
-      sty(e, 'opacity', Math.abs(d) > 56 ? '.55' : '1');
+      sty(e, 'transform', `translateX(calc(var(--u)*${(clamp(d, -this.arco, this.arco) * DEG * 0.9).toFixed(1)}))`);
+      sty(e, 'opacity', Math.abs(d) > this.arco ? '.55' : '1');
     }
     for (const [k, e] of this.rumos) if (!seen.has(k)) {
       e.remove();

@@ -172,6 +172,7 @@ export class Touch {
     at.style.cssText = '';
     page.setProperty('--kb', kb);
     same();
+    this.alto(page);
     if (this.root.hidden) return;
     D.display = '';
     const n = at.querySelectorAll('.casa, .bt').length, w = at.offsetWidth, g = parseFloat(getComputedStyle(at).columnGap) || 0, m = g * 1.6;
@@ -186,6 +187,16 @@ export class Touch {
     }
     same();
     D.display = hid;
+  }
+  // Bússola e objetivo cabem no vão entre as barras de vida e os botões do alto, sem encostar em nenhum dos dois
+  alto(page) {
+    const v = $('#hud .vital'), u = $('#hud .trilho').offsetWidth / 142, a = box(v), b = this.root.hidden ? null : box(this.top);
+    if (!u) return;
+    const x0 = a.right + u * 5, x1 = (b && b.left > a.right ? b.left : view.w) - u * 5, w = Math.min(u * 250, Math.max(u * 90, x1 - x0));
+    page.setProperty('--bx', `${clamp(view.w / 2, x0 + w / 2, Math.max(x0 + w / 2, x1 - w / 2)).toFixed(1)}px`);
+    page.setProperty('--bw', `${w.toFixed(1)}px`);
+    page.setProperty('--bl', w < u * 180 ? 15 : 0);
+    if (this.ui.hud) this.ui.hud.arco = clamp((w / u / 2 - 9) / 2.12, 20, 56);
   }
   look() {
     const cv = this.I.el;
