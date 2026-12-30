@@ -192,6 +192,70 @@ export function kit() {
       this.run(1);
       return a;
     },
+    // ---- Arco ----
+    // Espaço livre com o arco na mão e n flechas na mochila
+    arco(n = 12, o = {}) {
+      g.wild.blind = true;
+      g.god = true;
+      const P = this.plano(-600, 215, 10) || this.plano(), C = g.player.cam;
+      this.at(P.x, P.z, 0);
+      g.bow.limpa();
+      g.inv.s.fill(null);
+      if (n) this.give('flecha', n, false);
+      this.give('arco', 1);
+      g.surv.st = 100;
+      C.first = o.first !== false;
+      C.k1 = C.first ? 1 : 0;
+      C.yaw = Math.PI;
+      C.pitch = 0;
+      this.run(40);
+      this.pop();
+      return P;
+    },
+    // Vira a câmera até o centro da tela passar pelo ponto
+    mira(x, y, z) {
+      const C = g.player.cam, c = g.camera.position;
+      for (let i = 0; i < 4; i++) {
+        C.yaw = Math.atan2(x - c.x, z - c.z) + Math.PI;
+        C.pitch = Math.atan2(y - c.y, Math.hypot(x - c.x, z - c.z));
+        this.run(1);
+      }
+    },
+    // Puxa a corda por n quadros e solta; antes: o que fazer a cada quadro (seguir o alvo)
+    atira(n = 85, antes) {
+      this.key('attack', 1);
+      for (let i = 0; i < n; i += antes ? 5 : 1) {
+        antes?.();
+        this.run(1);
+      }
+      this.key('attack', 0);
+      this.run(1);
+    },
+    // Tronco grosso com o caminho livre a d metros: { i, x, z, a: rumo, X, y, Z: ponto do tronco }
+    tronco(d) {
+      const V = g.veg, W = g.world, p = g.player.ctrl.pos, L = [];
+      V.treesNear(p.x, p.z, 90, (i) => {
+        if (V.tst[i] || __SP(V.tk[i]).h * V.ts[i] < 7) return;
+        for (let k = 0; k < 16; k++) {
+          const a = (k * Math.PI) / 8, at = (q) => [V.tx[i] + Math.sin(a) * q, V.tz[i] + Math.cos(a) * q], [x, z] = at(d), y0 = W.heightAt(x, z);
+          let livre = Math.abs(y0 - V.ty[i]) < 0.8 && !(g.waterY(x, z) > y0);
+          for (let q = 1.5; q <= d + 1 && livre; q += 1) {
+            const c = at(q);
+            V.treesNear(c[0], c[1], 1.6, (j) => j !== i && (livre = false));
+            V.rocksNear(c[0], c[1], 2, () => (livre = false));
+            if (W.heightAt(...c) > V.ty[i] + 0.7) livre = false;
+          }
+          if (livre) L.push({ i, x, z, y: V.ty[i] + 1.3, a: a + Math.PI, X: V.tx[i], Z: V.tz[i] });
+        }
+      });
+      // A física só existe perto do jogador: confere indo até lá
+      for (const b of L.slice(0, 12)) {
+        this.at(b.x, b.z, b.a);
+        const y0 = g.player.ctrl.pos.y + 1.6, dx = b.X - b.x, dy = b.y - y0, dz = b.Z - b.z, D = Math.hypot(dx, dy, dz), r = g.phys.cast(b.x, y0, b.z, dx / D, dy / D, dz / D, D + 1, 0xffffffff, g.player.ctrl.col);
+        if (r?.info?.type === 'tree' && r.info.i === b.i) return b;
+      }
+      return null;
+    },
     // Roda n quadros anotando as mudanças de estado de um animal
     estados(a, n, fim) {
       const L = [];

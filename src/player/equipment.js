@@ -79,6 +79,7 @@ export class Equipment {
     if (k === 'rod') return 'pesca';
     if (k === 'water') return g.farm.near ? 'regar' : 'beber';
     if (k === 'spear') return 'estocada';
+    if (k === 'bow') return 'arco';
     if (it?.food || it?.use) return 'comer';
     if (it?.seed) return 'plantar';
     return k ? 'golpe' : 'soco';
@@ -98,6 +99,7 @@ export class Equipment {
     if (k === 'flare') return this.toggle();
     if (it?.seed && !k) return this.plant();
     if (it && !it.tool && (it.food || it.use)) return this.consume(g.inv.sel);
+    if (k === 'bow') return g.bow.begin();
     g.combat.begin();
   }
   // Põe na mão a melhor ferramenta desse tipo que houver na mochila. Devolve se conseguiu

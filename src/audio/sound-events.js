@@ -131,6 +131,16 @@ export const SOUNDS = {
     A.play(e.heavy ? 'vento2' : 'vento1', me(A, 1.3, { v: e.heavy ? 1.1 : 0.9, rate: e.kind === 'hand' ? 1.18 : 1 }));
     if (Math.random() < (e.heavy ? 0.85 : 0.28)) A.play('esforco', me(A, 1.5, { v: e.heavy ? 1.1 : 0.65, cd: 0.5 }));
   },
+  arrowNock: (e, A) => A.play('pega', me(A, 1.2, { v: 0.4, rate: 1.4, delay: 0.16 })),
+  bowDraw: (e, A) => A.play('arcoPuxa', me(A, 1.2, { v: 0.95, pri: 2 })),
+  arrowLoose: (e, A) => A.play('arcoSolta', me(A, 1.2, { v: lerp(0.75, 1.15, e.k), rate: lerp(0.92, 1.06, e.k), pri: 3 })),
+  arrowHit: (e, A) => {
+    if (e.mat === 'agua') return A.play('respingo', at(e, 4, 70, { v: 0.6, rate: 1.25 }));
+    if (e.mat === 'carne') return A.play('flechaCrava', at(e, 5, 90, { v: 0.6, rate: 0.8, pri: 3 }));
+    const n = { metal: 'tine', pedra: 'picaretaPedra', gelo: 'gelo', ice: 'gelo', cristal: 'vidro', concreto: 'picaretaPedra' }[e.mat] || 'flechaCrava';
+    A.play(n, at(e, 5, 90, { v: n === 'flechaCrava' ? 1 : 0.5, rate: n === 'flechaCrava' ? (e.mat === 'terra' ? 0.86 : 1.04) : 1.3, pri: 2 }));
+  },
+  arrowBreak: (e, A) => A.play('racha', at(e, 4, 60, { v: 0.5, rate: 1.5, delay: 0.03 })),
   chop: (e, A) => {
     const soft = e.soft || SOFTWOOD.has(e.k);
     A.play(soft ? 'cortaMole' : 'machado', at(e, 4, 150, { rate: e.log ? 0.94 : e.big ? 0.9 : 1.04, pri: 2 }));

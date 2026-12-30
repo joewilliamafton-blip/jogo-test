@@ -150,7 +150,7 @@ export class Combat {
       // Aparar exige descanso: apertar defesa sem parar não apara tudo
       this.blockT = this.rest > 0.5 ? 0 : 1;
       const t = g.held?.tool?.kind;
-      g.act(t && t !== 'water' && t !== 'torch' && t !== 'rod' && t !== 'flare' ? 'block' : 'blockArm', { loop: true, force: true, tag: 'block' });
+      g.act(t === 'bow' ? 'blockBow' : t && t !== 'water' && t !== 'torch' && t !== 'rod' && t !== 'flare' ? 'block' : 'blockArm', { loop: true, force: true, tag: 'block' });
     } else if (!on && this.blocking) this.unblock();
   }
   lower() {

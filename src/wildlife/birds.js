@@ -439,15 +439,33 @@ export class Birds {
     for (const f of this.flocks) for (let i = f.b.length - 1; i >= 0; i--) {
       const b = f.b[i], dx = b.x - pos.x, dz = b.z - pos.z;
       if (Math.hypot(dx, dz) > reach || Math.abs(b.y - pos.y - 0.6) > 1.3 || Math.abs(angDiff(yaw, Math.atan2(dx, dz))) > arc) continue;
-      f.b.splice(i, 1);
       n++;
-      this.g.parts.burst(9, b.x, b.y, b.z, 0.2, 1.4, 1.6, { ...FX.feather, col: f.k === 'inhambu' ? [0.45, 0.33, 0.22] : [0.95, 0.95, 0.93] });
-      this.g.drops.scatter([['pena', 2], ['carne', 1]], b.x, b.y + 0.1, b.z, 0.25, 1.4);
-      this.g.stats.hunted++;
-      this.emit(f.k, 'die', b);
+      this.abate(f, i);
     }
-    for (let i = this.flocks.length - 1; i >= 0; i--) if (!this.flocks[i].b.length) this.flocks.splice(i, 1);
+    this.varre();
     return n;
+  }
+  abate(f, i) {
+    const b = f.b[i];
+    f.b.splice(i, 1);
+    this.g.parts.burst(9, b.x, b.y, b.z, 0.2, 1.4, 1.6, { ...FX.feather, col: f.k === 'inhambu' ? [0.45, 0.33, 0.22] : f.k === 'arara' ? [0.8, 0.12, 0.08] : [0.95, 0.95, 0.93] });
+    this.g.drops.scatter([['pena', 2], ['carne', 1]], b.x, b.y + 0.1, b.z, 0.25, 1.4);
+    this.g.stats.hunted++;
+    this.emit(f.k, 'die', b);
+  }
+  varre() {
+    for (let i = this.flocks.length - 1; i >= 0; i--) if (!this.flocks[i].b.length) this.flocks.splice(i, 1);
+  }
+  // Flecha no ar: vale a ave que estiver no trecho de p até p + d*m
+  flechada(p, d, m) {
+    for (const f of this.flocks) for (let i = f.b.length - 1; i >= 0; i--) {
+      const b = f.b[i], x = b.x - p.x, y = b.y - p.y, z = b.z - p.z, u = clamp(x * d.x + y * d.y + z * d.z, 0, m);
+      if (Math.hypot(x - d.x * u, y - d.y * u, z - d.z * u) > 0.3) continue;
+      this.abate(f, i);
+      this.varre();
+      return true;
+    }
+    return false;
   }
 
   // ---- Envio para a placa ----

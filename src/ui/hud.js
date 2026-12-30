@@ -14,11 +14,13 @@ const DEG = 2.35; // largura de 1 grau na bússola
 const MED = [['fome', 'food', '--trigo', 'fome', 'Fome'], ['sede', 'water', '--ceu', 'sede', 'Sede'], ['sono', 'rest', '--sal', 'sono', 'Descanso'], ['temp', 'body', '--coral', 'calor', 'Temperatura'], ['ar', 'air', '--ceu', 'ar', 'Ar'], ['mal', 'sick', '--folha', 'mal', 'Enjoo']];
 export const clock = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6)) + '0'}`;
 
-export function slotHTML(s, i) {
+// mun: flechas na mochila, mostradas sobre o arco
+export function slotHTML(s, i, mun) {
   if (!s) return i === undefined ? '' : `<u>${i}</u>`;
   const it = ITEMS[s.id], T = it.tool;
   let h = ico(s.id);
   if (s.n > 1) h += `<b>${s.n}</b>`;
+  if (T?.kind === 'bow' && mun !== undefined) h += `<b class="mun${mun ? '' : ' zero'}">${mun}</b>`;
   if (s.d !== undefined && T?.dur) h += `<s><i style="transform:scaleX(${clamp(s.d / T.dur).toFixed(3)});background:${s.d / T.dur < 0.25 ? 'var(--coral)' : s.d / T.dur < 0.55 ? 'var(--colete)' : 'var(--folha)'}"></i></s>`;
   if (T?.cap) h += `<s class="agua"><i style="transform:scaleX(${((s.w || 0) / T.cap).toFixed(3)})${s.q === 'sal' ? ';background:#9fb4b8' : ''}"></i></s>`;
   if (i !== undefined) h += `<u>${i}</u>`;
@@ -125,10 +127,10 @@ export class Hud {
   slots() {
     const v = this.g.inv;
     this.hot.forEach((b, i) => {
-      const s = v.s[i], k = s ? `${s.id}|${s.n}|${s.d === undefined ? '' : Math.round((s.d / (ITEMS[s.id].tool?.dur || 1)) * 40)}|${s.w ?? ''}|${s.q ?? ''}` : '';
+      const s = v.s[i], T = s && ITEMS[s.id].tool, mun = T?.kind === 'bow' ? this.g.bow.n : undefined, k = s ? `${s.id}|${s.n}|${s.d === undefined ? '' : Math.round((s.d / (T?.dur || 1)) * 40)}|${s.w ?? ''}|${s.q ?? ''}|${mun ?? ''}` : '';
       if (b.k !== k) {
         b.k = k;
-        b.innerHTML = slotHTML(s, i + 1);
+        b.innerHTML = slotHTML(s, i + 1, mun);
       }
       cls(b, 'sel', v.sel === i);
     });
@@ -278,7 +280,7 @@ export class Hud {
       sty(P, 'opacity', on ? '1' : '0');
       if (on) sty(P, 'transform', `translate(${((_v.x * 0.5 + 0.5) * view.w).toFixed(1)}px,${((0.5 - _v.y * 0.5) * view.h).toFixed(1)}px)`);
     } else sty(P, 'opacity', '0');
-    sty(E.mira, 'opacity', cam.k1 > 0.5 || g.combat.charging || g.held?.tool?.kind === 'rod' ? '.9' : '0');
+    sty(E.mira, 'opacity', cam.k1 > 0.5 || g.combat.charging || g.bow.on || g.held?.tool?.kind === 'rod' ? '.9' : '0');
     if (this.perT > 0) {
       this.perT -= dt;
       const c = this.g.player.ctrl.pos, a = Math.atan2(this.perA[0] - c.x, this.perA[1] - c.z);

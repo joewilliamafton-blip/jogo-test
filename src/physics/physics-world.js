@@ -20,6 +20,7 @@ export const GROUP = {
   Q_CAM: grp(0xffff, G.STATIC | G.TREE),
   Q_SUN: grp(0xffff, G.STATIC),
   Q_ALL: grp(0xffff, G.STATIC | G.TREE | G.NOCAM | G.DYN | G.ANIMAL),
+  Q_FLECHA: grp(0xffff, G.STATIC | G.TREE | G.NOCAM | G.DYN), // bichos têm conta própria, pelo contorno do corpo
   Q_HIT: grp(0xffff, G.STATIC | G.TREE | G.NOCAM | G.DYN | G.ANIMAL),
 };
 const TILE = 64, STEP = 1 / 60;

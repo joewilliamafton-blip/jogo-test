@@ -509,7 +509,7 @@ export const telaRect = (k) => {
   return [(a + 1) / 512, 1 - (b + 1) / 192, (a + w - 1) / 512, 1 - (b + h - 1) / 192];
 };
 // Notebook: a mensagem vai aparecendo enquanto Ethan digita
-export const CARTA = 'Mãe,\n\nDeu certo! Consegui o trabalho e já estou voando.\nAqui dentro está um silêncio, todo mundo dorme.\nQuando pousar eu ligo. Guarda um pedaço do bolo.\n\nUm beijo,\nDavi';
+export const CARTA = 'Mãe,\n\nDeu certo! Consegui o trabalho e já estou voando.\nAqui dentro está um silêncio, todo mundo dorme.\nQuando pousar eu ligo. Guarda um pedaço do bolo.\n\nUm beijo,\nEthan';
 export function notebook() {
   const t = pinta(640, 416, () => {});
   t.n = -1;

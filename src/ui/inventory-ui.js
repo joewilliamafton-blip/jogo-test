@@ -152,7 +152,7 @@ export class InventoryUI {
   draw() {
     const g = this.g, inv = g.inv;
     for (const gr of [this.g1, this.g2]) if (gr) [...gr.children].forEach((c, i) => {
-      const s = gr.v.s[i], h = slotHTML(s, gr.v.main && i < HOT ? i + 1 : undefined);
+      const s = gr.v.s[i], h = slotHTML(s, gr.v.main && i < HOT ? i + 1 : undefined, g.bow.n);
       if (c.h !== h) c.innerHTML = c.h = h;
       c.classList.toggle('on', this.sel?.v === gr.v && this.sel.i === i);
       c.classList.toggle('fora', !!s && gr.v.main && !this.box && this.cat !== 'todos' && ITEMS[s.id].cat !== this.cat);

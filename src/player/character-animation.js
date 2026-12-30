@@ -1,6 +1,7 @@
 // Animação do personagem: marcha com pés travados no chão, IK de pernas e braços, ações por quadros-chave, nado, queda, escalada e posturas.
 import { Vector3, Quaternion, Euler, Matrix4 } from 'three';
 import { basis } from '../render/rig.js';
+import { NOCK } from '../systems/bow-model.js';
 import { CLIPS, POSES } from './clips.js';
 import { setupHand, grasp, poseFingers } from './hands.js';
 import { clamp, lerp, smoothstep, damp, angDiff, rnd, TAU } from '../utils/math.js';
@@ -84,6 +85,7 @@ const CARRY = {
   rod: [-0.24, -0.38, 0.20, -0.06, 0.72, 0.69, 0, -0.69, 0.72],
   cup: [-0.19, -0.27, 0.32, 0, 1, 0.05, 0, 0, 1],
   tool: [-0.25, -0.40, 0.16, -0.05, 0.42, 0.9, 0.2, -0.8, 0.4],
+  bow: [0.27, -0.42, 0.13, -0.04, 0.34, 0.94, 0.12, -0.94, 0.34], // na esquerda, deitado ao longo do corpo com a corda para cima
 };
 // Alvos em primeira pessoa (relativos aos olhos)
 const FPV = {
@@ -92,6 +94,7 @@ const FPV = {
   rod: [-0.18, -0.26, 0.42, 0.02, 0.58, 0.81, 0, -0.81, 0.58],
   cup: [-0.22, -0.24, 0.46, 0.05, 1, 0.05, 0.2, 0, 1],
   tool: [-0.25, -0.27, 0.42, 0.10, 0.88, 0.40, 0.80, -0.26, 0.52],
+  bow: [0.255, -0.275, 0.46, 0.20, 0.93, 0.30, -0.10, -0.28, 0.95],
 };
 
 class Foot {
@@ -137,6 +140,10 @@ export class Animator {
     }
     this.hold(0.016);
     this.armOrder = [this.arm[1], this.arm[0]]; // direita primeiro: a esquerda pode segurar o mesmo cabo
+    this.armArco = [this.arm[0], this.arm[1]]; // com o arco é o contrário: a direita vai até a corda dele
+    this.arcoM = new Matrix4();
+    this.corda = 0; // 0..1: dedos presos na corda
+    this.puxa = 0.2; // distância da mão ao punho do arco
     this.itemLocal = new Matrix4();
     this.tAxis = new Vector3(0, 1, 0);
     this.tEdge = new Vector3(0, 0, 1);
@@ -202,7 +209,8 @@ export class Animator {
   play(name, o = {}) {
     // Com ferramenta na direita, quem pega é a esquerda
     const c = (this.armed && ESQ[name]) || BANK[name];
-    if (this.clip) this.old = { c: this.clip.c, t: this.clip.t, w: this.cw, buf: Float32Array.from(this.buf) };
+    // Emendado no gesto anterior, mesmo que ele tenha acabado agora: as mãos seguem de onde estão
+    if (this.clip || this.cw > 0) this.old = { buf: Float32Array.from(this.buf) };
     this.clip = { name, c, dy: o.aimY === undefined || !c.hy ? 0 : clamp(o.aimY - c.hy, -0.75, 0.75), t: o.from || 0, sp: (o.speed || 1) * (c.vel || 1), hit: o.hit, end: o.end, done: false, hold: 0, loop: o.loop ?? c.loop, item: o.item, touch: o.touch && o.tip ? o.touch : null, tip: o.tip };
     // O corpo se abaixa ou se ergue pela altura em que a mão precisa ficar, não pela do alvo
     if (this.clip.touch) this.clip.dy = clamp(this.bite(this.clip, o.aimY) - c.hy, -0.6, 0.35);
@@ -710,18 +718,24 @@ export class Animator {
     }
 
     // ---- Braços ----
-    const held = o.held, carry = held?.carry;
-    this.armed = !!held;
+    const held = o.held, carry = held?.carry, arco = carry === 'bow';
+    this.armed = !!held && !arco; // o arco vai na esquerda e deixa a direita livre para pegar
     const fpv = k1 > 0.01 && (held || cw > 0.01);
     _qc.copy(rig.gq[B.chest]);
     // Referencial das ações: tronco; em 1ª pessoa acompanha a câmera
     _o.copy(S0).sub(rig.rest[B.chest]).applyQuaternion(_qc).add(rig.gp[B.chest]);
     this.head.copy(HEAD_OFF).sub(rig.rest[B.head]).applyQuaternion(rig.gq[B.head]).add(rig.gp[B.head]);
     if (fpv) {
-      _qf.setFromEuler(_e.set(-(o.lookPitch || 0), angDiff(yaw, o.lookYaw ?? yaw) + sw * 0.55 * cw, 0, 'YXZ'));
+      _qf.setFromEuler(_e.set(-(o.lookPitch || 0), angDiff(yaw, o.lookYaw ?? yaw) + (C?.mira ? 0 : sw * 0.55 * cw), 0, 'YXZ'));
       _c.set(0, cw > 0.02 && !C?.fp ? lerp(0, -0.09, cw) : 0, 0).applyQuaternion(_qf).add(this.head);
     }
-    for (const A of this.armOrder) {
+    // Mirando para cima ou para baixo os braços completam o que o tronco não inclina
+    if (arco && aim) _qc.premultiply(_q3.setFromAxisAngle(_g.set(1, 0, 0), -aim * 0.45));
+    if (this.lado !== arco) {
+      this.lado = arco;
+      this.ck = 0;
+    }
+    for (const A of arco ? this.armArco : this.armOrder) {
       const s = A.s, Rr = s < 0;
       // Balanço natural
       const am = gk * lerp(0.42, 0.72, run) * (1 - this.crouchK * 0.4), th = -s * am * cosp + (Rr && held ? 0.08 : 0.02), fl = lerp(0.24 + (th > 0 ? th * 0.6 : 0), 1.50 + th * 0.35, run) * (gk > 0.2 ? 1 : 0.75) + this.crouchK * 0.5, ab = lerp(0.16, 0.20, run) + this.crouchK * 0.08;
@@ -776,10 +790,10 @@ export class Animator {
         hw = r;
         A.pole.lerp(_g.set(s * 0.9, -0.2, -0.5), r);
       }
-      // Objeto carregado na mão direita
-      const ck = Rr && carry && CARRY[carry] ? (1 - this.swimK) * (1 - pk) * (1 - this.airK * 0.6) * (c.climb ? 0 : 1) * (carry === 'tool' ? (1 - k1) * 0 + k1 : 1) : 0;
-      this.ck = Rr ? damp(this.ck || 0, ck, 9, dt) : this.ck;
-      if (Rr && this.ck > 0.01 && carry) {
+      // Objeto carregado: na direita, ou na esquerda quando é o arco
+      const dono = Rr !== arco, ck = dono && carry && CARRY[carry] ? (1 - this.swimK) * (1 - pk) * (1 - this.airK * 0.6) * (c.climb ? 0 : 1) * (carry === 'tool' ? (1 - k1) * 0 + k1 : 1) : 0;
+      if (dono) this.ck = damp(this.ck || 0, ck, 9, dt);
+      if (dono && this.ck > 0.01 && carry) {
         const bob = gk * 0.022 * Math.sin(ph * 2), sd = gk * 0.02 * cosp;
         target(CARRY[carry], A, _qc, _o, _b, _q2);
         _b.y += bob;
@@ -826,6 +840,20 @@ export class Animator {
         const po = C.po;
         A.pole.lerp(_g.set(s * (po ? po[0] : 0.62), po ? po[1] : -0.62, po ? po[2] : -0.42).applyQuaternion(_qc), w);
       }
+      // Dedos na corda: a direita segue a puxada no referencial do arco, que já está no lugar
+      if (arco && Rr && this.corda > 0.002) {
+        const k = this.corda * (1 - pk), M = this.arcoM;
+        _d.setFromMatrixColumn(M, 1);
+        _u.setFromMatrixColumn(M, 2);
+        basis(_q2, _d, _u).multiply(A.rq);
+        _b.set(0, NOCK - 0.012, -this.puxa).applyMatrix4(M).sub(_g.copy(A.go).applyQuaternion(_q2));
+        A.W.lerp(_b, k);
+        if (hw < 0.01) A.Q.copy(_q2);
+        else A.Q.slerp(_q2, k);
+        hw = Math.max(hw, k);
+        // Cotovelo para trás, na linha da flecha e um pouco acima dela; de dentro dos olhos ele desce, para não tapar a vista
+        A.pole.lerp(_g.set(-0.45, lerp(0.10, -0.75, k1), 0).applyQuaternion(_qc).addScaledVector(_u, -0.9).normalize(), k);
+      }
       // Clavícula acompanha braço erguido
       _d.subVectors(A.W, sh);
       const el = clamp(_d.y / (this.L1 + this.L2)), fw = clamp((_d.x * Math.sin(bodyYaw) + _d.z * Math.cos(bodyYaw)) / 0.6, -0.5, 1);
@@ -852,7 +880,7 @@ export class Animator {
       }
       rig.setG(A.h, _q2);
       // Dedos: soltos, em punho ou em volta do cabo
-      const hide = cw > 0.05 && C && C.tool === 'hide', cabo = Rr ? held && !hide && !(pk > 0.5) : C?.grip && w > 0.3;
+      const hide = cw > 0.05 && C && C.tool === 'hide', cabo = dono ? held && !hide && !(pk > 0.5) : !Rr && C?.grip && w > 0.3;
       let want = lerp(0.28, 0.72, run) + this.swimK * -0.1;
       if (pk > 0 && PO?.f !== undefined) want = lerp(want, PO.f, pk);
       if (pk > 0 && PO?.dedos) want = lerp(want, PO.dedos[s > 0 ? 'L' : 'R'], pk);
@@ -875,7 +903,10 @@ export class Animator {
         this.tEdge.set(0, 0, 1).applyQuaternion(_q3);
         this.itemLocal.compose(_g, _q3, _one);
         this.itemM.multiplyMatrices(this.rootM, this.itemLocal);
-      } else this.itemL.compose(_g, _q3, _one).premultiply(this.rootM);
+      } else {
+        this.arcoM.compose(_g, _q3, _one);
+        this.itemL.multiplyMatrices(this.rootM, this.arcoM);
+      }
     }
     rig.gs[B.head] = 1;
     rig.upload();

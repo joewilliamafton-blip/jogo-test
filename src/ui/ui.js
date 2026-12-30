@@ -358,6 +358,7 @@ export class UI {
     this.wheel.close();
     if (g.build.mode) g.build.cancel();
     if (g.fish.state) g.fish.stop();
+    g.bow.desiste();
     if (tab === 'mapa') this.panel.pages.mapa.chart = this.chart;
     this.panel.open(tab, arg);
     g.menu = true;

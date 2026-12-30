@@ -76,7 +76,8 @@ export class Player {
     this.tip = def ? tipOf(itemGeo(def.model)) : null;
     if (!def) return;
     this.anim.hold(gripOf(itemGeo(def.model)) * (def.s || 1));
-    const m = (this.itemMesh = new Mesh(itemGeo(def.model), def.carry === 'rod' && this.g.rodMat ? this.g.rodMat : this.itemMat));
+    // O arco na mão tem forma própria, que verga com a corda
+    const m = (this.itemMesh = new Mesh(def.carry === 'bow' ? this.g.bow.vivo.geo : itemGeo(def.model), def.carry === 'rod' && this.g.rodMat ? this.g.rodMat : this.itemMat));
     m.matrixAutoUpdate = false;
     m.frustumCulled = false;
     cast(m, true, false);
@@ -92,7 +93,9 @@ export class Player {
     const c = this.ctrl, cam = this.cam, an = this.anim;
     c.frame(alpha);
     const showItem = this.item && !this.hideItem && !(an.clip && (an.clip.c.tool === 'hide')) && !c.climb && !(an.poseK > 0.5);
-    an.update(dt, c, { k1: cam.k1, lookYaw: o.lookYaw ?? cam.yaw + Math.PI, lookPitch: cam.pitch, held: showItem ? this.item : null, aimPitch: cam.pitch, aimK: o.aimK || 0, effort: this.effort, lid: o.lid || 0, gripAny: !!this.item });
+    const bow = this.g.bow, arco = this.item?.carry === 'bow';
+    bow?.pose(dt, an);
+    an.update(dt, c, { k1: cam.k1, lookYaw: o.lookYaw ?? cam.yaw + Math.PI, lookPitch: cam.pitch, held: showItem ? this.item : null, aimPitch: cam.pitch, aimK: arco && bow ? bow.k : 0, effort: this.effort, lid: o.lid || 0, gripAny: !!this.item });
     const m = this.mesh;
     m.matrix.copy(an.rootM);
     m.matrixWorld.copy(an.rootM);
@@ -108,10 +111,11 @@ export class Player {
     this.watch.frame(dt, an.rootM, m.visible && !this.close, fp || cam.dist < 1.6);
     if (this.itemMesh) {
       this.itemMesh.visible = !!showItem && this.visible && !this.close;
-      this.itemMesh.matrix.copy(an.itemM);
+      this.itemMesh.matrix.copy(arco ? an.itemL : an.itemM);
       if (this.item.s) this.itemMesh.matrix.scale(_s.setScalar(this.item.s));
       this.itemMesh.matrixWorld.copy(this.itemMesh.matrix);
     }
+    bow?.frame(an, arco && this.itemMesh?.visible);
     an.eyes(this.eye);
     // Roupa molhada: sobe até a linha d'água e seca aos poucos
     const deep = c.depth > 0.05 ? (c.swim ? 2.2 : c.depth + 0.12) : 0, W = this.wet, rain = o.rain || 0;

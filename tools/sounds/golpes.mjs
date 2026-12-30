@@ -225,6 +225,32 @@ export default {
   // ---- Armas ----
   vento1: { n: 4, lu: -29, f: (r) => whoosh(r.r(0.30, 0.36), 320, r.r(900, 1250), 1.1, r) },
   vento2: { n: 3, lu: -26, f: (r) => whoosh(r.r(0.44, 0.52), 190, r.r(560, 740), 1.2, r, 0.56) },
+  // Arco: a madeira range enquanto verga; a corda estala e a flecha sai; a ponta crava
+  arcoPuxa: { n: 3, lu: -30, f(r) {
+    const o = buf(0.95);
+    creak(o, 0.02, 0.62, (u) => 14 + 46 * u * u, [[310, 0.018, 1], [690, 0.010, 0.8], [1480, 0.005, 0.5]], 0.34, r, { env: (u) => 0.2 + u ** 1.2, jit: 0.3 });
+    puff(o, 0, 0.55, 700, 3600, 0.05, r, { rise: 0.7 });
+    hit(o, 0.01, 0.0016, r.r(1500, 2300), 1, 0.16, r);
+    return o;
+  } },
+  arcoSolta: { n: 4, lu: -20, f(r) {
+    const o = buf(0.7), f = r.r(118, 134);
+    // Corda: estalo seco e um tom grave que morre logo
+    modes(o, 0.002, [[f, 0.050, 0.9], [f * 2.02, 0.032, 0.55], [f * 3.05, 0.020, 0.40], [f * 5.1, 0.010, 0.28]], 0.75, { bend: 0.5, at: 0.0012 });
+    hit(o, 0.002, 0.0015, r.r(2300, 3400), 0.8, 0.8, r);
+    hit(o, 0.003, 0.007, r.r(520, 760), 0.9, 0.5, r);
+    mix(o, whoosh(0.34, 900, r.r(2600, 3400), 1.0, r, 0.22), 0.004, 0.34);
+    return o;
+  } },
+  flechaCrava: { n: 4, lu: -21, f(r) {
+    const o = buf(0.7), f = r.r(196, 240);
+    thud(o, 0.002, r.r(120, 150), 0.020, 0.6);
+    hit(o, 0.002, 0.0013, r.r(2200, 3300), 0.8, 0.9, r);
+    strike(o, 0.002, dense(r, f * 1.6, 5200, 18, 0.020, { damp: 0.6, tilt: 0.2 }), 0.30, r, { exc: 0.003 });
+    // A haste treme depois de parar
+    for (let i = 0; i < 7; i++) modes(o, 0.012 + i * 0.026, [[f, 0.012, 1], [f * 2.7, 0.007, 0.5]], 0.30 * 0.66 ** i, { at: 0.002 });
+    return o;
+  } },
   carne: { n: 4, lu: -21, f(r) {
     const o = buf(0.5);
     thud(o, 0.002, r.r(82, 104), 0.034, 1.1);

@@ -100,6 +100,8 @@ ul { list-style: none; }
 .casa { position: relative; width: var(--q); height: var(--q); border-radius: calc(var(--u) * 8); background: rgba(14, 15, 17, .60); box-shadow: inset 0 0 0 1px rgba(245, 244, 239, .18); display: grid; place-items: center; }
 .casa .ico { width: 88%; }
 .casa b { position: absolute; right: calc(var(--u) * 4); bottom: calc(var(--u) * 2); font-size: max(9.5px, calc(var(--u) * 10.500)); text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.casa b.mun { bottom: auto; top: calc(var(--u) * 1); }
+.casa b.mun.zero { color: var(--coral); }
 .casa s { position: absolute; left: 12%; right: 12%; bottom: calc(var(--u) * 3); height: calc(var(--u) * 3); border-radius: 2px; background: rgba(0, 0, 0, .55); overflow: hidden; }
 .casa s i { position: absolute; inset: 0; background: var(--folha); transform-origin: 0 50%; }
 .casa s.agua i { background: var(--ceu); }

@@ -60,6 +60,8 @@ add('arma', [
   ['faca', 'Faca de caça', 0.3, 1, 'Leve e rápida. Aproveita melhor a carne e o couro de um animal.', T('knife', { dur: 240, dmg: 15, stam: 4, reach: 1.9 })],
   ['lanca', 'Lança de pedra', 1.3, 1, 'Alcance longo e golpe reto.', T('spear', { dur: 100, dmg: 26, stam: 9, reach: 3.0, carry: 'spear' })],
   ['lancaF', 'Lança de obsidiana', 1.4, 1, 'Ponta de vidro vulcânico. A melhor arma da ilha.', T('spear', { dur: 190, dmg: 42, stam: 9, reach: 3.1, carry: 'spear' })],
+  ['arco', 'Arco de caça', 0.8, 1, 'Segure o ataque para puxar a corda e solte para atirar. Quanto mais puxada, mais longe e mais forte. Usa flechas.', T('bow', { dur: 160, dmg: 6, stam: 5, reach: 1.7, carry: 'bow' })],
+  ['flecha', 'Flecha de pedra', 0.05, 24, 'Ponta lascada e três penas. Dá para arrancar do alvo e usar de novo.', { den: 0.6 }],
 ]);
 const F = (h, w, o = {}) => ({ food: { h, w, ...o }, den: 0.9 });
 add('comida', [
@@ -146,6 +148,8 @@ export const RECIPES = [
   R('clava', 1, [['galho', 3], ['fibra', 2]], { g: 'Armas' }),
   R('vara', 1, [['galhoG', 3], ['fibra', 3], ['linha|corda', 1]], { g: 'Ferramentas' }),
   R('lanca', 1, [['galhoG', 2], ['fibra', 2], ['pedra', 1]], { g: 'Armas' }),
+  R('arco', 1, [['galhoG', 2], ['corda', 1], ['fibra', 2]], { g: 'Armas' }),
+  R('flecha', 4, [['galho', 2], ['pedra', 1], ['pena', 2], ['fibra', 1]], { g: 'Armas' }),
   R('lamina', 1, [['pedra', 2]], { g: 'Materiais' }),
   R('enxada', 1, [['galho', 2], ['lamina', 1], ['fibra', 3]], { g: 'Ferramentas' }),
   R('martelo', 1, [['pedra', 1], ['galho', 1], ['corda', 1]], { g: 'Ferramentas' }),

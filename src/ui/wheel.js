@@ -93,7 +93,7 @@ export class Wheel {
       o.name = it.name;
       o.go = o.i === v.sel ? 'Guardar' : clean ? 'Beber' : T || it.seed ? 'Segurar' : it.wear ? 'Vestir' : it.food ? 'Comer' : 'Usar';
       o.ok = true;
-      o.html = slotHTML({ ...s, n: o.n });
+      o.html = slotHTML({ ...s, n: o.n }, undefined, this.g.bow.n);
       return o;
     });
   }

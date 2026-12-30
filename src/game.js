@@ -17,6 +17,7 @@ import { Player } from './player/player.js';
 import { CLIPS } from './player/clips.js';
 import { Survival, COST } from './player/survival.js';
 import { Combat } from './player/combat.js';
+import { Archery } from './player/archery.js';
 import { Equipment } from './player/equipment.js';
 import { Inventory, HOT } from './systems/inventory.js';
 import { Drops } from './systems/drops.js';
@@ -86,6 +87,7 @@ export class Game {
     this.phys.pre.push((dt) => this.player.fixed(dt));
     this.surv = new Survival(this);
     this.combat = new Combat(this);
+    this.bow = new Archery(this);
     this.drops = new Drops(this);
     this.grab = new Grab(this);
     this.trees = new Trees(this);
@@ -101,7 +103,7 @@ export class Game {
     this.explore = new Explore(this);
     this.lights = new Lights(this);
     this.amb = new Ambience(this);
-    this.inter.register(this.drops, this.trees, this.res, this.farm, this.build);
+    this.inter.register(this.drops, this.bow, this.trees, this.res, this.farm, this.build);
     // Cratera: ponto mais alto da lava
     let c = null;
     for (const p of this.water.lavaPts) if (!c || p.y > c.y) c = p;
@@ -408,6 +410,7 @@ export class Game {
         if (this.busy === 'charge') this.stopAct();
       }
       if (this.combat.blocking) this.combat.unblock();
+      this.bow.desiste();
       this.equip.holdAtk = false;
       if (!this.cine && !this.menu) cam.look(I.look.x, I.look.y);
       return;
@@ -490,6 +493,7 @@ export class Game {
     if (P.block && this.fish.state) this.fish.stop();
     else if (!!H.block !== this.combat.blocking) this.combat.block(!!H.block);
     this.combat.update(dt, !!H.attack);
+    this.bow.update(dt, !!H.attack);
     if (cam.first && !this.busy && !c.climb && !this.sitting) c.face = c.swim && m < 0.1 ? null : cam.yaw + Math.PI;
     else if (!cam.first && !this.busy && !this.sitting && c.face !== null) c.face = null;
   }
@@ -607,7 +611,7 @@ export class Game {
     const D = P.dof, F = this.focusPull;
     if (F) D.set(damp(D.x, F.k, 5, dt), damp(D.y, F.d, 6, dt), F.r, F.near || 0);
     else {
-      const t = this.menu ? 1 : this.sitting ? 0.55 : this.combat.charging || this.fish.state ? 0.35 : BUDGET.dof;
+      const t = this.menu ? 1 : this.sitting ? 0.55 : this.combat.charging || this.bow.on || this.fish.state ? 0.35 : BUDGET.dof;
       D.x = damp(D.x, P.q ? t : this.menu ? 1 : 0, 5, dt);
       if (D.x < 0.004 && !t) D.x = 0;
       D.y = damp(D.y, this.menu ? 1.6 : Math.max(2.5, this.player.cam.dist + 1.5), 5, dt);
@@ -729,7 +733,7 @@ export class Game {
     P.effort = damp(P.effort, clamp((c.speed - 3) / 3.2) * 0.8 + (this.busy === 'work' ? 0.5 : 0) + clamp(1 - s.st / 45) * 0.55, 0.9, dt);
     P.frame(dt, this.phys.alpha, { rain: s.shelter ? 0 : W.rain, dry: 0.008 + this.build.heatAt(c.pos) * 0.05 + (this.sky.day || 0) * 0.006 * clamp((W.temp - 12) / 18) });
     if (this.dead) this.dead.t += dt;
-    P.camera(dt, { aim: this.combat.charging || this.combat.blocking, build: !!this.build.mode });
+    P.camera(dt, { aim: this.combat.charging || this.combat.blocking || this.bow.on, build: !!this.build.mode });
 
     // Sistemas
     this.equip.update(dt);
@@ -739,6 +743,7 @@ export class Game {
     this.trees.update(dt);
     this.mining.update(dt);
     this.drops.update(dt);
+    this.bow.tick(dt);
     this.grab.update(dt);
     this.craft.update(dt);
     this.build.update(dt, hours, secs);
