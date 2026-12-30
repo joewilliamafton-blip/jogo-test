@@ -14,7 +14,7 @@ export const CUT = { notebook: 0, janela: 8.6, motor: 15.0, estouro: 19.9, panic
 export const ORDER = Object.keys(CUT);
 export const LINES = [
   [0.8, '— Sessenta e um… sessenta e dois…', 3.2], [4.2, '— Sessenta e três. Fechou a conta.', 2.5], [6.9, '— E o seis A, não dorme?', 1.9], [8.9, '— Só quando pousar.', 1.8],
-  [11.6, '— Que luz é aquela?', 2.0], [17.9, '— O motor! O motor está pegando fogo!', 2.7], [23.5, '— Que porra é essa? Justo no dia que eu ia viajar.', 3.7], [27.7, '— Todo mundo sentado! Cintos! Agora!', 2.5],
+  [11.6, '— Que luz é aquela?', 2.0], [17.8, '— O motor! O motor está pegando fogo!', 2.0], [23.5, '— Que porra é essa? Justo no dia que eu ia viajar.', 3.7], [27.7, '— Todo mundo sentado! Cintos! Agora!', 2.5],
   [30.8, '— Fogo no motor um!', 1.7], [32.7, '— Não apaga! Está puxando para a esquerda!', 2.5], [35.4, '— Controle, Rotasul quatro um sete. Controle?', 2.8], [38.4, '— Terra! Tem terra à frente!', 2.0],
   [46.1, '— O cartão! Façam o que está no cartão!', 2.9], [49.5, '— Máscara no rosto! Respira!', 2.8], [53.7, '— Aperta o cinto! Mais forte!', 2.8], [57.7, '— Posição de impacto! Cabeça baixa!', 2.6], [60.5, '— Cabeça baixa! Ninguém levanta!', 2.3],
   [82.7, 'Fumaça. Gosto de sangue na boca. Estou vivo.', 3.4], [87.3, 'O corredor fechou. Preciso sair daqui.', 3.2],
@@ -22,7 +22,7 @@ export const LINES = [
 export const BOOM = 17.2, BOOM2 = 20.75, PONTA_T = 68.0, RABO_T = 69.2, HIT1 = 75.65, HIT2 = 77.0;
 // Deixas de som, disparadas uma vez quando o relógio passa por elas
 export const CUES = [
-  [0, 'cabine'], [11.4, 'clarao'], [15.9, 'estilhaco'], [BOOM, 'explode'], [22.8, 'panico'], [24, 'sino'], [24.4, 'mascaras'], [27.05, 'fecha'], [29.5, 'guarda'], [30.5, 'cockpit'], [37.8, 'terreno'], [45.9, 'cabine2'], [59.9, 'gritos'],
+  [0, 'cabine'], [11.4, 'clarao'], [15.9, 'estilhaco'], [BOOM, 'explode'], [CUT.estouro, 'estouro'], [BOOM2, 'explode2'], [22.8, 'panico'], [24, 'sino'], [24.4, 'mascaras'], [27.05, 'fecha'], [29.5, 'guarda'], [30.5, 'cockpit'], [37.8, 'terreno'], [CUT.queda, 'queda'], [45.9, 'cabine2'], [59.9, 'gritos'],
   [62.9, 'fora'], [PONTA_T, 'rasga'], [RABO_T, 'rasga2'], [70.9, 'mergulho'], [75.3, 'dentro'], [HIT1, 'batida'], [HIT2, 'batida2'], [77.9, 'agua'], [80.1, 'praia'],
 ];
 // O que o jogador cumpre junto com Davi: [nome, quando aparece, quando ele faz sozinho, duração do gesto, texto do botão]
@@ -33,7 +33,7 @@ const SX = COL[2], SZ = seatZ(6) - 0.03, CX = PILOTO.x, CZ = PILOTO.z;
 const BOLA = { ...FX.smoke, add: 3.2, a: 0.55, g: -1, drag: 1.6 };
 const FORA = { estouro: 1, queda: 1, fora: 1, rasga: 1, mergulho: 1 };
 // Planos em que a ilha de verdade aparece; nos outros ela nem é desenhada
-const PERTO = { rasga: 1, mergulho: 1, impacto: 1 };
+const PERTO = { rasga: 1, mergulho: 1, impacto: 1, preto: 1 };
 export const deFora = (S) => !!FORA[S];
 // Olhos de Davi: [segundo, giro para a esquerda, para cima, inclinação, campo de visão, corpo para a esquerda, alto, frente]
 const OLHOS = [
