@@ -42,7 +42,7 @@ def zoom(im, z, cx=.5, cy=.5, dx=0, dy=0):
     w, h = W / z, H / z; l = min(max(cx * W - w * cx + dx, 0), W - w); t = min(max(cy * H - h * cy + dy, 0), H - h)
     return im.resize((W, H), Image.BICUBIC, box=(l, t, l + w, t + h))
 # Tremor de câmera nos golpes: quadro, força em pixels, duração
-TREME = [(248, 16, 7), (869, 9, 5), (1660, 22, 16), (1705, 20, 11), (1716, 12, 12), (1774, 7, 14), (1800, 22, 16), (1843, 34, 8), (1857, 14, 6), (1893, 9, 5), (1907, 9, 5), (2032, 12, 3), (2110, 5, 4), (2135, 5, 4), (2160, 5, 4), (2378, 9, 9), (2534, 7, 8), (2708, 8, 12)]
+TREME = [(248, 16, 7), (1660, 22, 16), (1705, 20, 11), (1716, 12, 12), (1774, 7, 14), (1800, 22, 16), (1843, 34, 8), (1857, 14, 6), (1893, 9, 5), (1907, 9, 5), (2032, 12, 3), (2110, 5, 4), (2135, 5, 4), (2160, 5, 4), (2378, 9, 9), (2534, 7, 8), (2708, 8, 12)]
 CORTE = {n: i for i, c in enumerate(CUT) for n in range(c['f'], c['f'] + c['n'])}
 MENU = {}
 def menu(k):
@@ -175,8 +175,9 @@ def por_cima(q, n):
     if 2091 <= n < 2563: poe(q, 'EMDEV', sai((n - 2090) / 5))
     if 263 <= n < 302 and (n // 6) % 2 == 0: poe(q, 'VOLTA')
     if 302 <= n < 350: poe(q, 'PAUSA')
+    vez = max([e.get('n0', e['a']) for e in PL if e['tp'] != 'gig' and e['a'] <= n < e['b']], default=0)
     for e in PL:
-        if not e['a'] <= n < e['b']: continue
+        if not e['a'] <= n < e['b'] or e['tp'] != 'gig' and e.get('n0', e['a']) != vez: continue
         if e['tp'] == 'fala' and (1382 <= e['n0'] < 1430 or 2053 <= e['n0'] < 2088 or n >= 2560): continue
         if e['tp'] == 'fala': u = sai((n - e['n0'] + 1) / 3); poe(q, e['id'], u, dy=16 * (1 - u) - (590 if 960 <= e['n0'] < 1004 else 0))
         elif e['tp'] == 'cine': poe(q, e['id'], sua((n - e['a'] + 1) / 3) * sua((e['b'] - n) / 3))

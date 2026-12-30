@@ -25,7 +25,7 @@ C = [
  (780, 'agora-mp_machado', 17, 1, dict(rot='D', var=8)),
  (808, 'v1-armasP', 0, 1, dict(rot='A')),
  (841, 'agora-armasP', 33, 1, dict(rot='D', var=8)),
- (862, 'agora-golpeP', 20, 1, dict(rot='D', soco=.10)),
+ (862, 'agora-mCai', 14, 1, dict(rot='D', soco=.10)),
  (875, 'v1-pegaP', 9, 1, dict(rot='A')),
  (962, 'agora-pegaP', 12, 1, dict(rot='D', soco=.10)),
  (1004, 'fone', 0, 1, dict()),
@@ -42,7 +42,7 @@ C = [
  (1534, 'v1-ponto', 0, 0.82, dict(rot='A')),
  (1606, 'agora-quase', 23, 1, dict(lb=1, entra=14)),
  (1660, 'agora-boom', 0, 1, dict(lb=1)), (1686, 'agora-estouro', 0, 1, dict(lb=1)), (1716, 'agora-panico', 0, 1, dict(lb=1)), (1734, 'agora-cockpit', 0, 1, dict(lb=1, lento=.05)), (1752, 'agora-queda', 0, 1, dict(lb=1)),
- (1774, 'agora-asa2', 0, 1, dict(lb=1)), (1788, 'agora-rasga', 0, 1, dict(lb=1)), (1816, 'agora-mergulha', 0, 1, dict(lb=1)), (1843, 'agora-bate', 4, 1, dict(lb=1)), (1851, None, 0, 1, dict(lb=1)),
+ (1774, 'agora-asa2', 0, 1, dict(lb=1)), (1788, 'agora-rasga', 0, 1, dict(lb=1)), (1816, 'agora-mergulha', 14, 1, dict(lb=1)), (1843, 'agora-bate', 4, 1, dict(lb=1)), (1851, None, 0, 1, dict(lb=1)),
  # Mecânicas, no compasso da música: dez quadros por tempo
  (1857, 'agora-mCai', 0, 1, dict()), (1864, 'agora-mCai', 36, 1.9, dict(soco=.09)), (1877, 'agora-mMina', 12, 1, dict(soco=.09)), (1897, 'agora-mCarpir', 4, 1, dict(soco=.09)), (1937, 'agora-mPlanta', 0, 1, dict(soco=.09)), (1957, 'agora-mCresce', 2, 1.35, dict(soco=.09)), (1987, 'agora-mPesca', 2, 1, dict(soco=.09)), (2007, 'agora-mCozinha', 0, 1, dict(soco=.09)), (2017, 'agora-mLuta', 13, 1, dict(soco=.09)),
  # D — o que vem

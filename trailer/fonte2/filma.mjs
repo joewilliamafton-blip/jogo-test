@@ -23,7 +23,7 @@ for (const it of lista.split(',')) {
     const T = await p.evaluate((i) => E.abre(i), id), n = Math.round(T * FPS), pasta = `${dir}/${ver}-${id}`;
     if (am !== 'e' && !process.env.SOMA) fs.rmSync(pasta, { recursive: true, force: true });
     fs.mkdirSync(pasta, { recursive: true });
-    const fx = /^(\d+)-(\d+)$/.exec(am), tem = (i) => fs.existsSync(`${pasta}/${String(i).padStart(4, '0')}.jpg`), quer = new Set((fx ? [...Array(+fx[2] - +fx[1] + 1).keys()].map((k) => k + +fx[1]) : am === 'e' ? [...Array(n).keys()].filter((i) => !tem(i)) : +am ? [...Array(+am)].map((_, k) => Math.round((k * (n - 1)) / Math.max(1, am - 1))) : [...Array(n).keys()]));
+    const fxs = am.split('+').map((q) => /^(\d+)-(\d+)$/.exec(q)), fx = fxs.every(Boolean), tem = (i) => fs.existsSync(`${pasta}/${String(i).padStart(4, '0')}.jpg`), quer = new Set((fx ? fxs.flatMap((m) => [...Array(+m[2] - +m[1] + 1).keys()].map((k) => k + +m[1])) : am === 'e' ? [...Array(n).keys()].filter((i) => !tem(i)) : +am ? [...Array(+am)].map((_, k) => Math.round((k * (n - 1)) / Math.max(1, am - 1))) : [...Array(n).keys()]));
     if (process.env.SOMA) for (const i of [...quer]) if (tem(i)) quer.delete(i);
     if (!quer.size) { console.log(ver, id, 'já gravado'); await c.close(); continue; }
     const pri = Math.min(...quer), ult = Math.max(...quer);
