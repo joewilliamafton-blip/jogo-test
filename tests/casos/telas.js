@@ -151,7 +151,7 @@ const roteiro = async (H, g) => {
   g.inv.add('machado', 1);
   g.inv.add('tocha', 2);
   H.pop();
-  for (const t of ['Anotação guardada no diário: Quarto ano', 'Um graxaim levou: Carne assada. Guarde comida em caixas.', 'Mochila cheia.']) __bus.emit('toast', { t, k: 'warn' });
+  for (const t of ['Anotação guardada no diário: Quarto ano', 'Um graxaim levou: Carne assada. Acerte antes que suma ou guarde comida em caixas.', 'Mochila cheia.']) __bus.emit('toast', { t, k: 'warn' });
   __bus.emit('legend', { t: 'Se alguém encontrar isto: o farol ainda funciona. Falta a lente, e eu sei onde ela está.', T: 6 });
   __bus.emit('place', { id: 'x', name: 'Estação Boreal', sub: 'Expedição de 1978' });
   q(14);

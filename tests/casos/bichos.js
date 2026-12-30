@@ -285,6 +285,13 @@ export default [
       roubou = !g.drops.list.has(D);
     }
     H.ok('graxaim furta comida largada no chão', roubou, a.st);
+    H.run(20);
+    const lev = a.leva, bo = lev && a.mouth(p.clone()), e = lev?.m.matrix.elements;
+    H.ok('e foge com ela na boca', lev?.id === 'carneA' && g.scene.children.includes(lev.m) && Math.hypot(e[12] - bo.x, e[14] - bo.z) < 0.35 && a.want > 2, { leva: lev?.id, want: a.want });
+    a.hurt(4, p.x, p.z);
+    const volta = [...g.drops.list].find((d) => d.id === 'carneA');
+    H.ok('acertado, larga a comida no chão', !a.leva && !!volta && !(lev && g.scene.children.includes(lev.m)), { volta: !!volta });
+    if (volta) g.drops.remove(volta);
     // Tartaruga na areia se recolhe; cabra dá cabeçada
     H.at(-82, 320, 0);
     H.hora(11);

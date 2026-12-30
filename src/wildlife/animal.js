@@ -1,4 +1,5 @@
 // Um animal: memória, sentidos, decisões e deslocamento. O corpo só existe quando está perto do jogador.
+import { Quaternion, Vector3 } from 'three';
 import { SPECIES, ROCKS } from '../world/tree-models.js';
 import { BUILDS, ITEMS } from '../systems/items.js';
 import { GROUP } from '../physics/physics-world.js';
@@ -6,6 +7,7 @@ import { FX } from '../world/particles.js';
 import { bus } from '../utils/events.js';
 import { angDiff, approach, clamp, lerp, rnd, smoothstep, turnTo, TAU } from '../utils/math.js';
 
+const _p = new Vector3(), _c = new Vector3(), _um = new Vector3(1, 1, 1), _q = new Quaternion(), _d = new Quaternion(), CIMA = new Vector3(0, 1, 0), FRENTE = new Vector3(0, 0, 1);
 const OFFS = [0, 0.32, -0.32, 0.68, -0.68, 1.1, -1.1, 1.65, -1.65, 2.4, -2.4, Math.PI];
 const FUR = { veado: [0.42, 0.26, 0.13], javali: [0.16, 0.12, 0.09], coelho: [0.40, 0.32, 0.22], graxaim: [0.34, 0.31, 0.27], cabra: [0.80, 0.77, 0.70], onca: [0.07, 0.06, 0.06], iguana: [0.2, 0.3, 0.1] };
 
@@ -104,7 +106,7 @@ export class Animal {
     this.body.onStep = null;
     this.w.give(this);
     this.body = null;
-    this.carry = null;
+    this.engole();
   }
 
   // ---- Longe do jogador: vida resumida ----
@@ -333,6 +335,38 @@ export class Animal {
     this.go(best.mesh.position.x, best.mesh.position.z, this.D.trot * 0.8);
     return true;
   }
+  // Foge com a comida atravessada na boca; acertado, larga e ela volta para o chão
+  abocanha(d) {
+    this.engole();
+    const it = ITEMS[d.id], m = this.g.addMesh(it.model), G = m.geometry;
+    G.boundingBox || G.computeBoundingBox();
+    const s = G.boundingBox.getSize(new Vector3());
+    // Lado mais comprido do objeto fica de través, como cachorro com graveto
+    this.leva = { id: d.id, n: d.n, extra: d.extra, m, c: G.boundingBox.getCenter(new Vector3()), t: 12, gy: s.z > s.x && s.z >= s.y ? Math.PI / 2 : 0, gz: s.y > s.x && s.y > s.z ? Math.PI / 2 : 0 };
+    this.g.drops.remove(d);
+    this.boca(0);
+  }
+  boca(dt) {
+    const o = this.leva;
+    if ((o.t -= dt) < 0) return this.engole();
+    this.mouth(_p);
+    _q.setFromAxisAngle(CIMA, this.yaw + o.gy).multiply(_d.setFromAxisAngle(FRENTE, o.gz));
+    _p.sub(_c.copy(o.c).applyQuaternion(_q));
+    _p.y -= 0.012;
+    o.m.matrix.compose(_p, _q, _um);
+    o.m.matrixWorldNeedsUpdate = true;
+  }
+  engole() {
+    if (this.leva) this.g.dropMesh(this.leva.m);
+    this.leva = null;
+  }
+  larga() {
+    const o = this.leva;
+    if (!o) return;
+    this.engole();
+    this.mouth(_p);
+    this.g.drops.spawn(o.id, o.n, _p.x, _p.y + 0.05, _p.z, [rnd(-0.5, 0.5), 1.4, rnd(-0.5, 0.5)], o.extra);
+  }
   turtle() {
     const W = this.g.world;
     if (this.swim) {
@@ -496,9 +530,9 @@ export class Animal {
       this.go(d.mesh.position.x, d.mesh.position.z, this.D.trot * 0.8);
       if (Math.hypot(this.gx - this.x, this.gz - this.z) < 0.55) {
         const nm = ITEMS[d.id].name;
-        this.g.drops.remove(d);
+        this.abocanha(d);
         this.emit('steal');
-        if (this.dp < 45) bus.emit('toast', { t: `Um graxaim levou: ${nm}. Guarde comida em caixas.`, k: 'warn' });
+        if (this.dp < 45) bus.emit('toast', { t: `Um graxaim levou: ${nm}. Acerte antes que suma ou guarde comida em caixas.`, k: 'warn' });
         this.flee(P.x, P.z, 9);
         return this.escape();
       }
@@ -940,6 +974,7 @@ export class Animal {
       return;
     }
     this.hp -= n;
+    this.larga();
     const k = clamp(n / this.maxHp, 0.15, 1), f = (o.heavy ? 5.2 : 2.6) / Math.sqrt(0.5 + this.D.r * 3);
     this.kx = Math.sin(a) * f;
     this.kz = Math.cos(a) * f;
@@ -1049,6 +1084,7 @@ export class Animal {
       b.update(Math.min(this.skip, 0.1), this);
       this.skip = 0;
     }
+    if (this.leva) this.boca(dt);
     if (this.pb) {
       const q = this.pb.rb, y = this.yy + this.cyc + this.air;
       q.setNextKinematicTranslation({ x: this.x, y: this.swim ? this.yy : y, z: this.z });
