@@ -215,9 +215,9 @@ export const MATS = {
 };
 const SUC = 'sucata|tabua';
 export const CASA = {
-  piso: { name: 'Piso', curto: 'Piso', desc: 'Toda casa começa por ele. Ganha estacas sozinho em terreno torto ou na beira da água, e serve de andar de cima.',
+  piso: { name: 'Piso', curto: 'Piso', desc: 'Vai no chão, na beira da água ou no alto, como andar de cima. Em terreno torto ganha estacas sozinho.',
     need: { palha: [['galho', 4], ['folhas', 4]], bambu: [['bambu', 5], ['corda', 1]], madeira: [['tabua', 5], ['madeira', 1]], pedra: [['pedra', 10]], ferro: [['lingote', 2], [SUC, 2]] } },
-  parede: { name: 'Parede', curto: 'Parede', desc: 'Encaixa na borda do piso ou em cima de outra parede. Pode ficar em pé, de lado ou deitada.',
+  parede: { name: 'Parede', curto: 'Parede', desc: 'Em pé no chão, na borda do piso ou em cima de outra parede. Pode ficar em pé, de lado ou deitada.',
     need: { palha: [['galho', 3], ['folhas', 6], ['fibra', 2]], bambu: [['bambu', 5], ['corda', 1]], madeira: [['tabua', 5], ['madeira', 1]], pedra: [['pedra', 12], ['madeira', 1]], ferro: [['lingote', 3], [SUC, 2]] } },
   janela: { name: 'Parede com janela', curto: 'Janela', de: 'parede', desc: 'Deixa entrar luz e dá para ver quem chega. Deitada, vira um alçapão.' },
   porta: { name: 'Parede com porta', curto: 'Porta', de: 'parede', mais: ['corda', 1], desc: 'Vem com a porta pronta, que abre e fecha. Fechada, nenhum bicho entra.' },
@@ -225,9 +225,11 @@ export const CASA = {
   empena: { name: 'Empena', curto: 'Empena', de: 'parede', k: 0.5, desc: 'O triângulo que fecha a lateral embaixo do telhado.' },
   telhado: { name: 'Telhado', curto: 'Telhado', desc: 'Protege da chuva e do sol. A cumeeira e as pontas se fecham sozinhas quando as águas se encontram.',
     need: { palha: [['galho', 3], ['folhas', 8], ['fibra', 2]], bambu: [['bambu', 6], ['corda', 1]], madeira: [['tabua', 6], ['madeira', 1]], pedra: [['pedra', 8], ['tabua', 3]], ferro: [['lingote', 2], [SUC, 3]] } },
-  escada: { name: 'Escada', curto: 'Escada', desc: 'Sobe um andar inteiro. Deixe um vão no piso de cima para passar.',
+  teto: { name: 'Teto plano', curto: 'Teto', desc: 'Cobre um cômodo sem inclinar e aguenta gente em cima. Vai em paredes, pilares ou nas próprias estacas.',
+    need: { palha: [['galho', 3], ['folhas', 5], ['fibra', 1]], bambu: [['bambu', 4], ['corda', 1]], madeira: [['tabua', 4], ['madeira', 1]], pedra: [['pedra', 8], ['tabua', 2]], ferro: [['lingote', 1], [SUC, 3]] } },
+  escada: { name: 'Escada', curto: 'Escada', desc: 'Sobe um andar inteiro ou encosta em qualquer coisa alta. Deixe um vão no piso de cima para passar.',
     need: { palha: [['galhoG', 4], ['fibra', 4]], bambu: [['bambu', 5], ['corda', 2]], madeira: [['tabua', 6], ['madeira', 2]], pedra: [['pedra', 16]], ferro: [['lingote', 3], [SUC, 3]] } },
-  pilar: { name: 'Pilar', curto: 'Pilar', desc: 'Sustenta o andar de cima sem fechar a vista. Deitado, vira viga.',
+  pilar: { name: 'Pilar', curto: 'Pilar', desc: 'Sustenta o que vier em cima sem fechar a vista. Deitado, vira viga.',
     need: { palha: [['galhoG', 2], ['fibra', 1]], bambu: [['bambu', 3], ['corda', 1]], madeira: [['madeira', 2]], pedra: [['pedra', 6]], ferro: [['lingote', 1]] } },
 };
 for (const k in CASA) {

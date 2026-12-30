@@ -9,6 +9,7 @@ import { view, px, py, box } from '../utils/view.js';
 const BT = [
   ['attack', 'soco', 68, 68, 82, 'Atacar ou usar o item da mão'], ['jump', 'pular', 152, 46, 60, 'Pular'], ['block', 'bloquear', 138, 116, 54, 'Bloquear'],
   ['use', 'usar', 62, 150, 52, 'Usar item'], ['dodge', 'esquivar', 212, 40, 46, 'Esquivar'], ['crouch', 'agachar', 202, 96, 46, 'Agachar'],
+  ['baixa', 'baixa', 180, 148, 44, 'Descer a peça'], ['ergue', 'ergue', 138, 186, 44, 'Subir a peça'],
 ];
 const OBRA = { use: 'rotate', dodge: 'use', crouch: 'encaixe' };
 const DEAD = 0.13;
@@ -307,6 +308,7 @@ export class Touch {
     const on = (e, f) => bus.on(e, f);
     on('hurt', (e) => this.buzz(clamp(e.n * 5, 25, 140)));
     on('chop', () => this.buzz(16));
+    on('encaixou', () => this.buzz(6));
     on('mine', () => this.buzz(18));
     on('bite', () => this.buzz([40, 40, 40]));
     on('treeImpact', (e) => this.buzz(clamp(e.e * 90, 20, 90)));
@@ -329,16 +331,16 @@ export class Touch {
       const u = B ? 'girar' : k === 'hammer' ? 'construir' : k === 'torch' || k === 'flare' ? 'tocha' : k === 'water' ? 'beber' : it?.food || it?.use ? 'comer' : it && ITEMS[it.id].wear ? 'vestir' : 'usar';
       gly(this.b.use, u);
       cls(this.b.use, 'nada', u === 'usar');
-      const K = B?.casa ? g.build.casa : null, solto = K && !B.tool && B.k === 'piso';
+      const K = B?.casa ? g.build.casa : null, peca = K && !B.tool;
       gly(this.b.jump, c.swim ? 'subir' : 'pular');
       gly(this.b.dodge, K ? 'virar' : 'esquivar');
       gly(this.b.crouch, K ? 'encaixe' : c.swim ? 'mergulhar' : 'agachar');
-      cls(this.b.crouch, 'on', K ? solto && !K.solta : c.crouch);
+      cls(this.b.crouch, 'on', K ? !K.solta : c.crouch);
       cls(this.b.sprint, 'on', g.run);
       cls(this.stick, 'corre', g.run);
       cls(this.b.block, 'on', g.combat.blocking);
-      // Na casa por peças dá para pular e continuar a obra; virar e encaixe só aparecem quando servem
-      const h = { jump: B && !K, dodge: B && !(K && !B.tool && K.pose()), crouch: B && !solto, use: K && B.tool };
+      // Na casa por peças dá para pular e continuar a obra; virar, encaixe, subir e descer só aparecem quando servem
+      const h = { jump: B && !K, dodge: B && !(peca && K.pose()), crouch: B && !peca, use: K && B.tool, ergue: !(peca && B.livre), baixa: !(peca && B.livre) };
       for (const a in h) sty(this.b[a], 'display', h[a] ? 'none' : '');
     }
     // Avisos de interação
@@ -348,7 +350,7 @@ export class Touch {
     if (B) {
       const K = B.casa && g.build.casa, sim = !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
       this.show(this.p1, { text: B.ok ? sim : B.why || 'Olhe para onde a peça vai', off: !B.ok }, 'construir', touch);
-      if (!touch) this.show(this.p2, { text: !K ? 'Girar com R, cancelar com B' : B.tool ? 'Sair com B' : `Girar com R${K.pose() ? ', virar com F' : ''}, material com Q, sair com B`, off: 1 }, 'girar', true);
+      if (!touch) this.show(this.p2, { text: !K ? 'Girar com R, cancelar com B' : B.tool ? 'Sair com B' : `R gira${K.pose() ? ', F vira' : ''}, ${B.livre ? 'roda sobe e desce' : 'Q troca o material'}, G ${K.solta ? 'liga' : 'desliga'} o encaixe`, off: 1 }, 'girar', true);
     }
     cls(this.nav.journal, 'novo', this.ui.fresh);
     const rel = g.player.watch.on;

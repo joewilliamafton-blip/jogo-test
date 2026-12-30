@@ -218,7 +218,7 @@ export class Trees {
     this.falling.add({ L, base, j, w: { x: wx, z: wz }, d: { x: d.x, z: d.z }, t: 0, ang: 0, hit: false, x, y, z });
     this.logs.add(L);
     g.stats.trees++;
-    bus.emit('treeFall', { x, y: y + 1, z, k: s.id, big: s.r > 0.35, h: s.h * sc });
+    bus.emit('treeFall', { x, y: y + 1, z, t, k: s.id, big: s.r > 0.35, h: s.h * sc });
   }
 
   updateFall(f, dt) {

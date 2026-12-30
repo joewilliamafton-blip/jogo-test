@@ -85,6 +85,7 @@ export default [
     const usa = new Set(['fio']), junta = (need) => need.forEach(([ids]) => (ids === '@peixe' ? Object.keys(__I).filter((k) => __I[k].fish) : ids.split('|')).forEach((k) => usa.add(k)));
     __RC.forEach((r) => junta(r.need));
     Object.values(__B).forEach((b) => junta(b.need));
+    Object.values(__CASA).forEach((p) => Object.values(p.need).forEach(junta));
     const parados = Object.keys(__I).filter((k) => !usa.has(k) && !['food', 'use', 'tool', 'wear', 'seed', 'bait', 'key'].some((p) => __I[k][p]));
     H.ok('todo item serve para alguma coisa', !parados.length, parados);
     H.ok('cada receita tem identidade própria', new Set(__RC.map((r) => r.id)).size === __RC.length);

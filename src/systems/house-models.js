@@ -308,6 +308,65 @@ const PECA = {
       else viga(g, x, -0.082, 0, 0.08, 0.116, G, 0.75);
     }
   },
+  // Teto plano: mais leve que o piso, com a armação à vista por baixo. A face de cima fica em y = 0 e aguenta gente em cima
+  teto(g, t) {
+    const E = [-M + 0.05, -0.575, 0, 0.575, M - 0.05];
+    if (t === 'palha') {
+      for (const x of E) tora(g, [x, -0.108, -M], [x, -0.108, M], 0.034, 3);
+      // Feixes de palha deitados lado a lado, presos por varas
+      for (let j = 0; j < 8; j++) {
+        const z = -M + (j + 0.5) * 0.3, k = h01(j, 71);
+        g.set(varia(COR.palha, 0.84 + 0.30 * k), L.THATCH, 1.1);
+        g.tube([[-M - 0.02, -0.040, z], [0, -0.036 - 0.006 * k, z], [M + 0.02, -0.040, z]], (q, a) => 1 / Math.hypot(Math.cos(a) / 0.036, Math.sin(a) / 0.165), 8, { us: 1, vs: 1.1, v0: k * 3, cap0: true, cap1: true, up: [0, 1, 0] });
+      }
+      for (const x of [-0.8, 0, 0.8]) tora(g, [x, -0.010, -M], [x, -0.010, M], 0.017, 7);
+    } else if (t === 'bambu') {
+      // Esteira de taquara trançada entre varas
+      g.set(COR.bambu, L.WICKER, 1).push(0, 0, 0, -Math.PI / 2, 0, 0);
+      placa(g, ret(-M, M, -M, M), -0.052, -0.030, { us: 1.5 });
+      g.pop();
+      for (const x of [-M + 0.05, M - 0.05]) bambu(g, [x, -0.090, -M], [x, -0.090, M], 0.048, 5);
+      for (const x of [-0.575, 0, 0.575]) bambu(g, [x, -0.086, -M], [x, -0.086, M], 0.036, 6);
+      for (let i = 0; i < 7; i++) bambu(g, [-M, -0.017, -M + 0.05 + i * (2.3 / 6)], [M, -0.017, -M + 0.05 + i * (2.3 / 6)], 0.018, i, 5);
+      for (const x of [-M + 0.05, M - 0.05]) for (const z of [-0.7, 0.7]) g.push(x, -0.055, z), amarra(g, 0, 0, 0, 0.075, 0.075, 0.05), g.pop();
+    } else if (t === 'madeira') {
+      for (const x of E) caibro(g, x, -0.092, 0, 0.065, 0.096, G, 0.8);
+      g.push(0, 0, 0, -Math.PI / 2, 0, 0);
+      for (let i = 0; i < 9; i++) {
+        const w = G / 9, k = h01(i, 78);
+        g.set(varia(COR.tabua, 0.66 + 0.46 * k), L.GRAIN, 1);
+        placa(g, ret(-M, M, -M + i * w + 0.002, -M + (i + 1) * w - 0.002), -0.044, -0.002 - 0.004 * h01(i, 79), { us: 1.9, ul: 0.42, deita: true, ou: k * 5, ov: i * 0.31, ch: 0.004 });
+      }
+      g.pop();
+    } else if (t === 'pedra') {
+      // Lajes de pedra em cima de caibros, com forro de tábua
+      for (const x of E) caibro(g, x, -0.100, 0, 0.085, 0.080, G, 0.8);
+      g.push(0, 0, 0, -Math.PI / 2, 0, 0).set(COR.tabuaE, L.PLANK, 1);
+      placa(g, ret(-M, M, -M, M), -0.062, -0.046, { us: 0.9, ao: () => 0.75 });
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        const w = 0.8, q = (e) => h01(i * 3 + j, e, 80);
+        g.set(varia(COR.pedra[(i * 2 + j * 3) & 3], 0.84 + 0.28 * q(1)), L.ROCK, 1);
+        placa(g, ret(-M + i * w + 0.006, -M + (i + 1) * w - 0.006, -M + j * w + 0.006, -M + (j + 1) * w - 0.006), -0.046, -0.003 * q(2), { us: 0.75, ou: q(3) * 3, ov: q(4) * 3, ch: 0.007, so: 1 });
+      }
+      g.pop();
+    } else {
+      // Chapa ondulada deitada em cima das terças
+      for (const z of E) viga(g, 0, -0.092, z, G, 0.096, 0.05, 0.8);
+      const nx = 48, y = (i) => -0.022 + 0.020 * Math.cos((i * Math.PI) / 2), dy = (i) => -0.63 * Math.sin((i * Math.PI) / 2);
+      for (const s of [1, -1]) {
+        g.set(COR.aco, L.STEEL, 1, 0.8);
+        const id = [M, -M].map((z) => Array.from({ length: nx + 1 }, (_, i) => {
+          const l = Math.hypot(dy(i), 1), x = -M + (i / nx) * G;
+          return g.v(x, y(i) - (s < 0 ? 0.004 : 0), z, (-dy(i) / l) * s, s / l, 0, x * 0.8, z * 0.8, s > 0 ? 0.78 + 0.22 * Math.cos((i * Math.PI) / 2) : 0.7);
+        }));
+        for (let i = 0; i < nx; i++) {
+          const [a, b, c, d] = [id[0][i], id[0][i + 1], id[1][i + 1], id[1][i]];
+          if (s > 0) g.tri(a, b, c), g.tri(a, c, d);
+          else g.tri(a, c, b), g.tri(a, d, c);
+        }
+      }
+    }
+  },
   // Telhado: beiral em z = +1,2 (y = 0), alto em z = -1,2 (y = 1,2)
   telhado(g, t, x0 = -M, x1 = M) {
     const y0 = -0.30, y1 = RAMPA + 0.02, w = x1 - x0;
@@ -540,6 +599,7 @@ const LONGE = {
   mureta: (g, t) => chapa(g, t, ret(-M, M, -LAJE, SOBE - LAJE)),
   empena: (g, t) => chapa(g, t, corta(ret(-M, M, -LAJE, SOBE), [-SOBE / G, 1, SOBE / 2])),
   piso: (g, t) => chapa(g.push(0, 0, 0, -Math.PI / 2, 0, 0), t, ret(-M, M, -M, M), { z0: -LAJE, z1: -0.004, gira: 1, ao: () => 1 }).pop(),
+  teto: (g, t) => chapa(g.push(0, 0, 0, -Math.PI / 2, 0, 0), t, ret(-M, M, -M, M), { z0: -0.12, z1: -0.004, gira: 1, ao: () => 1 }).pop(),
   telhado(g, t, x0 = -M, x1 = M) {
     if (t === 'pedra') g.set(srgb(0x5d6266), L.ROCK, 0.9);
     g.push(0, 0.02, M, INCL, 0, 0);
@@ -687,7 +747,7 @@ export function solidos(k, t) {
   }
   if (k === 'mureta') return [cx(-M, M, -LAJE, SOBE - LAJE, e)];
   if (k === 'empena') return [{ P: [[-M, -LAJE], [M, -LAJE], [M, SOBE], [-M, 0]].flatMap(([x, y]) => [[x, y, -e], [x, y, e]]) }];
-  if (k === 'piso') return [{ c: [0, -LAJE / 2, 0], h: [M, LAJE / 2, M] }];
+  if (k === 'piso' || k === 'teto') return [{ c: [0, -LAJE / 2, 0], h: [M, LAJE / 2, M] }];
   if (k === 'telhado') {
     const s = Math.sin(Math.atan2(SOBE, G)), c = Math.cos(Math.atan2(SOBE, G));
     return [casco([[-0.30, 0], [-0.30, 0.10], [RAMPA, 0], [RAMPA, 0.10]].map(([u, h]) => [0.02 + u * s + h * c, M - u * c + h * s]), M)];

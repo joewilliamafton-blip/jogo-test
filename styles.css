@@ -173,6 +173,7 @@ body.obrando .atalhos { visibility: hidden; }
 .pil button.ap { transform: scale(.96); }
 .pil kbd { font: 700 calc(var(--u) * 11)/1 B612, sans-serif; border: 1.500px solid currentColor; border-radius: 4px; padding: .25em .5em; }
 body.mouse .pil { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) + var(--u) * 84); justify-items: center; }
+body.obrando .pil { bottom: calc(var(--sb) + var(--u) * 214); }
 body.mouse.obrando .pil { bottom: calc(var(--sb) + var(--u) * 126); }
 body.canhoto .pil { right: auto; left: calc(var(--sl) + var(--u) * 24); justify-items: start; }
 .cima { position: absolute; right: calc(var(--sr) + var(--u) * 12); top: calc(var(--st) + var(--u) * 10); display: flex; gap: calc(var(--u) * 7); pointer-events: auto; }

@@ -67,7 +67,8 @@ export class BuildBar {
     // Nome, posição e custo
     const N = (k, t) => `${k === 'viga' ? 'Viga' : CASA[k].name} ${MATS[t].de}`;
     txt(this.nome, m.tool ? (a ? `${N(a.k, a.t)}, ${Math.max(1, Math.round((a.hp / MATS[a.t].hp) * 100))}%` : m.tool === 'reforca' ? `Reforçar com ${MATS[C.t].name.toLowerCase()}` : 'Desmontar') : N(C.peca, C.t));
-    txt(this.pose, m.tool ? (a && m.tool === 'desmonta' ? 'Volta parte do material' : '') : C.pose());
+    const cm = m.livre ? Math.round(m.alt * 100) : 0;
+    txt(this.pose, m.tool ? (a && m.tool === 'desmonta' ? 'Volta parte do material' : '') : [C.pose(), cm && `${cm > 0 ? '+' : '−'}${Math.abs(cm)} cm`].filter(Boolean).join(', '));
     sty(this.pose, 'display', this.pose.textContent ? '' : 'none');
     const L = this.need(m, C), key = L ? L.map(([id, n]) => `${id}${Math.floor(v.count(id))}/${n}`).join() : '';
     if (this.ck === key) return;

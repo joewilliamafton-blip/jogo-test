@@ -5,9 +5,13 @@ import { view, px, py, mx, my } from '../utils/view.js';
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', KeyE: 'interact', KeyF: 'use', KeyV: 'view', KeyQ: 'dodge',
-  Tab: 'inventory', KeyI: 'inventory', KeyK: 'craft', KeyM: 'map', KeyJ: 'journal', KeyB: 'build', KeyG: 'encaixe', Escape: 'pause', KeyR: 'rotate', KeyX: 'drop', KeyT: 'watch',
+  Tab: 'inventory', KeyI: 'inventory', KeyK: 'craft', KeyM: 'map', KeyJ: 'journal', KeyB: 'build', KeyG: 'encaixe', PageUp: 'ergue', PageDown: 'baixa', Escape: 'pause', KeyR: 'rotate', KeyX: 'drop', KeyT: 'watch',
   Digit1: 'slot0', Digit2: 'slot1', Digit3: 'slot2', Digit4: 'slot3', Digit5: 'slot4', Digit6: 'slot5',
 };
+
+// Controle: função de cada botão no jogo e na construção de casas
+const PAD = ['jump', 'crouch', 'interact', 'use', 'dodge', 'attack', 'block', 'attack', 'map', 'pause', 'sprint', 'view', 'inventory', 'journal', 'slotPrev', 'slotNext'];
+const PAD_OBRA = ['jump', 'encaixe', 'dodge', 'rotate', 'use', 'attack', 'block', 'attack', 'map', 'pause', 'sprint', 'view', 'ergue', 'baixa', 'slotPrev', 'slotNext'];
 
 export class Controls {
   constructor(canvas) {
@@ -47,7 +51,7 @@ export class Controls {
     addEventListener('keydown', (e) => {
       const a = KEYS[e.code];
       if (!a || e.target?.tagName === 'INPUT') return;
-      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.lastTouch = false;
       this.keys[a] = true;
@@ -117,16 +121,16 @@ export class Controls {
   gamepad(dt) {
     const g = navigator.getGamepads?.()?.[0];
     if (!g) return;
-    const dz = (v) => (Math.abs(v) < 0.16 ? 0 : v), B = ['jump', 'crouch', 'interact', 'use', 'dodge', 'attack', 'block', 'attack', 'map', 'pause', 'sprint', 'view', 'inventory', 'journal', 'slotPrev', 'slotNext'];
+    const dz = (v) => (Math.abs(v) < 0.16 ? 0 : v), B = this.obra ? PAD_OBRA : PAD;
     this.gp ??= [];
     this.pad = { x: dz(g.axes[0]), y: dz(g.axes[1]) };
     this.look.x += dz(g.axes[2] || 0) * 2.7 * dt;
     this.look.y += dz(g.axes[3] || 0) * 1.8 * dt;
     g.buttons.forEach((b, i) => {
       if (!B[i]) return;
-      if (b.pressed && !this.gp[i]) this.down(B[i]);
-      if (!b.pressed && this.gp[i]) this.up(B[i]);
-      this.gp[i] = b.pressed;
+      // Solta a mesma ação que apertou, mesmo que o botão tenha mudado de função no meio
+      if (b.pressed && !this.gp[i]) this.down((this.gp[i] = B[i]));
+      if (!b.pressed && this.gp[i]) this.up(this.gp[i]), (this.gp[i] = null);
     });
   }
   // Consolida as fontes de movimento do quadro

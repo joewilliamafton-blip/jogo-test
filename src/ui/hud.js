@@ -272,7 +272,7 @@ export class Hud {
     }
     // Alvo da interação preso ao objeto
     const t = g.inter.cur, P = E.ponto;
-    if (t && !g.menu) {
+    if (t && !g.menu && !g.build.mode) {
       _v.set(t.x, t.y, t.z).project(g.camera);
       const on = _v.z < 1 && Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1;
       sty(P, 'opacity', on ? '1' : '0');

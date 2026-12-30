@@ -201,6 +201,7 @@ export const SOUNDS = {
   craftFail: (e, A) => A.play('ui_nao', { bus: 'ui' }),
   buildMode: (e, A) => A.play(e.k ? 'ui_abrir' : 'ui_fechar', { bus: 'ui' }),
   buildDeny: (e, A) => A.play('ui_nao', { bus: 'ui', cd: 0.3 }),
+  encaixou: (e, A) => A.play('ui_toque', { bus: 'ui', v: 0.6, rate: 1.7, cd: 0.07 }),
   built: (e, A) => {
     // Peça de casa: duas marteladas no ritmo da mão, com o som do material
     if (e.mat) {

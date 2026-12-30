@@ -46,8 +46,9 @@ function frame(geo, id) {
   }
   return M;
 }
-// Uma água só de telhado parece um piso: o ícone mostra as duas, com a cumeeira no meio
-const casinha = (k) => (k === 'telhado' ? junta([[1, 0], [0, 2]].map(([j, q]) => ({ k, t: 'madeira', M: lugar(k, 0, j, 0, 0, q) }))) : casaGeo(k, 'madeira'));
+// Uma água só de telhado parece um piso: o ícone mostra as duas, com a cumeeira no meio. O teto aparece em cima dos pilares
+const JUNTO = { telhado: [['telhado', 0, 0, 0, 0, 3], ['telhado', 1, 0, 0, 0, 1], ['cumeeira', 0, 0, 0, 0, 3], ['empena', 0, 1, 0, 0, 0], ['empena', 1, 1, 0, 0, 1]], teto: [['teto', 0, 0, 2], ...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => ['pilar', i, j, 0])] };
+const casinha = (k) => (JUNTO[k] ? junta(JUNTO[k].map(([p, i, j, n, d, q]) => ({ k: p, t: 'madeira', M: p === 'cumeeira' ? lugar('telhado', i, j, n, 0, q).multiply(new Matrix4().makeTranslation(0, 1.2, -1.2)) : lugar(p, i, j, n, d, q) }))) : casaGeo(k, 'madeira'));
 const atlas = { url: '', n: 0, rows: 1, at: {} };
 
 export async function makeIcons(renderer, px = 128) {

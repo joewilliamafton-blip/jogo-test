@@ -8,6 +8,7 @@ import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { buildGeo } from './build-models.js';
 import { BUILDS, CASA, ITEMS, RECIPES } from './items.js';
 import { Casa } from './house.js';
+import { encaixa, muros, tampa } from './furniture.js';
 import { Inventory } from './inventory.js';
 import { FX } from '../world/particles.js';
 import { bus } from '../utils/events.js';
@@ -16,16 +17,16 @@ import { clamp, damp, list, num, rnd } from '../utils/math.js';
 const box = (hx, hy, hz, x, y, z, rz = 0) => ({ t: 'box', hx, hy, hz, x, y, z, rz });
 const cyl = (h, r, x, y, z) => ({ t: 'cyl', h, r, x, y, z });
 const POSTS = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => cyl(0.7, 0.05, x * 0.64, 0.7, z * 0.64));
-// align: acompanha a inclinação do chão. half: caixa de teste de espaço livre
+// align: acompanha a inclinação do chão. half: caixa de teste de espaço livre. costas: a parte de trás (-z) procura a parede
 const DEF = {
   fogueira: { parts: ['fogueira', 'lenha'], cols: [cyl(0.07, 0.5, 0, 0.05, 0)], thin: 1, align: 1, half: [0.5, 0.35, 0.5], fire: { max: 900, rate: 1, y: 0.26, r: 20, c: [17, 6.3, 1.6], heat: 1, s: 1 }, start: 200 },
-  cama: { parts: ['cama'], leaf: 1, cols: [box(0.5, 0.06, 1.0, 0, 0.07, 0)], thin: 1, align: 1, half: [0.5, 0.35, 1.0] },
+  cama: { costas: 1, parts: ['cama'], leaf: 1, cols: [box(0.5, 0.06, 1.0, 0, 0.07, 0)], thin: 1, align: 1, half: [0.5, 0.35, 1.0] },
   abrigo: { parts: ['abrigo'], leaf: 1, cols: [box(0.05, 1.08, 1.36, -0.63, 0.90, 0, -0.60), box(0.05, 1.08, 1.36, 0.63, 0.90, 0, 0.60), box(0.62, 0.55, 0.05, 0, 0.55, -1.3)], half: [1.0, 0.7, 1.25], roof: [1.05, 1.35, 1.8] },
-  caixa: { parts: ['caixa', 'tampa'], cols: [box(0.46, 0.25, 0.28, 0, 0.25, 0)], align: 1, half: [0.46, 0.25, 0.3], slots: 20 },
-  bancada: { parts: ['bancada'], cols: [box(0.80, 0.44, 0.33, 0, 0.44, 0)], half: [0.8, 0.4, 0.36] },
-  forno: { parts: ['forno'], cols: [cyl(0.5, 0.66, 0, 0.45, 0), cyl(0.25, 0.2, 0, 1.18, 0)], half: [0.62, 0.55, 0.7], fire: { max: 900, rate: 0.8, y: 0.30, z: 0.10, r: 11, c: [9.5, 3.3, 0.75], heat: 0.5, s: 0.62, vent: 1.45, inner: 1 }, start: 150 },
-  coletor: { parts: ['coletor'], cols: [cyl(0.21, 0.28, 0, 0.21, 0), ...POSTS], half: [0.68, 0.6, 0.68], tank: 20 },
-  poste: { parts: ['poste'], cols: [cyl(0.78, 0.07, 0, 0.78, 0)], half: [0.15, 0.6, 0.15], fire: { max: 700, rate: 0.4, y: 1.56, r: 16, c: [9.5, 3.9, 1.1], heat: 0.12, s: 0.55 }, start: 260 },
+  caixa: { costas: 1, parts: ['caixa', 'tampa'], cols: [box(0.46, 0.25, 0.28, 0, 0.25, 0)], align: 1, half: [0.46, 0.25, 0.3], slots: 20 },
+  bancada: { costas: 1, parts: ['bancada'], cols: [box(0.80, 0.44, 0.33, 0, 0.44, 0)], half: [0.8, 0.4, 0.36] },
+  forno: { costas: 1, parts: ['forno'], cols: [cyl(0.5, 0.66, 0, 0.45, 0), cyl(0.25, 0.2, 0, 1.18, 0)], half: [0.62, 0.55, 0.7], fire: { max: 900, rate: 0.8, y: 0.30, z: 0.10, r: 11, c: [9.5, 3.3, 0.75], heat: 0.5, s: 0.62, vent: 1.45, inner: 1 }, start: 150 },
+  coletor: { costas: 1, parts: ['coletor'], cols: [cyl(0.21, 0.28, 0, 0.21, 0), ...POSTS], half: [0.68, 0.6, 0.68], tank: 20 },
+  poste: { costas: 1, parts: ['poste'], cols: [cyl(0.78, 0.07, 0, 0.78, 0)], half: [0.15, 0.6, 0.15], fire: { max: 700, rate: 0.4, y: 1.56, r: 16, c: [9.5, 3.9, 1.1], heat: 0.12, s: 0.55 }, start: 260 },
   cerca: { parts: ['cerca'], cols: [box(1.06, 0.55, 0.07, 0, 0.5, 0)], shear: 1, half: [0.85, 0.4, 0.12] },
 };
 const inBox = (dx, dy, dz, yaw, hx, hz, h) => {
@@ -60,11 +61,13 @@ export class Construction {
   }
 
   // ---- Modo de posicionamento ----
-  start(k, t) {
+  // leva: objeto que já existe e está mudando de lugar
+  start(k, t, leva = null) {
     if (CASA[k]) return this.casa.start(k, t);
     this.cancel(true);
     const d = DEF[k];
-    this.mode = { k, rot: 0, ok: false, why: null, x: 0, y: 0, z: 0, yaw: 0, M: new Matrix4(), m: [] };
+    this.mode = { k, rot: 0, quarto: 0, ok: false, why: null, x: 0, y: 0, z: 0, yaw: 0, onde: null, V: null, M: new Matrix4(), T: new Matrix4(), m: [], leva };
+    if (leva) this.solta(leva);
     for (const p of d.parts) {
       const m = new Mesh(buildGeo(p), this.ghostMat);
       m.matrixAutoUpdate = false;
@@ -76,21 +79,53 @@ export class Construction {
     this.mt = 0;
     bus.emit('buildMode', { k });
   }
+  // Encaixado na casa gira de lado em lado; solto no terreno, de 15 em 15 graus
   rotate(s = 1) {
-    if (this.mode?.casa) return this.casa.gira(s);
-    if (this.mode) this.mode.rot += s * 0.2618;
+    const m = this.mode;
+    if (m?.casa) return this.casa.gira(s);
+    if (m) m.onde ? (m.quarto = (m.quarto + s) & 3) : (m.rot += s * 0.2618), m.t = 0;
   }
   cancel(quiet) {
-    if (!this.mode) return;
-    for (const m of this.mode.m) this.g.scene.remove(m);
+    const m = this.mode;
+    if (!m) return;
+    for (const q of m.m) this.g.scene.remove(q);
     this.mode = null;
+    if (m.leva) this.firma(m.leva);
     if (!quiet) bus.emit('buildMode', { k: null });
+  }
+  // Mudar de lugar: o objeto sai do chão com tudo que tem dentro e volta a ficar firme onde for colocado
+  solta(b) {
+    b.leva = true;
+    for (const m of [...b.m, b.water]) if (m) m.visible = false;
+    this.g.phys.removeStatic(b.id);
+    this.g.zones.remove(b.id);
+  }
+  firma(b) {
+    b.leva = false;
+    b.cov = undefined;
+    this.matrix(b.k, b.x, b.y, b.z, b.yaw, b.M, b.cave);
+    this.pose(b);
+    this.collide(b);
+    this.zona(b);
+    this.stamp++;
+  }
+  zona(b) {
+    const d = DEF[b.k];
+    if (!b.cave && !this.g.player.ctrl.inCave && this.casa.piso(b.x, b.z, b.y) === null) this.g.zones.add(b.id, b.x, b.z, b.k === 'cerca' ? 0.35 : b.k === 'poste' ? 0.3 : Math.max(d.half[0], d.half[2]) + 0.15);
   }
   // Extremos livres de cercas próximas
   fenceEnd(x, z) {
     let b = null, bd = 1.7;
     for (const f of this.list) if (f.k === 'cerca') for (const s of [-1, 1]) {
       const ex = f.x + Math.cos(f.yaw) * s, ez = f.z - Math.sin(f.yaw) * s, d = Math.hypot(ex - x, ez - z);
+      if (d < bd) {
+        bd = d;
+        b = { x: ex, z: ez };
+      }
+    }
+    // Quina de uma parede da casa também emenda a cerca
+    for (const q of muros(this.casa.bases, x, this.mode.y, z, 3)) for (const s of [-1, 1]) {
+      const ex = q.x + q.tx * s * (q.l + q.e), ez = q.z + q.tz * s * (q.l + q.e), d = Math.hypot(ex - x, ez - z);
       if (d < bd) {
         bd = d;
         b = { x: ex, z: ez };
@@ -121,8 +156,8 @@ export class Construction {
   }
   check(m) {
     const g = this.g, d = DEF[m.k], b = BUILDS[m.k], w = g.world, p = g.player.ctrl;
-    if (!g.inv.has(b.need)) return 'Faltam materiais';
-    if (this.list.filter((q) => !q.fixed).length >= 160) return 'Limite de construções atingido';
+    if (!m.leva && !g.inv.has(b.need)) return 'Faltam materiais';
+    if (!m.leva && this.list.filter((q) => !q.fixed).length >= 160) return 'Limite de construções atingido';
     const chao = p.inCave ? null : this.casa.chao(m.x, m.z, m.y);
     if (chao) {
       if (m.k === 'fogueira' && ['palha', 'bambu', 'madeira'].includes(chao.t)) return 'Fogo em piso que queima não dá. Use piso de pedra ou de ferro';
@@ -136,30 +171,53 @@ export class Construction {
     } else if (!['fogueira', 'cama', 'caixa', 'poste', 'bancada'].includes(m.k)) return 'Só ao ar livre';
     const r = Math.max(0.45, Math.min(b.r, 1.4)), hs = [[r, 0], [-r, 0], [0, r], [0, -r]].map(([a, c]) => this.ground(m.x + a, m.z + c, m.y));
     if (!chao && Math.max(...hs) - Math.min(...hs) > 2 * r * b.slope) return 'Terreno inclinado demais';
-    if (Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < 0.5) return 'Perto demais de você';
+    if (Math.hypot(m.x - p.pos.x, m.z - p.pos.z) < 0.5 || inBox(p.pos.x - m.x, p.pos.y - m.y, p.pos.z - m.z, m.yaw, d.half[0] + 0.24, d.half[2] + 0.24, d.half[1] * 2)) return 'Dê um passo para trás';
+    if (tampa(muros(this.casa.bases, m.x, m.y, m.z), d.half, m.x, m.z, m.yaw)) return 'Vai tampar a porta';
     // Espaço livre: árvores, rochas, ruínas e outras construções
     const [hx, hy, hz] = d.half;
-    m.M.decompose(_v, _q, _s);
+    m.T.decompose(_v, _q, _s);
     _v.y += hy + 0.22;
     const c = g.phys.rw.intersectionWithShape(_v, _q, new RAPIER.Cuboid(hx * 0.92, hy, hz * 0.92), undefined, GROUP.Q_SOLID, undefined, undefined, (k) => {
       const t = g.phys.info.get(k.handle);
       return t && t.type !== 'terrain' && !(m.k === 'cerca' && t.b?.k === 'cerca');
     });
     if (c) return 'Algo está no caminho';
-    for (const q of this.list) if (Math.hypot(q.x - m.x, q.z - m.z) < 0.35) return 'Já existe algo aqui';
+    for (const q of this.list) if (q !== m.leva && Math.abs(q.y - m.y) < 1.2 && Math.hypot(q.x - m.x, q.z - m.z) < 0.35) return 'Já existe algo aqui';
     if (m.k !== 'cerca' && g.farm.plots.some((q) => Math.hypot(q.x - m.x, q.z - m.z) < 0.6 + b.r * 0.6)) return 'Há um canteiro aqui';
     return null;
   }
   preview(dt) {
     if (this.mode.casa) return this.casa.preview(dt);
-    const m = this.mode, g = this.g, c = g.player.ctrl, P = g.player.cam, b = BUILDS[m.k];
-    if (g.dead || c.swim) return this.cancel();
-    const y = P.yaw + Math.PI;
-    let r = b.r + 1.35;
-    if (P.k1 > 0.5) r = clamp(1.6 / Math.max(0.12, Math.tan(clamp(-P.pitch + 0.02, 0.05, 1.4))), b.r + 0.55, 4.2);
-    let x = c.pos.x + Math.sin(y) * r, z = c.pos.z + Math.cos(y) * r, yaw = y + Math.PI + m.rot;
+    const m = this.mode;
+    if (this.g.dead || this.g.player.ctrl.swim) return this.cancel();
+    this.mira(m);
+    m.t = (m.t || 0) - dt;
+    if (m.t <= 0) {
+      m.t = 0.1;
+      m.why = this.check(m);
+      m.ok = !m.why;
+    }
+    // A prévia corre até o lugar, puxada como um ímã
+    const V = (m.V ??= [m.x, m.y, m.z, m.yaw]), f = Math.hypot(V[0] - m.x, V[2] - m.z) > 3 ? 1 : 1 - Math.exp(-24 * dt);
+    [m.x, m.y, m.z].forEach((v, i) => (V[i] += (v - V[i]) * f));
+    V[3] += Math.atan2(Math.sin(m.yaw - V[3]), Math.cos(m.yaw - V[3])) * f;
+    this.matrix(m.k, ...V, m.M);
+    m.pulso = Math.max(0, (m.pulso || 0) - dt * 4);
+    this.ghostU.uGhost.value.set(...(m.ok ? [0.35, 2.2, 0.75] : [2.6, 0.35, 0.2])).multiplyScalar(1 + 1.3 * m.pulso);
+    DEF[m.k].parts.forEach((p, i) => {
+      m.m[i].matrix.copy(m.M);
+      if (p === 'tampa') m.m[i].matrix.multiply(LID0);
+      m.m[i].matrixWorld.copy(m.m[i].matrix);
+    });
+  }
+  // Lugar exato do objeto para o olhar de agora: ponto olhado, ímã da casa e dos vizinhos, altura do piso
+  mira(m) {
+    const g = this.g, p = g.player.ctrl.pos, y0 = g.player.cam.yaw + Math.PI, b = BUILDS[m.k], d = DEF[m.k];
+    this.casa.olho();
+    const A = this.casa.alvo(), dx = A.x - p.x, dz = A.z - p.z, D = Math.hypot(dx, dz), r = clamp(D, b.r + 0.55, 4.2), h = D > 0.05 ? [dx / D, dz / D] : [Math.sin(y0), Math.cos(y0)];
+    let x = p.x + h[0] * r, z = p.z + h[1] * r, yaw = y0 + Math.PI + m.rot, onde = null;
     if (m.k === 'cerca') {
-      yaw = y + m.rot;
+      yaw = y0 + m.rot;
       const e = this.fenceEnd(x, z);
       if (e) {
         const a = Math.round(Math.atan2(-(z - e.z), x - e.x) / 0.1309) * 0.1309 + m.rot;
@@ -167,39 +225,42 @@ export class Construction {
         z = e.z - Math.sin(a);
         yaw = a;
       }
+    } else if (!g.player.ctrl.inCave) {
+      const alvo = A.hit?.info?.p, W = muros(this.casa.bases, A.x, p.y, A.z), chao = this.casa.chao(x, z, p.y), O = [];
+      for (const q of this.list) if (q !== m.leva && q.k !== 'cerca' && Math.abs(q.y - p.y) < 1.2 && Math.hypot(q.x - x, q.z - z) < 3) O.push({ id: q.id, x: q.x, z: q.z, yaw: q.yaw, half: DEF[q.k].half });
+      O.sort((q, s) => Math.hypot(q.x - x, q.z - z) - Math.hypot(s.x - x, s.z - z));
+      const e = encaixa({ half: d.half, costas: d.costas, ...(alvo && W.some((q) => q.p === alvo) ? { x: A.x, z: A.z } : { x, z }), olhar: y0 + Math.PI, rot: m.quarto, alvo, P: p, chao: chao && chao.b, W, O });
+      if (e) ({ x, z, yaw, onde } = e);
     }
-    m.x = damp(m.x || x, x, 22, dt);
-    m.z = damp(m.z || z, z, 22, dt);
-    m.yaw = yaw;
-    m.y = this.ground(m.x, m.z, c.pos.y);
-    this.matrix(m.k, m.x, m.y, m.z, yaw, m.M);
-    this.mt -= dt;
-    if (this.mt <= 0) {
-      this.mt = 0.12;
-      m.why = this.check(m);
-      m.ok = !m.why;
+    if (onde && onde !== m.onde && !/^(casa)?$/.test(onde)) {
+      m.pulso = 1;
+      bus.emit('encaixou', { k: m.k });
     }
-    this.ghostU.uGhost.value.set(...(m.ok ? [0.35, 2.2, 0.75] : [2.6, 0.35, 0.2]));
-    DEF[m.k].parts.forEach((p, i) => {
-      m.m[i].matrix.copy(m.M);
-      if (p === 'tampa') m.m[i].matrix.multiply(LID0);
-      m.m[i].matrixWorld.copy(m.m[i].matrix);
-    });
+    Object.assign(m, { x, z, yaw, onde, y: this.ground(x, z, p.y) });
+    this.matrix(m.k, x, m.y, z, yaw, m.T);
   }
   confirm() {
     const m = this.mode, g = this.g;
     if (m?.casa) return this.casa.confirm();
     if (!m || g.busy) return;
+    this.mira(m);
     m.why = this.check(m);
     if (m.why) {
       m.ok = false;
       bus.emit('buildDeny', { why: m.why });
       return;
     }
-    const { k, x, y, z, yaw } = m, need = BUILDS[k].need;
+    const { k, x, y, z, yaw, leva } = m, need = BUILDS[k].need;
     g.act('build', {
       faceYaw: Math.atan2(x - g.player.ctrl.pos.x, z - g.player.ctrl.pos.z),
       hit: () => {
+        if (leva) {
+          if (this.mode !== m || !this.list.includes(leva)) return;
+          Object.assign(leva, { x, y, z, yaw, cave: g.player.ctrl.inCave ? 1 : 0 });
+          for (let i = 0; i < 4; i++) g.parts.dust(x + rnd(-1, 1) * DEF[k].half[0], y, z + rnd(-1, 1) * DEF[k].half[2], g.soil(x, z), 0.8);
+          bus.emit('built', { b: leva, x, y, z, k, muda: 1 });
+          return this.cancel();
+        }
         if (!g.inv.has(need)) return;
         for (const [id, n] of need) g.inv.take(id, n);
         const b = this.spawn(k, x, y, z, yaw, { grow: 1, cave: g.player.ctrl.inCave });
@@ -233,7 +294,7 @@ export class Construction {
     }
     this.pose(b);
     this.collide(b);
-    if (!g.player.ctrl.inCave && !o.cave && this.casa.piso(x, z, y) === null) g.zones.add(b.id, x, z, k === 'cerca' ? 0.35 : k === 'poste' ? 0.3 : Math.max(d.half[0], d.half[2]) + 0.15);
+    this.zona(b);
     for (const [id, n] of (b.inv && o.items) || []) b.inv.add(id, n);
     if (b.fixed) b.s0 = this.state(b);
     this.list.push(b);
@@ -384,11 +445,12 @@ export class Construction {
       const d = DEF[b.k], N = BUILDS[b.k].name, base = { x: b.x, y: b.y + Math.min(0.7, d.half[1]), z: b.z, r: Math.max(d.half[0], d.half[2]) + 1.55 };
       if (ham && !b.fixed) {
         if (b.hp < BUILDS[b.k].hp * 0.9) add({ ...base, text: `Consertar ${N.toLowerCase()}`, item: 'martelo', clip: 'build', pr: 0.3, fn: () => this.repair(b) });
+        else add({ ...base, text: 'Mudar de lugar', item: 'martelo', pr: 0.2, fn: () => this.start(b.k, null, b), off: b.lit ? 'Apague o fogo primeiro.' : null });
         add({ ...base, key: 'use', text: `Desmontar ${N.toLowerCase()}`, clip: 'build', pr: 0.5, fn: () => {
           bus.emit('dismantle', { x: b.x, y: b.y, z: b.z });
           this.remove(b, 0.6);
         } });
-        if (b.k !== 'caixa' && b.k !== 'cama') continue;
+        continue;
       }
       if (d.fire) {
         const f = d.fire, low = b.fuel < f.max * 0.6;
@@ -459,7 +521,7 @@ export class Construction {
     this.lights = [];
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i], d = DEF[b.k], D = Math.hypot(b.x - p.x, b.z - p.z), vis = D < 220;
-      for (const m of b.m) m.visible = vis;
+      for (const m of b.m) m.visible = vis && !b.leva;
       if (b.grow < 1) {
         b.grow = Math.min(1, b.grow + dt * 3.2);
         this.pose(b);
@@ -473,7 +535,7 @@ export class Construction {
       }
       if (d.tank) {
         b.w = clamp(b.w + hours * (W.rain > 0.08 ? W.rain * 9 : g.time.h > 3 && g.time.h < 7 ? 0.5 : 0) - (W.temp > 33 ? hours * 0.15 : 0), 0, d.tank);
-        b.water.visible = vis && b.w > 0.3;
+        b.water.visible = vis && !b.leva && b.w > 0.3;
         if (b.water.visible) {
           b.water.matrix.copy(b.M).multiply(_m.makeTranslation(0, 0.09 + (b.w / d.tank) * 0.30, 0));
           b.water.matrixWorld.copy(b.water.matrix);

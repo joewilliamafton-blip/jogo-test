@@ -2,7 +2,7 @@
 import globals from 'globals';
 
 // Nomes que só existem na página de teste
-const page = Object.fromEntries(['H', '__game', '__ui', '__save', '__run', '__frame', '__bus', '__RC', '__SP', '__I', '__B', '__U', '__SOM', '__NOTES', '__RK', '__FA', '__PL', '__ac', '__RAPIER'].map((k) => [k, 'readonly']));
+const page = Object.fromEntries(['H', '__game', '__ui', '__save', '__run', '__frame', '__bus', '__RC', '__SP', '__I', '__B', '__U', '__SOM', '__NOTES', '__RK', '__FA', '__PL', '__ac', '__RAPIER', '__KIT', '__rig', '__CASA'].map((k) => [k, 'readonly']));
 
 export default [
   {

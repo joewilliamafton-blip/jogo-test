@@ -415,7 +415,9 @@ export class Game {
     cam.look(I.look.x, I.look.y);
     // Trabalho iniciado fora da tela de criação: andar interrompe
     if (this.craft.busy && Math.hypot(I.move.x, I.move.y) > 0.4) this.craft.cancel();
-    if (I.zoomD) cam.zoom = clamp(cam.zoom + I.zoomD * 0.35, 1.7, 6);
+    I.obra = !!this.build.mode?.casa;
+    // Na obra, a roda do mouse sobe e desce a peça solta
+    if (I.zoomD && !(I.obra && !I.lastTouch && this.build.casa.ergue(-Math.sign(I.zoomD)))) cam.zoom = clamp(cam.zoom + I.zoomD * 0.35, 1.7, 6);
     if (P.view) {
       cam.first = !cam.first;
       cam.pitch = clamp(cam.pitch, -1.2, 1.1);
