@@ -83,6 +83,7 @@ export class Casa {
   // ---- Modo de construção ----
   start(k, t) {
     this.obra.cancel(true);
+    this.solta = false; // o ímã sempre começa ligado
     if (t) this.t = t;
     else if (!this.t || !this.g.inv.has(custo(k, this.t))) this.t = [...ORDEM].reverse().find((m) => this.g.inv.has(custo(k, m))) || this.t || 'palha';
     this.k = k;
@@ -327,7 +328,8 @@ export class Casa {
         }
       }
     }
-    if (A && !E) this.noChao(b, k, o, c, A, (i, j, n, d) => (c === 'w' ? muro(i, j, n, d, 1) : add(i, j, n, d, c === 'f' ? giro : R, 1)), R);
+    // Olhando para cima ninguém procura o chão
+    if (A && !E && _D.y < 0.3) this.noChao(b, k, o, c, A, (i, j, n, d) => (c === 'w' ? muro(i, j, n, d, 1) : add(i, j, n, d, c === 'f' ? giro : R, 1)), R);
     return [...C.values()].filter((q) => !S.has(vaga(c, q.i, q.j, q.n, q.d)));
   }
   // Perto de uma construção, o que vai direto no chão também segue a malha dela: nada fica fora do lugar
@@ -642,7 +644,7 @@ export class Casa {
           // Longe das outras peças vale a distância até o ponto olhado no chão
           _v.setFromMatrixPosition(_m);
           const q = Math.max(0, Math.hypot(_v.x - A.x, _v.z - A.z) - 0.4);
-          s.v += Math.min(q, s.lat) - s.lat + 0.3;
+          s.v += Math.min(q, s.lat) - s.lat + (k === 'telhado' ? 0.9 : 0.3);
           s.lat = Math.min(q, s.lat);
         }
         if (s.lat < (c.solo ? 2.6 : 2.1)) L.push({ b, p, ...s });
@@ -875,6 +877,8 @@ export class Casa {
         const B = nova ? this.base(...base) : b, q = this.poe(B, p, true);
         this.muda(B);
         this.empurra(q);
+        // A próxima parede volta a ficar de frente para quem olha
+        if (!nova && 'wv'.includes(classe(p))) m.rot -= m.rot & 1;
         for (let i = 0; i < 4; i++) g.parts.dust(q.w.x + rnd(-0.9, 0.9), q.w.y - 0.3 + rnd(-0.4, 0.4), q.w.z + rnd(-0.9, 0.9), COR[p.t], 0.7);
         g.stats.built++;
         bus.emit('built', { x: q.w.x, y: q.w.y, z: q.w.z, k: p.k, mat: p.t });
@@ -1173,7 +1177,7 @@ export class Casa {
     const o = [];
     for (const p of b.L) {
       if (p.novo || !p.chao || p.fx || p.o === 1 || classe(p) !== 'w' || b.S.has(vaga('w', p.i, p.j, p.n - 1, p.d)) || lados(p.i, p.j, p.d).some(([i, j]) => b.S.has(vaga('f', i, j, p.n)))) continue;
-      const y = p.n * SOBE - LAJE, e = GROSSO[p.t] * 2, n = Math.min(9, Math.ceil((b.y + y - this.faixa(b, p).z - 0.02) / e));
+      const y = p.n * SOBE - LAJE, e = GROSSO[p.t] * 2, n = Math.min(10, Math.ceil((b.y + y - this.faixa(b, p).z - 0.02) / e));
       for (let k = 0; k < n; k++) {
         const L = lugar('viga', p.i, p.j, 0, p.d);
         o.push({ k: 'viga', t: p.t, M: L.setPosition(L.elements[12], y - (k + 0.5) * e, L.elements[14]) });
