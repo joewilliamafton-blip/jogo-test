@@ -1,165 +1,313 @@
-// Voo 417 antes da queda: cabine, cockpit, asas e cauda inteiros, montados com as mesmas peças dos destroços.
-// Eixo z aponta para o nariz, +x é a esquerda de quem viaja. A fileira 14 é a terceira a partir do fundo.
+// Voo 417 antes da queda: o avião inteiro em tamanho real, montado com as mesmas peças dos destroços (airliner.js).
+// Eixo z aponta para o nariz, +x é a esquerda de quem viaja. A cabine tem interior completo da antepara até a fileira 13;
+// dali para trás só existe o lado de fora. O rabo e a ponta da asa esquerda são grupos soltos, que se desprendem em cena.
 import { CanvasTexture, SRGBColorSpace, LinearFilter } from 'three';
-import { C, L, TAU, srgb } from './kit.js';
+import { C, L, srgb } from './kit.js';
 import { dRect } from './decals.js';
-import { cabin, seat, nose, foil, engine, shell, extrude, hullDecal, skinCol, suitcase, R0, FL, PITCH, PANEL, VINYL } from './wreck-antigo.js';
+import {
+  ST, FL, R0, ASA, MOTOR, SX, PANEL2, VINYL, rowS, winS, hp, cabine, bico, cauda, asa, motor, ventoinha, pilone, antepara, trio, porta, colunaManche, volante, rasgos, letreiro, suitcase, encosto,
+} from './airliner.js';
 
-export { FL };
-export const ROWS = 12, Z0 = (-ROWS * PITCH) / 2, Z1 = -Z0, NOSE = Z1 + 1.35, ROW = 3; // ROW: fileira 14, contada do fundo
-export const seatZ = (r) => Z0 + (r + 0.42) * PITCH;
-export const winZ = (r) => Z0 + r * PITCH + 0.43;
-const D = Math.PI / 180, CURTAIN = srgb(0x1f6f72), BINS = [[1, 4], [-1, 6], [1, 8]], CARD = 0.652; // CARD: altura da bússola; bagageiros que se abrem na batida
+export { FL, MOTOR };
+export const M0 = (ST.bico + ST.fim) / 2, FILAS = 13, FUNDO = 17.2, RACHA = 24.18, PONTA = 8.9;
+export const zs = (s) => M0 - s;
+export const seatZ = (r) => zs(rowS(r)), winZ = (k) => zs(winS(k)), NOSE = zs(ST.bico), Z0 = zs(FUNDO);
+// Assentos de um lado, a partir do corredor: C, B e A na esquerda; D, E e F na direita
+export const COL = [SX - 0.475, SX, SX + 0.475];
+// Bagageiros que se abrem na batida: [lado, divisão]. Cada divisão cobre quatro janelas
+export const BINS = [[-1, 1], [1, 0], [-1, 2]], BIN = (k) => [zs(ST.divisa + 0.05 + (k + 1) * 2.132), zs(ST.divisa + 0.05 + k * 2.132)];
+// Motor esquerdo: centro da ventoinha e boca de entrada
+export const ENG = [MOTOR.e, MOTOR.y, zs(MOTOR.s)];
+// Mesinha de Davi (6A), no referencial do avião: dobradiça presa à poltrona da frente
+export const MESA = { x: COL[2], y: FL + 0.685, z: seatZ(6) + 0.455, prof: 0.40 };
+export const MALAS = [[0.46, 0.27, 0.22, 0xa8432f], [0.40, 0.24, 0.20, 0x2f5a62], [0.36, 0.26, 0.20, 0xc09a4a], [0.44, 0.24, 0.24, 0x3d4a35], [0.32, 0.20, 0.16, 0x7a4a68]];
+// Assento de cada piloto e recuo do manche
+export const PILOTO = { x: 0.72, z: NOSE + 1.62, zy: -0.20 };
+const CURTAIN = srgb(0x1f6f72), ALU = srgb(0x8f959a), TECLA = srgb(0x17191c);
 
 // Cortina franzida que fecha o corredor
-function curtain(S, z, dir) {
+function cortina(S, z, dir) {
   S.g.set(CURTAIN, L.CLOTH, 1).sheet(34, 6, (u, v) => {
     const a = u * 34;
-    return [(u - 0.5) * 0.94 * dir, 1.40 - v * 2.0, z + Math.sin(a) * 0.024 + Math.sin(a * 0.37 + 1) * 0.014 * v];
+    return [(u - 0.5) * 0.92 * dir, 1.42 - v * 2.02, z + Math.sin(a) * 0.024 + Math.sin(a * 0.37 + 1) * 0.014 * v];
   }, { rect: [0, 0, 3, 3], two: true, ao: (u) => 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(u * 34)) });
-}
-function wall(S, z, dir) {
-  const g = S.g;
-  g.set(PANEL, L.PLASTIC, 0.9);
-  for (const s of [1, -1]) extrude(g, [[0.46, FL], [1.70, FL], [1.86, 0.1], [1.78, 0.60], [1.25, 1.36], [0.46, 1.77]].map(([x, y]) => [x * s, y]), z - 0.03, z + 0.03, 0.5);
-  extrude(g, [[-0.46, 1.42], [0.46, 1.42], [0.46, 1.77], [0, 1.83], [-0.46, 1.77]], z - 0.03, z + 0.03, 0.5);
-  curtain(S, z, dir);
-}
-// Cortininha da janela: k = quanto está abaixada
-function shade(S, r, s, k) {
-  const y0 = Math.sin(4.5 * D), y1 = Math.sin(16 * D), zc = winZ(r);
-  S.g.set(PANEL, L.PLASTIC, 0.8).sheet(1, 4, (u, v) => {
-    const y = y1 - (y1 - y0) * k * v;
-    return [s * Math.sqrt(1.812 ** 2 - (y * 1.812) ** 2), y * 1.812, zc + (u - 0.5) * 0.25 * -s];
-  }, { rect: [0, 0, 0.25, 0.4], normal: () => [-s, 0, 0] });
 }
 
 export function* plane(S) {
-  const g = S.g;
-  // ---- Cabine ----
-  const open = (r, s) => BINS.some(([a, b]) => a === s && b === r);
-  yield* cabin(S, { n: ROWS, seed: 21, whole: true, seats: [], noBin: open });
-  yield;
-  for (const [s, r] of BINS) {
-    const z0 = Z0 + r * PITCH, z1 = z0 + PITCH * 2, t = 0.02, P = [[0.90, 0.98], [1.58, 0.90], [1.52, 1.06], [1.28, 1.34], [0.86, 1.40]].map(([x, y]) => [x * s, y]);
-    g.set(PANEL, L.PLASTIC, 0.8);
-    extrude(g, [P[0], P[1], [P[1][0], P[1][1] + t], [P[0][0], P[0][1] + t]], z0 + 0.01, z1 - 0.01, 0.4);
-    extrude(g, [P[3], P[4], [P[4][0], P[4][1] - t], [P[3][0], P[3][1] - t]], z0 + 0.01, z1 - 0.01, 0.4);
-    for (const z of [z0 + 0.01, z1 - 0.03]) extrude(g, P, z, z + 0.02, 0.4);
-    S.push(s * 0.86, 1.40, (z0 + z1) / 2);
-    S.dyn('tampa' + r, () => S.g.set(PANEL, L.PLASTIC, 0.8).push(s * 0.018, -0.21, 0, 0, 0, s * 0.095).box(0.022, 0.42, z1 - z0 - 0.03, { bevel: 0.008, us: 0.4 }).pop()
-      .set(C.metalD, L.RUST, 0.4, 0.9).push(s * -0.004, -0.33, 0).box(0.02, 0.035, 0.14, { bevel: 0.006 }).pop());
+  // Cada grupo guarda as próprias malhas, para aparecer, sumir ou se soltar inteiro
+  const grupo = function* (nome, f) {
+    S.camada().secao();
+    const a = S.parts.length;
+    yield* f();
+    S.camada().secao();
+    (S.grupos ??= []).push([nome, a, S.parts.length]);
+  };
+  // ---- Cabine de passageiros ----
+  yield* grupo('cabine', function* () {
+    const solto = (k, s) => (BINS.some(([a, b]) => a === s && b === k) ? 'solto' : true);
+    S.push(0, 0, (zs(ST.bico) + zs(FUNDO)) / 2);
+    yield* cabine(S, { s0: ST.bico, s1: FUNDO, whole: true, seed: 21, rows: () => null, bins: solto, fino: (k, s) => s > 0 && k > 5 && k < 11, cortina: (k, s) => (s < 0 ? [0, 0.6, 0, 1, 0, 0.35][k % 6] : k === 3 || k === 13 ? 0.7 : 0) });
     S.pop();
-  }
-  wall(S, Z1 - 0.12, 1);
-  wall(S, Z0 + 0.10, -1);
-  shade(S, 5, -1, 1);
-  shade(S, 7, 1, 1);
-  shade(S, 9, -1, 0.55);
-  shade(S, 4, 1, 0.4);
-  shade(S, 1, -1, 1);
-  // Letreiro de saída sobre a cortina da frente
+    letreiro(S, 'rotasul', 61, 35, zs(12.5), zs(7.1), M0);
+    letreiro(S, 'rotasul', 119, 145, zs(7.1), zs(12.5), M0);
+    S.camada('miolo');
+    antepara(S, Z0 + 0.03, 0.42);
+    cortina(S, Z0 + 0.03, -1);
+    antepara(S, zs(ST.divisa), 0.60);
+    // Bolsa de revistas e cartaz na divisória da frente
+    for (const s of [1, -1]) S.g.set(PANEL2, L.PLASTIC, 0.8).push(s * 1.12, FL + 0.55, zs(ST.divisa) - 0.05).box(0.50, 0.24, 0.05, { bevel: 0.02 }).pop();
+    S.camada();
+    yield;
+  });
   const [u0, v0, u1, v1] = dRect('saida');
-  S.push(0, 1.555, Z1 - 0.16);
+  S.push(0, 1.50, zs(ST.divisa) - 0.05);
   S.dyn('saida', () => {
     S.g.set(VINYL, L.PLASTIC, 0.8).box(0.36, 0.17, 0.03, { bevel: 0.008 });
     S.em.set(srgb(0xff5a3a), 0, 1, 0, 1).push(0, 0, -0.017).box(0.32, 0.135, 0.004, { bevel: 0 }).pop();
     S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [(0.5 - u) * 0.31, (0.5 - v) * 0.13, -0.0212], { rect: [u0, v0, u1, v1], normal: () => [0, 0, -1] });
   });
   S.pop();
-  // Sancas de luz indireta, faixas do piso, luz de leitura e avisos
+  // Sancas, faixas do piso, luzes de leitura, avisos do cinto e as janelas acesas vistas de fora
+  const za = Z0 + 0.3, zb = zs(ST.divisa) - 0.1;
   S.dyn('sanca', () => {
-    for (const s of [1, -1]) S.em.set(srgb(0xffd2a0), 0, 1, 0, 1).push(s * 0.83, 1.425, 0).box(0.05, 0.012, Z1 - Z0 - 0.5, { bevel: 0 }).pop();
+    for (const s of [1, -1]) S.em.set(srgb(0xffd2a0), 0, 1, 0, 1).push(s * 0.852, 1.522, (za + zb) / 2, 0, 0, s * -0.7).box(0.055, 0.010, zb - za, { bevel: 0 }).pop();
   });
   S.dyn('piso', () => {
-    for (const s of [-0.56, 0.56]) for (let z = Z0 + 0.4; z < Z1 - 0.3; z += 0.34) S.em.set(srgb(0x9fe8b4), 0, 1, 0, 1).push(s, FL + 0.013, z).box(0.03, 0.01, 0.20, { bevel: 0 }).pop();
+    for (const s of [-0.29, 0.29]) for (let z = za; z < zb; z += 0.34) S.em.set(srgb(0x9fe8b4), 0, 1, 0, 1).push(s, FL + 0.012, z).box(0.022, 0.010, 0.22, { bevel: 0 }).pop();
   });
   S.dyn('leitura', () => {
-    for (const [r, x] of [[ROW, -0.98], [7, 1.0], [9, -1.02]]) S.em.set(srgb(0xffe2b8), 0, 1, 0, 1).push(x, 0.936, seatZ(r) + 0.05, Math.PI, 0, x > 0 ? -0.115 : 0.115).cyl(0.026, 0.026, 0.012, 12, { cap1: true }).pop();
+    for (const [r, x] of [[6, COL[2] - 0.30], [3, -1.05], [9, -1.05], [4, 1.05]]) S.em.set(srgb(0xffe2b8), 0, 1, 0, 1).push(x, 0.932, seatZ(r) + 0.10, Math.PI, 0, x > 0 ? -0.11 : 0.11).cyl(0.024, 0.024, 0.010, 12, { cap1: true }).pop();
   });
   S.dyn('aviso', () => {
-    for (let r = 0; r < ROWS; r++) for (const s of [1, -1]) S.em.set(srgb(0xffb13a), 0, 1, 0, 1).push(s * 1.18, 0.944, seatZ(r) + 0.20, 0, 0, s * -0.117).box(0.075, 0.006, 0.034, { bevel: 0 }).pop();
+    for (let r = 1; r <= FILAS; r++) for (const s of [1, -1]) S.em.set(srgb(0xffb13a), 0, 1, 0, 1).push(s * 1.00, 0.930, seatZ(r) + 0.27, 0, 0, s * -0.117).box(0.080, 0.005, 0.036, { bevel: 0 }).pop();
   });
-  S.dyn('poltrona', () => seat(S, 0, 0));
+  S.dyn('janelas', () => {
+    for (let k = 0; winS(k) < ST.porta2 - 0.62; k++) for (const s of [1, -1]) if (Math.abs(winS(k) - RACHA) > 0.6) S.em.set(srgb(0xffc890), 0, 1, 0, 1).push(s * 1.885, 0.345, winZ(k), 0, 0, s * 0.18).box(0.004, 0.27, 0.19, { bevel: 0 }).pop();
+  });
+  S.dyn('poltrona', () => trio(S, 0, 0));
   // Máscara pendurada pela origem
-  S.dyn('mascara', () => {
-    S.g.set(C.cream, L.PLASTIC, 0.6).tube([[0, 0, 0], [0.012, -0.24, 0.01], [0, -0.48, 0]], 0.005, 4);
-    S.g.set(C.yellow, L.PLASTIC, 0.6).push(0, -0.57, 0).lathe([[0.012, 0.09], [0.034, 0.075], [0.046, 0.0], [0.042, 0.0], [0.028, 0.068]], 10).pop();
-    S.g.set(srgb(0xe8efe9), L.PLASTIC, 0.4).push(0, -0.66, 0).ball(0.028, 0.06, 0.028, 8, 6).pop();
-  });
-  // Bagagem solta
-  [[0.46, 0.27, 0.22, 0xa8432f], [0.40, 0.24, 0.20, 0x2f5a62], [0.36, 0.26, 0.20, 0xc09a4a], [0.44, 0.24, 0.24, 0x3d4a35], [0.32, 0.20, 0.16, 0x7a4a68]].forEach(([w, h, d, c], i) => S.dyn('mala' + i, () => S.g.push(0, -h / 2, 0) && (suitcase(S.g, w, h, d, srgb(c), { soft: i % 2 === 1, layer: i % 2 ? L.CANVAS : L.PLASTIC }), S.g.pop())));
-  S.part();
+  S.dyn('mascara', () => mascara(S.g));
+  for (const [i, [s, k]] of BINS.entries()) {
+    const [a, b] = BIN(k);
+    S.push(s * 0.92, 1.51, (a + b) / 2);
+    S.dyn('folha' + i, () => porta(S.g, s, b - a - 0.02));
+    S.pop();
+  }
+  MALAS.forEach(([w, h, d, c], i) => S.dyn('mala' + i, () => {
+    S.g.push(0, -h / 2, 0);
+    suitcase(S.g, w, h, d, srgb(c), { soft: i % 2 === 1, layer: i % 2 ? L.CANVAS : L.PLASTIC });
+    S.g.pop();
+  }));
+  yield;
+  objetos(S);
   yield;
 
   // ---- Cockpit ----
-  S.push(0, 0, NOSE);
-  nose(S, { whole: true });
-  // Pala do painel, bússola magnética e microtelefone
-  const yb = CARD;
-  S.g.set(C.black, L.PLASTIC, 0.8).push(0, yb - 0.055, 2.52).box(0.125, 0.018, 0.10, { bevel: 0.006 }).pop().push(0, yb + 0.055, 2.525).box(0.125, 0.02, 0.09, { bevel: 0.006 }).pop();
-  for (const s of [-1, 1]) S.g.push(s * 0.056, yb, 2.525).box(0.012, 0.11, 0.09, { bevel: 0.004 }).pop();
-  S.g.push(0, yb, 2.562).box(0.11, 0.10, 0.012, { bevel: 0.004 }).pop();
-  S.push(0, yb, 2.518);
-  S.dyn('bussola', () => {});
-  S.pop();
-  S.push(0, FL + 0.88, 2.527, -0.24, 0, 0);
+  yield* grupo('cockpit', function* () {
+    S.push(0, 0, NOSE);
+    yield* bico(S, { whole: true, luz: true, semManche: true });
+    S.pop();
+    letreiro(S, 'voo', 24, 8, NOSE + 0.85, NOSE + 2.05, M0);
+  });
+  S.push(0, FL + 0.95 - 0.13, NOSE + 2.527, -0.24, 0, 0);
   S.dyn('telas', () => {});
   S.pop();
-  // Luz de emergência do cockpit
-  S.push(0, 1.40, 0.62);
+  // Alerta geral: dois botões sob a pala, que piscam em vermelho, e o punho de incêndio aceso no teto
   S.dyn('alarme', () => {
-    S.g.set(C.black, L.PLASTIC, 0.7).push(0, 0.018, 0).box(0.20, 0.02, 0.08, { bevel: 0.006 }).pop();
-    S.em.set(srgb(0xff3a24), 0, 1, 0, 1).box(0.15, 0.022, 0.05, { bevel: 0 });
+    for (const s of [-1, 1]) S.em.set(srgb(0xff3a24), 0, 1, 0, 1).push(s * 0.56, FL + 1.065, NOSE + 2.428, -0.1, 0, 0).box(0.10, 0.044, 0.006, { bevel: 0 }).pop();
+    S.push(0, 1.30, NOSE + 1.72, 0.42, 0, 0).push(-0.068, -0.036, 0.215);
+    S.em.box(0.050, 0.010, 0.034, { bevel: 0 });
+    S.pop().pop();
   });
-  S.pop();
-  S.pop();
-  S.part();
+  for (const [i, s] of [1, -1].entries()) {
+    S.push(s * PILOTO.x, FL, PILOTO.z);
+    S.dyn('coluna' + i, () => colunaManche(S.g, PILOTO.zy));
+    S.push(0, 0.74, 0.605 + PILOTO.zy);
+    S.dyn('volante' + i, () => volante(S.g));
+    S.pop().pop();
+  }
   yield;
 
-  // ---- Fora: cauda, asas, motores ----
-  const LT = 6.2, Z = Array.from({ length: 9 }, (_, i) => -LT + (LT * i) / 8), rad = (z) => {
-    const t = -z / LT;
-    return [R0 * (1 - t ** 1.5 * 0.86), 0.75 * t ** 1.4];
-  };
-  S.push(0, 0, Z0);
-  shell(S, { Z, rad, col: skinCol, soot: 0 });
-  foil(S, [[0, 1.2, -2.2, 3.9, 0.42], [0, 3.4, -3.4, 3.0, 0.32], [0, 5.9, -4.8, 2.0, 0.2]], { up: true });
-  for (const q of [1, -1]) foil(S, [[q * 0.6, 0.75, -4.0, 2.4, 0.3], [q * 2.2, 0.85, -4.7, 1.9, 0.24], [q * 4.4, 0.97, -5.6, 1.3, 0.18]], {});
-  for (const q of [1, -1]) {
-    const [a, b, c, d] = dRect('logo');
-    S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => {
-      const y = 5.35 - v * 2.7, z = -3.1 - (y - 1.2) * 0.56 + (u - 0.5) * 2.0;
-      return [q * 0.155 * (1.25 - (y - 1.2) * 0.14), y, z];
-    }, { rect: q > 0 ? [a, b, c, d] : [c, b, a, d], normal: () => [q, 0, 0] });
-  }
+  // ---- Fora ----
+  yield* grupo('fora', function* () {
+    const m = (zs(FUNDO) + zs(RACHA)) / 2;
+    S.push(0, 0, m);
+    yield* cabine(S, { s0: FUNDO, s1: RACHA, whole: true, casca: true, torn0: true, seed: 31 });
+    S.pop();
+    asa(S, -1, R0 - 0.3, ASA.ponta, M0, { winglet: true });
+    asa(S, 1, R0 - 0.3, PONTA, M0, {});
+    for (const q of [1, -1]) pilone(S, q, M0);
+    S.push(-MOTOR.e, MOTOR.y, zs(MOTOR.s));
+    motor(S);
+    S.pop();
+    // Carenagem entre a asa e a barriga
+    S.g.set(C.white, L.HULL, 0.75, 0.12).push(0, -1.55, zs(16.2)).ball(1.72, 0.86, 4.4, 20, 12).pop();
+  });
+  yield;
+  yield* grupo('rabo', function* () {
+    const c = (zs(RACHA) + zs(ST.fim)) / 2;
+    S.push(0, 0, c);
+    yield* cabine(S, { s0: RACHA, s1: ST.fim, whole: true, casca: true, torn1: true, seed: 24 }); // mesma borda da frente: 24 + 7 = 31
+    S.pop();
+    S.push(0, 0, zs(ST.fim));
+    cauda(S);
+    S.pop();
+  });
+  yield;
+  yield* grupo('ponta', function* () {
+    asa(S, 1, PONTA, ASA.ponta, M0, { winglet: true });
+  });
+  // Ferragens e fiação à mostra depois que o rabo se solta: uma beirada para cada metade
+  for (const [id, z, dir] of [['rasgoF', zs(RACHA), -1], ['rasgoR', zs(RACHA), 1]]) S.dyn(id, () => {
+    for (const _ of rasgos(S, { torn0: dir < 0, torn1: dir > 0, seed: 31 }, dir < 0 ? z : z - 3, dir < 0 ? z + 3 : z, M0));
+    // Seção vista de frente: piso, porão e escuridão lá dentro
+    S.g.set(srgb(0x0c0d0e), L.PLASTIC, 1);
+    const c = Array.from({ length: 25 }, (_, i) => S.g.v(...hp((i / 24) * Math.PI * 2, RACHA, 0.12), z - dir * 1.1, 0, 0, dir, 0, 0));
+    for (let i = 1; i < 24; i++) dir > 0 ? S.g.tri(c[0], c[i], c[i + 1]) : S.g.tri(c[0], c[i + 1], c[i]);
+    S.g.set(PANEL2, L.PLASTIC, 0.9).push(0, FL - 0.03, z - dir * 0.55).box(3.5, 0.06, 1.1, { bevel: 0 }).pop();
+  });
+  yield;
+  // Motor esquerdo inteiro, a ventoinha que gira e o que sobra dele depois da explosão
+  S.push(...ENG);
+  S.dyn('motorBom', () => motor(S, { fan: false }));
+  S.push(0, 0, 0, Math.PI / 2, 0, 0);
+  S.dyn('ventoinha', () => ventoinha(S.g, S.r, 0));
   S.pop();
-  // Anel que liga a cabine ao bico
-  shell(S, { Z: [Z1, NOSE], rad: () => [R0, 0], col: skinCol, soot: 0 });
-  hullDecal(S, 'rotasul', 58, 24, Z0 + 1.4, Z1 - 2.2);
-  hullDecal(S, 'rotasul', 122, 156, Z1 - 2.2, Z0 + 1.4);
-  hullDecal(S, 'voo', 62, 34, Z1 - 0.9, Z1 + 0.8);
-  for (const q of [1, -1]) {
-    S.push(0, -0.95, 1.6);
-    foil(S, [[q * 1.55, 0, 0, 4.6, 0.95], [q * 4.4, 0.18, -0.9, 3.5, 0.66], [q * 9.0, 0.55, -2.5, 2.2, 0.40], [q * 13.4, 1.0, -4.1, 1.25, 0.2]], { soot: 0 });
-    // Pilone e motor
-    S.g.set(C.white, L.PAINT, 0.6, 0.15).push(q * 4.5, -0.42, 0.55).box(0.16, 0.7, 2.0, { bevel: 0.05, us: 0.5 }).pop();
-    S.push(q * 4.5, -1.28, 1.35);
-    engine(S);
-    S.pop();
-    S.pop();
-  }
-  S.part();
+  S.dyn('motorRuim', () => {
+    motor(S, { casca: false, perdidas: 0.6 });
+    // Restos do capô: lábio amassado e folhas de chapa abertas para trás
+    S.g.push(0, 0, 0, Math.PI / 2, 0, 0);
+    S.g.set(C.metal, L.STEEL, 0.6, 0.8).lathe([[0.99, 1.70], [0.965, 1.82], [0.925, 1.84], [0.885, 1.78], [0.87, 1.55]], 28, { us: 6 });
+    S.g.pop();
+    for (let i = 0; i < 7; i++) {
+      const a = 0.5 + i * 0.86, w = 0.20 + (i % 3) * 0.07, l = 1.1 + (i % 4) * 0.35, ab = 0.35 + (i % 2) * 0.55;
+      S.g.set(i % 3 === 1 ? C.orange : C.whiteD, L.HULL, 0.8, 0.2).sheet(3, 5, (u, v) => {
+        const t = a + (u - 0.5) * 2 * w * (1 - v * 0.4), r = 1.10 + ab * v * v * 0.8;
+        return [Math.cos(t) * r, Math.sin(t) * r, 1.60 - v * l];
+      }, { two: true, rect: [0, 0, 0.4, 0.9], tint: (u, v) => 0.75 - 0.6 * v });
+    }
+  });
+  S.pop();
+  // Estilhaço violeta que atravessa o céu e entra no motor
+  S.dyn('estilhaco', () => S.cr.set(C.violet, L.CRYSTAL, 0.1, 0, 5).push(0, -0.42, 0).crystal(0.13, 0.84, 6, { tip: 0.4, phase: 0.3, lean: 0.12 }).pop());
+  yield;
+}
+// Máscara de oxigênio pendurada pela origem: mangueira, copo de borda enrolada, elástico branco e bolsa
+export function mascara(g) {
+  g.set(C.cream, L.PLASTIC, 0.5).tube([[0, 0, 0], [0.010, -0.24, 0.008], [0, -0.47, 0]], 0.0035, 5);
+  copo(g, 0, -0.545, 0, 14);
+  elastico(g, Array.from({ length: 13 }, (_, i) => {
+    const a = (i / 12) * Math.PI;
+    return [Math.cos(a) * (0.045 + 0.016 * Math.sin(a)), -0.558 - 0.135 * Math.sin(a), 0.018 * Math.sin(a) + 0.006 * Math.sin(a * 3)];
+  }));
+  bolsa(g, 0.012, -0.470, 0.030);
+}
+const elastico = (g, p) => g.set(srgb(0xd9d5c6), L.CLOTH, 0.95).tube(p, 0.0036, 6, { flat: 0.35 });
+// Bolsa transparente, meio murcha, pendurada ao lado do copo
+const bolsa = (g, x, y, z) => g.set(srgb(0x8d9a93), L.PLASTIC, 0.2).sheet(6, 10, (u, v) => {
+  const w = 0.027 * Math.sqrt(Math.max(0, 1 - Math.abs(2 * v - 1) ** 5));
+  return [x + (u - 0.5) * 2 * w, y - v * 0.115, z + 0.007 * Math.sin(u * Math.PI) + 0.004 * Math.sin(v * 9 + u * 5)];
+}, { two: true, rect: [0, 0, 0.3, 0.5] });
+// Copo amarelo com a boca para −y
+function copo(g, x, y, z, n) {
+  g.push(x, y, z);
+  g.set(C.yellow, L.PLASTIC, 0.5).lathe([[0.009, 0.078], [0.013, 0.070], [0.024, 0.066], [0.036, 0.050], [0.041, 0.020], [0.043, -0.008], [0.049, -0.014], [0.050, -0.019], [0.046, -0.022], [0.040, -0.016], [0.037, 0.018], [0.031, 0.044], [0.010, 0.056]], n);
+  g.set(srgb(0xf6f3ea), L.PLASTIC, 0.5).push(0, 0.070, 0).cyl(0.013, 0.011, 0.014, 10, { cap1: true }).pop();
+  g.pop();
+}
+// Tudo que passa pelas mãos de Davi. Cada peça tem a origem no ponto por onde se move
+function objetos(S) {
+  S.push(MESA.x, FL + 0.46, seatZ(5) - 0.262, -0.2257, 0, 0);
+  S.dyn('encosto', () => encosto(S));
+  S.pop();
+  // Mesinha aberta: origem na dobradiça, tampo para trás (−z)
+  S.push(MESA.x, MESA.y, MESA.z);
+  S.dyn('mesa', () => {
+    const g = S.g, d = MESA.prof;
+    g.set(srgb(0x8b8f8d), L.PLASTIC, 0.55).push(0, -0.010, -d / 2).box(0.41, 0.018, d, { bevel: 0.007, us: 1 }).pop();
+    // Tampo rebaixado com borda, porta-copo e batente
+    g.set(srgb(0x9a9e9b), L.PLASTIC, 0.5).push(0, -0.0005, -d / 2).box(0.380, 0.0012, d - 0.03, { bevel: 0 }).pop();
+    g.set(srgb(0x7d8280), L.PLASTIC, 0.55);
+    for (const s of [-1, 1]) g.push(s * 0.199, 0.000, -d / 2).box(0.011, 0.009, d - 0.012, { bevel: 0.003 }).pop();
+    for (const z of [-0.008, -d + 0.008]) g.push(0, 0.000, z).box(0.40, 0.009, 0.011, { bevel: 0.003 }).pop();
+    g.push(-0.150, 0.0008, -0.300).lathe([[0.036, 0], [0.0375, 0.0018], [0.040, 0.0018], [0.0415, 0]], 28).pop();
+    g.set(VINYL, L.PLASTIC, 0.8);
+    for (const s of [-1, 1]) g.push(s * 0.214, -0.028, -0.17).box(0.016, 0.030, 0.36, { bevel: 0.006 }).pop();
+    // Por baixo, a placa de quem dobra a mesinha
+    g.set(PANEL2, L.PLASTIC, 0.7).push(0, -0.0215, -d / 2).box(0.37, 0.004, d - 0.05, { bevel: 0 }).pop();
+  });
+  S.pop();
+  // Notebook: base com teclado e a tampa com a tela. Origem na dobradiça
+  S.dyn('nbBase', () => {
+    const g = S.g;
+    g.set(ALU, L.PAINT, 0.55, 0.55).push(0, 0.008, -0.112).box(0.318, 0.015, 0.224, { bevel: 0.006, us: 1 }).pop();
+    g.set(srgb(0x1f2225), L.PLASTIC, 0.8).push(0, 0.0158, -0.074).box(0.276, 0.0012, 0.108, { bevel: 0 }).pop();
+    g.set(srgb(0x787e83), L.PAINT, 0.4, 0.5).push(0, 0.0159, -0.176).box(0.104, 0.0010, 0.066, { bevel: 0 }).pop();
+    for (let r = 0; r < 6; r++) for (let i = 0; i < 14; i++) {
+      if (r === 5 && i > 3 && i < 9) continue;
+      const x = 0.1275 - i * 0.0196 + (r % 2 ? -0.004 : 0.002);
+      g.set(TECLA, L.PLASTIC, 0.55).push(x, 0.0185, -0.027 - r * 0.0186).box(0.0165, 0.0036, 0.0152, { bevel: 0 }).pop();
+    }
+    g.push(0.001, 0.0185, -0.120).box(0.094, 0.0036, 0.0152, { bevel: 0 }).pop();
+    g.set(ALU, L.PAINT, 0.5, 0.6).push(0, 0.012, 0.001, 0, 0, Math.PI / 2).push(0, -0.115, 0).cyl(0.006, 0.006, 0.23, 8).pop().pop();
+    for (const [i, c] of [[0, 0x7dffa0], [1, 0xffffff]]) S.em.set(srgb(c), 0, 1, 0, 0.6).push(-0.142 + i * 0.010, 0.0162, -0.214).box(0.004, 0.0008, 0.002, { bevel: 0 }).pop();
+  });
+  S.dyn('nbTampa', () => {
+    const g = S.g;
+    g.set(ALU, L.PAINT, 0.55, 0.55).push(0, 0.108, 0.0050).box(0.318, 0.216, 0.0055, { bevel: 0.0025, us: 1 }).pop();
+    g.set(srgb(0x101214), L.PLASTIC, 0.35).push(0, 0.108, 0.0015).box(0.312, 0.210, 0.0020, { bevel: 0 }).pop();
+    // Adesivo gasto na tampa
+    g.set(C.teal, L.PAPER, 0.9).push(0.06, 0.13, 0.0082).box(0.052, 0.052, 0.0006, { bevel: 0 }).pop();
+  });
+  S.dyn('copo', () => {
+    S.g.set(C.cream, L.PAPER, 0.9).lathe([[0.026, 0], [0.036, 0.085], [0.0375, 0.087], [0.034, 0.084], [0.025, 0.004]], 18, { us: 2 });
+    S.g.set(srgb(0x24140b), L.PLASTIC, 0.12).push(0, 0.066, 0).cyl(0.0325, 0.0325, 0.002, 16, { cap1: true }).pop();
+    S.g.set(C.teal, L.PAPER, 0.9).lathe([[0.0312, 0.036], [0.0338, 0.060]], 18, { us: 2 });
+  });
+  S.dyn('minhaMascara', () => {
+    const g = S.g;
+    // Origem no bocal: copo amarelo aberto para −z (para o rosto), elástico e bolsa
+    g.push(0, 0, 0.012, Math.PI / 2, 0, 0);
+    copo(g, 0, 0, 0, 28);
+    g.pop();
+    bolsa(g, 0.004, -0.045, 0.062);
+    g.set(C.cream, L.PLASTIC, 0.5).tube([[0, 0, 0.092], [0, -0.018, 0.098], [0, -0.040, 0.078]], 0.0045, 6);
+    for (const q of [1, -1]) elastico(g, Array.from({ length: 9 }, (_, i) => {
+      const u = i / 8;
+      return [q * (0.045 + 0.043 * Math.sin(u * 1.57)), 0.012 * u, 0.012 - 0.087 * u * u - 0.006 * Math.sin(u * 3.14)];
+    }));
+  });
+  // Mangueira: 1 m para cima, dobrada em cena entre a máscara e o teto
+  S.dyn('mangueira', () => S.g.set(srgb(0xd9ddd4), L.PLASTIC, 0.35).tube(Array.from({ length: 17 }, (_, i) => [0, i / 16, 0]), 0.0034, 6));
+  // Cinto: tiras de 1 m em +z, esticadas em cena do quadril à fivela, e a ponta solta que se puxa
+  for (const id of ['cintoE', 'cintoD', 'cintoP']) S.dyn(id, () => S.g.set(srgb(0x24282d), L.CLOTH, 1).push(0, 0, 0.5).box(0.048, 0.004, 1, { bevel: 0, us: 8 }).pop());
+  S.dyn('fivela', () => {
+    S.g.set(C.metal, L.STEEL, 0.35, 0.9).box(0.062, 0.014, 0.060, { bevel: 0.004 }).push(0, 0.010, -0.006, 0.12, 0, 0).box(0.052, 0.006, 0.050, { bevel: 0.003 }).pop();
+    const [a, b, c, d] = dRect('estrela');
+    S.dc.set([0.75, 0.76, 0.78], 0).sheet(1, 1, (u, v) => [(u - 0.5) * 0.026, 0.0142, -0.006 + (v - 0.5) * 0.026], { rect: [a, b, c, d], normal: () => [0, 1, 0] });
+  });
+  S.dyn('lingueta', () => S.g.set(C.metal, L.STEEL, 0.35, 0.9).push(0, 0, 0.012).box(0.040, 0.004, 0.044, { bevel: 0.001 }).pop().push(0, 0, -0.012).box(0.056, 0.008, 0.014, { bevel: 0.003 }).pop());
 }
 
-// ---- Telas do painel e cartão da bússola, desenhados uma vez ----
-const TELA = { pfd: [0, 0, 170, 184], mapa: [170, 0, 170, 184], motor: [340, 0, 170, 184], cartao: [0, 440, 512, 56] };
-export function screens() {
-  const cv = document.createElement('canvas'), F = "'B612', sans-serif";
-  cv.width = cv.height = 512;
-  const x = cv.getContext('2d'), G = '#7dffa0', M = '#ff7ad8', A = '#ffb13a', Y = '#ffe14a', Q = '#5fe0ff';
+// ---- Telas do cockpit, do notebook e o cartão de segurança ----
+const TELA = { pfd: [0, 0, 170, 184], mapa: [170, 0, 170, 184], motor: [340, 0, 170, 184] };
+const F = "'B612', sans-serif";
+const pinta = (w, h, f) => {
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  const x = cv.getContext('2d'), t = new CanvasTexture(cv);
+  f(x);
+  t.colorSpace = SRGBColorSpace;
+  t.minFilter = LinearFilter;
+  t.generateMipmaps = false;
+  return Object.assign(t, { x });
+};
+// Painel dos pilotos: avião inclinado, motor esquerdo apagado e a terra onde a carta não mostra nada
+export const painel = () => pinta(512, 192, (x) => {
+  const G = '#7dffa0', M = '#ff7ad8', A = '#ffb13a', Y = '#ffe14a', R = '#ff4030';
   x.fillStyle = '#000';
-  x.fillRect(0, 0, 512, 512);
+  x.fillRect(0, 0, 512, 192);
   const box = (k, f) => {
     const [a, b, w, h] = TELA[k];
     x.save();
@@ -172,47 +320,44 @@ export function screens() {
     x.textBaseline = 'middle';
     f(w, h);
     x.restore();
-  };
-  const line = (...p) => {
+  }, line = (...p) => {
     x.beginPath();
     p.forEach((q, i) => (i ? x.lineTo(...q) : x.moveTo(...q)));
     x.stroke();
   };
-  box('pfd', (w) => {
+  box('pfd', () => {
     x.save();
     x.beginPath();
     x.rect(38, 26, 94, 116);
     x.clip();
+    x.translate(85, 84);
+    x.rotate(0.42);
+    x.translate(0, -26);
     x.fillStyle = '#2f7fd6';
-    x.fillRect(0, 0, w, 88);
+    x.fillRect(-130, -160, 260, 160);
     x.fillStyle = '#8a5a26';
-    x.fillRect(0, 88, w, 90);
+    x.fillRect(-130, 0, 260, 200);
     x.strokeStyle = '#fff';
-    line([30, 88], [140, 88]);
-    for (let i = -3; i <= 3; i++) if (i) line([85 - (i % 2 ? 9 : 18), 88 + i * 14], [85 + (i % 2 ? 9 : 18), 88 + i * 14]);
+    line([-70, 0], [70, 0]);
+    for (let i = -3; i <= 4; i++) if (i) line([-(i % 2 ? 9 : 18), i * 14], [i % 2 ? 9 : 18, i * 14]);
     x.restore();
     x.strokeStyle = Y;
     x.lineWidth = 4;
-    line([48, 88], [68, 88], [68, 95]);
-    line([122, 88], [102, 88], [102, 95]);
+    line([48, 84], [68, 84], [68, 91]);
+    line([122, 84], [102, 84], [102, 91]);
     x.fillStyle = '#26323a';
     x.fillRect(4, 26, 28, 116);
     x.fillRect(138, 26, 28, 116);
     x.fillStyle = '#eef6f2';
     x.font = `12px ${F}`;
     for (let i = 0; i < 5; i++) {
-      x.fillText(String(280 - i * 20), 18, 38 + i * 23);
-      x.fillText(String(390 - i * 10), 152, 38 + i * 23);
+      x.fillText(String(340 - i * 20), 18, 38 + i * 23);
+      x.fillText(String(30 - i * 4), 152, 38 + i * 23);
     }
-    x.fillStyle = G;
-    x.font = `bold 12px ${F}`;
-    x.fillText('PILOTO AUT', 85, 14);
-    x.strokeStyle = '#cfd8d4';
-    x.lineWidth = 1.5;
-    for (let i = 0; i < 11; i++) line([35 + i * 10, 156], [35 + i * 10, i % 5 ? 162 : 166]);
-    x.fillStyle = '#eef6f2';
-    x.font = `12px ${F}`;
-    x.fillText('09', 85, 175);
+    x.fillStyle = R;
+    x.font = `bold 13px ${F}`;
+    x.fillText('PUXE', 85, 14);
+    x.fillText('PUXE', 85, 156);
   });
   box('mapa', (w, h) => {
     x.translate(w / 2, h - 34);
@@ -224,19 +369,13 @@ export function screens() {
       const a = -Math.PI * (0.86 - (i / 12) * 0.72), r = i % 3 ? 112 : 106;
       line([Math.cos(a) * 118, Math.sin(a) * 118], [Math.cos(a) * r, Math.sin(a) * r]);
     }
-    x.setLineDash([3, 5]);
-    x.beginPath();
-    x.arc(0, 0, 62, -Math.PI * 0.9, -Math.PI * 0.1);
-    x.stroke();
-    x.setLineDash([]);
     x.strokeStyle = M;
     x.lineWidth = 3;
     line([0, -6], [4, -60], [18, -118]);
-    // Eco de terra onde a carta não mostra nada
-    for (let i = 0; i < 240; i++) {
-      const a = Math.random() * TAU, r = Math.sqrt(Math.random()), px = 38 + Math.cos(a) * 26 * r + Math.sin(a * 3) * 4, py = -66 + Math.sin(a) * 17 * r;
-      x.fillStyle = r > 0.72 ? '#f0c040' : '#46d060';
-      x.fillRect(px, py, 2.4, 2.4);
+    for (let i = 0; i < 320; i++) {
+      const a = Math.random() * 6.283, r = Math.sqrt(Math.random()), px = Math.cos(a) * 40 * r + Math.sin(a * 3) * 4, py = -62 + Math.sin(a) * 24 * r;
+      x.fillStyle = r > 0.72 ? '#f0c040' : '#e0503a';
+      x.fillRect(px, py, 2.6, 2.6);
     }
     x.fillStyle = '#fff';
     x.beginPath();
@@ -244,56 +383,175 @@ export function screens() {
     x.lineTo(7, 6);
     x.lineTo(-7, 6);
     x.fill();
-    x.fillStyle = Q;
-    x.font = `12px ${F}`;
-    x.fillText('LUANDA', -46, 14);
+    x.fillStyle = A;
+    x.font = `bold 12px ${F}`;
+    x.fillText('TERRA', 0, -96);
     x.fillStyle = G;
-    x.fillText('03:09', 50, 14);
+    x.font = `12px ${F}`;
+    x.fillText('03:10', 50, 14);
   });
   box('motor', () => {
-    for (const [cx, v] of [[48, 0.71], [122, 0.70]]) for (const [cy, lab] of [[48, 'N1'], [112, 'EGT']]) {
+    for (const [cx, v, ruim] of [[48, 0.06, 1], [122, 0.86, 0]]) for (const [cy, lab] of [[46, 'N1'], [108, 'EGT']]) {
+      const q = ruim && lab === 'EGT' ? 1 : v;
       x.strokeStyle = '#8fa39c';
       x.lineWidth = 3;
       x.beginPath();
       x.arc(cx, cy, 24, Math.PI * 0.75, Math.PI * 2.0);
       x.stroke();
-      x.strokeStyle = G;
-      const a = Math.PI * (0.75 + 1.25 * v);
+      x.strokeStyle = ruim ? R : G;
+      const a = Math.PI * (0.75 + 1.25 * q);
       line([cx, cy], [cx + Math.cos(a) * 23, cy + Math.sin(a) * 23]);
       x.fillStyle = '#eef6f2';
       x.font = `11px ${F}`;
       x.fillText(lab, cx, cy + 20);
     }
-    x.fillStyle = G;
-    x.font = `11px ${F}`;
-    x.fillText('COMB 8420', 85, 156);
-    x.fillStyle = A;
-    x.fillText('CINTOS', 85, 172);
+    x.fillStyle = R;
+    x.fillRect(12, 140, 146, 34);
+    x.fillStyle = '#fff';
+    x.font = `bold 15px ${F}`;
+    x.fillText('FOGO MOTOR 1', 85, 158);
   });
-  box('cartao', (w, h) => {
-    x.fillStyle = '#101512';
-    x.fillRect(0, 0, w, h);
-    x.strokeStyle = x.fillStyle = '#ffe9c4';
-    const T = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
-    for (let a = 0; a < 360; a += 10) {
-      const u = (a / 360) * w + 0.001;
-      x.lineWidth = a % 30 ? 2 : 3.4;
-      line([u, h], [u, a % 30 ? h - 12 : h - 20]);
-      if (a % 30 === 0) {
-        x.font = `bold ${T[a] ? 30 : 22}px ${F}`;
-        for (const o of [0, w]) x.fillText(T[a] || String(a / 10), u + o, 19);
-      }
+});
+export const telaRect = (k) => {
+  const [a, b, w, h] = TELA[k];
+  return [(a + 1) / 512, 1 - (b + 1) / 192, (a + w - 1) / 512, 1 - (b + h - 1) / 192];
+};
+// Notebook: a mensagem vai aparecendo enquanto Davi digita
+export const CARTA = 'Mãe,\n\nDeu certo! Consegui o trabalho e já estou voando.\nAqui dentro está um silêncio, todo mundo dorme.\nQuando pousar eu ligo. Guarda um pedaço do bolo.\n\nUm beijo,\nDavi';
+export function notebook() {
+  const t = pinta(640, 416, () => {});
+  t.n = -1;
+  t.escreve = (n) => {
+    n = Math.min(CARTA.length, Math.max(0, n | 0));
+    if (n === t.n) return false;
+    t.n = n;
+    const x = t.x;
+    x.fillStyle = '#e9edf0';
+    x.fillRect(0, 0, 640, 416);
+    x.fillStyle = '#2b3a44';
+    x.fillRect(0, 0, 640, 34);
+    x.fillStyle = '#e9edf0';
+    x.textBaseline = 'middle';
+    x.textAlign = 'left';
+    x.font = `bold 17px ${F}`;
+    x.fillText('Nova mensagem', 16, 18);
+    x.textAlign = 'right';
+    x.fillText('03:09', 624, 18);
+    x.textAlign = 'left';
+    x.font = `17px ${F}`;
+    for (const [i, [a, b]] of [['Para', 'Mãe'], ['Assunto', 'Estou a caminho']].entries()) {
+      x.fillStyle = '#7b8890';
+      x.fillText(a, 20, 58 + i * 32);
+      x.fillStyle = '#1d262c';
+      x.fillText(b, 112, 58 + i * 32);
+      x.fillStyle = '#c3ccd1';
+      x.fillRect(16, 74 + i * 32, 608, 1.5);
     }
-  });
-  const t = new CanvasTexture(cv);
-  t.colorSpace = SRGBColorSpace;
-  t.minFilter = LinearFilter;
-  t.generateMipmaps = false;
+    x.fillStyle = '#1d262c';
+    x.font = `20px ${F}`;
+    let y = 132, last = '';
+    for (const l of CARTA.slice(0, n).split('\n')) {
+      x.fillText((last = l), 20, y);
+      y += 29;
+    }
+    x.fillStyle = '#0f7a80';
+    x.fillRect(22 + x.measureText(last).width, y - 40, 2.5, 22);
+    x.fillStyle = '#0f7a80';
+    x.fillRect(20, 374, 104, 30);
+    x.fillStyle = '#fff';
+    x.font = `bold 16px ${F}`;
+    x.fillText('Enviar', 44, 390);
+    x.fillStyle = '#a7552f';
+    x.font = `15px ${F}`;
+    x.fillText('Sem conexão. Será enviada quando pousar.', 142, 390);
+    t.needsUpdate = true;
+    return true;
+  };
+  t.escreve(0);
   return t;
 }
-// Retângulo da tela em coordenadas de textura [u0, v0, u1, v1], v para baixo
-export const screenRect = (k) => {
-  const [a, b, w, h] = TELA[k];
-  return [a / 512, 1 - b / 512, (a + w) / 512, 1 - (b + h) / 512];
-};
-export { BINS, CARD };
+// Cartão de segurança: três passos, os mesmos que o jogador vai cumprir
+export const cartaoTex = () => pinta(768, 512, (x) => {
+  x.fillStyle = '#f2eee2';
+  x.fillRect(0, 0, 768, 512);
+  x.fillStyle = '#b23a2c';
+  x.fillRect(0, 0, 768, 74);
+  x.fillStyle = '#f2eee2';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.font = `bold 40px ${F}`;
+  x.fillText('EM CASO DE QUEDA', 384, 39);
+  const pele = '#c98f62', roupa = '#2f5a73', cad = '#9aa4a9', calca = '#26384a', am = '#e9b62e', tr = '#1d262c';
+  const disco = (a, b, r, c) => {
+    x.fillStyle = c;
+    x.beginPath();
+    x.arc(a, b, r, 0, 7);
+    x.fill();
+  }, linha = (c, w, ...p) => {
+    x.strokeStyle = c;
+    x.lineWidth = w;
+    x.lineCap = x.lineJoin = 'round';
+    x.beginPath();
+    p.forEach((q, i) => (i ? x.lineTo(...q) : x.moveTo(...q)));
+    x.stroke();
+  }, gente = (cx, cy, curva, braco) => {
+    // Poltrona, pernas, tronco inclinado, cabeça e braço
+    linha(cad, 26, [cx - 52, cy - 104], [cx - 44, cy + 26]);
+    linha(cad, 26, [cx - 44, cy + 34], [cx + 34, cy + 34]);
+    linha(calca, 30, [cx - 22, cy + 6], [cx + 46, cy + 4], [cx + 50, cy + 92]);
+    linha(tr, 16, [cx + 46, cy + 100], [cx + 70, cy + 100]);
+    const a = curva, tx = cx - 20 + Math.sin(a) * 92, ty = cy - Math.cos(a) * 92;
+    linha(roupa, 40, [cx - 20, cy], [tx - Math.sin(a) * 14, ty + Math.cos(a) * 14]);
+    const hx = tx + Math.sin(a) * 26, hy = ty - Math.cos(a) * 26;
+    disco(hx, hy, 24, pele);
+    x.fillStyle = tr;
+    x.beginPath();
+    x.arc(hx - 2, hy - 4, 25, Math.PI * 0.95 + a, Math.PI * 1.95 + a);
+    x.fill();
+    braco?.(tx, ty, hx, hy);
+  };
+  const L3 = [
+    [1, 'Máscara', (cx, cy) => {
+      gente(cx, cy, 0.02, (tx, ty, hx, hy) => {
+        linha('#7b8890', 4, [hx + 22, hy + 10], [hx + 56, hy - 40], [hx + 50, cy - 170]);
+        linha(roupa, 17, [tx + 4, ty + 22], [tx + 42, ty + 44], [hx + 34, hy + 22]);
+        disco(hx + 26, hy + 9, 14, am);
+        disco(hx + 34, hy + 22, 9, pele);
+      });
+      x.fillStyle = '#c3ccd1';
+      x.fillRect(cx - 20, cy - 184, 110, 18);
+    }],
+    [2, 'Cinto', (cx, cy) => gente(cx, cy, 0.02, (tx, ty) => {
+      linha(am, 13, [cx - 42, cy - 8], [cx + 6, cy + 2]);
+      x.fillStyle = tr;
+      x.fillRect(cx - 4, cy - 10, 22, 20);
+      linha(roupa, 17, [tx + 4, ty + 22], [tx + 30, ty + 66], [cx + 14, cy - 6]);
+      disco(cx + 16, cy - 8, 9, pele);
+    })],
+    [3, 'Cabeça baixa', (cx, cy) => gente(cx, cy, 1.02, (tx, ty, hx, hy) => {
+      linha(roupa, 17, [tx - 12, ty + 6], [tx + 4, ty - 34], [hx + 4, hy - 20]);
+      disco(hx + 2, hy - 21, 10, pele);
+    })],
+  ];
+  L3.forEach(([n, nome, f], i) => {
+    const X = 14 + i * 250;
+    x.fillStyle = '#ffffff';
+    x.fillRect(X, 90, 240, 408);
+    x.strokeStyle = '#b9b2a0';
+    x.lineWidth = 3;
+    x.strokeRect(X, 90, 240, 408);
+    x.save();
+    x.beginPath();
+    x.rect(X, 90, 240, 330);
+    x.clip();
+    f(X + 112, 300);
+    x.restore();
+    disco(X + 34, 124, 22, '#b23a2c');
+    x.fillStyle = '#fff';
+    x.font = `bold 28px ${F}`;
+    x.fillText(String(n), X + 34, 126);
+    x.fillStyle = tr;
+    x.font = `bold 28px ${F}`;
+    x.fillText(nome, X + 120, 462);
+  });
+});

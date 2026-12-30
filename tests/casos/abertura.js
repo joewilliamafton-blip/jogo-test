@@ -1,7 +1,71 @@
-// Abertura: a noite no avião, a queda, o despertar, o botão de pular e o que sobra depois.
+// Abertura: a noite no avião, a queda, o despertar, os gestos do jogador, o botão de pular e o que sobra depois.
+// Toque de verdade no botão do gesto, com a tela de um celular deitado
+const gestos = async (p) => {
+  const L = [], ok = (nome, v, info) => L.push({ nome, ok: !!v, info: info === undefined ? '' : JSON.stringify(info) }), E = (f, a) => p.evaluate(f, a);
+  const ate = (t) => E((T) => {
+    const g = __game, I = g.intro;
+    while (I.on && I.t < T) g.lite = true, g.update(1 / 30);
+    g.lite = false;
+    __frame(2, 1 / 60);
+    return I.t;
+  }, t);
+  const caixas = () => E(() => {
+    const c = (s) => {
+      const e = document.querySelector(s), r = e.getBoundingClientRect(), m = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return { on: !e.hidden && r.width > 0, x: r.x, y: r.y, w: r.width, h: r.height, topo: !!m?.closest(s), t: e.textContent };
+    };
+    return { b: c('#gesto'), p: c('#pular'), l: c('.legenda'), W: innerWidth, H: innerHeight };
+  });
+  const longe = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+  await E(async () => {
+    const g = __game;
+    __ui.enter?.();
+    __save.restore(g, null);
+    window.__passo = [];
+    __bus.on('filmStep', (e) => window.__passo.push([e.k, g.intro.t]));
+    await g.intro.start();
+  });
+  await ate(41);
+  ok('antes da hora não há botão', !(await caixas()).b.on);
+  await ate(42.1);
+  await p.waitForTimeout(260);
+  const c = await caixas();
+  ok('na hora da máscara o botão aparece', c.b.on && /máscara/i.test(c.b.t), c.b);
+  ok('tamanho de dedo, por cima de tudo e dentro da tela', c.b.h >= 44 && c.b.w >= 100 && c.b.topo && c.b.x > 0 && c.b.x + c.b.w <= c.W && c.b.y + c.b.h <= c.H, c.b);
+  ok('não cobre o pular nem a legenda', longe(c.b, c.p) && longe(c.b, c.l), [c.b, c.p, c.l]);
+  await p.locator('#gesto').tap();
+  await E(() => __frame(2, 1 / 60));
+  const d = await E(() => ({ s: window.__passo.slice(), t: __game.intro.t, on: !document.querySelector('#gesto').hidden, i: __game.intro.on }));
+  ok('o toque faz o gesto na hora', d.s.length === 1 && d.s[0][0] === 'mascara' && d.s[0][1] < 43, d);
+  ok('e o botão some, com a cena seguindo', !d.on && d.i);
+  await ate(46.1);
+  await E(() => {
+    // Teclado: E responde ao pedido, e um segundo E logo depois não pula a cena
+    __game.input.tap('interact');
+    __frame(1, 1 / 60);
+    __game.input.tap('interact');
+    __frame(2, 1 / 60);
+  });
+  const e = await E(() => ({ s: window.__passo.map((q) => q[0]), i: __game.intro.on, pula: __ui.sh.on }));
+  ok('a tecla de interagir aperta o cinto sem pular a abertura', e.s.join(' ') === 'mascara cinto' && e.i && !e.pula, e);
+  await ate(50.5);
+  ok('o terceiro pedido espera', (await caixas()).b.on);
+  await ate(51.8);
+  const f = await E(() => window.__passo.slice());
+  ok('sem resposta, Davi baixa a cabeça sozinho', f.length === 3 && f[2][0] === 'abaixa' && f[2][1] >= 51.4 && f[2][1] < 51.6, f);
+  ok('e o botão não fica para trás', !(await caixas()).b.on);
+  // Pular com um pedido na tela
+  await E(() => __ui.skip());
+  await p.waitForFunction(() => !__game.cine && !__ui.sh.on, null, { timeout: 20000 });
+  ok('depois da cena não sobra botão', !(await caixas()).b.on);
+  return L;
+};
+
 export default [
   ['filme inteiro', async (H, g) => {
     const I = g.intro, U = g.eng.post.uFin, P = g.player, S0 = g.spawn;
+    const PLANOS = 'janela motor panico cockpit cartao mascara cinto abaixa fora rasga mergulho impacto preto olhos levanta';
+    const DEIXAS = 'cabine clarao estilhaco explode panico sino mascaras fecha guarda cockpit terreno cabine2 gritos fora rasga rasga2 mergulho dentro batida batida2 agua praia';
     __ui.enter?.();
     __save.restore(g, null);
     H.draw(3);
@@ -9,18 +73,21 @@ export default [
     await I.start();
     H.ok('a abertura começa e trava o jogo', I.on && g.cine === 'abertura' && !P.visible, g.cine);
     const hp = g.surv.hp, dia = g.time.day, tiros = [], ruins = [];
-    let quadros = 0, minY = 1e9, seco = 0;
+    let quadros = 0, minY = 1e9, seco = [], some = 0, volta = null;
     // Anda pela cena desenhando um quadro de cada plano
     while (I.on && quadros < 2600) {
       const antes = I.shot;
       H.run(1, 1 / 30);
       quadros++;
       const c = g.camera, n = [...c.position.toArray(), ...c.quaternion.toArray(), c.fov];
-      if (n.some((v) => !Number.isFinite(v)) || c.fov < 10 || c.fov > 100) ruins.push([I.t.toFixed(2), n.map((v) => +v.toFixed(2))]);
-      if (I.t > 0 && I.t < 49) {
+      if (n.some((v) => !Number.isFinite(v)) || c.fov < (I.shot === 'mergulho' ? 6 : 10) || c.fov > 100) ruins.push([I.t.toFixed(2), n.map((v) => +v.toFixed(2))]);
+      const praia = g.pois.sites.get('queda');
+      if (praia && I.t < 71) some += praia.grp?.visible ? 1 : 0;
+      if (praia && I.on && I.t > 71.5) volta = praia.oculto;
+      if (I.t > 0 && I.t < 66.4) {
         minY = Math.min(minY, I.P.pos.y);
         // O casco nunca atravessa a terra durante o voo
-        if (g.world.heightAt(I.P.pos.x, I.P.pos.z) > -0.8 && I.P.pos.y < g.world.heightAt(I.P.pos.x, I.P.pos.z) + 3) seco++;
+        if (g.world.heightAt(I.P.pos.x, I.P.pos.z) > -0.8 && I.P.pos.y < g.world.heightAt(I.P.pos.x, I.P.pos.z) + 3) seco.push(+I.t.toFixed(1));
       }
       if (I.on && I.shot !== antes) {
         tiros.push(I.shot);
@@ -28,13 +95,17 @@ export default [
         H.draw(1);
       }
     }
-    H.ok('passa por todos os planos, na ordem', tiros.join(' ') === 'conversa janela apaga telas bussola terra fora impacto batida preto olhos levanta', tiros);
-    H.perto('dura o tempo previsto', quadros / 30, 62, 4);
+    H.ok('passa por todos os planos, na ordem', tiros.join(' ') === PLANOS, tiros);
+    H.perto('dura o tempo previsto', quadros / 30, 80.7, 3);
     H.ok('a câmera nunca perde o rumo', !ruins.length, ruins.slice(0, 3));
-    H.ok('o avião fica fora d’água e longe da terra até a batida', minY > 1.5 && !seco, [+minY.toFixed(1), seco]);
+    H.ok('o avião fica fora d’água e longe da terra até a batida', minY > 1.5 && !seco.length, [+minY.toFixed(1), seco.slice(0, 5)]);
+    H.ok('os destroços só existem depois da queda', !some && volta === false, [some, volta]);
     const ev = H.pop(), leg = ev.filter((e) => e[0] === 'filmLine').map((e) => e[1].i), dx = ev.filter((e) => e[0] === 'film').map((e) => e[1].k);
-    H.ok('dezesseis falas, em ordem', leg.length === 16 && leg.every((v, i) => v === i), leg);
-    H.ok('todas as deixas de som', dx.join(' ') === 'cabine clarao clarao apaga sino mascaras cockpit fora alarme batida batida2 agua praia', dx);
+    H.ok('dezenove falas, em ordem', leg.length === 19 && leg.every((v, i) => v === i), leg);
+    H.ok('todas as deixas de som', dx.join(' ') === DEIXAS, dx);
+    const pede = ev.filter((e) => e[0] === 'filmAsk'), fez = ev.filter((e) => e[0] === 'filmStep').map((e) => e[1].k);
+    H.ok('pede e cumpre máscara, cinto e cabeça baixa', fez.join(' ') === 'mascara cinto abaixa' && pede.filter((e) => e[1].k).length === 3 && !pede.at(-1)[1].k, [fez, pede.map((e) => e[1].k)]);
+    H.ok('digita no notebook', ev.filter((e) => e[0] === 'filmKey').length > 30, ev.filter((e) => e[0] === 'filmKey').length);
     H.ok('ergue a cabeça, solta o cinto e levanta', ev.filter((e) => e[0] === 'filmMove').length === 3);
     // Estado depois da cena
     H.ok('devolve o controle', !g.cine && !I.on && !I.P && P.visible, g.cine);
@@ -62,10 +133,11 @@ export default [
       // Espera a tela clarear antes da próxima cena
       for (let i = 0; i < 80 && (g.cine || __ui.sh.on); i++) await new Promise((r) => setTimeout(r, 50));
     };
-    for (const T of [1, 21, 30, 45, 48.5, 52, 60.3]) {
+    for (const T of [1, 17.6, 25.6, 33, 42.5, 61.8, 67.5, 70, 74, 81.6]) {
       __save.restore(g, null);
       await I.start();
-      H.until(() => I.t >= T, 2400, 1 / 30);
+      I.t = Math.max(I.t, T - 0.4);
+      H.until(() => I.t >= T, 60, 1 / 30);
       H.draw(1);
       const plano = I.shot;
       H.pop();
@@ -87,7 +159,7 @@ export default [
       cenas.push(plano);
       H.ok(`pular em ${T} s (${plano})`, !no.length, no);
     }
-    H.ok('testou planos diferentes', new Set(cenas).size === 7, cenas);
+    H.ok('testou planos diferentes', new Set(cenas).size === 10, cenas);
     H.draw(2);
     const mem = () => ({ geo: g.eng.renderer.info.memory.geometries, tex: g.eng.renderer.info.memory.textures, filhos: g.scene.children.length, prog: g.eng.renderer.info.programs.length }), L = mem();
     __save.restore(g, null);
@@ -125,4 +197,5 @@ export default [
     __frame(3, 1 / 60);
     H.ok('termina jogando', __ui.state === 'jogo' && !g.cine && !document.body.classList.contains('cena'), [__ui.state, g.cine]);
   }],
+  ['gestos do jogador no celular', gestos, { fora: true, touch: true, tela: { width: 851, height: 393 }, query: '?q=0&quente&res=0.35' }],
 ];

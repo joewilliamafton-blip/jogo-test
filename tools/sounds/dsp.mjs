@@ -325,7 +325,7 @@ export function creak(out, t, dur, rate, list, k, r, o = {}) {
   while (p < dur) {
     const u = p / dur, j = Math.round(p * SR), a = E(u) * r.r(0.5, 1);
     for (let i = 0; i < 26 && j + i < e.length; i++) e[j + i] += a * (r.n() * 2 - 1) * (1 - i / 26) + (i < 3 ? a : 0);
-    p += (1 / Math.max(6, R(u))) * (1 + r.g() * (o.jit ?? 0.12));
+    p += (1 / Math.max(6, R(u))) * Math.max(0.08, 1 + r.g() * (o.jit ?? 0.12)); // nunca volta no tempo
   }
   const y = new Float64Array(e.length);
   // As ressonâncias passeiam um pouco: a peça se deforma enquanto range

@@ -182,6 +182,11 @@ export function trio(S, x, z, o = {}) {
     for (const q of [-1, 1]) if (!no) g.sheet(1, 3, (u, v) => [q * (0.20 - v * 0.16), 0.508 + Math.sin(v * 3) * 0.004, -0.10 + v * 0.13 * (q > 0 ? 1 : 0.6) + (u - 0.5) * 0.045], { normal: () => [0, 1, 0], rect: [0, 0, 0.2, 0.7] });
     g.pop();
   }
+  if (o.det !== undefined) {
+    S.push((o.det - 1) * 0.475, 0.46, -0.262, -0.2257, 0, 0);
+    encosto(S);
+    S.pop();
+  }
   for (const q of [-1.5, -0.5, 0.5, 1.5]) {
     g.set(VINYL, L.PLASTIC, 0.8).push(q * 0.475, 0, 0);
     pad(g, [[0.615, -0.20, 0.05, 0.05, 0], [0.625, 0.17, 0.052, 0.045, 0]], 6, 2);
@@ -197,6 +202,35 @@ export function trio(S, x, z, o = {}) {
   S.push(0, 0.24, 0.02).cb(0.64, 0.24, 0.24, { mat: 'cloth' }).pop();
   S.push(0, 0.80, -0.29, -0.2, 0, 0).cb(0.64, 0.42, 0.06, { mat: 'cloth', thin: true }).pop();
   S.pop();
+}
+// Costas de uma poltrona vistas de perto: moldura, vão da mesinha com nervuras, trava, bolsa com revista e costuras.
+// Origem na base da casca: +y sobe por ela, −z olha para quem está atrás
+export function encosto(S) {
+  const g = S.g, pl = (x, y, z, w, h, d, b = 0.004) => g.push(x, y, z).box(w, h, d, { bevel: b, us: 2 }).pop();
+  g.set(srgb(0x3a4247), L.PLASTIC, 0.75);
+  pl(0, 0.33, -0.006, 0.418, 0.672, 0.014, 0.006);
+  // Vão da mesinha: fundo recuado, nervuras e moldura saliente
+  g.set(srgb(0x2b3236), L.PLASTIC, 0.85);
+  pl(0, 0.425, -0.012, 0.376, 0.392, 0.004, 0.001);
+  g.set(srgb(0x333b40), L.PLASTIC, 0.8);
+  for (const y of [0.30, 0.425, 0.55]) pl(0, y, -0.0155, 0.34, 0.007, 0.005, 0.002);
+  for (const x of [-0.11, 0.11]) pl(x, 0.425, -0.0150, 0.007, 0.34, 0.004, 0.0015);
+  g.set(srgb(0x4a5358), L.PLASTIC, 0.6);
+  for (const q of [-1, 1]) pl(q * 0.200, 0.43, -0.018, 0.020, 0.425, 0.018, 0.006);
+  for (const y of [0.222, 0.638]) pl(0, y, -0.018, 0.420, 0.020, 0.018, 0.006);
+  // Trava giratória e gancho de casaco
+  g.set(C.metal, L.STEEL, 0.4, 0.85).push(0, 0.645, -0.026, Math.PI / 2, 0, 0).cyl(0.011, 0.011, 0.010, 14, { cap1: true }).cyl(0.011, 0.011, 0.010, 14).pop();
+  pl(0.013, 0.645, -0.036, 0.048, 0.013, 0.008, 0.003);
+  g.push(-0.165, 0.60, -0.030).tube([[0, 0.012, 0.006], [0, 0.010, -0.010], [0, -0.012, -0.016], [0, -0.022, -0.006]], 0.0032, 6).pop();
+  // Bolsa: bainha grossa, revista e cartão saindo por cima
+  g.set(srgb(0x1c3b46), L.CLOTH, 1).sheet(8, 4, (u, v) => [(0.5 - u) * 0.384, 0.004 + v * 0.198, -0.026 - Math.sin(u * Math.PI) * 0.016 * (0.4 + 0.6 * v)], { rect: [0, 0, 3.2, 1.7], normal: (u) => [(u - 0.5) * 0.2, 0.08, -0.98], ao: (u, v) => 0.72 + 0.28 * v });
+  g.tube(Array.from({ length: 9 }, (_, i) => [(0.5 - i / 8) * 0.384, 0.204, -0.026 - Math.sin((i / 8) * Math.PI) * 0.016]), 0.0055, 6);
+  g.set(srgb(0xb7472f), L.PAPER, 0.7).push(0.050, 0.135, -0.022, 0.03, 0, 0.05).box(0.200, 0.215, 0.006, { bevel: 0.001 }).pop();
+  g.set(srgb(0xe9e4d4), L.PAPER, 0.7).push(-0.075, 0.120, -0.018, 0.02, 0, -0.04).box(0.150, 0.225, 0.003, { bevel: 0.0006 }).pop();
+  S.dc.set([1, 1, 1], 0).push(-0.075, 0.120, -0.018, 0.02, 0, -0.04).sheet(1, 1, (u, v) => [(0.5 - u) * 0.150, (0.5 - v) * 0.225, -0.0019], { rect: dRect('cartao'), normal: () => [0, 0, -1] }).pop();
+  // Costuras do forro em volta da casca
+  g.set(srgb(0x9db4b8), L.CLOTH, 1);
+  for (const q of [-1, 1]) for (let i = 0; i < 26; i++) g.push(q * 0.2145, 0.02 + i * 0.0245, 0.004).box(0.0022, 0.011, 0.003, { bevel: 0 }).pop();
 }
 let CART = null;
 const cartao = () => {
@@ -234,6 +268,7 @@ export function bin(S, s, z0, z1, open) {
   }
   g.set(PANEL, L.PLASTIC, 0.8);
   for (const zz of [z0 + 0.01, z1 - 0.03]) extrude(g, P, zz, zz + 0.02, 0.4);
+  if (open === 'solto') return; // a folha é uma peça à parte, que se abre em cena
   g.push(s * 0.92, 1.51, z, 0, 0, s * 1.35);
   porta(g, s, l);
   g.pop();
@@ -268,21 +303,30 @@ export function filaNum(S, s, r, z) {
   S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [s * 0.862, 0.957 - 0.004, z + (u - 0.5) * 0.11 * s].map((q, k) => (k === 0 ? q + s * v * 0.07 : k === 1 ? q - v * 0.008 : q)), { rect: [u0, v1, u1, v0], normal: () => [0, -1, 0] });
 }
 // Janela com moldura arredondada por dentro e por fora
-const TW = [0, 27, 51.9, 70].flatMap((d) => [d]).map((d) => d * D), TS = [0, 1, 2, 3].flatMap((q) => (q % 2 ? TW.map((t) => Math.PI / 2 * (q + 1) - t).reverse() : TW.map((t) => Math.PI / 2 * q + t))).filter((t, i, l) => i === 0 || Math.abs(t - l[i - 1]) > 0.01);
+const volta = (l) => {
+  const w = l.map((d) => d * D);
+  return [0, 1, 2, 3].flatMap((q) => (q % 2 ? w.map((t) => (Math.PI / 2) * (q + 1) - t).reverse() : w.map((t) => (Math.PI / 2) * q + t))).filter((t, i, a) => i === 0 || Math.abs(t - a[i - 1]) > 0.01);
+};
+const TS0 = volta([0, 27, 51.9, 70]), TSF = volta([0, 2, 5, 9, 14, 20, 27, 34, 41, 46.5, 51.9, 58, 64, 70, 76, 81, 85, 88]); // a segunda, para a janela que se vê de perto
 const HZ = 0.155, HV = 5.75 * D * R0;
 const viva = (t) => {
   const c = Math.cos(t), s = Math.sin(t), k = 1 / Math.max(Math.abs(c) / HZ, Math.abs(s) / HV);
   return [c * k, s * k];
 };
 export function janela(S, s, z, st, o = {}) {
-  const g = S.g, pt = ([u, v], off) => {
+  const TS = o.fino ? TSF : TS0, g = S.g, pt = ([u, v], off) => {
     const p = hp(WA + v / R0, st - u, off);
     return [s * p[0], p[1], z + u];
   }, fora = (i) => {
     const a = WA + TS[i] * 0;
     return [s * Math.cos(a), Math.sin(a), 0];
   }, dentro = (i) => fora(i).map((q) => -q);
-  const cont = (hx, hy, off) => TS.map((t) => pt(rr(t, hx, hy), off)), quad = (off) => TS.map((t) => pt(viva(t), off)), eixo = (k) => (i) => {
+  // Nas laterais o contorno segue a corda do painel vizinho, que é plano: pela curva do casco sobraria uma fresta
+  const borda = (t, off) => {
+    const [u, v] = viva(t), k = (v / HV + 1) / 2, a = pt([u, -HV], off), b = pt([u, HV], off);
+    return a.map((q, i) => q + (b[i] - q) * k);
+  };
+  const cont = (hx, hy, off) => TS.map((t) => pt(rr(t, hx, hy), off)), quad = (off) => TS.map((t) => borda(t, off)), eixo = (k) => (i) => {
     // Paredes do vão: viradas para o meio da janela e um pouco para dentro
     const t = TS[i], n = [s * -Math.cos(WA) * k, -Math.sin(t) * 0.9, -Math.cos(t) * 0.9], l = Math.hypot(...n);
     return n.map((q) => q / l);
@@ -370,7 +414,7 @@ export function sanitario(S, w, h, d) {
 
 // ---- Seção do casco ----
 // o: { s0, s1 (estações), torn0 (rasgo do lado do rabo), torn1 (do lado do nariz), whole, rows: função(r, lado) -> opções ou null,
-//      bins: função(k, lado) -> 'aberto' | false | true, tetos: função(k) -> bool, portas: {1: [e, d], 2: [e, d]}, broken, seed, soot, cortina: função(k, lado) }
+//      bins: função(k, lado) -> 'aberto' | 'solto' (sem a folha) | false | true, casca (só o lado de fora), tetos: função(k) -> bool, portas: {1: [e, d], 2: [e, d]}, broken, seed, soot, cortina: função(k, lado) }
 export function* cabine(S, o) {
   const { s0, s1 } = o, c = (s0 + s1) / 2, z0 = c - s1, z1 = c - s0, g = S.g, R = S.r, zs = (s) => c - s, W = !!o.whole;
   const P = (off) => (a, z) => hp(a, c - z, off), j0 = o.torn0 ? jag(o.seed, 0.5) : null, j1 = o.torn1 ? jag(o.seed + 7, 0.5) : null, m = { mat: 'metal' };
@@ -404,15 +448,17 @@ export function* cabine(S, o) {
   yield;
   for (const w of wins) for (const s of [1, -1]) {
     if (noRombo(s, w.z - 0.1, w.z + 0.1)) continue;
-    janela(S, s, w.z, w.st, { limpo: W, soFora: true, vidro: W || R.next() > (o.broken ?? 0.35) });
+    janela(S, s, w.z, w.st, { limpo: W, soFora: true, fino: o.fino?.(w.k, s), vidro: !o.casca && (W || R.next() > (o.broken ?? 0.35)) });
+    if (o.casca) continue;
     S.camada('miolo');
-    janela(S, s, w.z, w.st, { soDentro: true, vidro: false, cortina: o.cortina?.(w.k, s) || 0 });
+    janela(S, s, w.z, w.st, { soDentro: true, vidro: false, fino: o.fino?.(w.k, s), cortina: o.cortina?.(w.k, s) || 0 });
     S.camada();
   }
   yield;
   // Portas: fechadas, ou só o vão quando a folha saiu
   for (const d of doors) for (const s of [1, -1]) if (!semPorta(d.n, s)) {
     portaCabine(S, s, d.z, d.st);
+    if (o.casca) continue;
     S.camada('miolo');
     portaCabine(S, s, d.z, d.st, { dentro: true, vigia: o.vigia });
     S.camada();
@@ -433,6 +479,7 @@ export function* cabine(S, o) {
     }
   }
   yield;
+  if (o.casca) return { z0, z1, zs, len: z1 - z0 }; // só por fora: o resto do avião visto de longe
   // Forro interno: termina antes do rasgo e deixa cavernas à mostra
   const a = o.torn0 ? 0.55 : 0, b = o.torn1 ? 0.55 : 0, j00 = Z.findIndex((z) => z >= z0 + a - 0.001), Zi = Z.filter((z) => z >= z0 + a - 0.001 && z <= z1 - b + 0.001);
   for (const [i0, i1] of W ? [[4, 9], [15, 20]] : [[4, 8], [16, 20]]) skin(S, { Z: Zi, P: P(LIN), dir: -1, i0, i1, col: () => PANEL, layer: L.PLASTIC, rough: 0.95, metal: 0, us: 0.62, skip: (i, j) => hole(i, j + j00, true), soot: W ? 0 : 0.5 });
@@ -472,7 +519,7 @@ export function* cabine(S, o) {
     for (const s of [1, -1]) {
       const e = !noRombo(s, p, q) && (o.bins ? o.bins(k, s) : true);
       if (!e) continue;
-      bin(S, s, p, q, e === 'aberto');
+      bin(S, s, p, q, e === 'aberto' || e === 'solto' ? e : false);
       S.push(s * 1.22, 1.20, (p + q) / 2).cb(0.38, 0.27, (q - p) / 2, m).pop();
     }
     if (!o.tetos || o.tetos(k)) teto(S, p, q);
@@ -534,7 +581,7 @@ function bordaRombo(S, e, zs) {
   for (const a of [-24, 46]) for (const [z, d] of [[e.a, 1], [e.b, -1]]) g.set(PRIMER, L.PAINT, 0.8, 0.3).tube([at(a * D, z - d * 0.2, 0.06), at(a * D, z + d * 0.12, 0.05), at((a + (a > 0 ? -4 : 3)) * D, z + d * R.range(0.3, 0.55), -0.08)], 0.02, 4);
 }
 // Pontas rasgadas: cavernas, longarinas, escoras do porão, chapas arrancadas, fiação e manta
-function* rasgos(S, o, z0, z1, c) {
+export function* rasgos(S, o, z0, z1, c) {
   const g = S.g, R = S.r;
   for (const [e, on] of [[z0, o.torn0], [z1, o.torn1]]) if (on) {
     const d = e < 0 ? 1 : -1, st = (z) => c - z;
@@ -783,13 +830,19 @@ function* cockpit(S, o) {
 // Coluna e volante de comando, na origem da poltrona. giro: volante; zy: recuo da coluna
 export function manche(g, x, y, z, zy = 0, giro = 0) {
   g.push(x, y, z);
-  g.set(C.black, L.PLASTIC, 0.7).tube([[0, 0.02, 0.80 + zy * 0.4], [0, 0.40, 0.72 + zy * 0.75], [0, 0.72, 0.62 + zy]], 0.026, 8);
+  colunaManche(g, zy);
   g.push(0, 0.74, 0.605 + zy, -0.18, 0, giro);
+  volante(g);
+  g.pop();
+  g.pop();
+}
+export const colunaManche = (g, zy = 0) => g.set(C.black, L.PLASTIC, 0.7).tube([[0, 0.02, 0.80 + zy * 0.4], [0, 0.40, 0.72 + zy * 0.75], [0, 0.72, 0.62 + zy]], 0.026, 8);
+// Aro do volante: os punhos ficam em (±0,178, 0,07, 0)
+export function volante(g) {
+  g.set(C.black, L.PLASTIC, 0.7);
   g.tube([[-0.170, 0.115, -0.01], [-0.182, 0.05, 0], [-0.150, -0.030, 0.005], [-0.06, -0.035, 0.01], [0.06, -0.035, 0.01], [0.150, -0.030, 0.005], [0.182, 0.05, 0], [0.170, 0.115, -0.01]], 0.0175, 8, { cap0: true, cap1: true });
   g.push(0, -0.03, 0.005).box(0.12, 0.07, 0.03, { bevel: 0.01 }).pop();
   g.set(C.red, L.PLASTIC, 0.5).push(-0.176, 0.112, -0.024).ball(0.010, 0.010, 0.008, 8, 5).pop();
-  g.pop();
-  g.pop();
 }
 // Divisória de borda a borda com vão no corredor. meio: meia largura do vão
 export function antepara(S, z, meio = 0.42) {

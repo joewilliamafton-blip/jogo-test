@@ -27,7 +27,8 @@ export function* wreck(S) {
   yield* pousa(S, -5, -12, Math.PI + 0.10, [-4.375, 1.62], [8.8, 2.28], -0.035, function* () {
     const c = yield* cabine(S, {
       s0: ST.bico, s1: 13.25, torn0: true, seed: 3, broken: 0.22, soot: 0.6,
-      rows: (r, q) => (r === 8 || (r === 3 && q < 0) ? null : r === 7 ? { ...torto(0.05), ry: q * 0.05 } : torto()),
+      rows: (r, q) => (r === 8 || (r === 3 && q < 0) ? null : r === 7 ? { ...torto(0.05), ry: q * 0.05 } : r === 5 && q > 0 ? { ...torto(), det: 2 } : torto()), // a da frente de quem acorda é vista a um palmo
+      fino: (k, q) => q > 0 && k > 6 && k < 10,
       bins: (k, q) => (k === 1 && q < 0) || (k === 2 && q > 0) ? 'aberto' : true,
       cortina: (k, q) => (k === 7 && q > 0 ? 0 : [0, 0.45, 0, 1, 0, 0.3, 0.8][(k * 3 + (q > 0 ? 1 : 4)) % 7]),
     }), zs = c.zs;

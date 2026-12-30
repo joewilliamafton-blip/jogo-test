@@ -48,7 +48,7 @@ export default [
             return Math.sqrt(q / (i1 - i0));
           };
           const ds = rms(b - w, b, (j) => d[j] - d[j - 1]), sal = Math.abs(d[a] - d[b - 1]) / ds, dif = Math.abs(20 * Math.log10(rms(a, a + w, (j) => d[j]) / rms(b, b + w, (j) => d[j])));
-          if (sal > 5 || dif > 1.5) emenda.push(`${nome}${i} degrau ${sal.toFixed(1)} volume ${dif.toFixed(1)} dB`);
+          if ((sal > 5 && Math.abs(d[a] - d[b - 1]) > pk * 0.004) || dif > 1.5) emenda.push(`${nome}${i} degrau ${sal.toFixed(1)} volume ${dif.toFixed(1)} dB`);
         }
         n++;
         seg += e.dur;

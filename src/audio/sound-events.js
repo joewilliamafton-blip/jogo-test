@@ -32,7 +32,45 @@ const BIRD = {
   urubu: { call: 'urubu', alarm: 'urubu', wing: 'asaGrande', die: 'asa' },
   siri: { run: 'siri', dig: 'siri', die: 'caiMole' },
 };
-const FILM = { cabine: { cabine: 1 }, cockpit: { cockpit: 1 }, alarme: { cockpit: 0.8, alarme: 0.8 }, fora: {}, batida: { alarme: 0.55, cabine: 0.5 }, batida2: {}, agua: { submerso: 0.7 } };
+// Fundo contínuo de cada trecho da abertura
+const FILM = {
+  cabine: { cabine: 1 },
+  explode: { cabine: 0.9, motorFogo: 1 },
+  panico: { cabine: 1, motorFogo: 0.6, panico: 0.7 },
+  cockpit: { cockpit: 1, alarme: 0.6, motorFogo: 0.2 },
+  terreno: { cockpit: 1, terreno: 0.9, motorFogo: 0.2 },
+  cabine2: { cabine: 1.1, motorFogo: 0.7, panico: 1 },
+  gritos: { cabine: 1.2, motorFogo: 0.8, panico: 1.25, respira: 0.9 },
+  fora: { motorFogo: 0.8 },
+  mergulho: { motorFogo: 0.35 },
+  dentro: { cabine: 1.4, motorFogo: 0.9, panico: 1.3, respira: 0.8, terreno: 0.25 },
+  batida2: {},
+  agua: { submerso: 0.7 },
+};
+// Uma vez só, quando a deixa chega: [som, opções]
+const DEIXA = {
+  clarao: [['turbulencia'], ['clarao', { v: 0.6 }]],
+  estilhaco: [['estilhaco']],
+  explode: [['motorExplode'], ['turbulencia', { v: 0.9, delay: 0.5 }], ['gritos', { i: 0, v: 0.35, delay: 0.7 }]],
+  panico: [['turbulencia', { v: 0.8, delay: 0.4 }]],
+  sino: [['sinal', { v: 0.9, dr: 0 }]],
+  mascaras: [['mascaras']],
+  fecha: [['fechaNote']],
+  guarda: [['guarda']],
+  cockpit: [['turbulencia', { v: 0.8, delay: 1.2 }], ['turbulencia', { v: 0.9, delay: 5.6, cd: 0 }]],
+  gritos: [['gritos', { i: 1, v: 0.9 }], ['turbulencia', { v: 1, delay: 0.8 }]],
+  fora: [['aviaoFora', { dr: 0 }]],
+  rasga: [['rasga', { i: 0 }]],
+  rasga2: [['rasga', { i: 1, v: 1.1 }]],
+  mergulho: [['despenca', { dr: 0 }]],
+  dentro: [['gritos', { i: 2 }]],
+  batida: [['queda', { i: 0 }]],
+  batida2: [['queda', { i: 1 }]],
+  agua: [['aguaInvade']],
+  praia: [['zumbido', { dr: 0 }]],
+};
+const FALAS = new Set([...Object.values(DEIXA).flat().map((d) => d[0]), 'mascaraPoe', 'cinto', 'tecla']);
+FALAS.delete('zumbido');
 // Sons do cenário na cena final e na luneta continuam vindo do mundo real
 
 export const SOUNDS = {
@@ -271,29 +309,26 @@ export const SOUNDS = {
   horn: (e, A) => A.play('buzina', at(e, e.far ? 110 : 60, 3500, { v: e.far ? 0.55 : 1, lp: e.far ? 700 : 21000, delay: e.far ? 0.4 : 0, dr: 0, pri: 3, wait: 2 })),
   film: (e, A) => {
     const B = A.ambient;
-    if (FILM[e.k]) B.film = FILM[e.k];
-    if (e.k === 'clarao') A.play('turbulencia', { pri: 3, wait: 0.5 }), A.play('clarao', { v: 0.6, pri: 3, wait: 0.5 });
-    if (e.k === 'apaga') A.play('desliga', { pri: 3, wait: 0.5, dr: 0 }), (B.film = { cabine: 0.55 });
-    if (e.k === 'sino') A.play('sinal', { v: 0.9, pri: 3, wait: 0.5, dr: 0 });
-    if (e.k === 'mascaras') A.play('mascaras', { pri: 3, wait: 0.5 });
-    if (e.k === 'fora') A.play('aviaoFora', { pri: 3, wait: 0.8, dr: 0 });
-    if (e.k === 'alarme') A.play('turbulencia', { v: 0.8, delay: 1.2, wait: 1 }), A.play('turbulencia', { v: 0.9, delay: 3.6, wait: 1, cd: 0 });
-    if (e.k === 'batida') A.play('queda', { i: 0, pri: 3, wait: 0.8 });
-    if (e.k === 'batida2') A.play('queda', { i: 1, pri: 3, wait: 0.8 });
-    if (e.k === 'agua') A.play('aguaInvade', { pri: 3, wait: 0.8 });
-    if (e.k === 'praia') A.play('zumbido', { pri: 3, wait: 1, dr: 0 }), (B.film = null), (B.first = true);
+    if (FILM[e.k]) B.film = { ...FILM[e.k] };
+    for (const [n, o] of DEIXA[e.k] || []) A.play(n, { pri: 3, wait: 0.8, ...o });
+    if (e.k === 'praia') (B.film = null), (B.first = true);
+  },
+  filmKey: (e, A) => A.play('tecla', { v: 0.55 + Math.random() * 0.3, cd: 0.03, dr: 0.07 }),
+  filmStep: (e, A) => {
+    A.play({ mascara: 'mascaraPoe', cinto: 'cinto', abaixa: 'roupa' }[e.k], { v: e.k === 'abaixa' ? 2.4 : 1, pri: 3, wait: 0.5, delay: e.k === 'mascara' ? 0.35 : 0 });
+    if (e.k === 'mascara' && A.ambient.film) A.ambient.film.respira = 0.8;
   },
   filmMove: (e, A) => A.play(e.n % 2 ? 'roupa' : 'passo_areia', { v: 1, cd: 0.2 }),
   cine: (e, A) => {
     if (e.on || e.k !== 'abertura') return;
     A.ambient.film = null;
     A.ambient.first = true;
-    for (const q of [...A.voices]) if (['queda', 'aviaoFora', 'aguaInvade', 'desliga', 'turbulencia', 'mascaras', 'sinal'].includes(q.name)) A.stop(q, 0.4);
+    for (const q of [...A.voices]) if (FALAS.has(q.name)) A.stop(q, 0.4);
   },
   ui: (e, A) => A.play('ui_' + e.k, { bus: 'ui', dr: 0.02 }),
 };
 // Eventos que não têm som de propósito: estado interno, texto na tela ou assunto da trilha
-export const SILENT = new Set(['rompeu', 'toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
+export const SILENT = new Set(['rompeu', 'toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'filmAsk', 'filmDo', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
 
 export function wire(A) {
   for (const k in SOUNDS) bus.on(k, (e) => SOUNDS[k](e || {}, A));

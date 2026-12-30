@@ -3,7 +3,7 @@ import { buf, N, SR, TAU, white, pink, drift, band, bp, lp, hp, svf, env, shape,
 import { thud, grains, crackle } from './passos.mjs';
 
 // Vogais de voz masculina: [frequência, largura, ganho]
-const V = {
+export const V = {
   a: [[710, 95, 1], [1220, 120, 0.72], [2520, 190, 0.34], [3450, 260, 0.2]],
   A: [[590, 90, 1], [1130, 120, 0.6], [2440, 190, 0.28], [3400, 260, 0.16]],
   e: [[470, 80, 1], [1780, 140, 0.55], [2480, 190, 0.36], [3420, 260, 0.2]],
@@ -11,9 +11,9 @@ const V = {
   o: [[450, 80, 1], [880, 110, 0.55], [2400, 190, 0.16], [3300, 260, 0.1]],
   u: [[330, 75, 1], [760, 100, 0.36], [2300, 190, 0.1], [3250, 260, 0.06]],
 };
-const say = (o, t, T, opt, k = 1) => mix(o, unit(voice(T, opt)), t, k);
+export const say = (o, t, T, opt, k = 1) => mix(o, unit(voice(T, opt)), t, k);
 // Respiração: ruído moldado pela boca. inn = inspirar (mais agudo e chiado)
-function breath(o, t, T, inn, k, r) {
+export function breath(o, t, T, inn, k, r) {
   const n = N(T), x = white(n, r), y = new Float64Array(n);
   for (const [f, q, a] of inn ? [[900, 2.2, 0.5], [1900, 2.6, 1], [3300, 3, 0.8], [5200, 2, 0.35]] : [[480, 2, 0.9], [1250, 2.4, 1], [2500, 2.6, 0.5], [4200, 2, 0.18]]) {
     const z = svf(x, (u) => f * (inn ? 0.9 + 0.2 * (u / T) : 1.06 - 0.16 * (u / T)), q);
@@ -29,7 +29,7 @@ const cough = (o, t, k, r) => {
   puff(o, t, 0.16, 900, 4800, k * 0.35, r, { rise: 0.08 });
 };
 // Conversa sem palavras: sílabas com entonação de frase
-function babble(T, f0, r, up = 1, scale = 1) {
+export function babble(T, f0, r, up = 1, scale = 1) {
   const o = buf(T + 0.1);
   let t = 0.03;
   while (t < T - 0.12) {

@@ -183,27 +183,25 @@ export class People {
     return { rig, an, c: body() };
   }
   // Pessoa parada: pose calculada uma vez e assada nos vértices. o.pose, o.olhar [giro, inclina], o.dorme (olhos fechados).
-  // o.pose2 grava uma segunda pose em aP2 e aN2, para o material passar de uma à outra sem esqueleto
+  // o.outras: até duas poses extras [nome, olhar], gravadas em aP2/aN2 e aP3/aN3, para o material passar de uma à outra sem esqueleto
   still(o = {}) {
     const { rig, an, c } = this.animator(), r = this.raw(o), look = { lookYaw: o.olhar?.[0] || 0, lookPitch: o.olhar?.[1] || 0, lid: o.dorme ? 1 : 0 };
     an.plant(c, true);
     an.setPose(o.pose || null);
     for (let i = 0; i < 50; i++) an.update(1 / 30, c, look);
-    const a = this.bake(rig, r);
-    let b = null;
-    if (o.pose2) {
-      an.setPose(o.pose2);
-      for (let i = 0; i < 60; i++) an.update(1 / 30, c, { lookYaw: 0, lookPitch: -0.6, lid: 0 });
-      b = this.bake(rig, r);
-    }
+    const a = this.bake(rig, r), extras = (o.outras || []).map(([nome, olhar = [0, 0]]) => {
+      an.setPose(nome);
+      for (let i = 0; i < 60; i++) an.update(1 / 30, c, { lookYaw: olhar[0], lookPitch: olhar[1], lid: 0 });
+      return this.bake(rig, r);
+    });
     r.p = a.p;
     r.n = a.n;
     const g = this.geometry(r);
-    if (b) {
-      g.setAttribute('aP2', new BufferAttribute(b.p, 3));
-      g.setAttribute('aN2', new BufferAttribute(b.n, 3));
-      g.boundingSphere.radius += 0.4;
-    }
+    extras.forEach((b, i) => {
+      g.setAttribute('aP' + (i + 2), new BufferAttribute(b.p, 3));
+      g.setAttribute('aN' + (i + 2), new BufferAttribute(b.n, 3));
+    });
+    if (extras.length) g.boundingSphere.radius += 0.4;
     return g;
   }
   bake(rig, r) {

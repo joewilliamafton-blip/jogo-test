@@ -222,8 +222,9 @@ export class Animator {
     this.add = { c: BANK.hurt, t: 0, k, yaw };
   }
   // De uma postura para outra os alvos deslizam em T segundos, em vez de saltar
+  // name: nome em POSES, ou uma postura própria (cenas em que as mãos seguem objetos)
   setPose(name, T = 0.9) {
-    const P = name ? POSES[name] : null;
+    const P = typeof name === 'string' ? POSES[name] : name || null;
     if (P && this.pose && P !== this.pose && this.poseK > 0.5) {
       this.prev = this.pose;
       this.mix = 0;
@@ -753,9 +754,10 @@ export class Animator {
         A.pole.lerp(_g.set(s * 0.9, 0.1, -0.5).applyQuaternion(_qc), k);
       }
       if (pk > 0 && PO?.hands) {
-        target(s > 0 ? PO.hands.L : PO.hands.R, A, _qc, _o, _b, _q2);
+        // raiz: mãos no referencial dos pés, para alcançar mesa, cinto e volante sem depender do tronco
+        target(s > 0 ? PO.hands.L : PO.hands.R, A, PO.raiz ? _qI : _qc, PO.raiz ? _v0 : _o, _b, _q2);
         if (PA?.hands) {
-          target(s > 0 ? PA.hands.L : PA.hands.R, A, _qc, _o, _b2, _q4);
+          target(s > 0 ? PA.hands.L : PA.hands.R, A, PA.raiz ? _qI : _qc, PA.raiz ? _v0 : _o, _b2, _q4);
           _b.lerpVectors(_b2, _b, mk);
           _q2.copy(_q4.slerp(_q2, mk));
         }
@@ -853,6 +855,7 @@ export class Animator {
       const hide = cw > 0.05 && C && C.tool === 'hide', cabo = Rr ? held && !hide && !(pk > 0.5) : C?.grip && w > 0.3;
       let want = lerp(0.28, 0.72, run) + this.swimK * -0.1;
       if (pk > 0 && PO?.f !== undefined) want = lerp(want, PO.f, pk);
+      if (pk > 0 && PO?.dedos) want = lerp(want, PO.dedos[s > 0 ? 'L' : 'R'], pk);
       if (cw > 0.05 && C) {
         const v2 = buf[Rr ? CH.FR : CH.FL];
         if (v2 >= 0) want = lerp(want, v2, cw);
@@ -944,4 +947,5 @@ function ankle(p, yaw, pitch, s, n, wyaw, q) {
 
 const _m = new Matrix4(), _ta = new Vector3(), _te = new Vector3(), _tmp = new Float32Array(32), _tg = new Float32Array(9), _e = new Euler(), _one = new Vector3(1, 1, 1), _yU = new Vector3(0, 1, 0), _zf = new Vector3(0, 0, 1), _zb = new Vector3(0, 0, -1);
 const _a = new Vector3(), _b = new Vector3(), _b2 = new Vector3(), _c = new Vector3(), _c2 = new Vector3(), _c3 = new Vector3(), _d = new Vector3(), _f = new Vector3(), _g = new Vector3(), _u = new Vector3(), _p = new Vector3(), _o = new Vector3(), _x = new Vector3(), _y = new Vector3();
+const _qI = new Quaternion(), _v0 = new Vector3();
 const _q = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _q4 = new Quaternion(), _qa = new Quaternion(), _qc = new Quaternion(), _qf = new Quaternion(), _qt = new Quaternion();

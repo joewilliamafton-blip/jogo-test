@@ -74,6 +74,14 @@ export class Pois {
   spot(site, id) {
     return this.sites.get(site)?.spots?.[id] || null;
   }
+  // Tira um lugar de vista sem desmontar: os destroços não podem estar na praia antes da queda
+  oculta(id, on) {
+    const o = this.sites.get(id);
+    if (!o || !!o.oculto === on) return;
+    o.oculto = on;
+    for (const m of [o.far, o.grp]) if (m) m.visible = !on;
+    if (on) for (const l of o.lamps || []) (l.v = 0), l.c.fill(0);
+  }
 
   // ---- Montagem gradual ----
   *make(o) {
@@ -106,7 +114,7 @@ export class Pois {
       // Desenha zero triângulos por enquanto: assim cada malha sobe para a placa de vídeo num quadro diferente, sem aparecer pela metade
       m.geometry.setDrawRange(0, 0);
       m.frustumCulled = false;
-      if (!livre && !cave) livre = G.visible = true;
+      if (!livre && !cave) (livre = true), (G.visible = !o.oculto);
       return m;
     };
     // Materiais acesos ficam guardados: descartá-los obrigaria a recompilar o shader na próxima visita
@@ -155,7 +163,7 @@ export class Pois {
       m.frustumCulled = true;
     }
     this.miolos(o);
-    G.visible = !cave || this.inView(o);
+    G.visible = !o.oculto && (!cave || this.inView(o));
     o.far?.layers.disable(0);
     o.st = 2;
     o.d.ready?.(g, o, S);
@@ -533,7 +541,7 @@ export class Pois {
       this.poseQ(Q);
     }
     for (const o of this.sites.values()) {
-      if (o.st !== 2) continue;
+      if (o.st !== 2 || o.oculto) continue;
       if (o.d.cave) o.grp.visible = this.inView(o);
       this.miolos(o);
       o.d.update?.(g, o, dt);
@@ -562,6 +570,7 @@ export class Pois {
     return null;
   }
   smokeOn(o) {
+    if (o.oculto) return false;
     return o.d.smoke ? o.d.smoke(this.g) : true;
   }
 

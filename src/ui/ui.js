@@ -76,6 +76,11 @@ export class UI {
       this.sfx('toque');
       this.skip();
     };
+    on('filmAsk', (e) => this.pedir(e));
+    $('#gesto').onpointerdown = (e) => {
+      e.preventDefault();
+      this.gesto();
+    };
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden || this.state !== 'jogo') return;
       if (!this.g.dead && this.cfg.v.autosalvar) this.save('auto', true);
@@ -165,6 +170,22 @@ export class UI {
       this.close();
       this.wheel.close();
     } else this.hud.legend('', 0);
+  }
+  // Abertura: o gesto que o jogador faz junto com o personagem. Sem resposta, ele faz sozinho
+  pedir(e) {
+    const b = $('#gesto');
+    this.pede = e.k;
+    b.hidden = !e.k;
+    if (!e.k) return;
+    b.style.setProperty('--T', `${e.T}s`);
+    b.querySelector('span').textContent = e.t;
+    b.replaceWith(b); // recomeça o anel
+  }
+  gesto() {
+    if (!this.pede) return;
+    this.sfx('toque');
+    this.soft = performance.now() + 900;
+    bus.emit('filmDo', { k: this.pede });
   }
   skip() {
     if (this.cena && !this.sh.on) bus.emit('cineSkip', { k: this.cena });
@@ -425,7 +446,9 @@ export class UI {
       return;
     }
     if (this.cena && !this.paused && (P.pause || P.interact || P.jump)) {
-      this.skip();
+      // Quem responde ao pedido com um toque a mais não pode pular a cena sem querer
+      if (this.pede && !P.pause) this.gesto();
+      else if (P.pause || !(performance.now() < this.soft)) this.skip();
       P.pause = P.interact = P.jump = false;
     }
     // Teclas de interface

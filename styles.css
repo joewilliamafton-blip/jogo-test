@@ -158,6 +158,16 @@ body.cena #hud, body.cena #hud .legenda { visibility: visible !important; opacit
 body.cena .legenda { bottom: calc(var(--vh) * 9.5 + var(--u) * 14); }
 #pular { position: fixed; z-index: 40; right: calc(var(--sr) + var(--u) * 14); bottom: calc(var(--sb) + var(--u) * 4); min-width: calc(var(--u) * 76); min-height: 44px; padding: 0 calc(var(--u) * 14); font-size: calc(var(--u) * 13); color: var(--sal); text-shadow: 0 1px 3px #000; border-radius: calc(var(--u) * 8); }
 #pular:active { background: rgba(245, 244, 239, .16); }
+/* O gesto que o jogador faz junto com o personagem: fica onde o botão de interagir estará no jogo; o anel é o tempo que resta */
+#gesto { position: fixed; z-index: 41; right: calc(var(--sr) + var(--u) * 24); bottom: calc(var(--vh) * 9.5 + var(--sb) + var(--u) * 46); display: flex; align-items: center; gap: calc(var(--u) * 9); height: calc(var(--u) * 54); padding: 0 calc(var(--u) * 20) 0 calc(var(--u) * 8); border-radius: calc(var(--u) * 27); background: var(--colete); color: var(--mar); font-weight: 700; font-size: calc(var(--u) * 15.500); box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 12) rgba(0, 0, 0, .5); touch-action: none; animation: chega .2s; }
+#gesto[hidden] { display: none; }
+#gesto:active { transform: scale(.96); }
+#gesto svg { width: calc(var(--u) * 38); height: calc(var(--u) * 38); fill: none; stroke: rgba(16, 17, 19, .22); stroke-width: 2.800; transform: rotate(-90deg); }
+#gesto circle + circle { stroke: var(--mar); stroke-linecap: round; stroke-dasharray: 100 100; animation: esvazia var(--T, 2s) linear forwards; }
+#gesto kbd { font: 700 calc(var(--u) * 12)/1 B612, sans-serif; border: 1.500px solid currentColor; border-radius: 4px; padding: .25em .5em; }
+body:not(.mouse) #gesto kbd { display: none; }
+body.canhoto #gesto { right: auto; left: calc(var(--sl) + var(--u) * 24); }
+@keyframes esvazia { to { stroke-dashoffset: 100; } }
 #sombra { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .8s; display: grid; place-items: center; font-size: calc(var(--u) * 15); }
 
 /* ---- Painel: a cena do jogo desfocada atrás, abas à esquerda, categorias, itens e ficha ---- */
