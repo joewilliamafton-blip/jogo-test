@@ -181,6 +181,13 @@ export class Combat {
     this.iframe = 0.32;
     bus.emit('dodge', {});
   }
+  // Aparada na hora certa: faísca e poeira no ponto do choque, e a câmera sente o tranco
+  faisca(x, z) {
+    const g = this.g, p = g.player.ctrl.pos, X = p.x + x * 0.62, Y = p.y + 0.95, Z = p.z + z * 0.62;
+    g.parts.sparks(X, Y, Z, x * 0.4, z * 0.4, 16);
+    g.parts.dust(p.x + x * 0.5, p.y + 0.05, p.z + z * 0.5, g.soil(p.x, p.z), 1.2);
+    g.player.cam.kick = 0.05;
+  }
   // Dano recebido de um ponto do mundo
   hurt(n, fx, fz, o = {}) {
     const g = this.g, c = g.player.ctrl;
@@ -198,6 +205,7 @@ export class Combat {
       c.knock(dx, dz, (o.knock || 2) * (parry ? 0.2 : 0.55), 0.3);
       c.stagger = 0.12;
       g.player.cam.shake(0.3);
+      if (parry) this.faisca(-dx, -dz);
       bus.emit('blocked', { parry, x: c.pos.x - dx * 0.5, y: c.pos.y + 1.2, z: c.pos.z - dz * 0.5 });
       if (k) g.surv.damage(n * k, o.kind || 'ataque', { ang: a });
       return parry ? -1 : n * k;
