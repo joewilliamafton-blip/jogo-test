@@ -11,7 +11,11 @@ const engraved = (g, o, p, add) => g.story?.steleUse(o, p, add);
 export const SITES = {
   queda: { f: wreck, cover: 'sal', age: 0.35, R: 46, o: { seed: 417 }, smoke: (g) => g.time.total < 8.4 + 40 && g.weather.rain < 0.5,
     // As luzes de emergência morrem quando a bateria sai
-    update: (g, o) => (o.glow.userData.u.uPow.value = g.pois.opened.has('queda:bateria') ? 0.02 : 0.45 + 0.75 * (g.sky.night || 0)) },
+    update(g, o) {
+      const n = g.sky.night || 0;
+      o.glow.userData.u.uPow.value = g.pois.opened.has('queda:bateria') ? 0.02 : 0.45 + 0.75 * n;
+      if (o.dyn.caco) o.dyn.caco.crys.uPow.value = 0.12 + n * (0.1 + 1.7 * (g.story?.caco ?? 0));
+    } },
   acampamento: { f: camp, cover: 'mata', age: 0.7, R: 16, o: { seed: 79 } },
   estacao: { f: station, cover: 'neve', age: 0.45, R: 16, o: { seed: 1140 }, update: (g, o, dt) => g.pois.turn(o, 'copo', 0, (o.a = ((o.a || 0) + dt * (0.6 + (g.weather.wind || 0) * 7)) % 6.2832), 0) },
   posto: { f: post3, cover: 'cinza', age: 0.9, R: 14, o: { seed: 33 } },

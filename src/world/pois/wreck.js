@@ -145,6 +145,12 @@ export function* wreck(S) {
   S.on(-18.5, -4.5, 0.75, () => {
     S.push(0, 0.72, 0, 0.09, 0, 0.5);
     motor(S, { casca: false, perdidas: 0.55 });
+    // O que a turbina engoliu continua cravado entre as pás. De dia passa por vidro; à noite, pulsa
+    S.dyn('caco', () => {
+      S.cr.set(C.violet, L.CRYSTAL, 0.1, 0, 3.2).push(0.40, 0.30, 0.52, 0.95, 0.5, -0.35).crystal(0.105, 0.74, 6, { tip: 0.42, phase: 0.3, lean: 0.12 }).pop();
+      S.cr.push(0.30, 0.44, 0.60, 1.5, -0.3, 0.5).crystal(0.05, 0.34, 5, { tip: 0.5, phase: 1.1, lean: 0.2 }).pop();
+    }, { own: true });
+    S.lamp(0.42, 0.42, 1.05, 6, [1.5, 0.46, 3.0], 1, { fl: 0, on: (g) => (g.sky.night || 0) * (g.story?.caco ?? 0) });
     S.pop();
     S.smoke(0, 1.1, -0.6, { k: 1.5, r: 0.45 });
     S.smoke(0.4, 0.9, -1.8, { k: 0.8, r: 0.3 });

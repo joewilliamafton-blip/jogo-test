@@ -407,6 +407,9 @@ export class Story {
     U.uVio.value = pk;
     this.col.visible = pk > 0.004;
     this.col.userData.u.uK.value = pk * (1.1 - 0.5 * night);
+    // O caco preso na turbina bate como um coração e responde quando os cristais acendem
+    const c = g.t % 3.2, bate = (a, k) => (c < a ? 0 : k * Math.min(1, (c - a) * 14) * Math.exp((a - c) * 3.4));
+    this.caco = 0.1 + bate(0.1, 1) + bate(0.52, 0.7) + pk * 1.2;
     // Bússola: uma volta inteira que vai perdendo força
     this.magT += dt;
     this.mag = this.magT < 7 ? TAU * (1 - ease(clamp(this.magT / 5))) + 0.5 * Math.sin(this.magT * 4) * Math.exp(-this.magT * 0.5) : 0;
