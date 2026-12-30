@@ -266,7 +266,9 @@ export class Geo {
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const m = w * (nv + 1), a = base + j * w + i + (o.two && turn < 0 ? m : 0);
-      this.i.push(a, a + 1, a + w, a + 1, a + w + 1, a + w);
+      // vira: o lado que se vê é o da normal pedida, seja qual for o sentido de u e v
+      if (o.vira && turn < 0) this.i.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
+      else this.i.push(a, a + 1, a + w, a + 1, a + w + 1, a + w);
       if (o.two) {
         const b = a + (turn < 0 ? -m : m);
         this.i.push(b, b + w, b + 1, b + 1, b + w, b + w + 1);

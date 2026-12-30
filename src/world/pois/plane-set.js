@@ -66,7 +66,7 @@ export function* plane(S) {
   S.dyn('saida', () => {
     S.g.set(VINYL, L.PLASTIC, 0.8).box(0.36, 0.17, 0.03, { bevel: 0.008 });
     S.em.set(srgb(0xff5a3a), 0, 1, 0, 1).push(0, 0, -0.017).box(0.32, 0.135, 0.004, { bevel: 0 }).pop();
-    S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [(0.5 - u) * 0.31, (0.5 - v) * 0.13, -0.0212], { rect: [u0, v0, u1, v1], normal: () => [0, 0, -1] });
+    S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [(0.5 - u) * 0.31, (0.5 - v) * 0.13, -0.0212], { rect: [u0, v0, u1, v1], normal: () => [0, 0, -1], vira: true });
   });
   S.pop();
   // Sancas, faixas do piso, luzes de leitura, avisos do cinto e as janelas acesas vistas de fora
@@ -363,7 +363,7 @@ function objetos(S) {
   S.dyn('fivela', () => {
     S.g.set(C.metal, L.STEEL, 0.35, 0.9).box(0.062, 0.014, 0.060, { bevel: 0.004 }).push(0, 0.010, -0.006, 0.12, 0, 0).box(0.052, 0.006, 0.050, { bevel: 0.003 }).pop();
     const [a, b, c, d] = dRect('estrela');
-    S.dc.set([0.75, 0.76, 0.78], 0).sheet(1, 1, (u, v) => [(u - 0.5) * 0.026, 0.0142, -0.006 + (v - 0.5) * 0.026], { rect: [a, b, c, d], normal: () => [0, 1, 0] });
+    S.dc.set([0.75, 0.76, 0.78], 0).sheet(1, 1, (u, v) => [(u - 0.5) * 0.026, 0.0142, -0.006 + (v - 0.5) * 0.026], { rect: [a, b, c, d], normal: () => [0, 1, 0], vira: true });
   });
   S.dyn('lingueta', () => S.g.set(C.metal, L.STEEL, 0.35, 0.9).push(0, 0, 0.012).box(0.040, 0.004, 0.044, { bevel: 0.001 }).pop().push(0, 0, -0.012).box(0.056, 0.008, 0.014, { bevel: 0.003 }).pop());
 }

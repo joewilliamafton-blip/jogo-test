@@ -196,6 +196,25 @@ void layer(vec2 uv, out vec3 c, out float h) {
     for (int k = 0; k < 8; k++) { bool vert = k < 3; float l = k == 0 ? 0.030 : k == 1 ? 0.970 : k == 2 ? 0.5 : k == 3 ? 0.030 : k == 4 ? 0.970 : 0.25 * float(k - 4); vec2 p = vert ? uv : uv.yx; float d = length(vec2(p.x - l, (fract(p.y * 32.0) - 0.5) / 32.0)); rb = max(rb, S(0.0085, 0.0030, d)); }
     float ba = sin(uv.x * 6.2832) * sin(uv.x * 6.2832) * (0.5 - 0.5 * cos(uv.y * 25.133)); h = 0.46 + 0.10 * w + 0.03 * g + 0.05 * ba - 0.26 * j + 0.17 * rb;
     c = vec3(1.0 + 0.16 * w + 0.06 * g) * (1.0 - 0.50 * j) * (1.0 - 0.16 * rb);
+  } else if (uLayer == 32) {
+    // Película de painel: grão miúdo e arredondado, cor quase lisa
+    vec4 v = vo(uv + 0.004 * fb(uv, 20, 2, 321.0), ivec2(40), 322.0, 0.9); float d = S(0.0, 0.42, v.y - v.x), w = fb(uv, 5, 3, 323.0);
+    h = 0.40 + 0.24 * d + 0.06 * v.z + 0.03 * w; c = vec3(0.965 + 0.05 * d + 0.03 * w);
+  } else if (uLayer == 33) {
+    // Tecido de poltrona: trama e urdume de tons diferentes, fio torcido, com nós claros aqui e ali
+    vec2 w0 = uv + 0.0022 * vec2(fb(uv, 24, 2, 334.0), fb(uv, 24, 2, 335.0)), p = w0 * 36.0; ivec2 i = ivec2(floor(p)); vec2 f = fract(p) - 0.5; bool up = ((i.x + i.y) & 1) == 0; vec2 q = up ? f : f.yx;
+    float r = sqrt(max(0.0, 1.0 - q.x * q.x * 3.5)), l = sqrt(max(0.0, 1.0 - q.y * q.y * 2.4)), dm = r * l; vec3 k = H(i, ivec2(36), 331.0), fi = H(up ? ivec2(i.x, 7) : ivec2(i.y, 19), ivec2(36, 23), 332.0);
+    float tor = 0.5 + 0.5 * sin((q.x * 1.6 + q.y + k.x) * 22.0), g = fb2(uv, up ? ivec2(120, 40) : ivec2(40, 120), 2, 333.0); h = 0.16 + 0.55 * dm + 0.05 * tor * dm + 0.06 * g;
+    float t = (up ? 0.80 : 1.12) * mix(0.86, 1.14, fi.x) * mix(0.92, 1.08, k.y); t = mix(t, 1.55, S(0.93, 0.97, k.x) * dm); t = mix(t, 0.55, S(0.92, 0.96, k.z) * dm); c = vec3(t * (0.46 + 0.56 * dm) * (0.94 + 0.10 * tor) + 0.35 * g);
+  } else if (uLayer == 34) {
+    // Carpete de avião: laços baixos meio desencontrados, três tons e traços claros soltos
+    vec2 p = uv * 60.0; p.y += mod(floor(p.x), 2.0) * 0.5; ivec2 i = ivec2(floor(p)); vec2 f = fract(p) - 0.5; vec3 k = H(i, ivec2(60), 341.0); f += (k.xy - 0.5) * 0.46; float b = S(0.66, 0.06, length(f * vec2(1.0, 0.84)));
+    vec2 g = uv * vec2(8.0, 12.0); ivec2 j = ivec2(floor(g)); vec3 m = H(j, ivec2(8, 12), 342.0); vec2 e = fract(g) - 0.5; float ri = step(m.x, 0.36) * S(0.155, 0.125, abs(e.x + (m.y - 0.5) * 0.5)) * S(0.44, 0.40, abs(e.y)) * step(0.16, k.y), w = fb(uv, 4, 3, 343.0);
+    h = 0.18 + 0.52 * b + 0.16 * k.z * b; float t = (k.z < 0.26 ? 0.58 : k.z > 0.84 ? 1.50 : 1.0) * (1.0 + 0.25 * w); c = mix(vec3(t), vec3(2.0, 2.15, 2.1) * (0.8 + 0.4 * k.x), ri * 0.60) * (0.34 + 0.72 * b);
+  } else if (uLayer == 35) {
+    // Alumínio escovado: riscos longos e finos, todos no mesmo sentido
+    float a = fb2(uv, ivec2(3, 90), 3, 351.0), b = fb2(uv, ivec2(9, 128), 1, 352.0), w = fb(uv, 3, 3, 353.0);
+    h = 0.5 + 0.20 * a + 0.10 * b; c = vec3(1.0 + 0.26 * a + 0.14 * b + 0.05 * w);
   } else {
     // Folha viva: nervura no meio (u = 0,5), nervuras laterais inclinadas e malha fina entre elas
     float x = abs(uv.x - 0.5) * 2.0, w = fb(uv, 5, 4, 301.0); float l = abs(fract(uv.y * 9.0 - x * 1.7 + 0.12 * w) - 0.5) * 2.0; float lat = S(0.80, 0.97, l) * S(1.0, 0.7, x), mid = S(0.075, 0.015, x); vec4 v = vo(uv, ivec2(26), 302.0, 1.0); float mal = S(0.0, 0.14, v.y - v.x);
@@ -208,7 +227,8 @@ void layer(vec2 uv, out vec3 c, out float h) {
 // [força da normal, rugosidade base, variação, oclusão]
 const TP = [[2.2, 0.88, 0.08, 1.4], [3.2, 0.9, 0.05, 1.2], [3.2, 0.86, 0.1, 1.9], [3.6, 0.82, 0.14, 2.0], [3.2, 0.9, 0.08, 1.6], [2.8, 0.52, 0.3, 1.4], [1.7, 0.72, 0.12, 0.8], [1.4, 0.14, 0.2, 0.5], [3.8, 0.9, 0.1, 1.7], [3.2, 0.9, 0.08, 1.6], [3.8, 0.62, 0.3, 1.7], [4.4, 0.78, 0.12, 2.0], [5.2, 0.84, 0.12, 1.8], [4.4, 0.9, 0.08, 1.7], [5.2, 0.78, 0.2, 1.8], [4.4, 0.56, 0.3, 1.6]];
 const PP = [[3.2, 0.9, 0.08, 1.7], [2.6, 0.88, 0.08, 1.6], [3.4, 0.9, 0.08, 1.8], [1.6, 0.82, 0.1, 1.0], [2.2, 0.82, 0.12, 1.4], [1.4, 0.84, 0.08, 0.8], [1.3, 0.38, 0.25, 1.0], [1.5, 0.62, 0.3, 1.0], [1.5, 0.92, 0.05, 1.0], [1.7, 0.6, 0.2, 1.1], [1.7, 0.9, 0.06, 1.0], [3.2, 0.88, 0.08, 1.8], [3.2, 0.86, 0.1, 1.6], [1.2, 0.12, 0.14, 0.5], [0.6, 0.45, 0.15, 0.5], [2.4, 0.9, 0.05, 1.6], [0.9, 0.52, 0.16, 0.6], [1.3, 0.92, 0.05, 1.0], [1.6, 0.86, 0.1, 1.2], [2.2, 0.6, 0.2, 1.4], [1.8, 0.48, 0.2, 1.3], [2.4, 0.84, 0.1, 1.8], [0.8, 0.9, 0.05, 0.6], [1.8, 0.9, 0.06, 1.2],
-  [1.3, 0.64, 0.2, 0.9], [1.0, 0.40, 0.22, 0.6], [1.5, 0.66, 0.16, 0.8], [3.4, 0.92, 0.06, 1.8], [1.0, 0.42, 0.14, 0.6], [3.2, 0.82, 0.12, 1.8], [2.0, 0.60, 0.14, 0.9], [1.3, 0.40, 0.20, 0.8]];
+  [1.3, 0.64, 0.2, 0.9], [1.0, 0.40, 0.22, 0.6], [1.5, 0.66, 0.16, 0.8], [3.4, 0.92, 0.06, 1.8], [1.0, 0.42, 0.14, 0.6], [3.2, 0.82, 0.12, 1.8], [2.0, 0.60, 0.14, 0.9], [1.3, 0.40, 0.20, 0.8],
+  [0.42, 0.46, 0.18, 0.35], [2.0, 0.90, 0.08, 1.3], [2.8, 0.94, 0.05, 1.5], [0.7, 0.34, 0.24, 0.5]];
 export { LAYER } from './layers.js';
 
 // ---- Conferência das texturas em pilha (várias camadas numa só) ----

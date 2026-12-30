@@ -1,416 +1,61 @@
 // Avião comercial de corredor único em tamanho real, nas medidas de um A320: 37,6 m de comprimento, 34 m de envergadura,
 // 11,8 m de altura, casco de 3,95 × 4,14 m, cabine de 3,70 m com poltronas 3 + 3. As mesmas peças montam o avião da abertura e
-// os destroços na praia. A posição ao longo do avião é a estação `s`, em metros a partir da ponta do nariz.
-// Eixo z local aponta para o nariz, +x é a esquerda de quem viaja, y = 0 é o eixo do casco.
+// os destroços na praia. Medidas e ferramentas em airliner-base.js; tudo que se vê por dentro da cabine em airliner-cabin.js.
 import { C, L, TAU, srgb, vnoise2 } from './kit.js';
-import { dRect, dCell } from './decals.js';
 import { gnoise2 } from '../../utils/noise.js';
+import { dRect } from './decals.js';
+import {
+  D, R0, FL, SX, TOTAL, ST, ROWS, rowS, WP, WA, winS, EXITS, HZ, HV, A, NA, PRIMER, PANEL, VINYL, SEAT, BLANKET, GLASS, skinCol, clamp, smooth, casco, hp, face, extrude, rr, faixa, pad, skin, jag, silhueta,
+} from './airliner-base.js';
+import { forro, bin, teto, psu, filaNum, trio, mask, piso, antepara, BINL } from './airliner-cabin.js';
 
-const D = Math.PI / 180;
-export const R0 = 1.975, BELLY = 2.165, LIN = 0.11, FL = -0.62, PITCH = 0.79, SX = 1.09, TOTAL = 37.57;
-// Estações: antepara do cockpit, portas, primeira fileira, antepara de trás e onde começa o cone
-export const ST = { bico: 4.5, porta1: 5.95, divisa: 6.42, fila1: 6.80, porta2: 29.70, fim: 30.85 };
-export const ROWS = 28;
-export const rowS = (r) => ST.fila1 + (r - 0.5) * PITCH;
-const WIN0 = 6.98, WP = 0.533, WA = 10.25 * D; // primeira janela, passo entre elas e o ângulo do centro
-export const winS = (k) => WIN0 + k * WP;
-export const TILT = WA;
-export const nearWin = (s) => Math.round((s - WIN0) / WP);
-const EXITS = [15, 17]; // janelas que ficam nas saídas sobre a asa
+export * from './airliner-base.js';
+export * from './airliner-cabin.js';
 
-const A = [-90, -72, -54, -38, -24, -10, 4.5, 16, 30, 45, 60, 75, 90, 105, 120, 135, 150, 164, 175.5, 190, 204, 218, 234, 252, 270].map((d) => d * D);
-const NA = A.length - 1;
-export const PRIMER = srgb(0x848f4c), PANEL = srgb(0xcfcabb), PANEL2 = srgb(0xb9b5a8), VINYL = srgb(0x3a3d40);
-export const CARPET = srgb(0x27404a), SEAT = srgb(0x2b4658), SEAT2 = srgb(0x24596a), BLANKET = srgb(0xc9bd8f);
-const GLASS = srgb(0xb9cdd0);
-export const skinCol = (i) => (i === 5 || i === 18 ? C.orange : i === 4 || i === 19 || i === 3 || i === 20 ? C.teal : i < 3 || i > 20 ? C.metal : C.white);
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => {
-  const t = clamp((v - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-
-// Perfil do nariz em cada estação: linha de cima, linha de baixo e meia largura. O para-brisa ocupa a rampa entre 1,5 e 2,5 m
-const NARIZ = [[0, -0.55, -0.55, 0.02], [0.06, -0.31, -0.79, 0.26], [0.2, -0.10, -1.02, 0.50], [0.45, 0.11, -1.26, 0.78], [0.8, 0.31, -1.49, 1.03], [1.15, 0.46, -1.66, 1.22], [1.5, 0.64, -1.79, 1.37], [1.95, 1.03, -1.92, 1.54], [2.45, 1.44, -2.03, 1.69], [2.95, 1.70, -2.10, 1.81], [3.5, 1.87, -2.145, 1.905], [ST.bico, R0, -BELLY, R0]];
-// Curva suave que passa pelos pontos sem ondular entre eles
-const curva = (P, k) => {
-  const n = P.length, d = [], m = [];
-  for (let i = 0; i < n - 1; i++) d.push((P[i + 1][k] - P[i][k]) / (P[i + 1][0] - P[i][0]));
-  m.push(d[0]);
-  for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]));
-  m.push(0);
-  return (s) => {
-    let i = 0;
-    while (i < n - 2 && s > P[i + 1][0]) i++;
-    const h = P[i + 1][0] - P[i][0], t = clamp((s - P[i][0]) / h), a = t * t * (3 - 2 * t);
-    return P[i][k] * (1 - a) + P[i + 1][k] * a + h * t * (1 - t) * (m[i] * (1 - t) - m[i + 1] * t);
-  };
-};
-const NTOP = curva(NARIZ, 1), NBOT = curva(NARIZ, 2), NLAR = curva(NARIZ, 3);
-// Medidas do casco em cada estação: altura do eixo, meia altura de cima, meia altura de baixo e meia largura
-export function casco(s) {
-  if (s < ST.bico) {
-    const t = clamp((ST.bico - s) / ST.bico), y = -0.55 * t * t;
-    return [y, Math.max(0.01, NTOP(s) - y), Math.max(0.01, y - NBOT(s)), NLAR(Math.max(0, s))];
-  }
-  if (s <= ST.fim) return [0, R0, BELLY - 0.95 * smooth(24.8, ST.fim, s) ** 1.2, R0];
-  const t = clamp((s - ST.fim) / (TOTAL - ST.fim)), y = 1.15 * t ** 1.25, top = R0 - 0.55 * t ** 2.2, bot = -1.215 + 2.08 * t ** 0.95;
-  return [y, Math.max(0.02, top - y), Math.max(0.02, y - bot), R0 * (1 - 0.87 * t ** 1.45)];
-}
-// Ponto da casca no ângulo a: off entra na chapa em metros
-export function hp(a, s, off = 0) {
-  const [y, u, b, w] = casco(s), c = Math.cos(a), q = Math.sin(a);
-  return [c * Math.max(0, w - off), y + q * Math.max(0, (q >= 0 ? u : b) - off)];
-}
-
-// ---- Geometria básica ----
-// Quadrilátero com a ordem dos vértices corrigida pela normal
-export function face(g, a, b, c, d) {
-  const p = g.p, n = g.n, P = (i, k) => p[i * 3 + k], u = [0, 1, 2].map((k) => P(b, k) - P(a, k)), v = [0, 1, 2].map((k) => P(c, k) - P(a, k));
-  const x = u[1] * v[2] - u[2] * v[1], y = u[2] * v[0] - u[0] * v[2], z = u[0] * v[1] - u[1] * v[0];
-  if (x * n[a * 3] + y * n[a * 3 + 1] + z * n[a * 3 + 2] >= 0) d === undefined ? g.tri(a, b, c) : g.quad(a, b, c, d);
-  else d === undefined ? g.tri(a, c, b) : g.quad(a, d, c, b);
-}
-// Perfil 2D (x, y) extrudado em z
-export function extrude(g, poly, z0, z1, us = 0.5, caps = true) {
-  const n = poly.length;
-  let len = 0, ar = 0;
-  for (let i = 0; i < n; i++) ar += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
-  const s = ar > 0 ? 1 : -1;
-  for (let i = 0; i < n; i++) {
-    const a = poly[i], b = poly[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = (dy / l) * s, ny = (-dx / l) * s;
-    face(g, g.v(a[0], a[1], z0, nx, ny, 0, z0 * us, len * us), g.v(b[0], b[1], z0, nx, ny, 0, z0 * us, (len + l) * us), g.v(b[0], b[1], z1, nx, ny, 0, z1 * us, (len + l) * us), g.v(a[0], a[1], z1, nx, ny, 0, z1 * us, len * us));
-    len += l;
-  }
-  if (caps) for (const [z, k] of [[z0, -1], [z1, 1]]) {
-    const c = poly.map((p) => g.v(p[0], p[1], z, 0, 0, k, p[0] * us, p[1] * us));
-    for (let i = 1; i < n - 1; i++) face(g, c[0], c[i], c[i + 1]);
-  }
-}
-// Retângulo de cantos redondos e o retângulo vivo em volta dele, no mesmo ângulo
-const rr = (t, hx, hy, n = 3.4) => {
-  const c = Math.cos(t), s = Math.sin(t);
-  return [Math.sign(c) * Math.abs(c) ** (2 / n) * hx, Math.sign(s) * Math.abs(s) ** (2 / n) * hy];
-};
-// Faixa entre dois contornos fechados. nf(i): normal de cada par
-function faixa(g, P, Q, nf, us = 1.5) {
-  const n = P.length, ids = P.map((p, i) => {
-    const m = nf(i);
-    return [g.v(...p, ...m, p[2] * us, p[1] * us), g.v(...Q[i], ...m, Q[i][2] * us, Q[i][1] * us)];
-  });
-  for (let i = 0; i < n; i++) {
-    const a = ids[i], b = ids[(i + 1) % n];
-    face(g, a[0], b[0], b[1], a[1]);
-  }
-}
-// Almofada: anéis arredondados ao longo de um caminho no plano yz. secs: [y, z, largura, espessura, giro]
-// giro 0 = espessura para cima (assento), π/2 = espessura para a frente (encosto)
-export function pad(g, secs, n = 8, us = 4.2, ou = 0) {
-  const T = Array.from({ length: n }, (_, i) => (i + 0.5) / n * TAU), rows = [];
-  let len = 0;
-  secs.forEach(([y, z, w, t, f], k) => {
-    if (k) len += Math.hypot(y - secs[k - 1][0], z - secs[k - 1][1]);
-    const cf = Math.cos(f), sf = Math.sin(f), row = [];
-    for (let i = 0; i <= n; i++) {
-      const a = T[i % n], [x, q] = rr(a, w / 2, t / 2), nx = Math.cos(a) / w, nq = Math.sin(a) / t, l = Math.hypot(nx, nq);
-      row.push(g.v(x, y + q * cf, z + q * sf, nx / l, (nq / l) * cf, (nq / l) * sf, ou + x * us, len * us + (q < 0 ? 0.5 : 0)));
-    }
-    rows.push(row);
-  });
-  for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < n; i++) face(g, rows[k][i], rows[k][i + 1], rows[k + 1][i + 1], rows[k + 1][i]);
-  for (const [k, o] of [[0, 1], [secs.length - 1, -1]]) {
-    const s = secs[k], q = secs[k + o], d = [s[0] - q[0], s[1] - q[1]], l = Math.hypot(...d) || 1, [y, z, w, t, f] = s, cf = Math.cos(f), sf = Math.sin(f);
-    const c = T.map((a) => {
-      const [x, e] = rr(a, w / 2, t / 2);
-      return g.v(x, y + e * cf, z + e * sf, 0, d[0] / l, d[1] / l, ou + x * us, e * us);
-    });
-    for (let i = 1; i < n - 1; i++) face(g, c[0], c[i], c[i + 1]);
-  }
-}
-// Casca em tiras longitudinais. P(a, z) -> [x, y]; dir 1 = para fora, −1 = para dentro
-export function skin(S, o) {
-  const g = o.g || S.g, { Z, P, dir = 1, i0 = 0, i1 = NA } = o, us = o.us ?? 0.938, za = Z[0], zb = Z[Z.length - 1], e = 0.03, f = 0.12;
-  for (let i = i0; i < i1; i++) {
-    g.set(o.col(i), o.layer ?? L.HULL, o.rough ?? 0.75, o.metal ?? 0.12);
-    const ids = [];
-    for (let j = 0; j < Z.length; j++) for (const a of [A[i], A[i + 1]]) {
-      const z = Z[j] + (j === 0 && o.j0 ? o.j0(a) : j === Z.length - 1 && o.j1 ? o.j1(a) : 0), p = P(a, z), q0 = P(a - e, z), q1 = P(a + e, z), r0 = P(a, z - f), r1 = P(a, z + f);
-      const tx = q1[0] - q0[0], ty = q1[1] - q0[1], ux = r1[0] - r0[0], uy = r1[1] - r0[1], n = [ty * 2 * f, -tx * 2 * f, tx * uy - ty * ux], l = (Math.hypot(...n) || 1) * dir;
-      const w = Math.min(Math.abs(z - za), Math.abs(z - zb)), soot = o.soot ? 1 - o.soot * Math.exp(-w * 1.3) * (0.5 + vnoise2(a * 2.4, z * 1.1, 9)) : 1;
-      ids.push(g.v(p[0], p[1], z, n[0] / l, n[1] / l, n[2] / l, z * us, a * R0 * us, dir < 0 ? 0.62 : 1, Math.max(0.12, soot) * (0.93 + 0.14 * vnoise2(a * 5, z * 0.8, 31))));
-    }
-    for (let j = 0; j < Z.length - 1; j++) if (!o.skip?.(i, j)) face(g, ids[j * 2], ids[j * 2 + 1], ids[j * 2 + 3], ids[j * 2 + 2]);
-  }
-}
-// Borda rasgada determinística
-const jag = (seed, k = 0.42) => (a) => (gnoise2(Math.cos(a) * 2.2 + seed, Math.sin(a) * 2.2, seed) * 1.5 + gnoise2(Math.cos(a) * 6 + seed, Math.sin(a) * 6, seed + 4) * 0.7) * k;
-// Silhueta distante: dez lados, com tampas escuras
-function silhueta(S, zs, P) {
-  const f = S.f, n = 10, rows = zs.map((z) => Array.from({ length: n + 1 }, (_, i) => {
-    const a = (i / n) * TAU, p = P(a, z);
-    return f.set(p[1] > -0.3 ? C.white : C.teal, L.PAINT, 0.7, 0.1).v(p[0], p[1], z, Math.cos(a), Math.sin(a), 0, z * 0.3, i * 0.6);
-  }));
-  for (let k = 0; k < zs.length - 1; k++) for (let i = 0; i < n; i++) face(f, rows[k][i], rows[k][i + 1], rows[k + 1][i + 1], rows[k + 1][i]);
-  f.set(C.black, L.PLASTIC, 1);
-  for (const [z, s] of [[zs[0], Math.sign(zs[0] - zs[zs.length - 1])], [zs[zs.length - 1], Math.sign(zs[zs.length - 1] - zs[0])]]) {
-    const c = Array.from({ length: n }, (_, i) => f.v(...P((i / n) * TAU, z), z, 0, 0, s, 0, 0));
-    for (let i = 1; i < n - 1; i++) face(f, c[0], c[i], c[i + 1]);
-  }
-}
-
-// ---- Interior ----
-// Trio de poltronas. s: lado (+1 esquerda de quem viaja). Origem no piso, no meio do trio
-const COSTAS = [[0.40, -0.205], [0.60, -0.232], [0.84, -0.282], [1.00, -0.322], [1.15, -0.352], [1.205, -0.362]];
-export function trio(S, x, z, o = {}) {
-  S.push(x, FL + (o.dy || 0), z, o.rx || 0, o.ry || 0, o.rz || 0);
-  const g = S.g, col = o.col || SEAT, rec = Math.PI / 2 - 0.2;
-  for (let i = 0; i < 3; i++) {
-    const cx = (i - 1) * 0.475, no = o.sem === i;
-    g.push(cx, 0, 0);
-    g.set(col, L.CLOTH, 1);
-    if (!no) pad(g, [[0.40, -0.19, 0.43, 0.09, 0], [0.425, 0.0, 0.45, 0.13, 0], [0.425, 0.16, 0.445, 0.13, 0.1], [0.385, 0.25, 0.42, 0.06, 0.5]], 8, 4.2, x + i);
-    pad(g, COSTAS.map(([y, zz], k) => [y, zz, [0.43, 0.44, 0.43, 0.41, 0.37, 0.30][k], [0.09, 0.105, 0.085, 0.08, 0.09, 0.05][k], rec]), 8, 4.2, x + i + 0.4);
-    // Capa clara do encosto da cabeça, casca de plástico, bolsa com o cartão e mesinha fechada
-    g.set(C.cream, L.CLOTH, 1).sheet(2, 2, (u, v) => {
-      const y = 1.215 - v * 0.20, zz = -0.365 + 0.076 + (1.215 - y) * 0.21 - (v < 0.1 ? 0.03 : 0);
-      return [(u - 0.5) * 0.29, y, zz - Math.abs(u - 0.5) * 0.03];
-    }, { rect: [0, 0, 0.9, 0.6], normal: () => [0, 0.2, 0.98] });
-    g.set(VINYL, L.PLASTIC, 0.9).sheet(1, 2, (u, v) => [(0.5 - u) * (0.40 - v * v * 0.05), 0.46 + v * 0.64, -0.262 - v * 0.147], { normal: () => [0, -0.2, -0.98], rect: [0, 0, 0.4, 0.6] });
-    g.set(PANEL2, L.PLASTIC, 0.7).push(0, 0.83, -0.352, -0.2, 0, 0).box(0.38, 0.26, 0.018, { bevel: 0 }).pop();
-    g.set(SEAT2, L.CLOTH, 1).sheet(2, 1, (u, v) => [(0.5 - u) * 0.36, 0.47 + v * 0.20, -0.30 - v * 0.035 - Math.sin(u * Math.PI) * 0.02], { normal: () => [0, 0.1, -0.99], rect: [0, 0, 1.2, 0.6] });
-    if ((i + ((z * 7) | 0)) % 2 === 0) S.dc.push(cx, 0, 0).set([1, 1, 1], 0).sheet(1, 1, (u, v) => [(0.5 - u) * 0.15 + 0.05, 0.62 + v * 0.11, -0.333 - v * 0.02], { rect: [...cartao()], normal: () => [0, 0, -1] }).pop();
-    // Cinto largado no assento
-    g.set(VINYL, L.CLOTH, 1);
-    for (const q of [-1, 1]) if (!no) g.sheet(1, 3, (u, v) => [q * (0.20 - v * 0.16), 0.508 + Math.sin(v * 3) * 0.004, -0.10 + v * 0.13 * (q > 0 ? 1 : 0.6) + (u - 0.5) * 0.045], { normal: () => [0, 1, 0], rect: [0, 0, 0.2, 0.7] });
-    g.pop();
-  }
-  if (o.det !== undefined) {
-    S.push((o.det - 1) * 0.475, 0.46, -0.262, -0.2257, 0, 0);
-    encosto(S);
-    S.pop();
-  }
-  for (const q of [-1.5, -0.5, 0.5, 1.5]) {
-    g.set(VINYL, L.PLASTIC, 0.8).push(q * 0.475, 0, 0);
-    pad(g, [[0.615, -0.20, 0.05, 0.05, 0], [0.625, 0.17, 0.052, 0.045, 0]], 6, 2);
-    g.push(0, 0.49, -0.19).box(0.03, 0.25, 0.07, { bevel: 0 }).pop().pop();
-  }
-  g.set(C.metalD, L.RUST, 0.5, 0.8);
-  for (const zz of [-0.13, 0.13]) g.push(0, 0.33, zz).box(1.36, 0.045, 0.045, { bevel: 0 }).pop();
-  for (const q of [-0.42, 0.42]) {
-    g.push(q, 0.16, 0.12, 0.35, 0, 0).box(0.035, 0.34, 0.04, { bevel: 0 }).pop().push(q, 0.16, -0.14, -0.25, 0, 0).box(0.035, 0.34, 0.04, { bevel: 0 }).pop();
-    g.push(q, 0.012, 0).box(0.05, 0.024, 0.52, { bevel: 0 }).pop();
-  }
-  // Colisor mais estreito que a poltrona: sobram 90 cm de corredor para andar sem enroscar
-  S.push(0, 0.24, 0.02).cb(0.64, 0.24, 0.24, { mat: 'cloth' }).pop();
-  S.push(0, 0.80, -0.29, -0.2, 0, 0).cb(0.64, 0.42, 0.06, { mat: 'cloth', thin: true }).pop();
-  S.pop();
-}
-// Costas de uma poltrona vistas de perto: moldura, vão da mesinha com nervuras, trava, bolsa com revista e costuras.
-// Origem na base da casca: +y sobe por ela, −z olha para quem está atrás
-export function encosto(S) {
-  const g = S.g, pl = (x, y, z, w, h, d, b = 0.004) => g.push(x, y, z).box(w, h, d, { bevel: b, us: 2 }).pop();
-  g.set(srgb(0x3a4247), L.PLASTIC, 0.75);
-  pl(0, 0.33, -0.006, 0.418, 0.672, 0.014, 0.006);
-  // Vão da mesinha: fundo recuado, nervuras e moldura saliente
-  g.set(srgb(0x2b3236), L.PLASTIC, 0.85);
-  pl(0, 0.425, -0.012, 0.376, 0.392, 0.004, 0.001);
-  g.set(srgb(0x333b40), L.PLASTIC, 0.8);
-  for (const y of [0.30, 0.425, 0.55]) pl(0, y, -0.0155, 0.34, 0.007, 0.005, 0.002);
-  for (const x of [-0.11, 0.11]) pl(x, 0.425, -0.0150, 0.007, 0.34, 0.004, 0.0015);
-  g.set(srgb(0x4a5358), L.PLASTIC, 0.6);
-  for (const q of [-1, 1]) pl(q * 0.200, 0.43, -0.018, 0.020, 0.425, 0.018, 0.006);
-  for (const y of [0.222, 0.638]) pl(0, y, -0.018, 0.420, 0.020, 0.018, 0.006);
-  // Trava giratória e gancho de casaco
-  g.set(C.metal, L.STEEL, 0.4, 0.85).push(0, 0.645, -0.026, Math.PI / 2, 0, 0).cyl(0.011, 0.011, 0.010, 14, { cap1: true }).cyl(0.011, 0.011, 0.010, 14).pop();
-  pl(0.013, 0.645, -0.036, 0.048, 0.013, 0.008, 0.003);
-  g.push(-0.165, 0.60, -0.030).tube([[0, 0.012, 0.006], [0, 0.010, -0.010], [0, -0.012, -0.016], [0, -0.022, -0.006]], 0.0032, 6).pop();
-  // Bolsa: bainha grossa, revista e cartão saindo por cima
-  g.set(srgb(0x1c3b46), L.CLOTH, 1).sheet(8, 4, (u, v) => [(0.5 - u) * 0.384, 0.004 + v * 0.198, -0.026 - Math.sin(u * Math.PI) * 0.016 * (0.4 + 0.6 * v)], { rect: [0, 0, 3.2, 1.7], normal: (u) => [(u - 0.5) * 0.2, 0.08, -0.98], ao: (u, v) => 0.72 + 0.28 * v });
-  g.tube(Array.from({ length: 9 }, (_, i) => [(0.5 - i / 8) * 0.384, 0.204, -0.026 - Math.sin((i / 8) * Math.PI) * 0.016]), 0.0055, 6);
-  g.set(srgb(0xb7472f), L.PAPER, 0.7).push(0.050, 0.135, -0.022, 0.03, 0, 0.05).box(0.200, 0.215, 0.006, { bevel: 0.001 }).pop();
-  g.set(srgb(0xe9e4d4), L.PAPER, 0.7).push(-0.075, 0.120, -0.018, 0.02, 0, -0.04).box(0.150, 0.225, 0.003, { bevel: 0.0006 }).pop();
-  S.dc.set([1, 1, 1], 0).push(-0.075, 0.120, -0.018, 0.02, 0, -0.04).sheet(1, 1, (u, v) => [(0.5 - u) * 0.150, (0.5 - v) * 0.225, -0.0019], { rect: dRect('cartao'), normal: () => [0, 0, -1] }).pop();
-  // Costuras do forro em volta da casca
-  g.set(srgb(0x9db4b8), L.CLOTH, 1);
-  for (const q of [-1, 1]) for (let i = 0; i < 26; i++) g.push(q * 0.2145, 0.02 + i * 0.0245, 0.004).box(0.0022, 0.011, 0.003, { bevel: 0 }).pop();
-}
-let CART = null;
-const cartao = () => {
-  if (!CART) {
-    const [u0, v0, u1, v1] = dRect('cartao');
-    CART = [u0, v1, u1, v0];
-  }
-  return CART;
-};
-
-export function mask(S, x, y, z, len) {
-  const g = S.g, k = S.r.range(-0.05, 0.05);
-  g.set(C.cream, L.PLASTIC, 0.6).tube([[x, y, z], [x + k * 0.4, y - len * 0.5, z + 0.01], [x + k, y - len, z]], 0.004, 3);
-  g.set(C.yellow, L.PLASTIC, 0.6).push(x + k, y - len - 0.085, z, S.r.range(-0.3, 0.3), 0, S.r.range(-0.3, 0.3)).lathe([[0.012, 0.085], [0.034, 0.072], [0.044, 0.0], [0.040, 0.004], [0.027, 0.064]], 8).pop();
-}
-// Bagageiro: perfil com a porta curva virada para o corredor
-const BIN = [[0.79, 1.02], [0.87, 0.955], [1.30, 0.905], [1.60, 0.885], [1.54, 1.02], [1.26, 1.33], [1.03, 1.52], [0.91, 1.50], [0.81, 1.35], [0.765, 1.18]], DOOR = [8, 9, 0];
-export function bin(S, s, z0, z1, open) {
-  const g = S.g, P = BIN.map(([x, y]) => [x * s, y]), z = (z0 + z1) / 2, l = z1 - z0 - 0.02;
-  g.set(PANEL, L.PLASTIC, 0.8);
-  if (!open) {
-    extrude(g, P, z0 + 0.01, z1 - 0.01, 0.4);
-    g.set(PANEL2, L.PLASTIC, 0.6).push(s * 0.802, 0.99, z, 0, 0, s * 0.9).box(0.02, 0.05, 0.16, { bevel: 0.006 }).pop();
-    return;
-  }
-  // Aberto: caixa sem a frente, forro escuro e a porta levantada
-  for (let i = 0; i < BIN.length; i++) {
-    if (DOOR.includes(i)) continue;
-    const a = P[i], b = P[(i + 1) % P.length], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = [m[0] - s * 1.18, m[1] - 1.18], w = Math.hypot(...d);
-    for (const q of [1, -1]) {
-      const n = [(d[0] / w) * q, (d[1] / w) * q, 0], t = q > 0 ? 0 : -0.012;
-      g.set(q > 0 ? PANEL : PANEL2, L.PLASTIC, 0.8);
-      face(g, ...[[a, z0 + 0.01], [b, z0 + 0.01], [b, z1 - 0.01], [a, z1 - 0.01]].map(([p, zz]) => g.v(p[0] + (d[0] / w) * t, p[1] + (d[1] / w) * t, zz, ...n, zz * 0.4, p[0], q > 0 ? 1 : 0.6)));
-    }
-  }
-  g.set(PANEL, L.PLASTIC, 0.8);
-  for (const zz of [z0 + 0.01, z1 - 0.03]) extrude(g, P, zz, zz + 0.02, 0.4);
-  if (open === 'solto') return; // a folha é uma peça à parte, que se abre em cena
-  g.push(s * 0.92, 1.51, z, 0, 0, s * 1.35);
-  porta(g, s, l);
-  g.pop();
-}
-// Folha do bagageiro, pendurada pela dobradiça de cima
-export function porta(g, s, l) {
-  const Q = [[0, 0], [-0.10, -0.15], [-0.145, -0.32], [-0.12, -0.48]].map(([x, y]) => [x * s, y]);
-  g.set(PANEL, L.PLASTIC, 0.8);
-  extrude(g, [...Q, ...Q.slice().reverse().map(([x, y]) => [x + s * 0.016, y + 0.004])], -l / 2, l / 2, 0.4);
-  g.set(PANEL2, L.PLASTIC, 0.6).push(s * -0.13, -0.46, 0).box(0.018, 0.05, 0.16, { bevel: 0.005 }).pop();
-}
-// Teto do corredor entre os bagageiros, com a sanca de luz
-const TETO = [[0.905, 1.50], [0.80, 1.565], [0.45, 1.612], [0, 1.625]];
-export function teto(S, z0, z1) {
-  const g = S.g, P = [...TETO, ...TETO.slice(0, -1).reverse().map(([x, y]) => [-x, y])], n = P.length;
-  g.set(srgb(0xdedacd), L.PLASTIC, 0.8);
-  for (let i = 0; i < n - 1; i++) {
-    const [a, b] = [P[i], P[i + 1]], nx = b[1] - a[1], ny = -(b[0] - a[0]), l = Math.hypot(nx, ny), m = ny > 0 ? [-nx / l, -ny / l, 0] : [nx / l, ny / l, 0];
-    face(g, ...[[a, z0], [b, z0], [b, z1], [a, z1]].map(([p, z]) => g.v(p[0], p[1], z, ...m, p[0] * 0.6, z * 0.6)));
-  }
-  g.set(PANEL2, L.PLASTIC, 0.9);
-  for (const z of [z0 + 0.012, z1 - 0.012]) g.push(0, 1.617, z).box(1.5, 0.018, 0.02, { bevel: 0 }).pop();
-}
-// Painel sobre as poltronas: luzes, saídas de ar e avisos
-export function psu(S, s, z) {
-  const [u0, v0, u1, v1] = dRect('psu');
-  S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [s * (0.96 + v * 0.30), 0.944 - v * 0.034 - 0.006, z + (u - 0.5) * 0.62], { rect: [u0, v0, u1, v1], normal: () => [0, -1, 0] });
-}
-// Número da fileira na testeira do bagageiro
-export function filaNum(S, s, r, z) {
-  const [u0, v0, u1, v1] = dCell('filas', r - 1, 7, 4);
-  S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [s * 0.862, 0.957 - 0.004, z + (u - 0.5) * 0.11 * s].map((q, k) => (k === 0 ? q + s * v * 0.07 : k === 1 ? q - v * 0.008 : q)), { rect: [u0, v1, u1, v0], normal: () => [0, -1, 0] });
-}
-// Janela com moldura arredondada por dentro e por fora
-const volta = (l) => {
-  const w = l.map((d) => d * D);
-  return [0, 1, 2, 3].flatMap((q) => (q % 2 ? w.map((t) => (Math.PI / 2) * (q + 1) - t).reverse() : w.map((t) => (Math.PI / 2) * q + t))).filter((t, i, a) => i === 0 || Math.abs(t - a[i - 1]) > 0.01);
-};
-const TS0 = volta([0, 27, 51.9, 70]), TSF = volta([0, 2, 5, 9, 14, 20, 27, 34, 41, 46.5, 51.9, 58, 64, 70, 76, 81, 85, 88]); // a segunda, para a janela que se vê de perto
-const HZ = 0.155, HV = 5.75 * D * R0;
-const viva = (t) => {
-  const c = Math.cos(t), s = Math.sin(t), k = 1 / Math.max(Math.abs(c) / HZ, Math.abs(s) / HV);
-  return [c * k, s * k];
-};
-export function janela(S, s, z, st, o = {}) {
-  const TS = o.fino ? TSF : TS0, g = S.g, pt = ([u, v], off) => {
+// ---- Janela e porta por fora ----
+// Janela com moldura arredondada na chapa. o: { limpo, vidro }
+const TS = [0, 1, 2, 3].flatMap((q) => (q % 2 ? [70, 51.9, 27, 0].map((t) => 90 * (q + 1) - t) : [0, 27, 51.9, 70].map((t) => 90 * q + t))).map((t) => t * D).filter((t, i, a) => i === 0 || t - a[i - 1] > 0.01);
+function janela(S, s, z, st, o = {}) {
+  const g = S.g, pt = ([u, v], off) => {
     const p = hp(WA + v / R0, st - u, off);
     return [s * p[0], p[1], z + u];
-  }, fora = (i) => {
-    const a = WA + TS[i] * 0;
-    return [s * Math.cos(a), Math.sin(a), 0];
-  }, dentro = (i) => fora(i).map((q) => -q);
-  // Nas laterais o contorno segue a corda do painel vizinho, que é plano: pela curva do casco sobraria uma fresta
-  const borda = (t, off) => {
-    const [u, v] = viva(t), k = (v / HV + 1) / 2, a = pt([u, -HV], off), b = pt([u, HV], off);
-    return a.map((q, i) => q + (b[i] - q) * k);
+  }, fora = () => [s * Math.cos(WA), Math.sin(WA), 0], viva = (t) => {
+    const c = Math.cos(t), q = Math.sin(t), k = 1 / Math.max(Math.abs(c) / HZ, Math.abs(q) / HV);
+    return [c * k, q * k];
   };
-  const cont = (hx, hy, off) => TS.map((t) => pt(rr(t, hx, hy), off)), quad = (off) => TS.map((t) => borda(t, off)), eixo = (k) => (i) => {
-    // Paredes do vão: viradas para o meio da janela e um pouco para dentro
-    const t = TS[i], n = [s * -Math.cos(WA) * k, -Math.sin(t) * 0.9, -Math.cos(t) * 0.9], l = Math.hypot(...n);
+  // Nas laterais o contorno segue a corda do painel vizinho, que é plano: pela curva do casco sobraria uma fresta
+  const borda = (t) => {
+    const [u, v] = viva(t), k = (v / HV + 1) / 2, a = pt([u, -HV], 0), b = pt([u, HV], 0);
+    return a.map((q, i) => q + (b[i] - q) * k);
+  }, cont = (hx, hy, off) => TS.map((t) => pt(rr(t, hx, hy), off)), eixo = (i) => {
+    // Paredes do vão: viradas para o meio da janela e um pouco para fora
+    const n = [s * Math.cos(WA) * 0.4, -Math.sin(TS[i]) * 0.9, -Math.cos(TS[i]) * 0.9], l = Math.hypot(...n);
     return n.map((q) => q / l);
   };
-  if (!o.soDentro) {
-    g.set(C.white, L.PAINT, 0.6, 0.12);
-    faixa(g, quad(0), cont(0.115, 0.165, 0), fora);
-    g.set(VINYL, L.PLASTIC, 0.7);
-    faixa(g, cont(0.115, 0.165, 0), cont(0.112, 0.160, 0.035), eixo(-0.4));
+  g.set(C.white, L.PAINT, 0.6, 0.12);
+  faixa(g, TS.map(borda), cont(0.115, 0.165, 0), fora);
+  g.set(VINYL, L.PLASTIC, 0.7);
+  faixa(g, cont(0.115, 0.165, 0), cont(0.112, 0.160, 0.035), eixo);
+  if (o.vidro === false) return;
+  const G = S.gl, P = cont(0.116, 0.166, 0.03);
+  G.set(GLASS, 0, 0.06, 0, o.limpo ? 0.05 : 0.30);
+  for (const q of [1, -1]) {
+    const n = fora().map((v) => v * q), c = P.map((p, i) => G.v(...p, ...n, 0.5 + Math.cos(TS[i]) * 0.5, 0.5 + Math.sin(TS[i]) * 0.5));
+    for (let i = 1; i < c.length - 1; i++) face(G, c[0], c[i], c[i + 1]);
   }
-  if (!o.soFora) {
-    g.set(PANEL, L.PLASTIC, 0.8);
-    faixa(g, quad(LIN), cont(0.132, 0.182, LIN + 0.006), dentro);
-    faixa(g, cont(0.132, 0.182, LIN + 0.006), cont(0.104, 0.153, 0.045), eixo(0.5));
-  }
-  if (o.vidro !== false) {
-    const G = S.gl, P = cont(0.116, 0.166, 0.03);
-    G.set(GLASS, 0, 0.06, 0, o.limpo ? 0.05 : 0.30);
-    for (const q of [1, -1]) {
-      const n = fora(0).map((v) => v * q), c = P.map((p, i) => G.v(...p, ...n, 0.5 + Math.cos(TS[i]) * 0.5, 0.5 + Math.sin(TS[i]) * 0.5));
-      for (let i = 1; i < c.length - 1; i++) face(G, c[0], c[i], c[i + 1]);
-    }
-  }
-  if (o.cortina) g.set(PANEL, L.PLASTIC, 0.85).sheet(1, 3, (u, v) => pt([(u - 0.5) * 0.21 * -s, 0.156 - v * 0.312 * o.cortina], 0.075), { rect: [0, 0, 0.3, 0.4], normal: () => dentro(0) });
 }
-// Porta de passageiros. Por fora a chapa pintada do casco continua: só o contorno, a vigia e a alavanca denunciam a porta.
-// Por dentro, a folha com o volume do escorregador, a alavanca grande e a placa
-export function portaCabine(S, s, z, st, o = {}) {
+// Porta de passageiros: a chapa pintada do casco continua, só o contorno, a vigia e a alavanca denunciam a porta
+function portaFora(S, s, z, st) {
   const g = S.g, at = (a, u, off) => {
     const p = hp(a, st, off);
     return [s * p[0], p[1], z + u];
-  }, nr = (a, k) => [s * Math.cos(a) * k, Math.sin(a) * k, 0], w = 24 * D;
-  if (!o.dentro) {
-    const b0 = -18.6 * D, b1 = 40 * D;
-    g.set(C.black, L.PLASTIC, 0.9);
-    for (const u of [-0.40, 0.40]) g.sheet(1, 6, (p, v) => at(b0 + (b1 - b0) * v, u + (p - 0.5) * 0.018, -0.010), { normal: (p, n, u2, v) => nr(b0 + (b1 - b0) * v, 1) });
-    for (const a of [b0, b1]) g.sheet(1, 1, (p, v) => at(a + (v - 0.5) * 0.009, (p - 0.5) * 0.82, -0.010), { normal: () => nr(a, 1) });
-    g.set(C.black, L.PLASTIC, 0.12).sheet(1, 1, (u, v) => at(w + (v - 0.5) * 0.115, (u - 0.5) * 0.17, -0.012), { normal: () => nr(w, 1) });
-    g.set(C.metal, L.RUST, 0.4, 0.85).push(...at(2 * D, 0.24, -0.02)).box(0.03, 0.05, 0.20, { bevel: 0.01 }).pop();
-    S.push(s * 1.90, 0.28, z).cb(0.07, 0.92, 0.43, { mat: 'metal' }).pop();
-    return;
-  }
-  const a0 = A[4], a1 = A[9];
-  g.set(PANEL, L.PLASTIC, 0.65).sheet(1, 6, (u, v) => at(a0 + (a1 - a0) * v, (u - 0.5) * 0.86, LIN + 0.02), { rect: [0, 0, 0.7, 2], normal: (p, n, u, v) => nr(a0 + (a1 - a0) * v, -1) });
-  g.set(VINYL, L.PLASTIC, 0.9);
-  for (const u of [-0.41, 0.41]) g.sheet(1, 6, (p, v) => at(a0 + (a1 - a0) * v, u + (p - 0.5) * 0.022, LIN + 0.024), { normal: (p, n, u2, v) => nr(a0 + (a1 - a0) * v, -1) });
-  g.set(o.vigia || C.black, L.PLASTIC, 0.12, 0, o.vigia ? 1 : 0).sheet(1, 1, (u, v) => at(w + (v - 0.5) * 0.115, (u - 0.5) * 0.17, LIN + 0.026), { normal: () => nr(w, -1) });
-  g.set(PANEL, L.PLASTIC, 0.8).push(s * (R0 - LIN - 0.13), FL + 0.30, z).box(0.20, 0.46, 0.70, { bevel: 0.05 }).pop();
-  g.set(C.metalD, L.RUST, 0.4, 0.8).tube([[s * 1.80, FL + 1.06, z - 0.20], [s * 1.74, FL + 1.06, z - 0.20], [s * 1.73, FL + 1.10, z + 0.10], [s * 1.79, FL + 1.10, z + 0.12]], 0.016, 6);
-  const [u0, v0, u1, v1] = dRect('porta');
-  S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [s * 1.825, FL + 1.52 - v * 0.17, z + (u - 0.5) * 0.31 * s], { rect: [u0, v0, u1, v1], normal: () => [-s, 0, 0] });
-}
-// Copa: armário com fornos, compartimentos de carrinho, travas e bancada. Frente virada para +z local
-export function copa(S, w, h, d, o = {}) {
-  const g = S.g, n = Math.round(w / 0.33), cw = w / n;
-  g.set(PANEL, L.PLASTIC, 0.8);
-  S.bx(0, 0, 0, w, h, d, { bevel: 0.025, us: 0.6, mat: 'metal' });
-  const f = d / 2;
-  g.set(C.metal, L.STEEL, 0.5, 0.75).push(0, 1.04, f - 0.02).box(w - 0.04, 0.035, 0.12, { bevel: 0.008 }).pop();
-  for (let i = 0; i < n; i++) {
-    const x = -w / 2 + (i + 0.5) * cw, falta = o.falta?.includes(i);
-    // Carrinhos na parte de baixo
-    if (falta) g.set(C.black, L.PLASTIC, 1).push(x, 0.52, f + 0.002).box(cw - 0.05, 0.94, 0.008, { bevel: 0 }).pop();
-    else {
-      g.set(C.metal, L.STEEL, 0.55, 0.7).push(x, 0.52, f + 0.006).box(cw - 0.045, 0.92, 0.03, { bevel: 0.012 }).pop();
-      g.set(C.red, L.PLASTIC, 0.6).push(x, 1.0, f + 0.022, 0, 0, i % 2 ? 0.2 : 1.57).box(0.09, 0.022, 0.016, { bevel: 0.004 }).pop();
-      g.set(C.metalD, L.RUST, 0.4, 0.8).push(x, 0.80, f + 0.03).box(cw * 0.5, 0.02, 0.02, { bevel: 0.004 }).pop();
-    }
-    // Fornos e gavetas em cima
-    g.set(i % 2 ? PANEL2 : C.metal, i % 2 ? L.PLASTIC : L.STEEL, 0.5, i % 2 ? 0 : 0.7).push(x, 1.40, f + 0.004).box(cw - 0.04, 0.42, 0.024, { bevel: 0.01 }).pop();
-    if (i % 2 === 0) g.set(C.black, L.PLASTIC, 0.15).push(x, 1.42, f + 0.018).box(cw * 0.55, 0.20, 0.008, { bevel: 0 }).pop();
-    g.set(PANEL2, L.PLASTIC, 0.7).push(x, 1.80, f + 0.004).box(cw - 0.04, 0.26, 0.022, { bevel: 0.01 }).pop();
-    g.set(C.metalD, L.RUST, 0.4, 0.8).push(x, 1.24, f + 0.024).box(0.07, 0.02, 0.02, { bevel: 0.004 }).pop().push(x, 1.70, f + 0.024).box(0.07, 0.02, 0.02, { bevel: 0.004 }).pop();
-  }
-}
-// Sanitário: cabine fechada com porta dobrável. Frente virada para +z local
-export function sanitario(S, w, h, d) {
-  const g = S.g, f = d / 2;
-  g.set(PANEL, L.PLASTIC, 0.85);
-  S.bx(0, 0, 0, w, h, d, { bevel: 0.02, us: 0.6, mat: 'metal' });
-  for (const s of [-1, 1]) g.set(PANEL2, L.PLASTIC, 0.75).push(s * 0.155, 0.98, f + 0.010, 0, s * 0.05, 0).box(0.30, 1.88, 0.022, { bevel: 0.008, us: 0.6 }).pop();
-  g.set(C.metalD, L.RUST, 0.4, 0.8).push(0.02, 1.0, f + 0.03).box(0.05, 0.12, 0.02, { bevel: 0.005 }).pop();
-  g.set(srgb(0x3f7f52), L.PLASTIC, 0.6).push(0.02, 1.13, f + 0.026).box(0.07, 0.03, 0.01, { bevel: 0.002 }).pop();
+  }, nr = (a) => [s * Math.cos(a), Math.sin(a), 0], w = 24 * D, b0 = -18.6 * D, b1 = 40 * D;
+  g.set(C.black, L.PLASTIC, 0.9);
+  for (const u of [-0.40, 0.40]) g.sheet(1, 6, (p, v) => at(b0 + (b1 - b0) * v, u + (p - 0.5) * 0.018, -0.010), { normal: (p, n, u2, v) => nr(b0 + (b1 - b0) * v), vira: true });
+  for (const a of [b0, b1]) g.sheet(1, 1, (p, v) => at(a + (v - 0.5) * 0.009, (p - 0.5) * 0.82, -0.010), { normal: () => nr(a), vira: true });
+  g.set(C.black, L.PLASTIC, 0.12).sheet(1, 1, (u, v) => at(w + (v - 0.5) * 0.115, (u - 0.5) * 0.17, -0.012), { normal: () => nr(w), vira: true });
+  g.set(C.metal, L.RUST, 0.4, 0.85).push(...at(2 * D, 0.24, -0.02)).box(0.03, 0.05, 0.20, { bevel: 0.01 }).pop();
+  S.push(s * 1.90, 0.28, z).cb(0.07, 0.92, 0.43, { mat: 'metal' }).pop();
 }
 
 // ---- Seção do casco ----
@@ -447,23 +92,10 @@ export function* cabine(S, o) {
   const hole = (i, j, dentro) => (kind[j] === 1 && (i === 6 || i === 17)) || (kind[j]?.n && ladoDe(i) && (dentro || semPorta(kind[j].n, ladoDe(i)))) || (ladoDe(i) && noRombo(ladoDe(i), Z[j], Z[j + 1]));
   skin(S, { Z, P: P(0), col: skinCol, skip: (i, j) => hole(i, j, false), j0, j1, soot: W ? 0 : o.soot ?? 0.75 });
   yield;
-  for (const w of wins) for (const s of [1, -1]) {
-    if (noRombo(s, w.z - 0.1, w.z + 0.1)) continue;
-    janela(S, s, w.z, w.st, { limpo: W, soFora: true, fino: o.fino?.(w.k, s), vidro: !o.casca && (W || R.next() > (o.broken ?? 0.35)) });
-    if (o.casca) continue;
-    S.camada('miolo');
-    janela(S, s, w.z, w.st, { soDentro: true, vidro: false, fino: o.fino?.(w.k, s), cortina: o.cortina?.(w.k, s) || 0 });
-    S.camada();
-  }
+  for (const w of wins) for (const s of [1, -1]) if (!noRombo(s, w.z - 0.1, w.z + 0.1)) janela(S, s, w.z, w.st, { limpo: W, vidro: !o.casca && (W || R.next() > (o.broken ?? 0.35)) });
   yield;
   // Portas: fechadas, ou só o vão quando a folha saiu
-  for (const d of doors) for (const s of [1, -1]) if (!semPorta(d.n, s)) {
-    portaCabine(S, s, d.z, d.st);
-    if (o.casca) continue;
-    S.camada('miolo');
-    portaCabine(S, s, d.z, d.st, { dentro: true, vigia: o.vigia });
-    S.camada();
-  }
+  for (const d of doors) for (const s of [1, -1]) if (!semPorta(d.n, s)) portaFora(S, s, d.z, d.st);
   // Contorno das saídas sobre a asa
   for (const k of EXITS) {
     const w = wins.find((q) => q.k === k);
@@ -473,61 +105,61 @@ export function* cabine(S, o) {
         return [s * p[0], p[1], w.z + u];
       }, b0 = -12 * D, b1 = 18.5 * D, nr = (a) => [s * Math.cos(a), Math.sin(a), 0];
       g.set(C.black, L.PLASTIC, 0.9);
-      for (const u of [-0.255, 0.255]) g.sheet(1, 4, (p, v) => at(b0 + (b1 - b0) * v, u + (p - 0.5) * 0.02, -0.008), { normal: (p, n, q, v) => nr(b0 + (b1 - b0) * v) });
-      for (const a of [b0, b1]) g.sheet(1, 1, (p, v) => at(a + (v - 0.5) * 0.010, (p - 0.5) * 0.53, -0.008), { normal: () => nr(a) });
+      for (const u of [-0.255, 0.255]) g.sheet(1, 4, (p, v) => at(b0 + (b1 - b0) * v, u + (p - 0.5) * 0.02, -0.008), { normal: (p, n, q, v) => nr(b0 + (b1 - b0) * v), vira: true });
+      for (const a of [b0, b1]) g.sheet(1, 1, (p, v) => at(a + (v - 0.5) * 0.010, (p - 0.5) * 0.53, -0.008), { normal: () => nr(a), vira: true });
       const [u0, v0, u1, v1] = dRect('emerg');
-      S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => at((23 - v * 3) * D, (u - 0.5) * 0.52 * -s, -0.012), { rect: [u0, v0, u1, v1], normal: () => nr(21 * D) });
+      S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => at((23 - v * 3) * D, (u - 0.5) * 0.52 * -s, -0.012), { rect: [u0, v0, u1, v1], normal: () => nr(21 * D), vira: true });
     }
   }
   yield;
   if (o.casca) return { z0, z1, zs, len: z1 - z0 }; // só por fora: o resto do avião visto de longe
-  // Forro interno: termina antes do rasgo e deixa cavernas à mostra
-  const a = o.torn0 ? 0.55 : 0, b = o.torn1 ? 0.55 : 0, j00 = Z.findIndex((z) => z >= z0 + a - 0.001), Zi = Z.filter((z) => z >= z0 + a - 0.001 && z <= z1 - b + 0.001);
-  for (const [i0, i1] of W ? [[4, 9], [15, 20]] : [[4, 8], [16, 20]]) skin(S, { Z: Zi, P: P(LIN), dir: -1, i0, i1, col: () => PANEL, layer: L.PLASTIC, rough: 0.95, metal: 0, us: 0.62, skip: (i, j) => hole(i, j + j00, true), soot: W ? 0 : 0.5 });
-  // Chapa vista por dentro, com a manta isolante
+  // Chapa vista por dentro, com a manta isolante; onde o forro cobre, a cor dele, para quem olha de longe
+  const a = o.torn0 ? 0.55 : 0, b = o.torn1 ? 0.55 : 0, za = z0 + a, zb = z1 - b, nivel = o.nivel ?? (W ? 1 : 0);
   if (!W) {
-    skin(S, { Z, P: P(0.05), dir: -1, i0: 0, i1: NA, col: (i) => (i >= 8 && i <= 15 ? BLANKET : PRIMER), layer: L.PAINT, rough: 1.1, metal: 0.05, skip: (i, j) => hole(i, j, true) || (i >= 4 && i < 8 && Z[j] > z0 + a + 0.9 && Z[j] < z1 - b - 0.9) || (i >= 16 && i < 20 && Z[j] > z0 + a + 0.9 && Z[j] < z1 - b - 0.9), j0, j1 });
+    const forrado = (i, j) => ((i >= 4 && i < 8) || (i >= 16 && i < 20)) && Z[j] > za - 0.02 && Z[j + 1] < zb + 0.02;
+    skin(S, { Z, P: P(0.05), dir: -1, i0: 0, i1: NA, col: (i) => (i >= 8 && i <= 15 ? BLANKET : PRIMER), layer: L.PAINT, rough: 1.1, metal: 0.05, skip: (i, j) => hole(i, j, true) || forrado(i, j), j0, j1 });
+    skin(S, { Z, P: P(0.05), dir: -1, i0: 0, i1: NA, col: () => PANEL.map((v) => v * 0.55), layer: L.PAINT, rough: 1.1, metal: 0, skip: (i, j) => hole(i, j, true) || !forrado(i, j) });
     yield;
   }
+  // Forro moldado: termina antes do rasgo e deixa as cavernas à mostra
+  S.camada('miolo');
+  yield* forro(S, { wins, doors, za, zb, zs, nivel, sujo: !W, falta: noRombo, buracos: (l) => rombos.filter((e) => e.q === l).map((e) => [e.a, e.b]), fino: o.fino, cortina: o.cortina, semLado: (d, s) => semPorta(d.n, s), vigia: o.vigia });
+  S.camada();
   yield* rasgos(S, o, z0, z1, c);
   for (const e of rombos) bordaRombo(S, e, zs);
   yield;
-  // Piso: carpete, passadeira, trilhos e vigas
-  const f0 = z0 + (o.torn0 ? -0.15 : 0), f1 = z1 + (o.torn1 ? 0.15 : 0), fz = (f0 + f1) / 2, fl = f1 - f0;
-  g.set(CARPET, L.CLOTH, 1).push(0, FL - 0.03, fz).box(3.50, 0.06, fl, { bevel: 0.01, us: 3 }).pop();
-  const c0 = Math.max(f0, zs(Math.min(s1, ST.porta2 - 0.6))), c1 = Math.min(f1, zs(Math.max(s0, ST.divisa)));
-  if (c1 > c0) g.set(CARPET.map((v) => v * 1.4), L.CLOTH, 1).push(0, FL + 0.003, (c0 + c1) / 2).box(0.54, 0.008, c1 - c0, { bevel: 0, us: 3 }).pop();
+  // Piso: carpete, passadeira, trilhos das poltronas e vigas
+  const f0 = z0 + (o.torn0 ? -0.15 : 0), f1 = z1 + (o.torn1 ? 0.15 : 0);
+  piso(S, f0, f1, Math.max(f0, zs(Math.min(s1, ST.porta2 - 0.6))), Math.min(f1, zs(Math.max(s0, ST.divisa))), { nivel, aceso: !W });
   g.set(PRIMER, L.PAINT, 0.8, 0.3);
   if (!W) for (let z = f0 + 0.2; z < f1; z += WP * 2) g.push(0, FL - 0.13, z).box(3.4, 0.14, 0.05, { bevel: 0 }).pop();
-  if (!W) for (const s of [-0.29, 0.29]) S.em.set(srgb(0x9fe8b4), 0, 1, 0, 1).push(s, FL + 0.012, (c0 + c1) / 2).box(0.02, 0.01, Math.max(0.1, c1 - c0 - 0.6), { bevel: 0 }).pop();
   yield;
   // Vulto das poltronas: caixas escondidas dentro das almofadas, para o avião não parecer oco quando o miolo ainda não aparece
   if (!W) for (let r = 1; r <= ROWS; r++) for (const q of [1, -1]) {
     const s = rowS(r), e = s < s0 + 0.25 || s > s1 - 0.25 ? null : o.rows ? o.rows(r, q) : {};
     if (!e) continue;
     g.push(q * SX, FL + (e.dy || 0), zs(s), e.rx || 0, e.ry || 0, e.rz || 0);
-    g.set(e.col || SEAT, L.CLOTH, 1).push(0, 0.42, 0).box(1.30, 0.05, 0.32, { bevel: 0, us: 4 }).pop().push(0, 0.80, -0.285, -0.2, 0, 0).box(1.28, 0.66, 0.03, { bevel: 0, us: 4 }).pop();
+    g.set(e.col || SEAT, L.TWEED, 1).push(0, 0.42, 0).box(1.30, 0.05, 0.32, { bevel: 0, us: 8 }).pop().push(0, 0.80, -0.290, -0.2, 0, 0).box(1.28, 0.62, 0.016, { bevel: 0, us: 8 }).pop();
     g.pop();
   }
   // Bagageiros de quatro quadros, teto e painéis sobre as poltronas
   S.camada('miolo');
-  const BL = WP * 4;
   for (let k = 0; ; k++) {
-    const sa = ST.divisa + 0.05 + k * BL, sb = Math.min(sa + BL, ST.porta2 - 0.62);
+    const sa = ST.divisa + 0.05 + k * BINL, sb = Math.min(sa + BINL, ST.porta2 - 0.62), leve = nivel === 0;
     if (sa > ST.porta2 - 1.2) break;
     const p = Math.max(zs(sb), z0 + (o.torn0 ? 0.35 : 0)), q = Math.min(zs(sa), z1 - (o.torn1 ? 0.35 : 0));
     if (q - p < 0.7) continue;
     for (const s of [1, -1]) {
       const e = !noRombo(s, p, q) && (o.bins ? o.bins(k, s) : true);
       if (!e) continue;
-      bin(S, s, p, q, e === 'aberto' || e === 'solto' ? e : false);
+      bin(S, s, p, q, e === 'aberto' || e === 'solto' ? e : false, { leve, fino: o.binFino?.(k, s) });
       S.push(s * 1.22, 1.20, (p + q) / 2).cb(0.38, 0.27, (q - p) / 2, m).pop();
     }
-    if (!o.tetos || o.tetos(k)) teto(S, p, q);
+    if (!o.tetos || o.tetos(k)) teto(S, p, q, { leve });
     yield;
   }
-  if (s0 < ST.divisa - 0.1) teto(S, zs(ST.divisa + 0.05), zs(Math.max(s0, ST.bico)));
-  if (s1 > ST.porta2 + 0.1) teto(S, zs(Math.min(s1, ST.fim)), zs(ST.porta2 - 0.62));
+  if (s0 < ST.divisa - 0.1) teto(S, zs(ST.divisa + 0.05), zs(Math.max(s0, ST.bico)), { largo: true, leve: nivel === 0 });
+  if (s1 > ST.porta2 + 0.1) teto(S, zs(Math.min(s1, ST.fim)), zs(ST.porta2 - 0.62), { largo: true, leve: nivel === 0 });
   // Poltronas
   for (let r = 1; r <= ROWS; r++) {
     const s = rowS(r);
@@ -535,10 +167,11 @@ export function* cabine(S, o) {
     for (const q of [1, -1]) {
       const e = o.rows ? o.rows(r, q) : {};
       if (e) trio(S, q * SX, zs(s), e);
-      if (o.bins && !o.bins(Math.floor((s - ST.divisa - 0.05) / BL), q)) continue;
-      psu(S, q, zs(s) + 0.12);
+      if (noRombo(q, zs(s) - 0.2, zs(s) + 0.2) || (o.bins && !o.bins(Math.floor((s - ST.divisa - 0.05) / BINL), q))) continue;
+      const cai = !W && R.next() < 0.8; // as máscaras caíram na descompressão
+      psu(S, q, zs(s), { nivel: o.psu ? o.psu(r, q) : nivel, semTampa: cai });
       filaNum(S, q, r, zs(s) + 0.12);
-      if (!W) for (let n = 0; n < 3; n++) if (R.next() < 0.6) mask(S, q * (1.0 + n * 0.2), 0.93, zs(s) + 0.2, R.range(0.25, 0.6));
+      if (cai) for (let n = 0; n < 3; n++) if (R.next() < 0.75) mask(S, q * (1.02 + n * 0.10), 0.925, zs(s) + 0.21, R.range(0.25, 0.6));
     }
     if (r % 3 === 0) yield;
   }
@@ -627,7 +260,7 @@ export function letreiro(S, name, a0, a1, z0, z1, c, off = -0.006) {
   S.dc.set([1, 1, 1], 0).sheet(6, 8, (u, v) => {
     const z = z0 + (z1 - z0) * u;
     return [...hp((a0 + (a1 - a0) * v) * D, c - z, off), z];
-  }, { rect: [u1, v0, u0, v1], normal: (p) => {
+  }, { rect: [u1, v0, u0, v1], vira: true, normal: (p) => {
     const l = Math.hypot(p[0], p[1]);
     return [p[0] / l, p[1] / l, 0];
   } });
@@ -727,9 +360,9 @@ export function* bico(S, o = {}) {
   yield* cockpit(S, o);
   S.camada();
   // Piso e antepara com vão
-  S.g.set(srgb(0x4b4f50), L.PLASTIC, 1).push(0, FL - 0.03, 1.4).box(3.3, 0.06, 2.8, { bevel: 0.01 }).pop();
+  S.g.set(srgb(0x35393c), L.PILE, 1).push(0, FL - 0.03, 1.4).box(3.3, 0.06, 2.8, { bevel: 0.01, us: 2.5 }).pop();
   antepara(S, 0, 0.42);
-  if (!W) S.g.set(PANEL.map((v) => v * 0.85), L.PLASTIC, 0.8).push(-0.41, FL, 0.05, 0, -1.9, 0).push(0.41, 0.98, 0).box(0.80, 1.94, 0.04, { bevel: 0.01, us: 0.5 }).pop().pop();
+  if (!W) S.g.set(PANEL.map((v) => v * 0.85), L.SATIN, 0.9).push(-0.41, FL, 0.05, 0, -1.9, 0).push(0.41, 0.98, 0).box(0.80, 1.94, 0.04, { bevel: 0.01, us: 4 }).pop().pop();
   S.push(0, FL - 0.06, 1.7).cb(1.8, 0.06, 1.8, { mat: 'metal' }).pop();
   for (const s of [1, -1]) {
     S.push(s * 1.80, 0.1, 0.85, 0, s * 0.06, 0).cb(0.08, 1.1, 0.9, { mat: 'metal' }).pop();
@@ -806,7 +439,7 @@ function* cockpit(S, o) {
     pad(g, [[1.24, -0.335, 0.28, 0.09, 1.45], [1.42, -0.355, 0.26, 0.09, 1.45]], 8, 3);
     // Cintos de quatro pontas, soltos sobre o encosto
     g.set(C.orange, L.CLOTH, 1);
-    for (const q of [-0.09, 0.09]) g.sheet(1, 5, (u, v) => [q + (u - 0.5) * 0.045, 1.16 - v * 0.62, -0.245 + v * 0.055 + Math.sin(v * 5) * 0.006], { normal: () => [0, 0.1, 1], rect: [0, 0, 0.2, 1.4] });
+    for (const q of [-0.09, 0.09]) g.sheet(1, 5, (u, v) => [q + (u - 0.5) * 0.045, 1.16 - v * 0.62, -0.245 + v * 0.055 + Math.sin(v * 5) * 0.006], { vira: true, normal: () => [0, 0.1, 1], rect: [0, 0, 0.2, 1.4] });
     for (const q of [-1, 1]) g.set(VINYL, L.PLASTIC, 0.8).push(q * 0.28, 0.66, -0.02).box(0.05, 0.05, 0.34, { bevel: 0.015 }).pop();
     S.push(0, 0.45, -0.05).cb(0.26, 0.45, 0.3, { mat: 'cloth' }).pop();
     const zy = W ? -0.20 : 0; // manche ao alcance de quem pilota
@@ -845,18 +478,6 @@ export function volante(g) {
   g.push(0, -0.03, 0.005).box(0.12, 0.07, 0.03, { bevel: 0.01 }).pop();
   g.set(C.red, L.PLASTIC, 0.5).push(-0.176, 0.112, -0.024).ball(0.010, 0.010, 0.008, 8, 5).pop();
 }
-// Divisória de borda a borda com vão no corredor. meio: meia largura do vão
-export function antepara(S, z, meio = 0.42) {
-  const g = S.g;
-  g.set(PANEL, L.PLASTIC, 0.9);
-  for (const s of [1, -1]) {
-    const Q = [[meio, FL], [1.72, FL], [1.87, -0.05], [1.80, 0.55], [1.50, 1.12], [1.05, 1.54], [meio, 1.80]].map(([x, y]) => [x * s, y]);
-    extrude(g, Q, z - 0.03, z + 0.03, 0.5);
-    S.push(s * (meio + 1.72) / 2, 0.5, z).cb((1.72 - meio) / 2, 1.15, 0.05, { mat: 'metal' }).pop();
-  }
-  extrude(g, [[-meio, 1.42], [meio, 1.42], [meio, 1.80], [0, 1.86], [-meio, 1.80]], z - 0.03, z + 0.03, 0.5);
-}
-
 // ---- Aerofólios ----
 // Em lâminas: secções [x, y, z, corda, espessura, giro]; z é o ponto a 30% da corda
 export function foil(S, secs, o = {}) {
@@ -923,7 +544,7 @@ export function asa(S, q, de, ate, c, o = {}) {
   }
   if (o.aviso !== false && de < 4 && ate > 5) {
     const [u0, v0, u1, v1] = dRect('pise'), w = asaEm(3.6);
-    S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [q * (2.6 + u * 2.4), w.y + w.h * 0.46 + 0.02, c - (w.le + w.corda * 0.62) + (0.5 - v) * 0.36], { rect: q > 0 ? [u0, v0, u1, v1] : [u1, v0, u0, v1], normal: () => [0, 1, 0] });
+    S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [q * (2.6 + u * 2.4), w.y + w.h * 0.46 + 0.02, c - (w.le + w.corda * 0.62) + (0.5 - v) * 0.36], { rect: q > 0 ? [u0, v0, u1, v1] : [u1, v0, u0, v1], vira: true, normal: () => [0, 1, 0] });
   }
 }
 // Motor de grande diâmetro: nacele de 2,4 m com lábio polido, ventoinha de pás largas, cone com espiral e escape.
@@ -1027,7 +648,7 @@ export function cauda(S, o = {}) {
   if (alt > 0.8) for (const q of [1, -1]) S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => {
     const y = 6.6 - v * 3.0, s = D0(y);
     return [q * (s[4] * 0.5 + 0.03), y, s[2] - s[3] * 0.16 + (u - 0.5) * 2.7];
-  }, { rect: q > 0 ? [u1, v0, u0, v1] : [u0, v0, u1, v1], normal: () => [q, 0, 0] });
+  }, { rect: q > 0 ? [u1, v0, u0, v1] : [u0, v0, u1, v1], vira: true, normal: () => [q, 0, 0] });
   letreiro(S, 'matricula', 52, 32, -3.0, -1.0, c);
   letreiro(S, 'matricula', 128, 148, -1.0, -3.0, c);
 }

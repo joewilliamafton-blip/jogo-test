@@ -2,7 +2,7 @@
 import { CanvasTexture, SRGBColorSpace, LinearMipmapLinearFilter } from 'three';
 import { makeMat, U } from '../../render/materials.js';
 
-const W = 1024, H = 1536;
+const W = 1024, H = 1792;
 // nome: [x, y, largura, altura] em pixels
 const R = {
   rotasul: [0, 0, 1024, 170], estrela: [0, 1030, 700, 110], tug: [710, 1030, 300, 110], matricula: [0, 176, 420, 110], saida: [430, 176, 200, 90], logo: [640, 176, 256, 256], voo: [430, 276, 200, 70],
@@ -10,6 +10,7 @@ const R = {
   mapa: [640, 440, 384, 288], onda: [0, 750, 150, 150], vento: [154, 750, 150, 150], chama: [308, 750, 150, 150], lua: [462, 750, 150, 150],
   seta: [620, 750, 150, 90], risco: [780, 740, 240, 160], quadro: [0, 906, 400, 116], n1: [410, 906, 100, 100], n2: [512, 906, 100, 100], n3: [614, 906, 100, 100], n4: [716, 906, 100, 100], sol: [820, 906, 116, 116],
   psu: [0, 1156, 400, 150], machado: [410, 1156, 330, 150], porta: [750, 1156, 270, 150], cartao: [0, 1312, 420, 220], pise: [430, 1312, 290, 44], emerg: [430, 1362, 290, 60], filas: [430, 1428, 290, 104], motor: [740, 1312, 220, 220],
+  servico: [0, 1540, 400, 220], capa: [410, 1540, 180, 110], puxe: [410, 1656, 180, 50], colete: [600, 1540, 300, 56], cinto: [600, 1602, 300, 56], peso: [600, 1664, 300, 56], trave: [600, 1726, 300, 56], mao: [410, 1712, 180, 72],
 };
 let tex = null;
 
@@ -424,9 +425,119 @@ function aviao(x, R, text, plate, F, B) {
   text('pise', 'NÃO PISE FORA DA LINHA', 30, '#8f2a1c', B, { w: 'bold' });
   plate('emerg', '#f4efe0', '#b9452f');
   text('emerg', 'SAÍDA DE EMERGÊNCIA', 30, '#b9452f', B, { w: 'bold' });
+  // Painel de serviço novo: só os sinais, porque lâmpadas, saídas de ar e botões são modelados. O comprido do painel corre no
+  // sentido do voo; nada aqui tem letra, porque o lado direito do avião espelha o esquerdo
+  {
+    const [a, b] = R.servico, traco = (f, col, l = 3) => {
+      x.strokeStyle = col;
+      x.lineWidth = l;
+      x.lineCap = 'round';
+      x.beginPath();
+      f();
+      x.stroke();
+    }, lampada = (cx, cy) => {
+      disco(cx, cy, 5, '#5b6266');
+      for (let i = 0; i < 8; i++) traco(() => {
+        const t = (i / 8) * Math.PI * 2;
+        x.moveTo(cx + Math.cos(t) * 8, cy + Math.sin(t) * 8);
+        x.lineTo(cx + Math.cos(t) * 11, cy + Math.sin(t) * 11);
+      }, '#5b6266', 2);
+    };
+    for (const px of [63.75, 112.5, 161.25]) lampada(a + px, b + 72);
+    // Chamada: silhueta com a bandeja
+    x.fillStyle = '#5b6266';
+    disco(a + 26, b + 34, 5, '#5b6266');
+    x.fillRect(a + 21, b + 41, 10, 13);
+    traco(() => {
+      x.moveTo(a + 16, b + 41);
+      x.lineTo(a + 36, b + 41);
+    }, '#5b6266', 2.5);
+    // Avisos apagados no mostrador: cinto e proibido fumar
+    traco(() => {
+      x.arc(a + 359, b + 36, 9, 0, 7);
+      x.moveTo(a + 352.6, b + 29.6);
+      x.lineTo(a + 365.4, b + 42.4);
+    }, '#7d6a4c', 2.4);
+    traco(() => {
+      x.moveTo(a + 351, b + 78);
+      x.lineTo(a + 356, b + 67);
+      x.lineTo(a + 367, b + 72);
+      x.moveTo(a + 352, b + 80);
+      x.lineTo(a + 367, b + 80);
+    }, '#7d6a4c', 2.6);
+    disco(a + 356, b + 60, 3.6, '#7d6a4c');
+    // Grade do alto-falante
+    x.fillStyle = '#3c4144';
+    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (i * i + j * j < 19) {
+      x.beginPath();
+      x.arc(a + 359 + i * 6, b + 158 + j * 6, 1.9, 0, 7);
+      x.fill();
+    }
+  }
+  {
+    // Marca da companhia bordada na capa da poltrona
+    const [a, b, w] = R.capa, [la, lb, lw] = R.logo;
+    x.drawImage(x.canvas, la, lb, lw, lw, a + w / 2 - 38, b - 2, 76, 76);
+    x.font = `26px ${F}`;
+    x.fillStyle = '#1f6f72';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('ROTASUL', a + w / 2, b + 88);
+  }
+  const aviso = (k, l, col, bg, icone) => {
+    const [a, b, w, h] = R[k];
+    x.fillStyle = bg;
+    x.fillRect(a, b, w, h);
+    x.fillStyle = col;
+    x.textAlign = 'left';
+    x.textBaseline = 'middle';
+    x.font = `bold 17px ${B}`;
+    const x0 = a + (icone ? 58 : 12);
+    l.forEach((t, i) => x.fillText(t, x0, b + h / 2 + (i - (l.length - 1) / 2) * 20 + 1, w - (icone ? 66 : 24)));
+    if (!icone) return;
+    x.strokeStyle = col;
+    x.lineWidth = 3;
+    x.strokeRect(a + 7, b + 7, 42, h - 14);
+    icone(a + 28, b + h / 2, col);
+  };
+  aviso('colete', ['COLETE SALVA-VIDAS', 'SOB O SEU ASSENTO'], '#f7f3e6', '#b9452f', (cx, cy, c) => {
+    x.fillStyle = c;
+    x.fillRect(cx - 11, cy - 14, 8, 28);
+    x.fillRect(cx + 3, cy - 14, 8, 28);
+    x.fillRect(cx - 11, cy + 2, 22, 5);
+  });
+  aviso('cinto', ['MANTENHA O CINTO', 'AFIVELADO SENTADO'], '#d9d6ca', '#2b3136', (cx, cy, c) => {
+    x.fillStyle = c;
+    x.fillRect(cx - 17, cy - 4, 13, 8);
+    x.fillRect(cx + 4, cy - 4, 13, 8);
+    x.fillRect(cx - 6, cy - 8, 12, 16);
+  });
+  aviso('peso', ['CARGA MÁXIMA 35 kg', 'CUIDADO AO ABRIR'], '#2b3136', '#e4e1d6', (cx, cy, c) => {
+    x.fillStyle = c;
+    x.fillRect(cx - 14, cy - 7, 28, 19);
+    x.strokeRect(cx - 6, cy - 14, 12, 8);
+  });
+  aviso('trave', ['TRAVE A MESA', 'EM POUSO E DECOLAGEM'], '#d9d6ca', '#2b3136', (cx, cy, c) => {
+    x.fillStyle = c;
+    x.fillRect(cx - 14, cy - 10, 28, 5);
+    x.fillRect(cx - 3, cy - 5, 5, 17);
+  });
+  plate('puxe', '#b03024');
+  text('puxe', 'PUXE', 34, '#fbf3e2', B, { w: 'bold' });
+  {
+    // Porta-revistas e lixeira dos sanitários: seta para dentro
+    const [a, b, w, h] = R.mao;
+    x.fillStyle = '#e4e1d6';
+    x.fillRect(a, b, w, h);
+    x.fillStyle = '#2b3136';
+    x.font = `bold 24px ${B}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('EMPURRE', a + w / 2, b + h / 2 + 1);
+  }
   {
     const [a, b, w, h] = R.filas;
-    x.fillStyle = '#d3cfc0';
+    x.fillStyle = '#dbd9d1';
     x.fillRect(a, b, w, h);
     x.fillStyle = '#27384e';
     x.font = `bold 21px ${B}`;
@@ -460,17 +571,17 @@ function decalTexture(aniso = 4) {
   tex.flipY = false;
   return tex;
 }
-// Tinta gasta sobre qualquer superfície. glow acende as gravuras
+// Tinta gasta sobre qualquer superfície. glow acende as gravuras; fpars, frag e uniforms levam a luz da cabine até elas
 export function decalMat(o = {}) {
   return makeMat({
     name: 'decalque', shadow: false, polygonOffset: -2,
     varyings: 'varying vec2 vUv; varying vec4 vCol; varying float vGl;',
     vpars: 'attribute vec4 color; attribute vec4 aMat;',
     vert: 'vUv = uv; vCol = color; vGl = aMat.w; wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);',
-    fpars: 'uniform sampler2D uDec; uniform float uGlowK;',
+    fpars: 'uniform sampler2D uDec; uniform float uGlowK;\n' + (o.fpars || ''),
     frag: `vec4 t = texture(uDec, vUv); float n = textureLod(uNoise, vWP.xz * 0.9 + vWP.y * 0.7, 0.0).g; if (t.a * vCol.a < mix(0.34, 0.62, n)) discard;
-      s.alb = t.rgb * vCol.rgb * (0.72 + 0.4 * n); s.rough = 0.62; s.metal = 0.0; s.ao = 1.0; s.emis = t.rgb * vCol.rgb * vGl * uGlowK;`,
-    uniforms: { uDec: { value: decalTexture() }, uGlowK: o.glow || { value: 1 }, uNoise: U.uNoise },
+      s.alb = t.rgb * vCol.rgb * (0.72 + 0.4 * n); s.rough = 0.62; s.metal = 0.0; s.ao = 1.0; s.emis = t.rgb * vCol.rgb * vGl * uGlowK;` + (o.frag || ''),
+    uniforms: { uDec: { value: decalTexture() }, uGlowK: o.glow || { value: 1 }, uNoise: U.uNoise, ...o.uniforms },
   });
 }
 export const dRect = (k) => {

@@ -2,12 +2,20 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Site } from '../../src/world/pois/parts.js';
 import * as A from '../../src/world/pois/airliner.js';
+import { LAYER as L } from '../../src/render/layers.js';
+import { srgb } from '../../src/utils/geo.js';
 
 const chao = { heightAt: () => -30 };
+// Amostra de material em escala real: almofada de 32 cm, para conferir o tamanho do grão e do fio
+const amostra = (cor, camada, us, metal = 0, rough = 1) => (S) => {
+  S.g.set(srgb(cor), camada, rough, metal);
+  A.pad(S.g, [[-0.16, 0, 0.32, 0.05, 0], [-0.15, 0, 0.35, 0.09, 0], [0, 0, 0.36, 0.13, 0], [0.15, 0, 0.35, 0.09, 0], [0.16, 0, 0.32, 0.05, 0]].map(([a, , w, t]) => [0, a, w, t, 0]), 28, us);
+};
 const P = {
-  trio: (S) => A.trio(S, 0, 0, {}),
+  m_painel: amostra(0xe4e3de, L.SATIN, 4), m_tecido: amostra(0x3b5666, L.TWEED, 8), m_carpete: amostra(0x33474f, L.PILE, 2.5), m_aluminio: amostra(0xb4b8ba, L.BRUSHED, 3, 0.9),
+  trio: (S) => A.trio(S, 0, 0, {}), trio1: (S) => A.trio(S, 0, 0, { nivel: 1 }), trio2: (S) => A.trio(S, 0, 0, { nivel: 2 }), encosto: (S) => A.encosto(S),
   *janela(S) {
-    yield* A.cabine(S, { s0: 9.2, s1: 10.7, whole: true, seed: 3, rows: () => null, bins: () => false, tetos: () => false });
+    yield* A.cabine(S, { s0: 9.2, s1: 11.9, whole: true, seed: 3, rows: () => null, fino: (k) => k > 4 && k < 9, binFino: () => true, psu: () => 2, cortina: (k) => (k === 6 ? 0.4 : 0) });
   },
   *cabine(S) {
     yield* A.cabine(S, { s0: A.ST.bico, s1: 13.25, whole: true, seed: 3 });
@@ -68,7 +76,13 @@ export function aviao(id) {
   return (feito[k] = mergeGeometries(L)).clone();
 }
 // Câmeras próprias: posição, alvo e abertura
+const PERTO = { p: [0.10, 0.52, 0.42], t: [0, 0.01, 0], fov: 32 };
 export const vistas = {
+  'm_painel@perto': PERTO, 'm_tecido@perto': PERTO, 'm_carpete@perto': PERTO, 'm_aluminio@perto': PERTO,
+  'trio@frente': { p: [0.9, 1.0, 2.0], t: [0, -0.06, 0], fov: 38 }, 'trio1@frente': { p: [0.9, 1.0, 2.0], t: [0, -0.06, 0], fov: 38 }, 'trio2@frente': { p: [0.9, 1.0, 2.0], t: [0, -0.06, 0], fov: 38 },
+  'trio@costas': { p: [-0.7, 0.9, -2.0], t: [0, 0, 0], fov: 38 }, 'trio1@costas': { p: [-0.7, 0.9, -2.0], t: [0, 0, 0], fov: 38 }, 'trio2@costas': { p: [-0.7, 0.9, -2.0], t: [0, 0, 0], fov: 38 },
+  'trio2@perto': { p: [0.55, 0.75, 0.75], t: [0.30, 0.10, -0.1], fov: 42 }, 'trio2@lado': { p: [2.2, 0.35, 0.1], t: [0, 0, 0], fov: 32 }, 'encosto@frente': { p: [0.12, 0.48, -0.85], t: [0, 0.34, 0], fov: 50 },
+  'janela@vidro': { p: [0.95, 0.60, 0.05], t: [1.9, 0.36, 0.0], fov: 60 }, 'janela@psu': { p: [1.15, 0.30, -0.55], t: [1.12, 0.95, 0.1], fov: 70 }, 'janela@rodape': { p: [0.7, 0.2, 0.6], t: [1.8, -0.35, -0.1], fov: 60 }, 'janela@bagageiro': { p: [-0.2, 0.75, 0.9], t: [0.95, 1.10, -0.2], fov: 60 },
   'cabine@dentro': { p: [0.05, 0.55, -4.0], t: [0, 0.35, 3], fov: 70 },
   'cabine@assento': { p: [1.5, 0.62, 0.0], t: [2.2, 0.36, -0.3], fov: 75 },
   'cabine@frente': { p: [0.0, 0.7, 0.5], t: [0, 0.2, 4.4], fov: 70 },
