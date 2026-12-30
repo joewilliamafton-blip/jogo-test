@@ -16,7 +16,9 @@ export function siteMat(cover = 'limpo', o = {}) {
       float n1 = texture2D(uNoise, vWP.xz * 0.043 + vWP.y * 0.031).r, n2 = texture2D(uNoise, vWP.zx * 0.31 + vWP.y * 0.23).g;
       // Manchas largas e escorridos verticais de chuva
       s.alb *= mix(1.0, 0.72 + 0.56 * n1, uAge.w);
-      float run = texture2D(uNoise, vec2((vWP.x * ng.z - vWP.z * ng.x) * 0.42, vWP.y * 0.035)).g;
+      // (rumo na horizontal: com a normal inteira, uma parede curva longe da origem ganhava listras deitadas)
+      vec2 hn = ng.xz / max(length(ng.xz), 1e-3);
+      float run = texture2D(uNoise, vec2((vWP.x * hn.y - vWP.z * hn.x) * 0.42, vWP.y * 0.035)).g;
       float st = smoothstep(0.50, 0.78, run) * (1.0 - smoothstep(0.35, 0.8, abs(ng.y))) * uAge.w * (1.0 - shel * 0.7);
       s.alb = mix(s.alb, s.alb * uAge.rgb, st);
       s.rough = mix(s.rough, 0.92, st * 0.6);
@@ -58,12 +60,13 @@ export function stainMat() {
   });
 }
 // Peças acesas: o brilho segue uPow (lâmpadas, cristais do altar, faixas do piso)
-export function glowMat() {
+// o: fpars, frag e uniforms de quem tem luz própria, como a cabine do avião
+export function glowMat(o = {}) {
   const u = { uPow: { value: 1 }, uHue: { value: new Vector3(1, 1, 1) } };
   const m = makeMat({
-    name: 'aceso', uniforms: u, varyings: 'varying vec4 vCol;\nvarying vec4 vMat;\nvarying vec3 vLP;\n', vpars: 'attribute vec4 color; attribute vec4 aMat;', fpars: 'uniform float uPow; uniform vec3 uHue;',
+    name: 'aceso', uniforms: { ...u, ...o.uniforms }, varyings: 'varying vec4 vCol;\nvarying vec4 vMat;\nvarying vec3 vLP;\n', vpars: 'attribute vec4 color; attribute vec4 aMat;', fpars: 'uniform float uPow; uniform vec3 uHue;' + (o.fpars || ''),
     vert: 'vCol = color; vMat = aMat; vLP = pos; wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);',
-    frag: 's.alb = vCol.rgb * 0.5; s.rough = 0.35; s.emis = vCol.rgb * uHue * vMat.w * uPow;',
+    frag: 's.alb = vCol.rgb * 0.5; s.rough = 0.35; s.emis = vCol.rgb * uHue * vMat.w * uPow;' + (o.frag || ''),
   });
   m.userData.u = u;
   return m;

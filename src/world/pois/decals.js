@@ -10,7 +10,7 @@ const R = {
   mapa: [640, 440, 384, 288], onda: [0, 750, 150, 150], vento: [154, 750, 150, 150], chama: [308, 750, 150, 150], lua: [462, 750, 150, 150],
   seta: [620, 750, 150, 90], risco: [780, 740, 240, 160], quadro: [0, 906, 400, 116], n1: [410, 906, 100, 100], n2: [512, 906, 100, 100], n3: [614, 906, 100, 100], n4: [716, 906, 100, 100], sol: [820, 906, 116, 116],
   psu: [0, 1156, 400, 150], machado: [410, 1156, 330, 150], porta: [750, 1156, 270, 150], cartao: [0, 1312, 420, 220], pise: [430, 1312, 290, 44], emerg: [430, 1362, 290, 60], filas: [430, 1428, 290, 104], motor: [740, 1312, 220, 220],
-  servico: [0, 1540, 400, 220], capa: [410, 1540, 180, 110], puxe: [410, 1656, 180, 50], colete: [600, 1540, 300, 56], cinto: [600, 1602, 300, 56], peso: [600, 1664, 300, 56], trave: [600, 1726, 300, 56], mao: [410, 1712, 180, 72],
+  servico: [0, 1540, 400, 220], capa: [410, 1540, 180, 110], puxe: [410, 1656, 180, 50], colete: [600, 1540, 300, 56], cinto: [600, 1602, 300, 56], peso: [600, 1664, 300, 56], trave: [600, 1726, 300, 56], mao: [410, 1712, 180, 72], luzes: [900, 180, 120, 60],
 };
 let tex = null;
 
@@ -425,6 +425,30 @@ function aviao(x, R, text, plate, F, B) {
   text('pise', 'NÃO PISE FORA DA LINHA', 30, '#8f2a1c', B, { w: 'bold' });
   plate('emerg', '#f4efe0', '#b9452f');
   text('emerg', 'SAÍDA DE EMERGÊNCIA', 30, '#b9452f', B, { w: 'bold' });
+  // Avisos do mostrador quando acendem: cinto e proibido fumar, em traço claro sobre nada
+  {
+    const [a, b] = R.luzes;
+    x.save();
+    x.strokeStyle = x.fillStyle = '#ffffff';
+    x.lineCap = x.lineJoin = 'round';
+    x.lineWidth = 5;
+    x.beginPath();
+    x.moveTo(a + 14, b + 50);
+    x.lineTo(a + 46, b + 50);
+    x.moveTo(a + 14, b + 44);
+    x.lineTo(a + 22, b + 28);
+    x.lineTo(a + 40, b + 34);
+    x.lineTo(a + 46, b + 46);
+    x.stroke();
+    disco(a + 24, b + 14, 8, '#ffffff');
+    x.beginPath();
+    x.arc(a + 90, b + 30, 21, 0, 7);
+    x.moveTo(a + 76, b + 16);
+    x.lineTo(a + 104, b + 44);
+    x.stroke();
+    x.fillRect(a + 80, b + 28, 22, 5);
+    x.restore();
+  }
   // Painel de serviço novo: só os sinais, porque lâmpadas, saídas de ar e botões são modelados. O comprido do painel corre no
   // sentido do voo; nada aqui tem letra, porque o lado direito do avião espelha o esquerdo
   {

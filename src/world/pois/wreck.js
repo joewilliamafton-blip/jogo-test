@@ -27,7 +27,8 @@ export function* wreck(S) {
   yield* pousa(S, -5, -12, Math.PI + 0.10, [-4.375, 1.62], [8.8, 2.28], -0.035, function* () {
     const c = yield* cabine(S, {
       s0: ST.bico, s1: 13.25, torn0: true, seed: 3, broken: 0.22, soot: 0.6,
-      rows: (r, q) => (r === 8 || (r === 3 && q < 0) ? null : r === 7 ? { ...torto(0.05), ry: q * 0.05 } : r === 5 && q > 0 ? { ...torto(), det: 2 } : torto()), // a da frente de quem acorda é vista a um palmo
+      rows: (r, q) => (r === 8 || (r === 3 && q < 0) ? null : { ...torto(r === 7 ? 0.05 : 0.03), ry: r === 7 ? q * 0.05 : 0, nivel: r > 3 ? 1 : 0, det: r === 5 && q > 0 ? 2 : undefined, mesa: 1.37 }), // a da frente de quem acorda é vista a um palmo
+      binFino: (k, q) => q > 0 && k === 2,
       fino: (k, q) => q > 0 && k > 6 && k < 10,
       bins: (k, q) => (k === 1 && q < 0) || (k === 2 && q > 0) ? 'aberto' : true,
       cortina: (k, q) => (k === 7 && q > 0 ? 0 : [0, 0.45, 0, 1, 0, 0.3, 0.8][(k * 3 + (q > 0 ? 1 : 4)) % 7]),
@@ -58,9 +59,9 @@ export function* wreck(S) {
     S.lamp(0, 1.32, 0.45, 7, [2.4, 0.42, 0.26], 1, { on: (g) => (g.pois.opened.has('queda:bateria') ? 0 : Math.sin(g.t * 5.2) > 0.55 ? 1 : 0.06), fl: 0 });
     S.note('carta', 0.02, FL + 0.625, 1.80, 0.3, 'carta');
     S.pop();
-    // Poltrona 6A: a mochila de quem acorda, a lista no bolso da frente e a mala trancada mais adiante
+    // Poltrona 6A: a mochila de quem acorda, a lista presa na mesinha da frente e a mala trancada mais adiante
     S.box('mochila', 1.50, FL + 0.01, zs(rowS(6)) + 0.44, 0.3, [['barra', 1], ['agua', 1]], { id: 'm0', text: 'Abrir sua mochila' });
-    S.note('assento', 1.52, FL + 0.70, zs(rowS(5)) - 0.375, Math.PI, 'bilhete', { rx: -1.25 });
+    S.note('assento', 1.535, FL + 0.862, zs(rowS(5)) - 0.402, Math.PI, 'bilhete', { rx: 1.771 });
     S.box('mala', -0.98, FL + 0.01, zs(rowS(3)) + 0.02, -1.35, [['faca', 1], ['tecido', 1]], { id: 'm9', col: 2, lock: 'cadeado' });
     S.box('mala', 0.05, FL + 0.01, zs(rowS(5)) - 0.05, 0.5, [['tecido', 2], ['bandagem', 1]], { id: 'm1', col: 0 });
     claro(S, 0, 0.95, zs(8.4)).lamp(0, 0.95, zs(11.6), 5, DIA, 1, LUZ);
@@ -249,11 +250,11 @@ function dentro(x, z, folga = 2.5) {
 }
 // Painel amassado, com frente e verso
 function chapa(S, x, y, z, w, h, rx, ry, rz, col, o = {}) {
-  const s = S.r.next() * 40, k = o.k ?? 0.10;
-  S.g.set(col, o.layer ?? L.PLASTIC, 0.85, o.metal || 0).push(x, y, z, rx, ry, rz).sheet(6, 8, (u, v) => {
+  const s = S.r.next() * 40, k = o.k ?? 0.10, us = o.layer ? 0.55 : 14;
+  S.g.set(col, o.layer ?? L.SATIN, 0.95, o.metal || 0).push(x, y, z, rx, ry, rz).sheet(6, 8, (u, v) => {
     const X = (u - 0.5) * w, Y = (v - 0.5) * h;
     return [X + gnoise2(v * 3 + s, 1.5, 4) * 0.05, Y + gnoise2(u * 3, s, 5) * 0.06, k * gnoise2(u * 2.6 + s, v * 3.1, 6) * 1.6 + (o.cu || 0) * (u - 0.5) ** 2];
-  }, { two: true, rect: [0, 0, w * 0.55, h * 0.55], tint: (u, v) => 0.8 + 0.2 * gnoise2(u * 5 + s, v * 5, 9) }).pop();
+  }, { two: true, rect: [0, 0, w * us, h * us], tint: (u, v) => 0.8 + 0.2 * gnoise2(u * 5 + s, v * 5, 9) }).pop();
 }
 // O teto da ponta rasgada desceu: painéis, bagageiros e a fileira 8 prensada fecham a passagem. No corredor, uma divisória
 // torta é o único ponto fraco
@@ -268,7 +269,7 @@ function entulho(S, z0) {
     g.set(BLANKET, L.CLOTH, 1).push(s * 0.92, 1.05, z + 0.10, 0.2, 0, s * 0.5).ball(0.32, 0.42, 0.10, 10, 7, (n) => 1 + 0.3 * gnoise2(n[0] * 3 + s, n[1] * 3, 3)).pop();
     // Bagageiro que despencou atravessado em cima das poltronas
     S.push(s * 0.88, 0.98, z + 0.10, 0.18, Math.PI / 2 - 0.18 * s, s * 0.16 - 0.1).push(-1.18, -1.18, 0);
-    bin(S, 1, -0.60, 0.60, false);
+    bin(S, 1, -0.60, 0.60, false, { leve: true });
     S.pop().pop();
     g.set(PRIMER, L.PAINT, 0.8, 0.3).tube([[s * 1.75, 1.30, z + 0.05], [s * 0.95, 0.62, z + 0.32], [s * 0.52, -0.58, z + 0.28]], 0.036, 5, { flat: 1.7 }).tube([[s * 0.50, 1.62, z - 0.05], [s * 0.53, 0.5, z + 0.04], [s * 0.50, FL, z + 0.02]], 0.030, 5, { flat: 1.6 });
     for (let i = 0; i < 4; i++) {
@@ -283,10 +284,10 @@ function entulho(S, z0) {
   S.push(0, FL, z + 0.02);
   S.quebra('saida', (T) => {
     const q = T.g;
-    q.set(PANEL2, L.PLASTIC, 0.8).push(0, 0.94, 0).sheet(8, 12, (u, v) => {
+    q.set(PANEL2, L.SATIN, 0.9).push(0, 0.94, 0).sheet(8, 12, (u, v) => {
       const X = (u - 0.5) * 0.98, Y = (v - 0.5) * 1.92;
       return [X, Y, 0.05 * Math.sin(v * 5 + 1) + 0.09 * gnoise2(u * 2.4 + 3, v * 3.2, 14) - 0.10 * (u - 0.4) ** 2];
-    }, { two: true, rect: [0, 0, 0.55, 1.1], tint: (u, v) => 0.78 + 0.22 * gnoise2(u * 6, v * 6, 21) }).pop();
+    }, { two: true, rect: [0, 0, 14, 27], tint: (u, v) => 0.78 + 0.22 * gnoise2(u * 6, v * 6, 21) }).pop();
     q.set(C.metalD, L.STEEL, 0.7, 0.7);
     for (const x of [-0.46, 0.46]) q.tube([[x, 0.02, 0.03], [x * 0.98, 0.7, 0.09], [x * 1.01, 1.3, 0.02], [x * 0.96, 1.88, -0.04]], 0.020, 5, { flat: 1.5, cap0: true, cap1: true });
     q.tube([[-0.47, 0.62, 0.05], [0, 0.66, 0.10], [0.47, 0.58, 0.05]], 0.022, 5, { flat: 0.6 }).tube([[-0.46, 1.32, 0.02], [0, 1.28, 0.07], [0.46, 1.36, 0.0]], 0.022, 5, { flat: 0.6 });
@@ -317,7 +318,7 @@ function rampa(S, x, z, d) {
   // Piso da cabine dobrado para baixo, com as longarinas por baixo
   for (let i = 0; i < n; i++) {
     const t0 = i / n, t1 = (i + 1) / n - 0.012, m = (t0 + t1) / 2;
-    g.set(i < 3 ? CARPET : C.metalD, i < 3 ? L.CLOTH : L.STEEL, 1, i < 3 ? 0 : 0.6).push(x + gnoise2(i * 2.1, z, 3) * 0.10, FL + (y1 - FL) * m - 0.02, z + d * l * m, d * a, gnoise2(i, z, 8) * 0.10, gnoise2(z, i, 5) * 0.08).box(1.72 - i * 0.13, 0.045, T * (t1 - t0), { bevel: 0.008, us: 1.2 }).pop();
+    g.set(i < 3 ? CARPET : C.metalD, i < 3 ? L.PILE : L.STEEL, 1, i < 3 ? 0 : 0.6).push(x + gnoise2(i * 2.1, z, 3) * 0.10, FL + (y1 - FL) * m - 0.02, z + d * l * m, d * a, gnoise2(i, z, 8) * 0.10, gnoise2(z, i, 5) * 0.08).box(1.72 - i * 0.13, 0.045, T * (t1 - t0), { bevel: 0.008, us: i < 3 ? 2.5 : 1.2 }).pop();
   }
   g.set(PRIMER, L.PAINT, 0.8, 0.3);
   for (const q of [-1, 1]) g.tube([[x + q * 0.8, FL - 0.1, z - d * 0.3], [x + q * 0.80, FL - 0.18, z + d * l * 0.3], [x + q * 0.70, y1 + 0.10, z + d * l * 0.92], [x + q * 0.74, y1 + 0.06, z + d * (l + 0.35)]], 0.032, 5, { flat: 1.4 });
@@ -362,7 +363,7 @@ function pile(S, x, z, r, n) {
         const W = R.range(0.35, 1.2), D = R.range(0.3, 0.9), cu = R.range(-0.9, 0.9), s0 = R.next() * 9;
         g.set(R.pick([C.white, C.whiteD, C.orange, C.teal, C.metal]), L.HULL, 0.7, 0.2).push(0, 0.05, 0, R.range(-0.8, 0.8), 0, R.range(-0.7, 0.7)).sheet(5, 4, (u, v) => [(u - 0.5) * W, 0.1 + cu * (u - 0.5) ** 2 * W + gnoise2(u * 3 + s0, v * 3, 6) * 0.12, (v - 0.5) * D], { two: true, rect: [0, 0, W * 0.9, D * 0.9], tint: () => 0.75 }).pop();
       } else if (k < 0.78) {
-        g.set(R.pick([SEAT, SEAT2, C.orange]), L.CLOTH, 1).push(0, 0.07, 0, R.range(-0.3, 0.3), 0, R.range(-0.4, 0.4)).box(0.45, 0.12, 0.44, { bevel: 0.045, us: 4.2 }).pop();
+        g.set(R.pick([SEAT, SEAT2, C.orange]), L.TWEED, 1).push(0, 0.07, 0, R.range(-0.3, 0.3), 0, R.range(-0.4, 0.4)).box(0.45, 0.12, 0.44, { bevel: 0.045, us: 8 }).pop();
       } else {
         const p = [[0, 0.02, 0]];
         for (let q = 1; q < 7; q++) p.push([p[q - 1][0] + R.range(-0.28, 0.28), Math.max(0.015, 0.05 + R.range(-0.05, 0.16)), p[q - 1][2] + R.range(-0.05, 0.3)]);

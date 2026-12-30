@@ -197,9 +197,10 @@ void layer(vec2 uv, out vec3 c, out float h) {
     float ba = sin(uv.x * 6.2832) * sin(uv.x * 6.2832) * (0.5 - 0.5 * cos(uv.y * 25.133)); h = 0.46 + 0.10 * w + 0.03 * g + 0.05 * ba - 0.26 * j + 0.17 * rb;
     c = vec3(1.0 + 0.16 * w + 0.06 * g) * (1.0 - 0.50 * j) * (1.0 - 0.16 * rb);
   } else if (uLayer == 32) {
-    // Película de painel: grão miúdo e arredondado, cor quase lisa
-    vec4 v = vo(uv + 0.004 * fb(uv, 20, 2, 321.0), ivec2(40), 322.0, 0.9); float d = S(0.0, 0.42, v.y - v.x), w = fb(uv, 5, 3, 323.0);
-    h = 0.40 + 0.24 * d + 0.06 * v.z + 0.03 * w; c = vec3(0.965 + 0.05 * d + 0.03 * w);
+    // Película de painel: grão miúdo e arredondado, cor quase lisa. Sem manchas largas: o azulejo tem 5 cm e, repetido numa parede
+    // vista de lado, qualquer mancha vira uma listra de ponta a ponta
+    vec4 v = vo(uv + 0.004 * fb(uv, 20, 2, 321.0), ivec2(40), 322.0, 0.9); float d = S(0.0, 0.42, v.y - v.x);
+    h = 0.40 + 0.24 * d + 0.06 * v.z; c = vec3(0.965 + 0.05 * d);
   } else if (uLayer == 33) {
     // Tecido de poltrona: trama e urdume de tons diferentes, fio torcido, com nós claros aqui e ali
     vec2 w0 = uv + 0.0022 * vec2(fb(uv, 24, 2, 334.0), fb(uv, 24, 2, 335.0)), p = w0 * 36.0; ivec2 i = ivec2(floor(p)); vec2 f = fract(p) - 0.5; bool up = ((i.x + i.y) & 1) == 0; vec2 q = up ? f : f.yx;

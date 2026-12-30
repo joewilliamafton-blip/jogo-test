@@ -11,15 +11,15 @@ import { Site } from '../world/pois/parts.js';
 import { glowMat, glassMat, crystalMat } from '../world/pois/site-mats.js';
 import { decalMat } from '../world/pois/decals.js';
 import { flareMesh } from '../world/beams.js';
-import { plane, painel, notebook, cartaoTex, telaRect, seatZ, winZ, zs, BINS, COL, ENG, FILAS, FL, MESA, MALAS, NOSE, PILOTO, RACHA, Z0 } from '../world/pois/plane-set.js';
-import { asaEm, ASA } from '../world/pois/airliner.js';
+import { plane, painel, notebook, cartaoTex, telaRect, seatZ, winZ, zs, BIN, BINS, COL, ENG, FILAS, FL, MESA, MALAS, NOSE, PILOTO, RACHA, Z0 } from '../world/pois/plane-set.js';
+import { asaEm, ASA, eixoTampa, psuY } from '../world/pois/airliner.js';
 import { Geo, srgb } from '../utils/geo.js';
 import { Rng } from '../utils/noise.js';
 import { LAYER as L } from '../render/textures.js';
 import { clamp } from '../utils/math.js';
 
 export { seatZ, zs, BINS, COL, ENG, FL, MESA, MALAS, NOSE, PILOTO, RACHA };
-const _p = new Vector3(), _q = new Quaternion(), _e = new Euler(), _s = new Vector3(1, 1, 1), _m = new Matrix4(), _n = new Matrix4(), _v = new Vector3();
+const _p = new Vector3(), _q = new Quaternion(), _e = new Euler(), _s = new Vector3(1, 1, 1), _m = new Matrix4(), _n = new Matrix4(), _v2 = new Matrix4(), _v = new Vector3();
 const at = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => _n.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(s, s, s));
 
 // Acessórios modelados na pose de repouso e presos à cabeça ou ao peito
@@ -66,6 +66,9 @@ const PILOTOS = [
 ];
 // Onde cada peça solta mora
 const LUGAR = { telas: 'cockpit', alarme: 'cockpit', coluna0: 'cockpit', coluna1: 'cockpit', volante0: 'cockpit', volante1: 'cockpit', janelas: 'fora', motorBom: 'fora', ventoinha: 'fora', motorRuim: 'fora', tiras: 'fora', ventRuim: 'fora', boca: 'fora', capoA: 'fora', capoB: 'fora', pa0: 'fora', pa1: 'fora', pa2: 'fora', pa3: 'fora', rasgoF: 'fora', estilhaco: 'fora', rasgoR: 'rabo' };
+
+// Peças que se repetem pela cabine numa malha só
+const REPETE = new Set(['poltrona1', 'poltrona0', 'mascara', 'tampa']);
 
 // Pose de quem segura alguma coisa: as mãos ficam no referencial dos pés e mudam a cada quadro
 export const posePropria = () => ({
@@ -125,7 +128,8 @@ export class Plane {
   *build() {
     const g = this.g, S = new Site({ heightAt: () => -60 }, 'voo', { x: 0, y: 0, z: 0, r: 30 }, { seed: 417 });
     for (const _ of plane(S)) yield;
-    const L0 = (this.light = cabinLight({ win0: winZ(0), passo: 0.533, alt: 0.351, centro: (NOSE + Z0) / 2, meia: (NOSE - Z0) / 2, x: 1.88 })), U0 = (this.u = { ...L0.u, uBr: { value: 0 }, uTr: { value: 0 } });
+    const [b0, b1] = BIN(0);
+    const L0 = (this.light = cabinLight({ win0: winZ(0), passo: 0.533, alt: 0.351, centro: (NOSE + Z0) / 2, meia: (NOSE - Z0) / 2, x: 1.88, lamp: b0 + (b1 - b0) * 0.25, vao: b1 - b0 })), U0 = (this.u = { ...L0.u, uBr: { value: 0 }, uTr: { value: 0 } });
     const inn = (this.inner = this.mat(propMat({ fpars: L0.fpars, frag: L0.frag, uniforms: L0.u })));
     const crew = this.mat(propMat({
       vpars: 'attribute vec3 aP2, aN2, aP3, aN3; uniform float uBr, uTr; uniform mat4 uCaI;\n', fpars: L0.fpars, frag: L0.frag, uniforms: U0,
@@ -134,17 +138,22 @@ export class Plane {
         a *= 1.0 - uTr * (0.20 + 0.20 * sin(uTime * (3.2 + rd * 3.0) + rd * 40.0) + 0.05 * sin(uTime * 19.0 + rd * 90.0));
         pos = mix(mix(position, aP2, a), aP3, b); pos.y += (a * (1.0 - a) + b * (1.0 - b)) * 0.05; nor = normalize(mix(mix(normal, aN2, a), aN3, b)); wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);`,
     }));
-    const out = this.mat(propMat()), glass = this.mat(glassMat()), dec = decalMat();
+    const out = this.mat(propMat()), glass = this.mat(glassMat()), decF = this.mat(decalMat()), decD = this.mat(decalMat({ fpars: L0.fpars, frag: L0.frag, uniforms: L0.u }));
     const all = (c, par, m, o = {}) => {
       const l = [];
-      if (c.g.count) l.push(this.put(c.g.build(), m, par, { refl: o.refl, n: o.n }));
+      if (c.g.count) l.push(this.put(c.g.build(), m, par, { refl: o.refl, n: o.n, shade: o.shade }));
       if (c.em.count) {
-        const w = this.mat(glowMat());
+        const w = this.mat(glowMat(m === inn ? { fpars: L0.fpars, frag: L0.frag, uniforms: L0.u } : {}));
         l.push(this.put(c.em.build(), w, par, { shade: false, refl: o.refl }));
         par.userData.glow = w.userData.u;
       }
       if (c.cr.count) l.push(this.put(c.cr.build(), this.mat(crystalMat()), par, { shade: false }));
-      if (c.dc.count) l.push(this.put(c.dc.build(), dec, par, { shade: false, order: -19, n: o.n }));
+      if (c.dc.count) {
+        // Peça só de letreiro com brilho: acende e apaga como as luzes
+        const uPow = { value: 1 }, solo = !c.g.count && !c.em.count, md = solo ? this.mat(decalMat({ glow: uPow })) : m === inn ? decD : decF;
+        l.push(this.put(c.dc.build(), md, par, { shade: false, order: -19, n: o.n }));
+        if (solo) par.userData.glow = { uPow };
+      }
       if (c.gl.count) l.push(this.put(c.gl.build(), glass, par, { shade: false, order: ORDER.VIDRO }));
       return l;
     };
@@ -153,37 +162,48 @@ export class Plane {
       q.matrixAutoUpdate = false;
       this.G.add(q);
       for (const p of S.parts.slice(a, b)) {
-        const l = all(p, q, dentro ? inn : out, { refl: !p.miolo });
+        // O casco já barra a lua: o recheio da cabine não precisa entrar no passe de sombra
+        const l = all(p, q, dentro ? inn : out, { refl: !p.miolo, shade: !p.miolo });
         if (p.miolo) this.miolo.push(...l);
         yield;
       }
     }
     const cab = this.parts.cabine;
     for (const d of S.dyns) {
-      if (d.id === 'poltrona' || d.id === 'mascara') continue;
+      if (REPETE.has(d.id)) continue;
       const q = new Group(), lugar = LUGAR[d.id] || 'cabine';
       q.matrixAutoUpdate = false;
       q.matrix.copy(d.M);
       this.parts[lugar].add(q);
-      all(d.c, q, lugar === 'cabine' || lugar === 'cockpit' ? inn : out);
+      all(d.c, q, lugar === 'cabine' || lugar === 'cockpit' ? inn : out, { shade: lugar !== 'cabine' });
       this.dyn[d.id] = { q, M0: d.M.clone(), glow: q.userData.glow };
     }
     yield;
     const dynC = (id) => S.dyns.find((d) => d.id === id).c;
-    // Poltronas repetidas na placa de vídeo
-    for (const m of all(dynC('poltrona'), cab, inn, { n: FILAS * 2 })) {
-      for (let r = 1, i = 0; r <= FILAS; r++) for (const s of [1, -1]) m.setMatrixAt(i++, at(s * COL[1], 0, seatZ(r)));
+    // Poltronas repetidas na placa de vídeo: detalhadas em volta de Davi, simples no fundo. As duas ao lado dele são peças únicas
+    const perto = [], longe = [], ate = g.quality ? 8 : 7;
+    for (let r = 1; r <= FILAS; r++) for (const s of [1, -1]) if (s < 0 || (r !== 5 && r !== 6)) (r > 1 && r < ate ? perto : longe).push([s, r]);
+    for (const [id, l] of [['poltrona1', perto], ['poltrona0', longe]]) for (const m of all(dynC(id), cab, inn, { n: l.length, shade: false })) {
+      l.forEach(([s, r], i) => m.setMatrixAt(i, at(s * COL[1], 0, seatZ(r))));
       this.miolo.push(m);
     }
     yield;
-    // Máscaras: três por trio nas fileiras à vista, recolhidas até a despressurização
+    // Máscaras: três por trio nas fileiras à vista, recolhidas até a despressurização. Cada caixa do teto solta a sua tampa antes
     const R = new Rng(63);
     this.masks = [];
-    for (let r = 1; r <= FILAS; r++) for (const s of [1, -1]) for (const x of r > 1 && r < 10 ? [1.0, 1.12, 1.24] : [1.06, 1.22]) {
-      if (r === 6 && s > 0 && x > 1.02) continue; // a de Davi é uma peça à parte, e as vizinhas ficariam em cima dos olhos dele
-      this.masks.push({ x: s * (x + R.range(-0.02, 0.02)), z: seatZ(r) + R.range(0.10, 0.24), d: R.range(0, 0.5), a: 0, va: 0, b: 0, vb: 0, l: R.range(0.74, 1.0), w: R.range(0.85, 1.2) });
+    this.tampas = [];
+    for (let r = 1; r <= FILAS; r++) for (const s of [1, -1]) {
+      const T = R.range(0, 0.42);
+      this.tampas.push({ M: eixoTampa(s, seatZ(r)), d: T, a: 0, k: R.range(1.38, 1.52), f: R.range(9, 13) });
+      for (const x of r > 1 && r < 10 ? [1.03, 1.118, 1.206] : [1.07, 1.17]) {
+        if (r === 6 && s > 0 && x > 1.06) continue; // a de Davi é uma peça à parte, e as vizinhas ficariam em cima dos olhos dele
+        this.masks.push({ x: s * (x + R.range(-0.012, 0.012)), z: seatZ(r) + R.range(0.165, 0.265), d: T + R.range(0.04, 0.16), a: 0, va: 0, b: 0, vb: 0, l: R.range(0.74, 1.0), w: R.range(0.85, 1.2) });
+      }
     }
-    this.maskM = this.put(dynC('mascara').g.build(), inn, cab, { n: this.masks.length });
+    [this.tampaM] = all(dynC('tampa'), cab, inn, { n: this.tampas.length, shade: false });
+    this.miolo.push(this.tampaM);
+    this.tampaK = -1;
+    this.maskM = this.put(dynC('mascara').g.build(), inn, cab, { n: this.masks.length, shade: false });
     this.maskM.visible = false;
     // Passageiros
     const P = (this.people = new People(g));
@@ -472,12 +492,21 @@ export class Plane {
           m[v] += (-(m[k] - f) * 24 * m.w - m[v] * 1.6 + (i % 7 - 3) * Math.abs(sy) * Math.sin(t * 13 + i) * 1.6) * dt;
           m[k] = clamp(m[k] + m[v] * dt, -1.2, 1.2);
         }
-        _n.compose(_p.set(m.x, 0.935, m.z), _q.setFromEuler(_e.set(-m.a, 0, m.b)), _s.set(1, Math.max(0.001, y) * m.l, 1));
+        _n.compose(_p.set(m.x, psuY(Math.abs(m.x)) + 0.004, m.z), _q.setFromEuler(_e.set(-m.a, 0, m.b)), _s.set(1, Math.max(0.001, y) * m.l, 1));
         M.setMatrixAt(i, _n);
       });
       M.instanceMatrix.needsUpdate = true;
     }
     _s.set(1, 1, 1);
+    // Tampas das máscaras: fechadas no voo; soltam-se, batem no fim do curso e ficam balançando
+    if (this.maskK !== this.tampaK) {
+      this.tampas.forEach((m, i) => {
+        const T = this.maskK - m.d + 0.05;
+        this.tampaM.setMatrixAt(i, _n.copy(m.M).multiply(_v2.makeRotationX(T <= 0 ? 0 : -m.k * (1 - Math.exp(-T * 4.2) * Math.cos(T * m.f)) - 0.05 * Math.sin(t * 5 + i) * Math.abs(sy))));
+      });
+      this.tampaM.instanceMatrix.needsUpdate = true;
+      this.tampaK = this.maskK;
+    }
     // Partes soltas
     for (const id in this.livres) {
       const f = this.livres[id], q = this.parts[id];

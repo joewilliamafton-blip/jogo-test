@@ -235,14 +235,19 @@ export class Film {
     const on = t < BOOM ? 1 : t < BOOM + 1.1 ? pisca : t < 23.7 ? (Math.sin(t * 3.1) > 0.92 || (t > BOOM2 && t < BOOM2 + 0.9) ? pisca : 0.85) : t < 24.6 ? pisca * 0.6 : t < CUT.cockpit ? 0.10 : 0;
     const em = smoothstep(23.9, 24.4, t) * (t > HIT1 ? (Math.sin(t * 47) > -0.1 ? 0.9 : 0.15) : 1) * (t > HIT2 ? 0.4 : 1), beat = 0.5 + 0.5 * Math.sin(t * 4.6), red = em * (0.5 + 0.5 * beat * beat);
     const roxo = t < 15 ? pulse(t, 11.2, 11.9, 14.6) : 0;
-    P.power('sanca', 0.55 * on);
-    P.power('leitura', 9 * on);
+    P.power('sanca', 0.62 * on);
+    P.power('leitura', 7 * on);
     P.power('piso', 0.12 + 1.7 * em);
     P.power('aviso', t > BOOM + 0.7 ? 2.6 * Math.max(on, em) * (0.6 + 0.4 * Math.sign(Math.sin(t * 9))) : 0);
     P.power('saida', 0.9 * on + 1.7 * em);
     P.power('alarme', cock ? 5.5 * (0.12 + 0.88 * beat ** 3) : 0);
     P.power('janelas', (fora ? 1.5 : 0) * (t > RABO_T ? pisca : 1));
-    F.set(0.105 * on + 0.052 * em + 0.040 * red + 0.010, 0.076 * on + 0.043 * em + 0.006 * red + 0.010, 0.047 * on + 0.036 * em + 0.005 * red + 0.012, 0.18);
+    F.set(0.040 * on + 0.016 * em + 0.026 * red + 0.009, 0.037 * on + 0.014 * em + 0.005 * red + 0.010, 0.034 * on + 0.012 * em + 0.003 * red + 0.012, 0.12);
+    // Sancas de um branco frio e baixo, de voo noturno; a parede mais quente; e a emergência em poças sob cada lâmpada do teto
+    P.u.uCaS.value.set(0.070, 0.079, 0.090).multiplyScalar(on);
+    P.u.uCaP.value.set(0.088, 0.071, 0.053).multiplyScalar(on);
+    P.u.uCaE.value.set(0.36, 0.32, 0.26).multiplyScalar(em);
+    P.power('emerg', 2.4 * em);
     if (cock) F.set(0.026 + 0.045 * beat ** 3, 0.028 + 0.006 * beat ** 3, 0.036 + 0.005 * beat ** 3, 0.30);
     // O fogo entra recortado pelas janelas da esquerda e treme na cabine
     const w = cock || fora ? 0 : Math.min(fk, 1.7);
@@ -270,7 +275,7 @@ export class Film {
       if (t > RABO_T) put([0, 0.4, zs(RACHA) - 0.6], 18, [7, 2.9, 0.7], 0.6 + 0.3 * Math.sin(t * 21 + 1) + 2.5 * pulse(t, RABO_T, RABO_T + 0.06, RABO_T + 0.8));
     } else {
       const tela = clamp((keys(NB, t)[6] + 1.3) / 1.4), calmo = t < BOOM;
-      put([SX - 0.28, 0.86, SZ + 0.16], 2.1, [0.85, 0.62, 0.40], on);
+      put([1.24, 0.80, SZ + 0.10], 2.1, [0.85, 0.64, 0.43], on);
       put([SX, 0.26, SZ + 0.20], 1.25, [0.40, 0.52, 0.64], tela * (t < CUT.cockpit ? 1 : 0));
       if (calmo) put([2.5, 0.1, 8.0], 10, [1.0, 1.05, 1.15], 1.0); // farol que ilumina a asa e o motor
       else put([ENG[0] - 0.2, ENG[1] + 1.5, ENG[2] - 0.6], 11, [5.0, 2.0, 0.5], fk * lerp(0.10, 1, smoothstep(0.6, 1.2, this.mira?.[0] || 0)));
@@ -367,7 +372,7 @@ export class Film {
     const P = this.P, on = t > 24.45, m = this.pend, G = P.baixo;
     P.mostra(on, 'minhaMascara', 'mangueira');
     if (!on) return;
-    const T = t - 24.7, cai = T <= 0 ? 0 : 1 - Math.exp(-T * 5) * Math.cos(T * 15), A = [SX - 0.44, 0.935, SZ + 0.14], l = 0.52 * cai;
+    const T = t - 24.7, cai = T <= 0 ? 0 : 1 - Math.exp(-T * 5) * Math.cos(T * 15), A = [1.122, 0.930, SZ + 0.245], l = 0.52 * cai;
     for (const [k, v, f] of [['a', 'va', Math.atan2(G.z, -G.y)], ['b', 'vb', Math.atan2(G.x, -G.y)]]) {
       m[v] += (-(m[k] - f) * 22 - m[v] * 1.5 + Math.sin(t * 13 + (k === 'a' ? 0 : 2)) * this.shakeV * 1.2) * dt;
       m[k] = clamp(m[k] + m[v] * dt, -0.6, 0.6);

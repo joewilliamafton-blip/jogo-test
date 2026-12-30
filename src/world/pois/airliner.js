@@ -7,7 +7,7 @@ import { dRect } from './decals.js';
 import {
   D, R0, FL, SX, TOTAL, ST, ROWS, rowS, WP, WA, winS, EXITS, HZ, HV, A, NA, PRIMER, PANEL, VINYL, SEAT, BLANKET, GLASS, skinCol, clamp, smooth, casco, hp, face, extrude, rr, faixa, pad, skin, jag, silhueta,
 } from './airliner-base.js';
-import { forro, bin, teto, psu, filaNum, trio, mask, piso, antepara, BINL } from './airliner-cabin.js';
+import { forro, bin, teto, psu, filaNum, trio, mask, mascarasAbertas, piso, antepara, BINL } from './airliner-cabin.js';
 
 export * from './airliner-base.js';
 export * from './airliner-cabin.js';
@@ -135,11 +135,18 @@ export function* cabine(S, o) {
   if (!W) for (let z = f0 + 0.2; z < f1; z += WP * 2) g.push(0, FL - 0.13, z).box(3.4, 0.14, 0.05, { bevel: 0 }).pop();
   yield;
   // Vulto das poltronas: caixas escondidas dentro das almofadas, para o avião não parecer oco quando o miolo ainda não aparece
+  const lugares = new Map(), fila = (r, q) => {
+    // Cada trio é sorteado uma vez só: o vulto e a poltrona têm de cair no mesmo lugar
+    const k = r * q;
+    if (!lugares.has(k)) lugares.set(k, o.rows ? o.rows(r, q) : {});
+    return lugares.get(k);
+  };
   if (!W) for (let r = 1; r <= ROWS; r++) for (const q of [1, -1]) {
-    const s = rowS(r), e = s < s0 + 0.25 || s > s1 - 0.25 ? null : o.rows ? o.rows(r, q) : {};
+    const s = rowS(r), e = s < s0 + 0.25 || s > s1 - 0.25 ? null : fila(r, q);
     if (!e) continue;
     g.push(q * SX, FL + (e.dy || 0), zs(s), e.rx || 0, e.ry || 0, e.rz || 0);
-    g.set(e.col || SEAT, L.TWEED, 1).push(0, 0.42, 0).box(1.30, 0.05, 0.32, { bevel: 0, us: 8 }).pop().push(0, 0.80, -0.290, -0.2, 0, 0).box(1.28, 0.62, 0.016, { bevel: 0, us: 8 }).pop();
+    g.set(e.col || SEAT, L.TWEED, 1).push(0, 0.42, 0).box(1.30, 0.05, 0.32, { bevel: 0, us: 8 }).pop();
+    for (const x of [-0.475, 0, 0.475]) g.push(x, 0.80, -0.274, -0.2, 0, 0).box(0.36, 0.62, 0.012, { bevel: 0, us: 8 }).pop();
     g.pop();
   }
   // Bagageiros de quatro quadros, teto e painéis sobre as poltronas
@@ -165,12 +172,13 @@ export function* cabine(S, o) {
     const s = rowS(r);
     if (s < s0 + 0.25 || s > s1 - 0.25) continue;
     for (const q of [1, -1]) {
-      const e = o.rows ? o.rows(r, q) : {};
+      const e = fila(r, q);
       if (e) trio(S, q * SX, zs(s), e);
       if (noRombo(q, zs(s) - 0.2, zs(s) + 0.2) || (o.bins && !o.bins(Math.floor((s - ST.divisa - 0.05) / BINL), q))) continue;
       const cai = !W && R.next() < 0.8; // as máscaras caíram na descompressão
-      psu(S, q, zs(s), { nivel: o.psu ? o.psu(r, q) : nivel, semTampa: cai });
+      psu(S, q, zs(s), { nivel: o.psu ? o.psu(r, q) : nivel, semTampa: cai || o.tampaSolta });
       filaNum(S, q, r, zs(s) + 0.12);
+      if (cai) mascarasAbertas(S, q, zs(s));
       if (cai) for (let n = 0; n < 3; n++) if (R.next() < 0.75) mask(S, q * (1.02 + n * 0.10), 0.925, zs(s) + 0.21, R.range(0.25, 0.6));
     }
     if (r % 3 === 0) yield;
@@ -362,7 +370,7 @@ export function* bico(S, o = {}) {
   // Piso e antepara com vão
   S.g.set(srgb(0x35393c), L.PILE, 1).push(0, FL - 0.03, 1.4).box(3.3, 0.06, 2.8, { bevel: 0.01, us: 2.5 }).pop();
   antepara(S, 0, 0.42);
-  if (!W) S.g.set(PANEL.map((v) => v * 0.85), L.SATIN, 0.9).push(-0.41, FL, 0.05, 0, -1.9, 0).push(0.41, 0.98, 0).box(0.80, 1.94, 0.04, { bevel: 0.01, us: 4 }).pop().pop();
+  if (!W) S.g.set(PANEL.map((v) => v * 0.85), L.SATIN, 0.9).push(-0.41, FL, 0.05, 0, -1.9, 0).push(0.41, 0.98, 0).box(0.80, 1.94, 0.04, { bevel: 0.01, us: 16 }).pop().pop();
   S.push(0, FL - 0.06, 1.7).cb(1.8, 0.06, 1.8, { mat: 'metal' }).pop();
   for (const s of [1, -1]) {
     S.push(s * 1.80, 0.1, 0.85, 0, s * 0.06, 0).cb(0.08, 1.1, 0.9, { mat: 'metal' }).pop();

@@ -7,7 +7,8 @@ import { dRect } from './decals.js';
 import { Rng } from '../../utils/noise.js';
 import { TAU } from '../../utils/math.js';
 import {
-  ST, FL, R0, ASA, MOTOR, SX, PANEL2, VINYL, TILT, rowS, winS, nearWin, hp, cabine, bico, cauda, asa, motor, ventoinha, pilone, antepara, trio, porta, colunaManche, volante, rasgos, letreiro, suitcase, encosto,
+  ST, FL, R0, ASA, MOTOR, SX, PANEL2, VINYL, TILT, PSU, rowS, winS, nearWin, hp, cabine, bico, cauda, asa, motor, ventoinha, pilone, antepara, trio, porta, colunaManche, volante, rasgos, letreiro, suitcase,
+  fitas, noPainel, folhaMascara, tampo,
 } from './airliner.js';
 
 export { FL, MOTOR };
@@ -16,6 +17,8 @@ export const zs = (s) => M0 - s;
 export const seatZ = (r) => zs(rowS(r)), winZ = (k) => zs(winS(k)), NOSE = zs(ST.bico), Z0 = zs(FUNDO);
 // Assentos de um lado, a partir do corredor: C, B e A na esquerda; D, E e F na direita
 export const COL = [SX - 0.475, SX, SX + 0.475];
+// Luzes de leitura acesas: [fileira, lado, lugar no trio]
+export const LEITURA = [[6, 1, 1], [3, -1, 0], [9, -1, 2], [4, 1, 2], [8, 1, 0]];
 // Bagageiros que se abrem na batida: [lado, divisão]. Cada divisão cobre quatro janelas
 export const BINS = [[-1, 1], [1, 0], [-1, 2]], BIN = (k) => [zs(ST.divisa + 0.05 + (k + 1) * 2.132), zs(ST.divisa + 0.05 + k * 2.132)];
 // Motor esquerdo: centro da ventoinha e boca de entrada
@@ -27,12 +30,12 @@ export const MALAS = [[0.46, 0.27, 0.22, 0xa8432f], [0.40, 0.24, 0.20, 0x2f5a62]
 export const PILOTO = { x: 0.72, z: NOSE + 1.62, zy: -0.20 };
 const CURTAIN = srgb(0x1f6f72), ALU = srgb(0x8f959a), TECLA = srgb(0x17191c);
 
-// Cortina franzida que fecha o corredor
-function cortina(S, z, dir) {
-  S.g.set(CURTAIN, L.CLOTH, 1).sheet(34, 6, (u, v) => {
-    const a = u * 34;
-    return [(u - 0.5) * 0.92 * dir, 1.42 - v * 2.02, z + Math.sin(a) * 0.024 + Math.sin(a * 0.37 + 1) * 0.014 * v];
-  }, { rect: [0, 0, 3, 3], two: true, ao: (u) => 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(u * 34)) });
+// Cortina franzida, pendurada num trilho de alumínio. x: meio dela; w: largura; n: pregas. Fechando o corredor ou recolhida num canto
+function cortina(S, x, z, w, n, fundo = 0.024) {
+  S.g.set(CURTAIN, L.TWEED, 1).sheet(n * 6, 6, (u, v) => {
+    const a = u * n * Math.PI * 2;
+    return [x + (u - 0.5) * w * (1 - 0.08 * Math.sin(v * 2.4)), 1.44 - v * 2.03, z + Math.sin(a) * fundo * (0.75 + 0.25 * v) + Math.sin(a * 0.37 + 1) * 0.014 * v];
+  }, { rect: [0, 0, n * 0.9, 14], two: true, ao: (u) => 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(u * n * Math.PI * 2)) });
 }
 
 export function* plane(S) {
@@ -48,45 +51,57 @@ export function* plane(S) {
   yield* grupo('cabine', function* () {
     const solto = (k, s) => (BINS.some(([a, b]) => a === s && b === k) ? 'solto' : true);
     S.push(0, 0, (zs(ST.bico) + zs(FUNDO)) / 2);
-    yield* cabine(S, { s0: ST.bico, s1: FUNDO, whole: true, seed: 21, rows: () => null, bins: solto, fino: (k, s) => s > 0 && k > 5 && k < 11, cortina: (k, s) => (s < 0 ? [0, 0.6, 0, 1, 0, 0.35][k % 6] : k === 3 || k === 13 ? 0.7 : 0) });
+    yield* cabine(S, { s0: ST.bico, s1: FUNDO, whole: true, seed: 21, rows: () => null, bins: solto, tampaSolta: true, fino: (k, s) => s > 0 && k > 5 && k < 11, binFino: (k, s) => s > 0 && (k === 1 || k === 2), psu: (r) => (r > 3 && r < 9 ? 2 : 1), cortina: (k, s) => (s < 0 ? [0, 0.6, 0, 1, 0, 0.35][k % 6] : k === 3 || k === 13 ? 0.7 : 0) });
     S.pop();
     letreiro(S, 'rotasul', 61, 35, zs(12.5), zs(7.1), M0);
     letreiro(S, 'rotasul', 119, 145, zs(7.1), zs(12.5), M0);
     S.camada('miolo');
     antepara(S, Z0 + 0.03, 0.42);
-    cortina(S, Z0 + 0.03, -1);
-    antepara(S, zs(ST.divisa), 0.60);
-    // Bolsa de revistas e cartaz na divisória da frente
-    for (const s of [1, -1]) S.g.set(PANEL2, L.PLASTIC, 0.8).push(s * 1.12, FL + 0.55, zs(ST.divisa) - 0.05).box(0.50, 0.24, 0.05, { bevel: 0.02 }).pop();
+    cortina(S, 0, Z0 + 0.03, 0.92, 8);
+    antepara(S, zs(ST.divisa), 0.60, { enfeite: true });
+    for (const s of [1, -1]) cortina(S, s * 0.515, zs(ST.divisa), 0.13, 4, 0.034);
+    S.g.set(ALU, L.BRUSHED, 0.8, 0.85).push(0, 1.448, zs(ST.divisa), 0, 0, Math.PI / 2).push(0, -0.60, 0).cyl(0.008, 0.008, 1.20, 8).pop().pop();
+    // As duas filas mais perto dos olhos de Davi: a da frente, com as costas detalhadas e a mesinha à parte, e a dele
+    trio(S, COL[1], seatZ(5), { nivel: 2, det: 2 });
+    trio(S, COL[1], seatZ(6), { nivel: 2 });
     S.camada();
     yield;
   });
   const [u0, v0, u1, v1] = dRect('saida');
-  S.push(0, 1.50, zs(ST.divisa) - 0.05);
+  S.push(0, 1.50, zs(ST.divisa) - 0.040);
   S.dyn('saida', () => {
     S.g.set(VINYL, L.PLASTIC, 0.8).box(0.36, 0.17, 0.03, { bevel: 0.008 });
     S.em.set(srgb(0xff5a3a), 0, 1, 0, 1).push(0, 0, -0.017).box(0.32, 0.135, 0.004, { bevel: 0 }).pop();
     S.dc.set([1, 1, 1], 0).sheet(1, 1, (u, v) => [(0.5 - u) * 0.31, (0.5 - v) * 0.13, -0.0212], { rect: [u0, v0, u1, v1], normal: () => [0, 0, -1], vira: true });
   });
   S.pop();
-  // Sancas, faixas do piso, luzes de leitura, avisos do cinto e as janelas acesas vistas de fora
+  // Sancas do teto e das paredes, faixas do piso, luzes de leitura, avisos do cinto e as janelas acesas vistas de fora
   const za = Z0 + 0.3, zb = zs(ST.divisa) - 0.1;
-  S.dyn('sanca', () => {
-    for (const s of [1, -1]) S.em.set(srgb(0xffd2a0), 0, 1, 0, 1).push(s * 0.852, 1.522, (za + zb) / 2, 0, 0, s * -0.7).box(0.055, 0.010, zb - za, { bevel: 0 }).pop();
+  S.dyn('sanca', () => fitas(S.em, Z0 + 0.06, zs(ST.divisa + 0.05)));
+  // Lâmpadas de emergência do teto, uma por divisão
+  S.dyn('emerg', () => {
+    for (let k = -1; BIN(k)[0] > Z0; k++) {
+      const [a, b] = BIN(k), z = a + (b - a) * 0.25;
+      if (z > Z0 + 0.1 && z < zs(ST.divisa) - 0.1) S.em.set(srgb(0xfff2dc), 0, 1, 0, 1).push(0, 1.6135, z).box(0.182, 0.0015, 0.058, { bevel: 0 }).pop();
+    }
   });
   S.dyn('piso', () => {
-    for (const s of [-0.29, 0.29]) for (let z = za; z < zb; z += 0.34) S.em.set(srgb(0x9fe8b4), 0, 1, 0, 1).push(s, FL + 0.012, z).box(0.022, 0.010, 0.22, { bevel: 0 }).pop();
+    for (const s of [-0.29, 0.29]) for (let z = za; z < zb; z += 0.34) S.em.set(srgb(0x9fe8b4), 0, 1, 0, 1).push(s, FL + 0.0078, z).box(0.022, 0.0040, 0.22, { bevel: 0 }).pop();
   });
   S.dyn('leitura', () => {
-    for (const [r, x] of [[6, COL[2] - 0.30], [3, -1.05], [9, -1.05], [4, 1.05]]) S.em.set(srgb(0xffe2b8), 0, 1, 0, 1).push(x, 0.932, seatZ(r) + 0.10, Math.PI, 0, x > 0 ? -0.11 : 0.11).cyl(0.024, 0.024, 0.010, 12, { cap1: true }).pop();
+    for (const [r, s, i] of LEITURA) noPainel(S, s, seatZ(r), (X, Y) => S.em.set(srgb(0xffe2b8), 0, 1, 0, 1).push(X(PSU.luz), Y(PSU.zLuz + (i - 1) * PSU.passo), 0.0088, Math.PI / 2, 0, 0).cyl(0.0182, 0.0182, 0.0010, 18, { cap1: true }).pop());
   });
   S.dyn('aviso', () => {
-    for (let r = 1; r <= FILAS; r++) for (const s of [1, -1]) S.em.set(srgb(0xffb13a), 0, 1, 0, 1).push(s * 1.00, 0.930, seatZ(r) + 0.27, 0, 0, s * -0.117).box(0.080, 0.005, 0.036, { bevel: 0 }).pop();
+    // Lido por quem olha para cima: a parte de baixo do desenho aponta para a frente
+    for (let r = 1; r <= FILAS; r++) for (const s of [1, -1]) noPainel(S, s, seatZ(r), (X, Y) => S.dc.set(srgb(0xffa52e), 0, 1, 0, 1).sheet(1, 1, (u, v) => [X(PSU.aviso[0]) + (0.5 - u) * 0.098, Y(PSU.aviso[1]) + (v - 0.5) * 0.049, 0.0094], { rect: dRect('luzes'), normal: () => [0, 0, 1], vira: true }));
   });
   S.dyn('janelas', () => {
     for (let k = 0; winS(k) < ST.porta2 - 0.62; k++) for (const s of [1, -1]) if (Math.abs(winS(k) - RACHA) > 0.6) S.em.set(srgb(0xffc890), 0, 1, 0, 1).push(s * 1.885, 0.345, winZ(k), 0, 0, s * 0.18).box(0.004, 0.27, 0.19, { bevel: 0 }).pop();
   });
-  S.dyn('poltrona', () => trio(S, 0, 0));
+  // Poltronas repetidas: as de perto, com costura, cinto e bolsa, e as do fundo, mais simples. E a tampa que solta as máscaras
+  S.dyn('poltrona1', () => trio(S, 0, 0, { nivel: 1 }));
+  S.dyn('poltrona0', () => trio(S, 0, 0));
+  S.dyn('tampa', () => folhaMascara(S.g));
   // Máscara pendurada pela origem
   S.dyn('mascara', () => mascara(S.g));
   for (const [i, [s, k]] of BINS.entries()) {
@@ -296,24 +311,22 @@ function copo(g, x, y, z, n) {
 }
 // Tudo que passa pelas mãos de Davi. Cada peça tem a origem no ponto por onde se move
 function objetos(S) {
-  S.push(MESA.x, FL + 0.46, seatZ(5) - 0.262, -0.2257, 0, 0);
-  S.dyn('encosto', () => encosto(S));
-  S.pop();
   // Mesinha aberta: origem na dobradiça, tampo para trás (−z)
   S.push(MESA.x, MESA.y, MESA.z);
   S.dyn('mesa', () => {
-    const g = S.g, d = MESA.prof;
-    g.set(srgb(0x8b8f8d), L.PLASTIC, 0.55).push(0, -0.010, -d / 2).box(0.41, 0.018, d, { bevel: 0.007, us: 1 }).pop();
-    // Tampo rebaixado com borda, porta-copo e batente
-    g.set(srgb(0x9a9e9b), L.PLASTIC, 0.5).push(0, -0.0005, -d / 2).box(0.380, 0.0012, d - 0.03, { bevel: 0 }).pop();
-    g.set(srgb(0x7d8280), L.PLASTIC, 0.55);
-    for (const s of [-1, 1]) g.push(s * 0.199, 0.000, -d / 2).box(0.011, 0.009, d - 0.012, { bevel: 0.003 }).pop();
-    for (const z of [-0.008, -d + 0.008]) g.push(0, 0.000, z).box(0.40, 0.009, 0.011, { bevel: 0.003 }).pop();
-    g.push(-0.150, 0.0008, -0.300).lathe([[0.036, 0], [0.0375, 0.0018], [0.040, 0.0018], [0.0415, 0]], 28).pop();
+    const g = S.g, d = MESA.prof, cinza = srgb(0xa3a8a9);
+    // Tampo moldado com o meio rebaixado: o fundo do rebaixo fica na altura da origem, onde o notebook se apoia
+    g.set(cinza, L.SATIN, 0.85).push(0, -0.0030, -d / 2, -Math.PI / 2, 0, 0);
+    tampo(g, 0.410, d);
+    g.pop();
+    // Porta-copo e a canaleta da caneta
+    g.set(cinza.map((v) => v * 0.8), L.SATIN, 0.8).push(-0.150, 0.0002, -0.300).lathe([[0, 0.0001, 0.7], [0.0335, 0.0001, 0.7], [0.0350, 0.0016], [0.0385, 0.0020], [0.0405, 0.0004]], 32).pop();
+    g.push(0.02, 0.0004, -0.026).box(0.20, 0.0014, 0.012, { bevel: 0.0006 }).pop();
+    // Braços que correm por baixo e o batente de borracha na ponta
     g.set(VINYL, L.PLASTIC, 0.8);
-    for (const s of [-1, 1]) g.push(s * 0.214, -0.028, -0.17).box(0.016, 0.030, 0.36, { bevel: 0.006 }).pop();
-    // Por baixo, a placa de quem dobra a mesinha
-    g.set(PANEL2, L.PLASTIC, 0.7).push(0, -0.0215, -d / 2).box(0.37, 0.004, d - 0.05, { bevel: 0 }).pop();
+    for (const s of [-1, 1]) g.push(s * 0.213, -0.022, -0.15).box(0.012, 0.028, 0.33, { bevel: 0.005 }).pop().push(s * 0.12, -0.0135, -d + 0.03).box(0.030, 0.004, 0.012, { bevel: 0.0015 }).pop();
+    g.set(C.metal, L.BRUSHED, 0.8, 0.85);
+    for (const s of [-1, 1]) g.push(s * 0.2195, -0.022, -0.004, 0, 0, -s * Math.PI / 2).cyl(0.009, 0.008, 0.003, 14, { cap1: true }).pop();
   });
   S.pop();
   // Notebook: base com teclado e a tampa com a tela. Origem na dobradiça

@@ -3,10 +3,11 @@
 // As mesmas peças servem à abertura (cabine inteira) e aos destroços (versão leve e gasta).
 // Perfis [x, y] são desenhados para o lado esquerdo (x > 0) e espelhados por s = ±1.
 import { C, L, TAU, srgb, vnoise2 } from './kit.js';
+import { xf } from '../../utils/geo.js';
 import { dRect, dCell } from './decals.js';
 import { D, R0, LIN, FL, WP, WA, EXITS, PANEL, PANEL2, VINYL, RODAPE, CARPET, SEAT, SEAT2, COURO, clamp, smooth, curva, casco, hp, face, extrude, rr, pad } from './airliner-base.js';
 
-const LISO = L.SATIN, UM = [1, 1, 1], GRAO = 9; // repetições por metro do grão miúdo do forro
+const LISO = L.SATIN, UM = [1, 1, 1], GRAO = 21; // repetições por metro do grão miúdo do forro
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const unit = (a, b, s = 1) => { // produto vetorial de comprimento 1
   const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0], l = (Math.hypot(x, y, z) || 1) * s;
@@ -70,14 +71,14 @@ export function placa(g, w, h, r, prof, o = {}) {
 }
 // Emenda entre painéis: fresta escura com as duas beiradas arredondadas, poucos décimos de milímetro acima do painel.
 // P: caminho [x, y]; N: normais para dentro da cabine
-export function emenda(g, P, N, z, cor, s = 1, w = 0.0058) {
-  for (const [a, b, q] of [[-w, -0.0019, 0.75], [-0.0019, 0.0019, 0], [0.0019, w, -0.75]]) {
-    g.set(q ? cor : C.black, LISO, 1);
+export function emenda(g, P, N, z, cor, s = 1, w = 0.0075) {
+  for (const [a, b, q] of [[-w, -0.0028, 0.75], [-0.0028, 0.0028, 0], [0.0028, w, -0.75]]) {
+    g.set(q ? cor : giz(cor, 0.30), LISO, 1);
     grade(g, P.map(([x, y], k) => [[(x + N[k][0] * 0.0007) * s, y + N[k][1] * 0.0007, z + a], [(x + N[k][0] * 0.0007) * s, y + N[k][1] * 0.0007, z + b]]), s, {
       n: (k) => {
         const l = Math.hypot(1, q);
         return [(N[k][0] * s) / l, N[k][1] / l, q / l];
-      }, ao: () => (q ? 0.8 : 0.25),
+      }, ao: () => (q ? 0.85 : 0.55),
     });
   }
 }
@@ -291,6 +292,16 @@ const FRENTE = [[0.852, 0.9660], [0.818, 0.9980], [0.789, 1.0520], [0.770, 1.125
 const BARRIGA = [[1.640, 0.9000], [1.516, 0.9000], [1.507, 0.8760], [1.498, 0.8650], [1.487, 0.8650], [1.474, 0.8850], [1.285, 0.9075], [0.945, 0.9450], [0.872, 0.9545]];
 const COSTAS_BIN = [[0.903, 1.505], [1.03, 1.52], [1.26, 1.33], [1.54, 1.02], [1.64, 0.90]];
 export const DOBRA = [0.920, 1.510]; // eixo da dobradiça da folha
+// Fitas de luz: a sanca entre o bagageiro e o teto e a que lava a parede, escondida no rebaixo da barriga
+const SANCA = [[0.9015, 1.5060], [0.8935, 1.5120], [0.8905, 1.5205], [0.8960, 1.5300], [0.9120, 1.5400]], FITA = [[1.586, 0.8980], [1.526, 0.8980]];
+export function fitas(g, z0, z1) {
+  for (const s of [1, -1]) {
+    g.set(srgb(0xf3f2ea), 0, 1, 0, 1);
+    perfil(g, SANCA, z0, z1, s);
+    g.set(srgb(0xffe4c0), 0, 1, 0, 0.8);
+    perfil(g, FITA, z0, z1, s);
+  }
+}
 const leve = (P) => P.filter((_, i) => i % 2 === 0);
 export function bin(S, s, z0, z1, open, o = {}) {
   const g = S.g, F = o.leve ? leve(FRENTE) : FRENTE, a = z0 + 0.010, b = z1 - 0.010, z = (z0 + z1) / 2;
@@ -301,13 +312,11 @@ export function bin(S, s, z0, z1, open, o = {}) {
   perfil(g, BARRIGA.slice(0, 6), z0, z1, s, { vivo: true, ao: (k) => [0.55, 0.5, 0.6, 0.95, 0.95, 0.72][k] });
   // Friso de alumínio que serve de corrimão, na quina de baixo
   g.set(srgb(0xc6cacb), o.leve ? LISO : L.BRUSHED, 0.75, o.leve ? 0.2 : 0.85);
-  perfil(g, [[0.880, 0.9525], [0.872, 0.9465], [0.862, 0.9480], [0.854, 0.9560], [0.853, 0.9660]], z0, z1, s, { us: 3 });
+  perfil(g, [[0.880, 0.9525], [0.872, 0.9465], [0.862, 0.9480], [0.854, 0.9560], [0.853, 0.9660]], z0, z1, s, { us: o.leve ? GRAO : 3 });
   if (open) {
     // Aberto: caixa forrada, sem a frente. A folha levantada é peça à parte quando se abre em cena
     g.set(giz(PANEL2, 0.8), LISO, 1.2);
-    perfil(g, [[0.872, 0.975], [1.525, 0.930]], a, b, s, { ao: (k) => (k ? 0.45 : 0.8) }); // piso, visto de baixo não aparece: a barriga cobre
-    const P = [[0.872, 0.972], [1.560, 0.925], [1.500, 1.030], [1.240, 1.315], [1.030, 1.500], [0.915, 1.505]];
-    perfil(g, P.slice().reverse(), a, b, s, { vivo: true, ao: (k) => [0.8, 0.6, 0.45, 0.35, 0.4, 0.8][k] });
+    perfil(g, [[0.872, 0.972], [1.560, 0.925], [1.500, 1.030], [1.240, 1.315], [1.030, 1.500], [0.915, 1.505]], a, b, s, { vivo: true, ao: (k) => [0.85, 0.42, 0.45, 0.50, 0.55, 0.8][k] });
     g.set(PANEL, LISO, 1);
     for (const [zz, d] of [[a, 1], [b, -1]]) {
       extrude(g, [[0.852, 0.966], ...FRENTE.slice(1), [1.03, 1.52], [1.26, 1.33], [1.54, 1.02], [1.60, 0.915]].map(([x, y]) => [x * s, y]), zz - (d < 0 ? 0.014 : 0), zz + (d > 0 ? 0.014 : 0), GRAO);
@@ -333,7 +342,7 @@ export function bin(S, s, z0, z1, open, o = {}) {
     for (let i = 1; i < c.length - 1; i++) face(g, c[0], c[i], c[i + 1]);
   }
   if (o.leve) {
-    g.set(giz(PANEL2, 0.8), LISO, 0.6).push(s * 0.788, 1.045, z, 0, 0, s * 0.45).box(0.014, 0.040, 0.15, { bevel: 0.005 }).pop();
+    g.set(giz(PANEL2, 0.8), LISO, 0.6).push(s * 0.788, 1.045, z, 0, 0, s * 0.45).box(0.014, 0.040, 0.15, { bevel: 0.005, us: GRAO }).pop();
     return;
   }
   puxador(g, s, z, o.fino);
@@ -372,7 +381,7 @@ export function teto(S, z0, z1, o = {}) {
   perfil(g, P, z0, z1, 1, { ao: (k) => (k === 0 || k === P.length - 1 ? 0.8 : 1) });
   if (o.leve) {
     g.set(PANEL2, LISO, 1);
-    for (const z of [z0 + 0.012, z1 - 0.012]) g.push(0, 1.619, z).box(1.5, 0.012, 0.012, { bevel: 0 }).pop();
+    for (const z of [z0 + 0.012, z1 - 0.012]) g.push(0, 1.619, z).box(1.5, 0.012, 0.012, { bevel: 0, us: GRAO }).pop();
     return;
   }
   const N = P.map((_, i) => {
@@ -397,10 +406,20 @@ export function teto(S, z0, z1, o = {}) {
 const PSU = { x0: 0.955, x1: 1.280, z: 0.120, l: 0.64, luz: 1.205, zLuz: -0.020, passo: 0.078, aviso: [1.035, 0.375] };
 export const psuY = (x) => 0.9450 - (x - 0.945) * 0.1103; // altura da barriga em cada x
 export { PSU };
+const PXM = (PSU.x0 + PSU.x1) / 2, XT = 1.118, ZT = 0.215; // meio do painel; meio da tampa das máscaras
+const planoPainel = (s, z) => xf(s * PXM, psuY(PXM) - 0.0005, z + PSU.z, Math.PI / 2, 0, 0).multiply(xf(0, 0, 0, 0, s * -0.110, 0));
+// Desenha no referencial do painel: x para a janela, y para a frente, +z para baixo (para quem está sentado). f recebe as
+// conversões do x e do z da cabine
+export function noPainel(S, s, z, f) {
+  S.push(planoPainel(s, z));
+  f((x) => s * (x - PXM), (zz) => zz - PSU.z);
+  S.pop();
+}
+// Dobradiça da tampa das máscaras: ela abre girando em torno do x daqui
+export const eixoTampa = (s, z) => planoPainel(s, z).multiply(xf(s * (XT - PXM), ZT - PSU.z + 0.0885, 0.0082));
 export function psu(S, s, z, o = {}) {
-  const g = S.g, xm = (PSU.x0 + PSU.x1) / 2, w = PSU.x1 - PSU.x0;
-  // Referencial do painel: x para a janela, y para a frente, +z para baixo (para quem está sentado)
-  S.push(s * xm, psuY(xm) - 0.0005, z + PSU.z, Math.PI / 2, 0, 0).push(0, 0, 0, 0, s * -0.110, 0);
+  const g = S.g, xm = PXM, w = PSU.x1 - PSU.x0;
+  S.push(planoPainel(s, z));
   g.set(giz(PANEL, 0.97), LISO, 0.95);
   placa(g, w, PSU.l, 0.012, [[0, -0.003], [0.0012, 0.0048], [0.0040, 0.0062]], { n: o.nivel ? 3 : 1 });
   const X = (x) => s * (x - xm), Y = (zz) => zz - PSU.z;
@@ -423,13 +442,13 @@ export function psu(S, s, z, o = {}) {
     }
   }
   // Tampa das máscaras: fresta em volta, dobradiça e a unha de abrir
-  const ym = Y(0.215);
-  g.push(X(1.118), ym, 0.0062);
+  const ym = Y(ZT);
+  g.push(X(XT), ym, 0.0062);
   g.set(C.black, L.PLASTIC, 1);
   placa(g, 0.286, 0.182, 0.008, [[0, 0], [0.001, 0.0003]], { n: 1, aoTampo: 0.35 });
   g.pop();
   if (!o.semTampa) {
-    g.push(X(1.118), ym, 0.0062);
+    g.push(X(XT), ym, 0.0062);
     tampaMascara(g, o.nivel);
     g.pop();
   }
@@ -438,24 +457,25 @@ export function psu(S, s, z, o = {}) {
   placa(g, 0.112, 0.056, 0.006, [[0, 0], [0.0010, 0.0016]], { n: 1 });
   g.pop();
   decal(S, o.nivel ? 'servico' : 'psu', (u, v) => [s * (0.5 - v) * -w, (u - 0.5) * PSU.l, 0.0086], [0, 0, 1]);
-  S.pop().pop();
+  S.pop();
 }
 export function tampaMascara(g, nivel = 1) {
   g.set(PANEL, LISO, 0.9);
   placa(g, 0.281, 0.177, 0.007, [[0, 0.0002], [0.0010, 0.0026], [0.0030, 0.0036]], { n: nivel ? 3 : 1 });
 }
-// Tampa aberta, pendurada pela borda da frente, e o vão escuro de onde as máscaras caíram
-export function mascarasAbertas(S, s, z) {
-  const xm = (PSU.x0 + PSU.x1) / 2, g = S.g;
-  S.push(s * xm, psuY(xm) - 0.0005, z + PSU.z, Math.PI / 2, 0, 0).push(0, 0, 0, 0, s * -0.110, 0).push(s * (1.118 - xm), 0.215 - PSU.z, 0.0062);
-  g.set(srgb(0x15171a), L.PLASTIC, 1);
-  placa(g, 0.270, 0.166, 0.006, [[0, 0.0006], [0.001, 0.0012]], { n: 1, aoTampo: 0.3 });
-  S.push(0, 0.0885, 0.002, 1.45, 0, 0).push(0, -0.0885, 0);
+// A mesma tampa solta, com frente e verso. Origem na dobradiça, fechada
+export function folhaMascara(g) {
+  g.push(0, -0.0885, 0);
   tampaMascara(g);
   g.set(giz(PANEL2, 0.8), LISO, 1).push(0, 0, 0.0002, 0, Math.PI, 0);
   placa(g, 0.281, 0.177, 0.007, [[0, 0], [0.001, 0.0006]], { n: 1 });
-  g.pop();
-  S.pop().pop().pop().pop().pop();
+  g.pop().pop();
+}
+// Tampa aberta de vez, como fica depois da descompressão
+export function mascarasAbertas(S, s, z) {
+  S.push(eixoTampa(s, z)).push(0, 0, 0, -1.45, 0, 0);
+  folhaMascara(S.g);
+  S.pop().pop();
 }
 // Número da fileira na testeira do bagageiro
 export function filaNum(S, s, r, z) {
@@ -499,7 +519,7 @@ const CABEC = { 0: [1.0, 1.10, 1.19, 1.215], 1: [1.0, 1.05, 1.12, 1.18, 1.205, 1
 const PAN = { 0: [0, comp[3], comp[5], AL], 1: [0, 0.12, comp[3], comp[4], comp[5], comp[6], AL], 2: [0, 0.05, 0.100, 0.115, 0.130, 0.18, 0.220, 0.235, 0.250, comp[3], comp[4], comp[5], (comp[5] + comp[6]) / 2, comp[6], comp[7], AL] };
 // Um lugar. nivel: 0 leve, 1 médio, 2 de perto; o.semAssento: só o encosto; o.semMesa: sem mesinha nem bolsa, que vêm à parte
 function lugar(S, cx, nivel, o = {}) {
-  const g = S.g, col = o.col || SEAT, uvC = (p) => [(p[0] + cx) * 8, p[1] * 8], uvA = (p) => [(p[0] + cx) * 8, (p[2] - p[1]) * 8], cu = { uv: (p) => [(p[0] + cx) * 9, (p[1] + p[2]) * 9] }, neg = (l) => l.map((v) => -v).reverse();
+  const g = S.g, col = o.col || SEAT, uvC = (p) => [(p[0] + cx) * 8, p[1] * 8], uvA = (p) => [(p[0] + cx) * 8, (p[2] - p[1]) * 8], cu = { uv: (p) => [(p[0] + cx) * 15, (p[1] + p[2]) * 15] }, neg = (l) => l.map((v) => -v).reverse();
   S.push(cx, 0, 0);
   // Encosto: tecido no meio, couro nas abas, capa clara na cabeça
   g.set(col, L.TWEED, 1);
@@ -512,9 +532,9 @@ function lugar(S, cx, nivel, o = {}) {
     if (!o.semAssento) manta(g, q, PAN[nivel === 2 ? 1 : nivel], almofada, -1, { ...cu, ao: (k, i) => (k === 0 ? 0.5 : i === (q[0] > 0 ? q.length - 1 : 0) ? 0.7 : 1) });
   }
   g.set(srgb(0xd8d3c4), L.CLOTH, 0.9);
-  manta(g, MIOLO[nivel], CABEC[nivel], (q, y) => espuma(q, y, 0.0025), 1, { uv: (p) => [p[0] * 5, p[1] * 5], ao: (k) => (k === 0 ? 0.7 : 1) });
+  manta(g, MIOLO[nivel], CABEC[nivel], (q, y) => espuma(q, y, 0.0025), 1, { uv: (p) => [p[0] * 13, p[1] * 13], ao: (k) => (k === 0 ? 0.7 : 1) });
   // A capa dobra por cima e desce um palmo atrás
-  manta(g, nivel === 2 ? MIOLO[1] : MIOLO[0], nivel ? [1.2145, 1.19, 1.15, 1.115] : [1.2145, 1.115], (q, y) => casca(q, y, 0.0035), 1, { uv: (p) => [p[0] * 5, p[1] * 5], e: 0.003 });
+  manta(g, nivel === 2 ? MIOLO[1] : MIOLO[0], nivel ? [1.2145, 1.19, 1.15, 1.115] : [1.2145, 1.115], (q, y) => casca(q, y, 0.0035), 1, { uv: (p) => [p[0] * 13, p[1] * 13], e: 0.003 });
   if (nivel === 2) {
     // Vivo laranja na costura entre tecido e couro
     g.set(giz(C.orange, 0.8), L.CLOTH, 0.9);
@@ -602,7 +622,8 @@ function braco(g, nivel) {
   } else g.push(0, 0.495, -0.19).box(0.030, 0.24, 0.07, { bevel: 0 }).pop();
 }
 // Trio de poltronas. Origem no piso, no meio do trio, voltado para +z.
-// o: { nivel, dy, rx, ry, rz, col, sem: lugar sem assento, det: lugar cujas costas são a peça de perto (encosto), semMesa: lugar }
+// o: { nivel, dy, rx, ry, rz, col, sem: lugar sem assento, det: lugar cujas costas são a peça de perto (encosto), semMesa: lugar,
+// mesa: giro da mesinha dessas costas de perto (na abertura ela é uma peça à parte) }
 export function trio(S, x, z, o = {}) {
   const nivel = o.nivel ?? 0;
   S.push(x, FL + (o.dy || 0), z, o.rx || 0, o.ry || 0, o.rz || 0);
@@ -612,6 +633,11 @@ export function trio(S, x, z, o = {}) {
     S.push((o.det - 1) * 0.475, 0.46, -0.262, -0.2257, 0, 0);
     encosto(S);
     S.pop();
+    if (o.mesa !== undefined) {
+      g.set(srgb(0xa3a8a9), LISO, 0.85).push((o.det - 1) * 0.475, 0.685, -0.335, o.mesa, 0, 0).push(0, -0.0030, -0.20, -Math.PI / 2, 0, 0);
+      tampo(g, 0.384, 0.40);
+      g.pop().pop();
+    }
   }
   for (const q of [-1.5, -0.5, 0.5, 1.5]) {
     g.push(q * 0.475, 0, 0);
@@ -669,9 +695,9 @@ export function encosto(S) {
 }
 // Tampo de mesinha: borda arredondada e meio rebaixado. Origem no meio, virado para +z
 export function tampo(g, w, h, o = {}) {
-  placa(g, w, h, o.r ?? 0.026, [[0.0030, -0.0090], [0.0006, -0.0060], [0, 0], [0.0012, 0.0044], [0.0045, 0.0062], [0.0100, 0.0064], [0.0135, 0.0050], [0.0160, 0.0030]], { n: 8, us: 3 });
+  placa(g, w, h, o.r ?? 0.026, [[0.0030, -0.0090], [0.0006, -0.0060], [0, 0], [0.0012, 0.0044], [0.0045, 0.0062], [0.0100, 0.0064], [0.0135, 0.0050], [0.0160, 0.0030]], { n: 8, us: 15 });
   g.push(0, 0, -0.0090, 0, Math.PI, 0);
-  placa(g, w - 0.006, h - 0.006, (o.r ?? 0.026) - 0.003, [[0, 0], [0.004, 0.0010]], { n: 8, us: 3 });
+  placa(g, w - 0.006, h - 0.006, (o.r ?? 0.026) - 0.003, [[0, 0], [0.004, 0.0010]], { n: 8, us: 15 });
   g.pop();
 }
 
