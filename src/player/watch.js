@@ -264,7 +264,9 @@ export class Watch {
     if (!ver || (this.chk -= dt) > 0) return;
     this.chk = this.on ? 0.2 : 1;
     this.visor.mostra(this.page, dados(g));
-    this.lcd.uniforms.uLuz.value = this.on ? 0.16 : 0.05;
+    // De noite a vista já está aberta para o escuro: a luz do visor cai junto, para não ofuscar
+    const e = clamp((1 - Math.abs(g.time.h - 12) / 7.2) * 5);
+    this.lcd.uniforms.uLuz.value = (this.on ? 0.16 : 0.05) * (0.22 + 0.78 * (g.player.ctrl.inCave ? 0 : e));
   }
   // Levanta ou abaixa o braço
   toggle() {
