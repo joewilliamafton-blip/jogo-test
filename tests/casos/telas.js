@@ -263,7 +263,7 @@ const carregamento = async (p) => {
     const t = setInterval(() => {
       const c = document.getElementById('carga');
       if (window.__ready) return clearInterval(t);
-      if (c) window.__am.push([+getComputedStyle(c).getPropertyValue('--k'), Math.max(...[...c.querySelectorAll('.cena i')].map((e) => +getComputedStyle(e).opacity)), parseInt(document.getElementById('cargaN').textContent, 10)]);
+      if (c) window.__am.push([+getComputedStyle(c).getPropertyValue('--k'), Math.max(...[...c.querySelectorAll('.paisagem i')].map((e) => +getComputedStyle(e).opacity)), parseInt(document.getElementById('cargaN').textContent, 10)]);
     }, 50);
   });
   await n.goto(p.url());
@@ -299,7 +299,7 @@ const carregamento = async (p) => {
         if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) o.push(`dica ${i} fora da tela`);
         if (T.some((t) => cruza(R(t), r))) o.push(`dica ${i} em cima do título`);
         if (cruza(q('.rota').getBoundingClientRect(), r)) o.push(`dica ${i} em cima da barra`);
-        if (+getComputedStyle(q('.cena i')).opacity < 0.95) o.push('imagem apagada');
+        if (+getComputedStyle(q('.paisagem i')).opacity < 0.95) o.push('imagem apagada');
       }
       for (const e of [...T, q('#cargaT'), q('#cargaN')]) {
         const r = R(e);

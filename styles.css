@@ -422,10 +422,10 @@ input[type=range]::-moz-range-thumb { width: calc(var(--u) * 21); height: calc(v
 
 /* Carregamento: a praia do acidente, com a câmera se aproximando devagar. Só transform e opacity: a imagem anda mesmo com a página ocupada montando a ilha */
 #carga { position: fixed; inset: 0; z-index: 60; background: #0c0d0f; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); align-content: end; align-items: end; column-gap: calc(var(--u) * 26); padding: calc(var(--st) + var(--u) * 20) calc(var(--sr) + var(--u) * 34) calc(var(--sb) + var(--u) * 18) calc(var(--sl) + var(--u) * 34); overflow: hidden; transition: opacity .7s; --k: .01; }
-#carga > :not(.cena):not(.ramo):not(.brasas) { position: relative; z-index: 2; }
-.cena, .brasas { position: absolute; inset: 0; pointer-events: none; }
-.cena::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8, 9, 11, .86), rgba(8, 9, 11, .40) 32%, rgba(8, 9, 11, 0) 60%); }
-.cena i { position: absolute; inset: -3%; background: url(assets/arte/destroco.webp) 56% 60%/cover; animation: chegando 26s ease-in-out infinite alternate; will-change: transform; }
+#carga > :not(.paisagem):not(.ramo):not(.brasas) { position: relative; z-index: 2; }
+.paisagem, .brasas { position: absolute; inset: 0; pointer-events: none; }
+.paisagem::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8, 9, 11, .86), rgba(8, 9, 11, .40) 32%, rgba(8, 9, 11, 0) 60%); }
+.paisagem i { position: absolute; inset: -3%; background: url(assets/arte/destroco.webp) 56% 60%/cover; animation: chegando 26s ease-in-out infinite alternate; will-change: transform; }
 @keyframes chegando { from { transform: scale(1.02); } to { transform: translate(-1.6%, -2.2%) scale(1.17); } }
 /* Fumaça que sobe da mata, em três nuvens defasadas */
 .fumo { position: absolute; left: 47.500%; top: 25%; width: calc(var(--vh) * 26); height: calc(var(--vh) * 26); margin-left: calc(var(--vh) * -13); }
