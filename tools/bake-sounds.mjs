@@ -115,7 +115,10 @@ if (!isMainThread) {
   if (so) {
     jobs = jobs.map((j) => j.filter((m) => so.includes(m))).filter((j) => j.length);
     const b = readFileSync(PACK), h = 4 + b.readUInt32LE(0), { meta, off } = JSON.parse(b.subarray(4, h))[0], dono = {};
-    for (const m of MODULES) for (const k in (await import(`./sounds/${m}.mjs`)).default) dono[k] = m;
+    for (const m of MODULES) for (const k in (await import(`./sounds/${m}.mjs`)).default) {
+      if (dono[k] && k !== 'AR') throw new Error(`Nome repetido: ${k} (${dono[k]} e ${m})`);
+      dono[k] = m;
+    }
     for (const name in meta.sons) if (dono[name] && !so.includes(dono[name])) {
       const e = meta.sons[name];
       got.push({ m: dono[name], name, r: e.r, loop: e.loop || 0, hz: e.hz, velho: true, out: e.v.map(([o, n, dur, g]) => ({ mp3: b.subarray(h + off + o, h + off + o + n), dur, g })) });

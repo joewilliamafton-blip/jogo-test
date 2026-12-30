@@ -4,9 +4,10 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { seatZ, zs, BINS, COL, ENG, FL, MESA, NOSE, PILOTO, RACHA, MALAS } from './intro-plane.js';
 import { CARTA } from '../world/pois/plane-set.js';
 import { asaEm } from '../world/pois/airliner.js';
+import { Fogo, BOOM, BOOM2, PONTA_T, RABO_T, TRINCA, forca, pulse, tranco } from './intro-fire.js';
 import { bus } from '../utils/events.js';
-import { frameShot, ease } from '../utils/shot.js';
 import { FX } from '../world/particles.js';
+import { frameShot, ease } from '../utils/shot.js';
 import { clamp, lerp, smoothstep, damp } from '../utils/math.js';
 
 // Cortes da cena, em segundos
@@ -19,7 +20,8 @@ export const LINES = [
   [46.1, '— O cartão! Façam o que está no cartão!', 2.9], [49.5, '— Máscara no rosto! Respira!', 2.8], [53.7, '— Aperta o cinto! Mais forte!', 2.8], [57.7, '— Posição de impacto! Cabeça baixa!', 2.6], [60.5, '— Cabeça baixa! Ninguém levanta!', 2.3],
   [82.7, 'Fumaça. Gosto de sangue na boca. Estou vivo.', 3.4], [87.3, 'O corredor fechou. Preciso sair daqui.', 3.2],
 ];
-export const BOOM = 17.2, BOOM2 = 20.75, PONTA_T = 68.0, RABO_T = 69.2, HIT1 = 75.65, HIT2 = 77.0;
+export const HIT1 = 75.65, HIT2 = 77.0;
+export { BOOM, BOOM2, PONTA_T, RABO_T, pulse };
 // Deixas de som, disparadas uma vez quando o relógio passa por elas
 export const CUES = [
   [0, 'cabine'], [11.4, 'clarao'], [15.9, 'estilhaco'], [BOOM, 'explode'], [CUT.estouro, 'estouro'], [BOOM2, 'explode2'], [22.8, 'panico'], [24, 'sino'], [24.4, 'mascaras'], [27.05, 'fecha'], [29.5, 'guarda'], [30.5, 'cockpit'], [37.8, 'terreno'], [CUT.queda, 'queda'], [45.9, 'cabine2'], [59.9, 'gritos'],
@@ -29,8 +31,6 @@ export const CUES = [
 export const PASSOS = [['mascara', 49.8, 51.5, 1.25, 'Colocar a máscara'], ['cinto', 53.8, 55.6, 1.4, 'Apertar o cinto'], ['abaixa', 57.8, 59.3, 0.8, 'Baixar a cabeça']];
 
 const SX = COL[2], SZ = seatZ(6) - 0.03, CX = PILOTO.x, CZ = PILOTO.z;
-// Bola de fogo: fumaça acesa que incha e apaga
-const BOLA = { ...FX.smoke, add: 3.2, a: 0.55, g: -1, drag: 1.6 };
 const FORA = { estouro: 1, queda: 1, fora: 1, rasga: 1, mergulho: 1 };
 // Planos em que a ilha de verdade aparece; nos outros ela nem é desenhada
 const PERTO = { rasga: 1, mergulho: 1, impacto: 1, preto: 1 };
@@ -40,8 +40,9 @@ const OLHOS = [
   [0, 0.05, -0.90, 0, 56, 0, 0, 0], [5.4, 0.03, -0.86, 0, 58, 0, 0, 0], [6.5, 0.03, -0.80, 0, 58, 0, 0, 0], [7.45, -1.40, 0.13, 0.02, 56, 0, 0, 0], [9.6, -1.52, 0.12, 0.02, 56, 0, 0, 0],
   [10.9, 1.05, -0.08, 0, 62, 0.03, 0, 0], [12.3, 1.58, -0.30, -0.02, 62, 0.07, -0.05, 0], [13.9, 1.88, -0.51, -0.03, 58, 0.08, -0.06, 0], [15.1, 1.90, -0.52, -0.03, 57, 0.08, -0.06, 0],
   [15.85, 1.42, -0.22, -0.02, 60, 0.08, -0.05, 0], [16.4, 1.46, -0.25, -0.02, 60, 0.08, -0.05, 0], [17.05, 1.82, -0.49, -0.02, 58, 0.08, -0.06, 0], [BOOM + 0.02, 1.88, -0.51, -0.02, 58, 0.08, -0.06, 0],
-  [BOOM + 0.26, 1.50, -0.14, 0.15, 66, -0.06, 0.03, -0.05], [18.35, 1.88, -0.50, 0.03, 60, 0.08, -0.05, 0], [19.9, 1.95, -0.50, 0.02, 57, 0.09, -0.05, 0],
-  [23.4, -0.46, 0.02, 0.02, 64, 0, 0, 0], [24.5, -0.60, 0.03, -0.03, 64, 0, 0, 0], [25.4, -1.72, -0.02, 0.05, 64, -0.04, 0.02, 0], [25.9, -1.62, -0.05, 0.03, 64, -0.03, 0.02, 0],
+  [BOOM + 0.20, 1.62, -0.24, 0.14, 66, -0.05, 0.03, -0.05], [BOOM + 0.72, 1.90, -0.50, 0.03, 60, 0.08, -0.05, 0], [19.9, 1.95, -0.50, 0.02, 57, 0.09, -0.05, 0],
+  [22.6, 1.80, -0.40, 0.02, 56, 0.06, -0.03, 0], [TRINCA + 0.12, 1.78, -0.36, 0.03, 56, 0.05, -0.02, 0], [TRINCA + 0.32, 1.46, 0.02, 0.18, 66, -0.09, 0.04, -0.06], [23.4, 1.30, -0.04, 0.08, 66, -0.05, 0.02, -0.03],
+  [23.95, -0.46, 0.02, 0.02, 64, 0, 0, 0], [24.5, -0.60, 0.03, -0.03, 64, 0, 0, 0], [25.4, -1.72, -0.02, 0.05, 64, -0.04, 0.02, 0], [25.9, -1.62, -0.05, 0.03, 64, -0.03, 0.02, 0],
   [26.5, 0.03, -0.80, 0, 60, 0, 0, 0], [27.8, 0.0, -0.80, 0, 60, 0, 0, 0], [28.7, -0.06, -0.80, 0, 60, 0, 0, 0], [29.4, 0.0, -0.98, 0.02, 60, 0, 0, 0.02], [30.1, -0.40, -0.02, 0, 64, 0, 0, 0], [30.5, -0.46, 0.0, 0, 64, 0, 0, 0],
   [45.9, 0.02, -0.76, 0, 52, 0, 0, 0], [48.8, -0.02, -0.73, 0.02, 48, 0, 0, 0.02], [49.5, -0.74, -0.20, 0.02, 62, 0, 0, 0], [51.3, -0.70, -0.22, 0, 62, 0, 0, 0], [52.5, -0.52, 0.0, 0.02, 64, 0, 0, 0], [53.2, -0.95, 0.0, 0.03, 64, 0, 0, 0],
   [54, 0.0, -1.25, 0, 62, 0, 0.02, 0], [56.7, 0.0, -1.27, 0, 60, 0, 0.02, 0], [57.4, -0.55, -0.06, 0, 64, 0, 0, 0], [58.1, -0.70, -0.04, 0.02, 64, 0, 0, 0],
@@ -83,7 +84,6 @@ export function keys(K, t) {
   const a = K[i], b = K[i + 1], u = smoothstep(a[0], b[0], t);
   return a.slice(1).map((v, j) => lerp(v, b[j + 1], u));
 }
-export const pulse = (t, a, b, c) => smoothstep(a, b, t) * (1 - smoothstep(b, c, t));
 export const wob = (t, s) => Math.sin(t * 7.1 + s) * 0.5 + Math.sin(t * 13.7 + s * 2.3) * 0.32 + Math.sin(t * 23.9 + s * 4.1) * 0.18;
 const dir = (yaw, pitch, o) => o.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 const bez = (u, o, k = 0) => {
@@ -116,8 +116,8 @@ const preso = (M, h) => {
 };
 
 export class Film {
-  constructor(g, P, C) {
-    Object.assign(this, { g, P, C, k: 0, n: 0, feito: {}, pede: null, fogoK: 0, sp: 0, shakeV: 0, foco: new Vector3() });
+  constructor(g, P, C, V) {
+    Object.assign(this, { g, P, C, B: new Fogo(g, P, V), k: 0, n: 0, feito: {}, pede: null, fogoK: 0, shakeV: 0, foco: new Vector3() });
     this.olho = new Vector3();
     this.nbM = new Matrix4();
     this.pend = { a: 0, va: 0, b: 0, vb: 0 };
@@ -125,8 +125,7 @@ export class Film {
     P.davi.look = [0, -0.5];
     this.malas = MALAS.map((_, i) => ({ i, go: 0 }));
     for (const i of [0, 1, 2, 3, 4]) P.mostra(false, 'mala' + i);
-    P.mostra(false, 'cartao', 'minhaMascara', 'mangueira', 'estilhaco', 'rasgoF', 'rasgoR', 'cintoP');
-    P.brilho.visible = P.clarao.visible = false;
+    P.mostra(false, 'cartao', 'minhaMascara', 'mangueira', 'cintoP');
   }
   faz(p) {
     this.feito[p[0]] = this.t;
@@ -157,12 +156,12 @@ export class Film {
     this.I = I;
     this.passos(t);
     // Turbulência: quase nada, a explosão, a queda e as duas batidas
-    const b1 = pulse(t, HIT1 - 0.03, HIT1 + 0.05, HIT1 + 1.0), b2 = pulse(t, HIT2 - 0.03, HIT2 + 0.05, HIT2 + 1.6), ex = pulse(t, BOOM - 0.02, BOOM + 0.05, BOOM + 1.3);
+    const b1 = pulse(t, HIT1 - 0.03, HIT1 + 0.05, HIT1 + 1.0), b2 = pulse(t, HIT2 - 0.03, HIT2 + 0.05, HIT2 + 1.6), ex = tranco(t);
     let r = 0.05 + ex * 2.2 + 0.42 * smoothstep(BOOM, BOOM + 0.6, t) + 0.35 * smoothstep(CUT.cartao, CUT.cartao + 6, t) + 0.25 * smoothstep(56.9, 61.9, t) + b1 * 2.8 + b2 * 4;
     if (deFora(S)) r = 0.12;
     this.shakeV = r;
     P.sway = [wob(t * 0.55, 8) * r * 0.7 - ex * 1.4, wob(t * 0.5, 9) * r * 0.35 + b1 * 2.4 + b2 * 3.4, wob(t * 0.8, 10) * r];
-    this.fogoK = t < BOOM ? 0 : (0.72 + 0.16 * Math.sin(t * 23) * Math.sin(t * 9.3 + 1) + 0.12 * Math.sin(t * 41 + 2)) * (1 + 0.8 * pulse(t, BOOM, BOOM + 0.1, BOOM + 1.6));
+    this.fogoK = forca(t);
     this.voo(t, S, r);
     const o = keys(OLHOS, t);
     this.mira = [o[0], o[1]];
@@ -217,8 +216,11 @@ export class Film {
       const [ro, pi] = keys(ATIT, t), V = VOO;
       if (t >= CUT.cartao) {
         const q = t - CUT.cartao;
-        P.fly(900 - 62 * q, 520 - 9 * q - 0.35 * q * q, 2600, -Math.PI / 2, pi + pa, ro + ra, 62);
-      } else P.fly(V.x + Math.sin(V.rumo) * V.v * t, V.y - 22 * Math.max(0, t - BOOM), V.z + Math.cos(V.rumo) * V.v * t, V.rumo, pi + pa, ro + ra, V.v);
+        P.fly(900 - 62 * q, 520 - 9 * q - 0.35 * q * q, 2600, -Math.PI / 2, pi + pa, ro + ra, 0, _d.set(-62, -9 - 0.7 * q, 0));
+      } else {
+        const vx = Math.sin(V.rumo) * V.v, vz = Math.cos(V.rumo) * V.v, cai = t > BOOM ? 14 : 0;
+        P.fly(V.x + vx * t, V.y - cai * (t - BOOM), V.z + vz * t, V.rumo, pi + pa, ro + ra, 0, _d.set(vx, -cai, vz));
+      }
     }
   }
   // Posição no tombo, q segundos depois do corte. Antes dele o avião vinha perdendo altura devagar
@@ -243,11 +245,11 @@ export class Film {
     F.set(0.105 * on + 0.052 * em + 0.040 * red + 0.010, 0.076 * on + 0.043 * em + 0.006 * red + 0.010, 0.047 * on + 0.036 * em + 0.005 * red + 0.012, 0.18);
     if (cock) F.set(0.026 + 0.045 * beat ** 3, 0.028 + 0.006 * beat ** 3, 0.036 + 0.005 * beat ** 3, 0.30);
     // O fogo entra recortado pelas janelas da esquerda e treme na cabine
-    const w = cock || fora ? 0 : fk;
+    const w = cock || fora ? 0 : Math.min(fk, 1.7);
     V.set(1.10 * w + 0.42 * roxo, 0.40 * w + 0.15 * roxo, 0.075 * w + 0.95 * roxo, 1);
     D.set(-0.86, 0.36 + 0.05 * Math.sin(t * 8.3), 0.30 + 0.06 * Math.sin(t * 5.7 + 1), fora ? 1 : 0).normalize();
     D.w = 0;
-    P.uCl.uClV.value.set(0.9 * w + 0.3 * roxo, 0.32 * w + 0.1 * roxo, 0.06 * w + 0.7 * roxo);
+    P.uCl.uClV.value.set(0.20 * w + 0.3 * roxo, 0.06 * w + 0.1 * roxo, 0.01 * w + 0.7 * roxo);
     this.g.story?.flare?.(roxo);
     P.uBe.value = 1;
     L.length = 0;
@@ -260,8 +262,10 @@ export class Film {
       put([0, 0.42, NOSE + 2.2], 2.6, [0.16, 0.34, 0.36], P.scr.uPow.value);
       put([3.2, 0.2, NOSE - 2.0], 9, [1.4, 0.52, 0.12], fk * 0.8);
     } else if (fora) {
-      put([ENG[0] + 0.4, ENG[1] + 1.4, ENG[2] - 1.2], 24, [9, 3.6, 0.9], fk);
-      put([ENG[0] - 1.8, ENG[1] - 0.4, ENG[2] + 1.6], 16, [5, 2.1, 0.5], fk);
+      const b2 = pulse(t, BOOM2 - 0.01, BOOM2 + 0.08, BOOM2 + 1.4);
+      put([ENG[0] + 0.4, ENG[1] + 1.4, ENG[2] - 1.2], 24 + 22 * b2, [9, 3.6, 0.9], fk);
+      put([ENG[0] - 1.8, ENG[1] - 0.4, ENG[2] + 1.6], 16 + 14 * b2, [5, 2.1, 0.5], fk);
+      if (t > BOOM2 && t < PONTA_T) put([7.2, asaEm(7.2).y + 0.9, zs(asaEm(7.2).le + 3.4)], 16, [6, 2.3, 0.55], 0.5 + 0.4 * fk);
       if (t > PONTA_T) put([9.2, asaEm(9).y + 0.7, zs(asaEm(9).le + 1.4)], 14, [6, 2.4, 0.6], 0.6 + 0.4 * Math.sin(t * 27) + 2 * pulse(t, PONTA_T, PONTA_T + 0.06, PONTA_T + 0.7));
       if (t > RABO_T) put([0, 0.4, zs(RACHA) - 0.6], 18, [7, 2.9, 0.7], 0.6 + 0.3 * Math.sin(t * 21 + 1) + 2.5 * pulse(t, RABO_T, RABO_T + 0.06, RABO_T + 0.8));
     } else {
@@ -281,59 +285,10 @@ export class Film {
     P.cardU.uTom.value.set(1, 0.80 - 0.10 * beat, 0.66 - 0.14 * beat);
   }
 
-  // ---- Motor: a ventoinha, o estilhaço, a explosão e o que queima ----
+  // ---- Motor: as etapas da explosão ficam em intro-fire.js; aqui, os rastros longos de fumaça ----
   fogo(t, dt, S, cam, first) {
-    const P = this.P, G = this.g.parts, k = this.fogoK, fora = deFora(S);
-    P.queima(k, t >= BOOM);
-    P.chama.userData.u.uL.value.set(fora ? 10 : 7, fora ? 1.55 : 1.15, fora ? 1 : 0.8);
-    this.gi = (this.gi || 0) + dt * 34;
-    P.gira(this.gi);
-    // O estilhaço sobe da ilha, faz a curva à frente da asa e é engolido pelo motor
-    const e = clamp((t - 15.6) / (BOOM - 15.6)), vis = t > 15.6 && t < BOOM;
-    P.mostra(vis, 'estilhaco');
-    P.brilho.visible = vis;
-    if (vis) {
-      const u = e ** 1.35, v = 1 - u, p = [0, 1, 2].map((i) => v * v * [62, -26, 26][i] + 2 * u * v * [15, 0.5, 26][i] + u * u * [ENG[0], ENG[1] + 0.1, ENG[2] + 1.75][i]);
-      P.poe('estilhaco', ...p, t * 9, t * 7, t * 5, 1.25);
-      P.brilho.matrix.makeTranslation(...p);
-      P.brilho.userData.u.uK.value = 1.1 + 0.3 * Math.sin(t * 50);
-    }
-    const c = pulse(t, BOOM - 0.02, BOOM + 0.05, BOOM + 0.6);
-    P.clarao.visible = c > 0.01;
-    P.clarao.userData.u.uK.value = c * 0.9;
-    const solta = (p, n, sp, o) => {
-      const q = P.pt(...p), v = P.vel;
-      for (let i = 0; i < n; i++) G.spawn(q[0], q[1], q[2], v.x + (Math.random() - 0.5) * sp, v.y + (Math.random() - 0.4) * sp, v.z + (Math.random() - 0.5) * sp, { ...o, wind: 0 });
-    };
-    if (t >= BOOM && !this.boom) {
-      this.boom = 1;
-      solta([ENG[0], ENG[1] + 0.3, ENG[2] + 1.2], 34, 26, { ...FX.spark, s0: 0.07, life: 0.9, drag: 0.6, g: 5 });
-      solta([ENG[0], ENG[1] + 0.4, ENG[2] + 0.2], 12, 9, { ...BOLA, s0: 1.0, s1: 3.2, life: 0.6, col: [1, 0.40, 0.09] });
-      solta([ENG[0], ENG[1] + 0.4, ENG[2] + 0.2], 8, 8, { ...FX.smoke, s0: 1.2, s1: 4.5, life: 1.6, drag: 1.4, a: 0.5, col: [0.16, 0.15, 0.15] });
-      this.g.player.cam.shake?.(0.6);
-    }
-    if (t > PONTA_T && !this.ponta) {
-      this.ponta = 1;
-      P.solta('ponta', [13, asaEm(13).y, zs(asaEm(13).le + 1.4)], [3.5, 9, -20], [0.8, 0.6, -5.2]);
-      solta([8.9, asaEm(8.9).y, zs(asaEm(8.9).le + 1.5)], 30, 24, { ...FX.spark, s0: 0.10, life: 1.0, drag: 0.5, g: 5 });
-      solta([8.9, asaEm(8.9).y, zs(asaEm(8.9).le + 1.5)], 12, 10, { ...BOLA, s0: 0.9, s1: 3.4, life: 0.7, col: [1, 0.38, 0.08] });
-    }
-    if (t > RABO_T && !this.rabo) {
-      this.rabo = 1;
-      P.solta('rabo', [0, 0.6, zs(31)], [-1.5, 6, -19], [0.95, 0.30, 0.55]);
-      P.mostra(true, 'rasgoF', 'rasgoR');
-      for (const y of [-1.6, 0, 1.7]) solta([(Math.random() - 0.5) * 3, y, zs(RACHA)], 16, 26, { ...FX.spark, s0: 0.11, life: 1.1, drag: 0.5, g: 5 });
-      solta([0, 0, zs(RACHA)], 14, 12, { ...BOLA, s0: 1.2, s1: 4.2, life: 0.7, col: [1, 0.38, 0.08] });
-    }
-    // Destroços e fagulhas que continuam caindo de quem se rasgou
-    if (fora && (this.sp -= dt) <= 0) {
-      this.sp = 0.05;
-      solta([ENG[0], ENG[1], ENG[2] - 2.6], 2, 7, { ...FX.ember, s0: 0.09, life: 1.4, g: 2 });
-      if (this.rabo) solta([(Math.random() - 0.5) * 3.2, (Math.random() - 0.5) * 3, zs(RACHA) - 0.6], 2, 9, { ...FX.ember, s0: 0.09, life: 1.2, g: 2 });
-      if (this.rabo && Math.random() < 0.5) solta([(Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2.6, zs(RACHA) - 1], 1, 10, { ...FX.chip, s0: 0.35, life: 2.4, col: [0.8, 0.8, 0.78] });
-    }
-    P.chamaAsa.visible = !!this.ponta;
-    P.chamaRabo.visible = !!this.rabo;
+    const P = this.P, fora = deFora(S);
+    this.B.update(t, dt, S, cam, first);
     const q = P.pt(ENG[0], ENG[1] + 0.2, ENG[2] - 3.4), on = t >= BOOM && S !== 'cockpit';
     if (first && t > CUT.panico) {
       P.rastro.clear();
@@ -345,7 +300,7 @@ export class Film {
       else if (S === 'fora' || S === 'rasga' || S === 'mergulho') P.rastro.enche((s) => bez(u - s * n, _v).toArray().map((v, i) => v + e[i]));
     }
     P.rastro.update(dt, ...q, P.vel, on, cam.position);
-    if (this.rabo && fora) {
+    if (P.livres.rabo && fora) {
       const f = P.livres.rabo.p;
       P.rastroR.update(dt, f.x, f.y, f.z, P.livres.rabo.v, true, cam.position);
     } else P.rastroR.update(dt, 0, 0, 0, P.vel, false, cam.position);

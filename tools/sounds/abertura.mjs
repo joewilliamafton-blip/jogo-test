@@ -76,6 +76,59 @@ export default {
     mix(o, unit(w), 0, 0.30);
     return sat(top(o), 2.6);
   } },
+  // O motor engasga: o ar volta pela boca com um tiro de canhão e a labareda ruge para fora
+  motorSurto: { n: 3, lu: -14, f(r) {
+    const T = 1.7, o = buf(T), n = N(T);
+    hit(o, 0.002, 0.007, r.r(900, 1500), 0.6, 2.2, r);
+    modes(o, 0.004, [[r.r(46, 58), 0.24, 1.5], [r.r(82, 100), 0.17, 1], [r.r(150, 190), 0.09, 0.6]], 1.5, { bend: 1.1, at: 0.003 });
+    unit(o, 0.9);
+    mix(o, shape(unit(band(pink(n, r), 90, 1900)), [[0, 0], [0.010, 1.1], [0.16, 0.75, -1], [0.7, 0.26], [T, 0, -1]]), 0, 1);
+    mix(o, shape(unit(svf(white(n, r), env([[0, 5200], [0.3, 1800, -1], [T, 500]]), 0.7)), [[0, 0], [0.006, 0.9], [0.14, 0.4, -1], [0.9, 0]]), 0, 0.5);
+    for (let k = 0; k < 7; k++) plate(o, r.r(0.01, 0.35), r.l(300, 1300), r.r(0.01, 0.04), r.r(0.2, 0.7), r);
+    return sat(top(o), 2.4);
+  } },
+  // O combustível da asa explode: duas pancadas coladas, o ar empurrado, chapa rasgando e destroços que continuam caindo
+  asaExplode: { n: 1, lu: -9, f(r) {
+    const T = 6.2, o = buf(T), n = N(T), g = drift(n, 5, r);
+    for (const [t, k] of [[0.004, 1], [0.13, 1.25]]) {
+      hit(o, t, 0.014, 1300, 0.5, 3 * k, r);
+      modes(o, t + 0.006, [[27, 0.7, 1.7], [41, 0.52, 1.6], [63, 0.36, 1.2], [104, 0.22, 0.8]], 1.6 * k, { bend: 1.7, at: 0.005 });
+    }
+    unit(o, 1);
+    mix(o, shape(unit(band(brown(n, r), 26, 420)), [[0, 0], [0.02, 1.2], [0.6, 1, -1], [2.4, 0.42], [T, 0, -1]]), 0, 1.1);
+    mix(o, shape(unit(svf(pink(n, r), env([[0, 3400], [0.5, 1300, -1], [2, 520], [T, 220]]), 0.8)), [[0, 0], [0.012, 1.25], [0.5, 0.8, -1], [1.9, 0.30], [T, 0, -1]]), 0, 1);
+    const f = band(pink(n, r), 120, 2400);
+    for (let i = 0; i < n; i++) f[i] *= 0.3 + 1.1 * g[i];
+    mix(o, shape(unit(f), [[0, 0], [0.4, 0.3], [1.0, 0.75], [3, 0.4], [T, 0]]), 0, 0.6);
+    for (let k = 0; k < 6; k++) rip(o, 0.05 + k * r.r(0.08, 0.2), r.r(0.4, 0.9), r.l(260, 800), r.r(1.4, 2.4), r);
+    for (let k = 0; k < 40; k++) plate(o, 0.05 + r.n() ** 1.6 * 3.2, r.l(200, 1500), r.r(0.012, 0.07), r.r(0.2, 1), r);
+    crackle(o, 0.1, 3.6, 75, 1200, 8000, 0.0018, 1, r);
+    return sat(top(o), 3);
+  } },
+  // Porta do capô: a chapa se escancara tremendo no vento, arranca as dobradiças e passa zunindo
+  capoVoa: { n: 2, lu: -18, f(r) {
+    const T = 1.5, o = buf(T), n = N(T);
+    for (let i = 0, t = 0.02; t < 0.36; i++, t += r.r(0.026, 0.040)) plate(o, t, r.l(210, 420), 0.020, 0.6 + i * 0.08, r);
+    rip(o, 0.14, 0.34, r.l(300, 460), 2.2, r);
+    plate(o, 0.42, 250, 0.09, 2.0, r);
+    thud(o, 0.42, 78, 0.06, 1.4);
+    unit(o, 0.9);
+    const x = svf(pink(n, r), env([[0, 300], [0.44, 700], [0.72, 1900], [T, 380, -1]]), 1.8), w = r.r(15, 21);
+    for (let i = 0; i < n; i++) x[i] *= 0.6 + 0.4 * Math.sin((i / SR) * TAU * w);
+    return mix(o, shape(unit(x), [[0, 0], [0.40, 0.15], [0.68, 1.1, 1], [T, 0, -1]]), 0, 0.9);
+  } },
+  // Estilhaço contra a janela: pancada seca e o acrílico trincando em leque
+  trinca: { n: 1, lu: -16, f(r) {
+    const o = buf(0.9);
+    hit(o, 0.002, 0.0022, 2600, 0.8, 2.6, r);
+    modes(o, 0.003, [[310, 0.035, 1], [690, 0.022, 0.8], [1420, 0.012, 0.6]], 1.4, { bend: 0.4, at: 0.001 });
+    let t = 0.012;
+    for (let i = 0; i < 46 && t < 0.7; i++) {
+      hit(o, t, r.r(0.0008, 0.0022), r.l(2400, 7800), r.r(1.2, 2.6), r.r(0.25, 1.1) * (1 - t), r);
+      t += r.l(0.003, 0.012) * (1 + t * 7);
+    }
+    return top(o);
+  } },
   // Labareda presa ao motor pelo vento, com a asa sacudindo
   motorFogo: { loop: 7, lu: -24, f(r) {
     const T = 7, n = N(T + 0.9), g = drift(n, 9, r), h = drift(n, 2.2, r), x = band(pink(n, r), 90, 1500);

@@ -3,6 +3,7 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 import { Plane } from './intro-plane.js';
 import { Cenario } from './intro-scenery.js';
+import { Fogareu } from '../render/fogareu.js';
 import { Film, CUT, CUES, LINES, ORDER, HIT2, deFora, keys, pulse } from './intro-film.js';
 import { ALCANCE } from '../render/post.js';
 import { bus } from '../utils/events.js';
@@ -41,8 +42,9 @@ export class Intro {
     g.sky.setTime(NIGHT, g.time.day, g.weather.sky);
     this.P = new Plane(g);
     this.C = new Cenario(g);
+    this.V = new Fogareu(g, this.C.G);
     let t0 = performance.now();
-    for (const it of [this.P.it, this.C.it]) for (const _ of it) if (performance.now() - t0 > 30) {
+    for (const it of [this.P.it, this.C.it, this.V.it]) for (const _ of it) if (performance.now() - t0 > 30) {
       await new Promise((r) => (g.lite ? r() : requestAnimationFrame(r)));
       t0 = performance.now();
     }
@@ -52,7 +54,7 @@ export class Intro {
     this.line = this.cue = 0;
     this.last = '';
     this.wake = false;
-    this.F = new Film(g, this.P, this.C);
+    this.F = new Film(g, this.P, this.C, this.V);
     g.pois.oculta('queda', true); // os destroços só existem depois da queda
     g.voar(1);
     g.eng.cinema(true);
@@ -161,6 +163,7 @@ export class Intro {
     this.lid = 1;
     this.F.dispose();
     this.P.dispose();
+    this.V.dispose();
     this.C.dispose();
     g.voar(0);
     g.eng.cinema(false);
@@ -209,7 +212,7 @@ export class Intro {
         m.snap(g.player.ctrl);
       } else m.release(0.8);
       g.cine = null;
-      this.P = this.F = this.C = null;
+      this.P = this.F = this.C = this.V = null;
       bus.emit('cine', { on: false, k: 'abertura' });
       bus.emit('scene', { k: 'jogo' });
       g.story?.begin?.(!skip);

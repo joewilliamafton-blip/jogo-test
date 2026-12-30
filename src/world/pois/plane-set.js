@@ -4,8 +4,10 @@
 import { CanvasTexture, SRGBColorSpace, LinearFilter } from 'three';
 import { C, L, srgb } from './kit.js';
 import { dRect } from './decals.js';
+import { Rng } from '../../utils/noise.js';
+import { TAU } from '../../utils/math.js';
 import {
-  ST, FL, R0, ASA, MOTOR, SX, PANEL2, VINYL, rowS, winS, hp, cabine, bico, cauda, asa, motor, ventoinha, pilone, antepara, trio, porta, colunaManche, volante, rasgos, letreiro, suitcase, encosto,
+  ST, FL, R0, ASA, MOTOR, SX, PANEL2, VINYL, TILT, rowS, winS, nearWin, hp, cabine, bico, cauda, asa, motor, ventoinha, pilone, antepara, trio, porta, colunaManche, volante, rasgos, letreiro, suitcase, encosto,
 } from './airliner.js';
 
 export { FL, MOTOR };
@@ -173,21 +175,98 @@ export function* plane(S) {
   S.push(0, 0, 0, Math.PI / 2, 0, 0);
   S.dyn('ventoinha', () => ventoinha(S.g, S.r, 0));
   S.pop();
+  // Sem o capô: o miolo à mostra, a traseira que resiste (chamuscada) e, à parte, as tiras de chapa abertas para trás
   S.dyn('motorRuim', () => {
-    motor(S, { casca: false, perdidas: 0.6 });
-    // Restos do capô: lábio amassado e folhas de chapa abertas para trás
-    S.g.push(0, 0, 0, Math.PI / 2, 0, 0);
-    S.g.set(C.metal, L.STEEL, 0.6, 0.8).lathe([[0.99, 1.70], [0.965, 1.82], [0.925, 1.84], [0.885, 1.78], [0.87, 1.55]], 28, { us: 6 });
-    S.g.pop();
-    for (let i = 0; i < 7; i++) {
-      const a = 0.5 + i * 0.86, w = 0.20 + (i % 3) * 0.07, l = 1.1 + (i % 4) * 0.35, ab = 0.35 + (i % 2) * 0.55;
+    motor(S, { casca: false, fan: false });
+    const g = S.g.push(0, 0, 0, Math.PI / 2, 0, 0), beira = (r, y) => Array.from({ length: 41 }, (_, i) => {
+      const a = (i / 40) * Math.PI * 2, d = 0.10 * Math.sin(a * 5 + 1) + 0.07 * Math.sin(a * 11 + 2) + 0.04 * Math.sin(a * 23);
+      return [Math.cos(a) * r, y + d, Math.sin(a) * r];
+    });
+    for (const [r, dentro] of [[1.115, 0], [1.085, 1]]) {
+      const Q = beira(r, -0.72);
+      g.set(dentro ? srgb(0x35332f) : C.whiteD, dentro ? L.RUST : L.HULL, 0.75, dentro ? 0.3 : 0.12).sheet(40, 5, (u, v) => {
+        const i = Math.round((dentro ? 1 - u : u) * 40), q = Q[i], k = v, y = q[1] + (-1.72 - q[1]) * k, R = (r - 0.25 * Math.max(0, (-0.72 - y)) ** 1.35 * 1.05) / r;
+        return [q[0] * R, y, q[2] * R];
+      }, { rect: [0, 0, 7, 0.9], tint: (u, v) => (dentro ? 0.5 : 0.22 + 0.70 * v) });
+    }
+    g.pop();
+  });
+  S.dyn('tiras', () => {
+    for (let i = 0; i < 8; i++) {
+      const a = 1.85 + i * 0.60, w = 0.20 + (i % 3) * 0.07, l = 1.1 + (i % 4) * 0.35, ab = 0.35 + (i % 2) * 0.55;
       S.g.set(i % 3 === 1 ? C.orange : C.whiteD, L.HULL, 0.8, 0.2).sheet(3, 5, (u, v) => {
-        const t = a + (u - 0.5) * 2 * w * (1 - v * 0.4), r = 1.10 + ab * v * v * 0.8;
-        return [Math.cos(t) * r, Math.sin(t) * r, 1.60 - v * l];
+        const t = a + (u - 0.5) * 2 * w * (1 - v * 0.4), r = 1.08 + ab * v * v * 0.8;
+        return [Math.cos(t) * r, Math.sin(t) * r, 0.62 - v * l];
       }, { two: true, rect: [0, 0, 0.4, 0.9], tint: (u, v) => 0.75 - 0.6 * v });
     }
   });
+  // O que a explosão arranca, uma peça de cada vez: boca de entrada, as duas portas do capô, a ventoinha e as pás
+  S.dyn('boca', () => {
+    const g = S.g.push(0, 0, 0, Math.PI / 2, 0, 0);
+    g.set(C.whiteD, L.HULL, 0.65, 0.12).lathe([[1.188, 0.66], [1.17, 0.98], [1.10, 1.45], [0.99, 1.78]], 30, { us: 7, vs: 0.94 });
+    g.set(C.metal, L.STEEL, 0.42, 0.95).lathe([[0.99, 1.78], [0.965, 1.84], [0.925, 1.86], [0.885, 1.81], [0.86, 1.60]], 30, { us: 6 });
+    g.set(srgb(0x8b9092), L.PLASTIC, 0.8, 0.15).lathe([[0.86, 1.60, 0.9], [0.875, 1.10, 0.6], [0.93, 0.66, 0.45], [1.188, 0.66, 0.4]], 30, { us: 6 });
+    g.pop();
+  });
+  // Porta do capô: casca curva com nervuras e forro escuro por dentro, presa por cima. Ângulos vistos de frente: 0 = asa, 90° = cima, 180° = cabine
+  for (const [id, a0, a1] of [['capoA', 1.63, 3.75], ['capoB', -0.62, 1.57]]) S.dyn(id, () => {
+    const arco = (r, z) => Array.from({ length: 10 }, (_, i) => [Math.cos(a0 + ((a1 - a0) * i) / 9) * r, Math.sin(a0 + ((a1 - a0) * i) / 9) * r, z]);
+    const chapa = (r, dentro) => S.g.sheet(10, 5, (u, v) => {
+      const a = a0 + (a1 - a0) * (dentro ? 1 - u : u), z = -0.66 + 1.30 * v, R = r - 0.055 * Math.max(0, -z) * 0.9;
+      return [Math.cos(a) * R, Math.sin(a) * R, z];
+    }, { rect: [0, 0, 2.2, 1.2], tint: dentro ? () => 0.6 : undefined });
+    S.g.set(C.white, L.HULL, 0.6, 0.14);
+    chapa(1.196, false);
+    S.g.set(C.orange, L.PAINT, 0.6, 0.1).sheet(10, 1, (u, v) => {
+      const a = a0 + (a1 - a0) * u;
+      return [Math.cos(a) * 1.199, Math.sin(a) * 1.199, 0.02 + 0.24 * v];
+    }, { rect: [0, 0, 2, 0.2] });
+    S.g.set(srgb(0x4d5150), L.STEEL, 0.75, 0.5);
+    chapa(1.150, true);
+    S.g.set(srgb(0x6a6f6c), L.STEEL, 0.65, 0.6);
+    for (const z of [-0.54, -0.12, 0.28, 0.58]) S.g.tube(arco(1.135, z), 0.028, 4);
+    for (const a of [a0, a1]) S.g.tube([[Math.cos(a) * 1.13, Math.sin(a) * 1.13, -0.63], [Math.cos(a) * 1.17, Math.sin(a) * 1.17, 0.63]], 0.030, 4);
+  });
+  S.push(0, 0, 0, Math.PI / 2, 0, 0);
+  S.dyn('ventRuim', () => ventoinha(S.g, S.r, 0.55));
   S.pop();
+  S.pop();
+  for (let k = 0; k < 4; k++) S.dyn('pa' + k, () => S.g.set(C.metal, L.STEEL, 0.5, 0.85).sheet(3, 6, (u, v) => {
+    const th = 0.55 + 0.62 * v, ch = 0.25 + 0.13 * Math.sin(v * 2.4), q = (u - 0.5) * ch, l = [0.62, 0.45, 0.30, 0.52][k];
+    return [(v - 0.5) * l, q * Math.cos(th), q * Math.sin(th) + 0.09 * v * v];
+  }, { two: true, rect: [0, 0, 0.3, 0.7] }));
+  // Janela de Davi depois do segundo estouro: o vidro de dentro trinca a partir de um ponto
+  S.dyn('trinca', () => {
+    const k = nearWin(M0 - seatZ(6) + 0.02), R = new Rng(29), c = [0.018, 0.055], pt = (u, v) => {
+      const p = hp(TILT + v / R0, winS(k) - u, 0.041);
+      return [p[0], p[1], winZ(k) + u];
+    }, dentro = (u, v) => Math.abs(u) < 0.100 && Math.abs(v) < 0.148, risca = (P, w) => {
+      for (let i = 0; i + 1 < P.length; i++) {
+        const [a, b] = [P[i], P[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(-(b[1] - a[1]) / l) * w, ((b[0] - a[0]) / l) * w], q = (p, s) => S.g.v(...pt(p[0] + n[0] * s, p[1] + n[1] * s), -Math.cos(TILT), -Math.sin(TILT), 0, 0, 0);
+        const v = [q(a, 1), q(b, 1), q(b, -1), q(a, -1)];
+        S.g.quad(...v);
+        S.g.quad(v[3], v[2], v[1], v[0]);
+      }
+    };
+    S.g.set(srgb(0xd9e2e4), L.PLASTIC, 0.35, 0, 0.05);
+    const raios = [];
+    for (let i = 0; i < 13; i++) {
+      const a0 = (i / 13) * TAU + R.range(-0.16, 0.16), P = [c];
+      for (let a = a0, r = 0; r < 0.34; ) {
+        const d = R.range(0.018, 0.042), [x, y] = P.at(-1), p = [x + Math.cos(a) * d, y + Math.sin(a) * d];
+        if (!dentro(...p)) break;
+        P.push(p);
+        r += d;
+        a += R.range(-0.30, 0.30);
+      }
+      raios.push(P);
+      risca(P, 0.00048);
+    }
+    for (const n of [1, 2]) for (let i = 0; i < 13; i++) {
+      const a = raios[i][n], b = raios[(i + 1) % 13][n];
+      if (a && b && R.next() < (n === 1 ? 0.75 : 0.32)) risca([a, [(a[0] + b[0]) / 2 + R.range(-0.004, 0.004), (a[1] + b[1]) / 2 + R.range(-0.004, 0.004)], b], 0.00036);
+    }
+  });
   // Estilhaço violeta que atravessa o céu e entra no motor
   S.dyn('estilhaco', () => S.cr.set(C.violet, L.CRYSTAL, 0.1, 0, 5).push(0, -0.42, 0).crystal(0.13, 0.84, 6, { tip: 0.4, phase: 0.3, lean: 0.12 }).pop());
   yield;

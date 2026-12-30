@@ -3,7 +3,7 @@
 import { Group, Mesh, InstancedMesh, BufferGeometry, BufferAttribute, Matrix4, Vector3, Quaternion, Euler, AdditiveBlending, DoubleSide } from 'three';
 import { propMat, makeMat, dropMat } from '../render/materials.js';
 import { cabinLight } from '../render/cabin-light.js';
-import { blazeMesh, Trail } from '../render/blaze.js';
+import { Trail } from '../render/blaze.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { ORDER } from '../render/order.js';
 import { People } from '../render/people.js';
@@ -65,7 +65,7 @@ const PILOTOS = [
   { fino: true, pele: 0x5a3828, cabelo: 0x120d0a, estilo: 'coque', extra: both(stripes(3), headset) },
 ];
 // Onde cada peça solta mora
-const LUGAR = { telas: 'cockpit', alarme: 'cockpit', coluna0: 'cockpit', coluna1: 'cockpit', volante0: 'cockpit', volante1: 'cockpit', janelas: 'fora', motorBom: 'fora', ventoinha: 'fora', motorRuim: 'fora', rasgoF: 'fora', estilhaco: 'fora', rasgoR: 'rabo' };
+const LUGAR = { telas: 'cockpit', alarme: 'cockpit', coluna0: 'cockpit', coluna1: 'cockpit', volante0: 'cockpit', volante1: 'cockpit', janelas: 'fora', motorBom: 'fora', ventoinha: 'fora', motorRuim: 'fora', tiras: 'fora', ventRuim: 'fora', boca: 'fora', capoA: 'fora', capoB: 'fora', pa0: 'fora', pa1: 'fora', pa2: 'fora', pa3: 'fora', rasgoF: 'fora', estilhaco: 'fora', rasgoR: 'rabo' };
 
 // Pose de quem segura alguma coisa: as mãos ficam no referencial dos pés e mudam a cada quadro
 export const posePropria = () => ({
@@ -321,7 +321,7 @@ export class Plane {
     })), this.parts.fora, { shade: false, order: ORDER.PLUMA });
     this.cloud.frustumCulled = false;
   }
-  // Luzes de navegação, labareda, clarões e o rastro de fumaça do motor esquerdo
+  // Luzes de navegação, o clarão das explosões e os rastros de fumaça do motor e do rabo
   fogo() {
     const w = asaEm(ASA.ponta), zp = zs(w.le + 0.4), y = w.y, add = (l, par) => {
       const f = flareMesh(l);
@@ -336,30 +336,9 @@ export class Plane {
     add([{ p: [0, 1.2, zs(37.5)], c: [2.0, 2.0, 2.2], s: 0.26 }], 'rabo');
     this.brilho = add([{ p: [0, 0, 0], c: [2.4, 0.9, 4.6], s: 0.55 }], 'fora'); // halo do estilhaço
     this.clarao = add([{ p: [ENG[0], ENG[1] + 0.2, ENG[2] + 0.4], c: [6, 2.7, 0.75], s: 1.9 }], 'fora'); // explosão
-    this.clarao.material.userData = { ...this.clarao.material.userData };
-    const chama = (par, o, ...p) => {
-      const f = blazeMesh(o);
-      f.matrix.makeTranslation(...p);
-      this.parts[par].add(f);
-      this.meshes.push(f);
-      this.mats.push(f.material);
-      f.visible = false;
-      return f;
-    };
-    this.chama = chama('fora', { n: this.g.quality ? 11 : 8, r: 0.95, len: 7.5, w: 1.25 }, ...ENG);
-    this.chamaAsa = chama('fora', { n: 6, r: 0.4, len: 5, w: 0.9, seed: 9 }, 8.9, asaEm(8.9).y, zs(asaEm(8.9).le + 1.2));
-    this.chamaRabo = chama('fora', { n: 7, r: 1.3, len: 5.5, w: 1.3, seed: 12 }, 0, 0.1, zs(RACHA) + 0.5);
     this.rastro = new Trail(this.g.scene, { n: this.g.quality ? 56 : 40 });
     this.rastroR = new Trail(this.g.scene, { n: 30, w0: 1.1, passo: 0.11, k: 0.8 });
     for (const r of [this.rastro, this.rastroR]) this.mats.push(r.mesh.material);
-    this.queima(0);
-  }
-  // k: força do fogo no motor; 0 = motor inteiro
-  queima(k, quebrado = k > 0) {
-    this.chama.visible = k > 0.01;
-    this.chama.userData.u.uK.value = Math.min(1, k);
-    this.dyn.motorBom.q.visible = this.dyn.ventoinha.q.visible = !quebrado;
-    this.dyn.motorRuim.q.visible = quebrado;
   }
 
   // ---- Movimento ----

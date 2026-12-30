@@ -14,6 +14,7 @@ export const ROWS = 28;
 export const rowS = (r) => ST.fila1 + (r - 0.5) * PITCH;
 const WIN0 = 6.98, WP = 0.533, WA = 10.25 * D; // primeira janela, passo entre elas e o ângulo do centro
 export const winS = (k) => WIN0 + k * WP;
+export const TILT = WA;
 export const nearWin = (s) => Math.round((s - WIN0) / WP);
 const EXITS = [15, 17]; // janelas que ficam nas saídas sobre a asa
 

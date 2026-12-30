@@ -65,7 +65,7 @@ export default [
   ['filme inteiro', async (H, g) => {
     const I = g.intro, U = g.eng.post.uFin, P = g.player, S0 = g.spawn;
     const PLANOS = 'janela motor estouro panico cockpit queda cartao mascara cinto abaixa fora rasga mergulho impacto preto olhos levanta';
-    const DEIXAS = 'cabine clarao estilhaco explode estouro explode2 panico sino mascaras fecha guarda cockpit terreno queda cabine2 gritos fora rasga rasga2 mergulho dentro batida batida2 agua praia';
+    const DEIXAS = 'cabine clarao estilhaco explode surto chapa surto surto chapa surto estouro explode2 surto surto panico trinca sino mascaras fecha guarda cockpit terreno queda cabine2 gritos fora rasga rasga2 mergulho dentro batida batida2 agua praia';
     __ui.enter?.();
     __save.restore(g, null);
     H.draw(3);
