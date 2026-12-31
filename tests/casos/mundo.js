@@ -447,7 +447,7 @@ export default [
     g.build.light(b, false);
     H.give('tocha', 1);
     const semTocha = luz();
-    g.equip.toggle();
+    H.tocha();
     const comTocha = luz();
     H.ok('a tocha na mão também', g.equip.lit && comTocha.l > semTocha.l * 1.3, { semTocha, comTocha });
     // Chuva forte apaga o fogo ao relento

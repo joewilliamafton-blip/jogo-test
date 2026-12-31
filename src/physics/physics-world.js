@@ -13,6 +13,7 @@ export const GROUP = {
   THIN: grp(G.NOCAM, 0xffff),
   PLAYER: grp(G.PLAYER, G.STATIC | G.TREE | G.DYN | G.ANIMAL | G.NOCAM),
   DYN: grp(G.DYN, G.STATIC | G.TREE | G.DYN | G.PLAYER | G.ANIMAL | G.NOCAM),
+  VEIC: grp(G.DYN, G.STATIC | G.TREE | G.DYN | G.PLAYER | G.NOCAM), // bicho não é parede: a pancada é por conta da frota
   FALL: grp(G.DYN, G.STATIC | G.DYN | G.PLAYER | G.ANIMAL), // tronco que escorrega entre as árvores vizinhas
   DEBRIS: grp(G.DEBRIS, G.STATIC),
   ANIMAL: grp(G.ANIMAL, G.STATIC | G.TREE | G.DYN | G.PLAYER),

@@ -264,13 +264,21 @@ export class Veiculos {
   atropela(v, dt) {
     const g = this.g, l = v.lv, sp = Math.hypot(l.x, l.z);
     v.semB = Math.max(0, (v.semB || 0) - dt);
-    if (sp < 2.6 || v.semB > 0) return;
+    if (sp < 0.3 || v.semB > 0) return;
     const c = v.meia ??= g.build.patio.caixa(v.k);
     for (const a of g.wild?.active || []) {
       if (a.st === 'dead' || Math.abs(a.y - v.pos.y) > 2) continue;
       _a.set(a.x - v.pos.x, 0, a.z - v.pos.z).applyQuaternion(_q.copy(v.G.quaternion).invert());
       const R = (a.D.r || 0.3) * (a.scale || 1);
       if (Math.abs(_a.x - c.c.x) > c.h.x + R || Math.abs(_a.z - c.c.z) > c.h.z + R) continue;
+      if (sp < 2.6) {
+        // Devagar só empurra, e o bicho sai da frente
+        a.kx = l.x * 1.3;
+        a.kz = l.z * 1.3;
+        v.semB = 0.12;
+        g.wild.noise(v.pos.x, v.pos.z, 9, 0.8);
+        break;
+      }
       v.semB = 0.5;
       const pesado = v.E.massa > 300, f = (sp - 1.8) * (pesado ? 13 : 4.5);
       g.wild.hit(a, f, v.pos.x, v.pos.z, { heavy: true, kind: 'veiculo' });

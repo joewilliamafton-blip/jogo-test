@@ -433,7 +433,12 @@ export default [
       __frame(2);
     });
     const volta = async () => {
-      await q(1);
+      // Com a máquina cheia, o toque pode chegar um quadro depois: espera o jogo guardar o passo
+      for (let i = 0; i < 20; i++) {
+        await q(1);
+        if (await E(() => !!history.state?.jogo)) break;
+        await p.waitForTimeout(60);
+      }
       await p.goBack({ timeout: 5000 }).catch(() => {});
       await p.waitForTimeout(120);
       await q(3);

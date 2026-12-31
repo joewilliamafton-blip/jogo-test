@@ -132,7 +132,7 @@ export class Veiculo {
     const g = this.g, E = this.E, C = RAPIER.ColliderDesc, desc = E.caixas.map((c) => C.cuboid(c[3], c[4], c[5]).setTranslation(c[0], c[1], c[2]).setDensity(0).setFriction(0.35).setRestitution(0.02));
     if (E.corpo) desc.push(C.capsule(E.corpo[4], E.corpo[3]).setTranslation(E.corpo[0], E.corpo[1], E.corpo[2]).setDensity(0).setFriction(0.2));
     const q = o.q || [0, Math.sin((o.yaw || 0) / 2), 0, Math.cos((o.yaw || 0) / 2)];
-    this.b = g.phys.addBody({ mesh: this.G, desc, pos: o.p, rot: q, kind: 'veic', info: { type: 'veic', v: this }, group: GROUP.DYN, damp: 0, adamp: E.adamp ?? 0.7, ccd: E.massa < 200 });
+    this.b = g.phys.addBody({ mesh: this.G, desc, pos: o.p, rot: q, kind: 'veic', info: { type: 'veic', v: this }, group: GROUP.VEIC, damp: 0, adamp: E.adamp ?? 0.7, ccd: E.massa < 200 });
     this.rb = this.b.rb;
     if (E.corpo) {
       this.gonzo = this.b.cols[this.b.cols.length - 1];

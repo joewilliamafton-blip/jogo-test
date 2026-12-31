@@ -321,6 +321,8 @@ body.canhoto #gesto { right: auto; left: calc(var(--sl) + var(--u) * 24); }
 .det { min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 8); background: rgba(0, 0, 0, .30); border-radius: calc(var(--u) * 8); padding: calc(var(--u) * 11); }
 .det > * { flex: none; }
 .rasa .det { padding: calc(var(--u) * 8); }
+/* Tela baixíssima: a escolha do material vale mais que a descrição */
+.rasa .det:has(.escolhe) .cab p { display: none; }
 .det .cab { display: flex; gap: calc(var(--u) * 11); align-items: center; }
 /* O item flutua devagar sobre a própria sombra */
 .palco { position: relative; flex: none; width: calc(var(--u) * 86); height: calc(var(--u) * 86); display: grid; place-items: center; border-radius: calc(var(--u) * 8); background: radial-gradient(circle at 50% 46%, rgba(255, 255, 255, .20), rgba(255, 255, 255, .03) 68%); }

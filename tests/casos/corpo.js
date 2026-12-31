@@ -166,8 +166,7 @@ export default [
     // Parede colada: a câmera encosta na cabeça e some o corpo inteiro, com a tocha e a chama; a luz continua
     g.phys.removeStatic('t');
     H.pop();
-    H.give('tocha', 1);
-    if (!g.equip.lit) g.equip.toggle();
+    H.tocha();
     K.yaw = Math.PI;
     H.run(60);
     let chamas = 0;

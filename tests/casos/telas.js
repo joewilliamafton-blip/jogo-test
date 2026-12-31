@@ -42,9 +42,12 @@ const roteiro = async (H, g) => {
       const r = cx0(b), s = rola(b), n = nome(b);
       let c = r;
       if (s) {
-        const q = cx0(s);
-        if (r.bottom <= q.top + 1 || r.top >= q.bottom - 1 || r.right <= q.left + 1 || r.left >= q.right - 1) continue;
-        c = { left: Math.max(r.left, q.left), top: Math.max(r.top, q.top), right: Math.min(r.right, q.right), bottom: Math.min(r.bottom, q.bottom) };
+        // Uma fila que corre dentro de uma folha que rola: vale só o pedaço que as duas mostram
+        for (let f = s; f && c; f = rola(f)) {
+          const q = cx0(f);
+          c = c.bottom <= q.top + 1 || c.top >= q.bottom - 1 || c.right <= q.left + 1 || c.left >= q.right - 1 ? null : { left: Math.max(c.left, q.left), top: Math.max(c.top, q.top), right: Math.min(c.right, q.right), bottom: Math.min(c.bottom, q.bottom) };
+        }
+        if (!c) continue;
       } else if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > A + 1) o.push(`fora da tela: ${n} ${R(r)}`);
       if (toque && b.type !== 'range' && Math.min(r.width, r.height) < 27) o.push(`pequeno para o dedo: ${n} ${R(r)}`);
       if (b.tagName === 'BUTTON' && b.scrollWidth > b.clientWidth + 2 && getComputedStyle(b).overflow !== 'visible') o.push(`texto cortado: ${n}`);
@@ -70,7 +73,7 @@ const roteiro = async (H, g) => {
       g0.selectNodeContents(t);
       const r = cx0(g0), sc = /auto|scroll/.test(getComputedStyle(e).overflowY) ? e : rola(e);
       if (!sc && (r.left < -2 || r.right > W + 2 || r.top < -2 || r.bottom > A + 2)) o.push(`texto fora da tela: ${s.slice(0, 40)} ${R(r)}`);
-      if (sc && !sc.classList.contains('fichas') && sc.scrollWidth > sc.clientWidth + 3) o.push(`folha rola para o lado: ${s.slice(0, 30)}`);
+      if (sc && !sc.matches('.fichas, .escolhe') && sc.scrollWidth > sc.clientWidth + 3) o.push(`folha rola para o lado: ${s.slice(0, 30)}`);
       const cs = getComputedStyle(e);
       if (cs.overflow === 'hidden' && cs.textOverflow !== 'ellipsis' && (r.width > e.clientWidth + 3 || r.height > e.clientHeight + 4)) o.push(`texto cortado: ${s.slice(0, 40)}`);
       if (parseFloat(cs.fontSize) < 9) o.push(`letra miúda ${cs.fontSize}: ${s.slice(0, 30)}`);

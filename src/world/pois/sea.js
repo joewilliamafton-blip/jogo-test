@@ -309,7 +309,7 @@ function yieldless(S, y, hw, hd) {
   S.chair(hw - 1.45, y, -0.1, HALF);
   S.note('caetano', hw - 0.72, y + 0.785, -0.05, -HALF, 'diario');
   S.papers(hw - 0.7, y + 0.785, -0.6, 4, 0.35);
-  S.box('solto', hw - 0.92, y + 0.79, 0.2, 0.5, [['vela', 4]], { id: 'velas' });
+  S.box('solto', hw - 0.78, y + 0.79, 0.26, 0.5, [['vela', 4]], { id: 'velas' });
   S.lantern(hw - 0.55, y + 0.78, 0.4, { lit: 0 });
   S.shelf(-0.9, y, -hd + 0.32, 0, 1.0, 1.9, { n: 4, col: C.wood });
   S.sign('exp', 2.35, y + 1.6, -hd + 0.16, 0.8, {});

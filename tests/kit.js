@@ -212,6 +212,13 @@ export function kit() {
       return b;
     },
     // Traz um animal da espécie (com o grupo) para perto do jogador e deixa só ele ativo
+    // Tocha acesa na mão do jeito do jogo: com o isqueiro, sem depender de isca
+    tocha() {
+      this.give('isqueiro', 1, false);
+      this.give('tocha', 1);
+      if (!g.equip.lit) g.equip.toggle();
+      return this.until(() => g.equip.lit && !g.busy, 600);
+    },
     traz(sp, d, ang, o = {}) {
       const W = g.wild, p = g.player.ctrl.pos;
       for (const a of W.active) a.leave();

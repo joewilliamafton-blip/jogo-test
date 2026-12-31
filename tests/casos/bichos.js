@@ -52,7 +52,7 @@ export default [
     // Agachado, chega bem mais perto
     const chega = (low) => {
       const r = [];
-      for (let k = 0; k < 5; k++) {
+      for (let k = 0; k < 9; k++) {
         H.at(P.x, P.z, 0);
         H.low(low);
         const b = H.traz('veado', 26, 0, { sozinho: 1 });
@@ -67,7 +67,7 @@ export default [
         r.push(b.dp);
       }
       H.low(false);
-      return r.sort((x, y) => x - y)[2];
+      return r.sort((x, y) => x - y)[4];
     };
     const pe = chega(false), agac = chega(true);
     H.ok('agachado chega bem mais perto que em pé', agac < pe * 0.75, `${agac.toFixed(1)} m contra ${pe.toFixed(1)} m`);
@@ -215,10 +215,7 @@ export default [
     H.hora(23);
     S.hp = 100;
     g.inv.clear();
-    H.give('tocha', 1);
-    g.inv.add('fibra', 3);
-    if (!g.equip.lit) g.equip.toggle();
-    H.until(() => g.equip.lit && !g.busy, 300);
+    H.tocha();
     a = H.traz('onca', 26, 0, { sozinho: 1 });
     let mn = 99;
     for (let i = 0; i < 2400; i++) {
