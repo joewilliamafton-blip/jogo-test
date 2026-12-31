@@ -38,7 +38,7 @@ function stove(S, x, y, z) {
   S.g.set(C.metal, L.RUST, 0.5, 0.8).lathe([[0.001, 0.2], [0.11, 0.2], [0.125, 0.22], [0.125, 0.33], [0.118, 0.33], [0.115, 0.23], [0.001, 0.225]], 16).tube([[0.12, 0.31, 0], [0.24, 0.33, 0], [0.32, 0.33, 0]], 0.012, 6).pop();
 }
 
-export { post as signpost };
+export { post as signpost, bench };
 
 export function* camp(S) {
   const R = S.r;
@@ -175,6 +175,8 @@ export function* station(S) {
   S.wire([0.36, 0.1, 0.1], [0.55, 0.06, 0.05], 0.05, 0.006);
   S.pop();
   S.box('solto', -0.78, 0.785, -1.75, 0.5, [['circuito', 1]], { id: 'circuito', fact: 'circuito' });
+  S.g.set(C.cream, L.CLOTH, 1).push(-0.14, 0.783, -1.66, 0, 0.35, 0).box(0.30, 0.006, 0.20).pop();
+  S.box('solto', -0.18, 0.790, -1.68, 0.9, [['vela', 2]], { id: 'velas' });
   S.note('noemi', -1.0, 0.79, -1.72, 0.2, 'gravador');
   S.papers(-0.35, 0.785, -1.95, 5, 0.5);
   S.chair(-1.2, 0, -1.2, Math.PI + 0.3, { col: C.woodG });

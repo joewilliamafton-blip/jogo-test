@@ -1,6 +1,7 @@
 // Lista dos lugares: função que constrói, cobertura natural, semente e comportamento próprio.
 import { wreck } from './wreck.js';
 import { camp, station, post3, lookout, cabin } from './camps.js';
+import { airstrip } from './airstrip.js';
 import { castle, citadel, temple, spring, needles, altar } from './ruins.js';
 import { lighthouse, ship } from './sea.js';
 import { tide, violet, frost, chimes, forge, flames, cistern, trickle } from './caves.js';
@@ -21,6 +22,7 @@ export const SITES = {
   posto: { f: post3, cover: 'cinza', age: 0.9, R: 14, o: { seed: 33 } },
   mirante: { f: lookout, cover: 'mata', age: 0.7, R: 12, o: { seed: 64 }, provide: (g, o, p, add) => g.story?.scopeUse(o, p, add) },
   cabana: { f: cabin, cover: 'musgo', age: 0.6, R: 14, o: { seed: 91 } },
+  pista: { f: airstrip, cover: 'areia', age: 0.6, R: 18, o: { seed: 78 } },
   castelo: { f: castle, cover: 'musgo', age: 0.9, R: 72, o: { seed: 265 } },
   cidadela: { f: citadel, cover: 'mata', age: 0.9, R: 26, o: { seed: 53 } },
   templo: { f: temple, cover: 'areia', age: 0.5, stain: [0.55, 0.38, 0.3], R: 24, o: { seed: 88 } },

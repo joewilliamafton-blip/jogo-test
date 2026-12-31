@@ -39,6 +39,7 @@ import { Wildlife } from './systems/wildlife.js';
 import { Intro } from './systems/intro.js';
 import { Story } from './systems/story.js';
 import { Pois } from './systems/pois.js';
+import { Birutas } from './world/birutas.js';
 import { Caves } from './world/caves/index.js';
 import { ITEMS } from './systems/items.js';
 import { itemGeo } from './systems/item-models.js';
@@ -124,6 +125,7 @@ export class Game {
     this.caves = new Caves(this);
     this.wild = new Wildlife(this);
     this.pois = new Pois(this);
+    this.birutas = new Birutas(this);
     this.inter.register(this.pois);
     this.story = new Story(this);
     this.intro = new Intro(this);
@@ -790,6 +792,7 @@ export class Game {
     this.build.update(dt, hours, secs);
     this.wild?.update(dt, hours);
     this.pois?.update(dt, hours);
+    this.birutas.update(dt);
     this.story?.update(dt);
     this.hazards(dt);
     this.surv.update(dt, hours);

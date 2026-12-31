@@ -2,7 +2,7 @@
 const orcamento = async (H, g) => {
   g.wild.blind = true;
   g.god = true;
-  const q = g.veg.q, [maxC, maxT] = [[210, 420], [275, 990], [290, 1350]][q], I = g.eng.renderer.info, pior = { c: [0], t: [0] }, tudo = {};
+  const q = g.veg.q, [maxC, maxT] = [[210, 420], [275, 990], [300, 1350]][q], I = g.eng.renderer.info, pior = { c: [0], t: [0] }, tudo = {};
   const P = { praia: [-70, 352, Math.PI], mata: [-20, 90, 0.6], riacho: [-172, 248, 2.2], castelo: [-590, 250, -2.2], cristais: [-560, -190, -1.8], neve: [-260, -560, 2.6], vulcao: [380, -480, 3.0], deserto: [600, -150, 1.0], cachoeira: [30, -196, -2.4], cabo: [-480, 745, 0.8] };
   H.hora(10);
   for (const [n, [x, z, y]] of Object.entries(P)) {

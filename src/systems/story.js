@@ -21,6 +21,14 @@ const PARTS = {
 };
 const VIOLET = [2.0, 0.95, 3.4];
 
+// Máquinas abandonadas que dá para consertar: veículo, papel que explica e onde está cada peça (texto e lugar)
+const CONSERTOS = [
+  { id: 'jipe1', nota: 'jipe', t: 'Conserte o jipe da expedição', onde: { pneu: ['posto do vulcão', 'posto'], correia: ['posto do vulcão', 'posto'], batCarro: ['estação da serra', 'estacao'], vela: ['farol', 'farol'] },
+    pista: ' Talvez a cabana ao lado tenha alguma pista.', leva: 'Você tem todas as peças. Leve até o capô do jipe.', pronto: 'Pronto para rodar.', seco: 'Só falta combustível. O Albatroz trouxe galões.' },
+  { id: 'ultra1', nota: 'pista', t: 'Faça o ultraleve da Noemi voar', onde: { helice: ['faça na bancada', null], vela: ['estação da serra', 'estacao'], correia: ['caixa da pista', 'pista'], couro: ['caça de bicho grande', null] },
+    pista: ' Talvez o caderno na mesa ao lado explique.', leva: 'Você tem todas as peças. Leve até o motor do ultraleve.', pronto: 'Pronto para voar. Motor todo e corra reto pela pista.', seco: 'Só falta combustível. Há galões ao lado dos tambores.' },
+];
+
 export class Story {
   constructor(g) {
     this.g = g;
@@ -93,7 +101,7 @@ export class Story {
     bus.emit('open', { menu: 'note', id });
     if (first) {
       bus.emit('note', { id, title: n.title });
-      const r = { marina: 'Todo mundo saiu. Só falta eu.', cracha: 'Primeiro dia de trabalho. Já estou atrasado.', avo: 'Não passou em cima. Caiu em cima.', jipe: 'Um jipe inteiro, só falta montar.', irene1: 'Caetano cuida do rádio… Vô?', foto: 'Esse sorriso eu conheço. É o meu avô.', caetano2: 'Quatro anos sozinho aqui, vô.', caetano: 'Primeiro a lente, depois a luz.', altar: 'Chama é um, onda é dois. Faltam duas.', manual: 'Isso eu sei consertar.' }[id];
+      const r = { marina: 'Todo mundo saiu. Só falta eu.', cracha: 'Primeiro dia de trabalho. Já estou atrasado.', avo: 'Não passou em cima. Caiu em cima.', jipe: 'Um jipe inteiro, só falta montar.', pista: 'Alguém voou nesta ilha. Com isto aqui.', irene1: 'Caetano cuida do rádio… Vô?', foto: 'Esse sorriso eu conheço. É o meu avô.', caetano2: 'Quatro anos sozinho aqui, vô.', caetano: 'Primeiro a lente, depois a luz.', altar: 'Chama é um, onda é dois. Faltam duas.', manual: 'Isso eu sei consertar.' }[id];
       if (r) this.say(r, 3.6, 0.8);
     }
   }
@@ -159,18 +167,21 @@ export class Story {
   }
   // Tarefas à parte: aparecem no diário sem tomar o lugar do objetivo principal
   extras(out) {
-    const g = this.g, j = g.veic?.list.find((v) => v.id === 'jipe1');
-    if (!j || !(j.visto || this.read.has('jipe'))) return;
-    const S = g.world.meta.sites, li = this.read.has('jipe'), onde = { pneu: ['posto do vulcão', S.posto], correia: ['posto do vulcão', S.posto], batCarro: ['estação da serra', S.estacao], vela: ['farol', S.farol] }, F = [];
-    let to = null;
-    for (const k in j.E.pecas) {
-      const n = j.E.pecas[k].n - (j.pe[k] || 0) - g.inv.count(k);
-      if (n <= 0) continue;
-      F.push(`${n > 1 ? `${n} × ` : ''}${j.E.pecas[k].nome.toLowerCase()}${li ? ` (${onde[k][0]})` : ''}`);
-      to ??= li ? onde[k][1] : null;
+    const g = this.g, S = g.world.meta.sites;
+    for (const c of CONSERTOS) {
+      const j = g.veic?.list.find((v) => v.id === c.id), li = this.read.has(c.nota), F = [];
+      if (!j || !(j.visto || li)) continue;
+      let to = null;
+      for (const k in j.E.pecas) {
+        const n = j.E.pecas[k].n - (j.pe[k] || 0) - g.inv.count(k);
+        if (n <= 0) continue;
+        const [lugar, s] = c.onde[k];
+        F.push(`${n > 1 ? `${n} × ` : ''}${j.E.pecas[k].nome.toLowerCase()}${li ? ` (${lugar})` : ''}`);
+        if (li && s) to ??= S[s];
+      }
+      const m = j.falta, sub = m ? (F.length ? `Falta achar: ${F.join(', ')}.${li ? '' : c.pista}` : c.leva) : j.S.gas > 0 || g.inv.count('gasolina') ? c.pronto : c.seco;
+      out.push({ t: c.t, done: !m && j.S.gas > 0, sub, to: m && to ? to : { x: j.pos.x, z: j.pos.z }, extra: 1 });
     }
-    const m = j.falta, sub = m ? (F.length ? `Falta achar: ${F.join(', ')}.${li ? '' : ' Talvez a cabana ao lado tenha alguma pista.'}` : 'Você tem todas as peças. Leve até o capô do jipe.') : j.S.gas > 0 || g.inv.count('gasolina') ? 'Pronto para rodar.' : 'Só falta combustível. O Albatroz trouxe galões.';
-    out.push({ t: 'Conserte o jipe da expedição', done: !m && j.S.gas > 0, sub, to: m && F.length ? to : { x: j.pos.x, z: j.pos.z }, extra: 1 });
   }
   target() {
     const o = this.goals().find((q) => !q.done && !q.extra);

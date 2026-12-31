@@ -601,5 +601,6 @@ export class Veiculos {
 // Abandonados na ilha: [id, tipo, x, z, giro, estado]
 const DA_ILHA = [
   ['jipe1', 'jipe', -439.4, 335.5, 2.15, { velho: true, hp: 900, pe: {} }],
+  ['ultra1', 'ultraleve', 618.6, -257.2, 1.64, { velho: true, hp: 210, pe: {} }],
 ];
 const _mt = new Matrix4(), _q2 = new Quaternion(), _c = new Vector3();

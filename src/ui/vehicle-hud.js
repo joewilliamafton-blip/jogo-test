@@ -311,9 +311,9 @@ const PAINEIS = {
         <text data-r="est" x="141" y="85" font-size="11"></text><text data-r="dica" x="141" y="98" font-size="9" class="leve"></text>
         <text data-r="alt" x="212" y="38" font-size="24" class="num">0</text>${letra(212, 50, 'metros', 8.5, 'leve')}
         <text data-r="sobe" x="212" y="69" font-size="11">0,0 m/s</text>
-        <path class="calha" d="M250 20V80"/><path data-r="gas" class="medida" d="M250 80V20" pathLength="100" stroke-dasharray="0 200"/><g data-r="mao"><path class="punho" d="M242 80H258"/></g>${letra(250, 97, 'motor', 8.5, 'leve')}
+        <path class="calha" d="M250 18V72"/><path data-r="gas" class="medida" d="M250 72V18" pathLength="100" stroke-dasharray="0 200"/><g data-r="mao"><path class="punho" d="M242 72H258"/></g><text data-r="rpm" x="250" y="87" font-size="10">0</text>${letra(250, 98, 'rpm', 8.5, 'leve')}
         <g>${meia('tan', 290, 48, 22, 'V', 'C', [-62, -34])}${selo('tanI', 'bomba', 283, 52, 14)}<text data-r="lit" x="290" y="78" font-size="9.500" class="leve">0 L</text></g>
-        ${selo('mot', 'motor', 266, 86, 13)}<text data-r="rpm" x="315" y="96.500" font-size="9" class="dir leve">0</text>`;
+        ${selo('mot', 'motor', 282, 83, 16)}`;
     },
     up(H, v, dt, P) {
       const S = v.S, T = v.E.asa, M = v.E.motor, k = (S.voa ? S.va || 0 : Math.abs(S.v)) * KMH;
@@ -332,7 +332,7 @@ const PAINEIS = {
       cls(H.sobe, 'mal', z < -3.2 && S.alt < 30);
       P.g = damp(P.g ?? 0, S.gasA || 0, 12, dt);
       traco(H.gas, P.g * 100);
-      muda(H.mao, 0, -60 * P.g);
+      muda(H.mao, 0, -54 * P.g);
       P.t = damp(P.t ?? 0, S.gas / M.tanque, 3, dt);
       gira(H.tan, -62 + 124 * clamp(P.t), 290, 48);
       txt(H.lit, `${Math.ceil(S.gas)} L`);
@@ -340,7 +340,7 @@ const PAINEIS = {
       const h = v.hp / v.E.hp;
       cls(H.mot, 'on', S.liga && h >= 0.3);
       cls(H.mot, 'mal', para || h < 0.3);
-      txt(H.rpm, `${Math.round(S.rpm / 50) * 50} rpm`);
+      txt(H.rpm, String(Math.round(S.rpm / 50) * 50));
       const vm = T.v[0];
       txt(H.est, tomba ? 'Abaixe o nariz' : S.voa ? (para ? 'Sem motor: plane' : S.alt < 9 && z < -0.4 ? 'Prepare o pouso' : z > 0.6 ? 'Subindo' : z < -0.6 ? 'Descendo' : 'Voo nivelado') : para ? 'Motor parado' : (S.v > vm * 0.9 ? 'Puxe para trás' : S.gasA > 0.6 ? 'Correndo a pista' : 'Dê motor'));
       cls(H.est, 'mal', tomba || (S.voa && para));

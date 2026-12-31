@@ -249,4 +249,234 @@ export default [
     H.until(() => !g.busy, 600);
     H.ok('com tecido se remenda o rasgo', v.hp > hp, [hp, v.hp]);
   }],
+  ['ultraleve: abandonado na pista da Noemi, conserta peça por peça, abastece e decola', async (H, g) => {
+    H.low();
+    H.hora(10);
+    g.weather.set('limpo', 9);
+    g.weather.settle();
+    g.inv.weight = () => 0;
+    const V = g.veic, avisos = [], lado = () => g.story.goals().find((q) => /ultraleve/.test(q.t));
+    __bus.on('toast', (e) => avisos.push(e.t));
+    V.load(null);
+    const u = V.list.find((v) => v.id === 'ultra1'), S = u.S, sitio = g.world.meta.sites.pista;
+    H.ok('está na ilha, abandonado, e só aparece no diário depois de visto', u && u.velho && u.falta === 7 && !lado(), [u?.falta, !!lado()]);
+    H.at(622, -255, 2.2);
+    H.run(60);
+    g.explore.update(1); // no jogo quem chama é a interface
+    g.pois.sync(sitio.x, sitio.z);
+    H.ok('chegar perto descobre o lugar e abre o objetivo', g.explore.seen.has('pista') && /hélice/.test(lado()?.sub), lado());
+    // As peças estão onde o caderno diz
+    const acha = (site, id) => g.pois.loot.filter((l) => l.o.id === site).reduce((n, l) => n + l.items.filter((q) => q[0] === id).reduce((a, q) => a + q[1], 0), 0);
+    H.ok('correia e galões na pista, com bancada de verdade ao lado', acha('pista', 'correia') === 1 && acha('pista', 'gasolina') >= 2 && g.build.list.some((b) => b.k === 'bancada' && b.fixed && Math.hypot(b.x - sitio.x, b.z - sitio.z) < 8), [acha('pista', 'correia'), acha('pista', 'gasolina')]);
+    const e = g.world.meta.sites.estacao;
+    g.pois.sync(e.x, e.z);
+    H.ok('velas na estação da serra', acha('estacao', 'vela') === 2, acha('estacao', 'vela'));
+    g.pois.sync(sitio.x, sitio.z);
+    H.ok('a hélice sai da bancada', __RC.some((r) => r.out === 'helice' && r.st === 'bancada'));
+    const perto = (dx, dz) => {
+      const p = u.pt(dx, 0, dz, new g.camera.position.constructor()), q = u.pt(0, 0.8, dz * 0.4, new g.camera.position.constructor());
+      H.at(p.x, p.z, Math.atan2(q.x - p.x, q.z - p.z));
+      H.run(20);
+      g.inter.scan();
+      return g.inter.cur?.text || '';
+    };
+    H.ok('sem peças, diz quantas faltam', /faltam 7/.test(perto(0.9, -1.9)), g.inter.cur?.text);
+    H.ok('e não deixa pilotar', !/Pilotar/.test(perto(1.4, 0.3)) && !/Pilotar/.test(g.inter.alt?.text || ''), [g.inter.cur?.text, g.inter.alt?.text]);
+    for (const [k, n] of [['helice', 1], ['vela', 2], ['correia', 1], ['couro', 3], ['gasolina', 2]]) g.inv.add(k, n);
+    H.ok('com tudo na mochila, o diário manda levar até o motor', /Leve até o motor/.test(lado().sub), lado().sub);
+    const antes = JSON.stringify(u.pe);
+    perto(0.9, -1.9);
+    for (let i = 0; i < 9 && u.falta; i++) {
+      H.tap('interact');
+      H.until(() => !g.busy, 500);
+      H.run(8);
+    }
+    H.ok('as sete peças entram uma a uma', !u.falta && !u.velho && u.hp === u.E.hp && antes !== JSON.stringify(u.pe) && avisos.some((t) => /pronto para voar/.test(t)), [u.falta, u.velho, u.hp]);
+    H.ok('e somem da mochila', !g.inv.count('helice') && !g.inv.count('vela') && !g.inv.count('couro'));
+    for (let i = 0; i < 2; i++) {
+      g.inter.scan();
+      if (/Abastecer/.test(g.inter.cur?.text)) H.tap('interact');
+      H.until(() => !g.busy, 400);
+      H.run(8);
+    }
+    H.ok('dois galões enchem dez litros', Math.abs(S.gas - 10) < 0.01, S.gas);
+    H.ok('pronto, oferece pilotar', perto(1.4, 0.3) === 'Pilotar o ultraleve', g.inter.cur?.text);
+    H.tap('interact');
+    H.run(90);
+    H.ok('sobe e o motor pega na corda', V.dono === u && S.liga && S.rpm > 700, [!!V.dono, S.rpm]);
+    H.ok('parado e sem acelerar, não sai do lugar', Math.abs(S.v) < 0.25, S.v);
+    H.key('attack', 1);
+    let t = 0;
+    while (t < 14 && !S.voa) {
+      H.run(6);
+      t += 0.1;
+      H.key('down', S.v > 11.4);
+    }
+    const x = u.pos.x;
+    H.ok('com motor todo decola dentro da faixa', S.voa && x < 700 && t < 9, [t, x]);
+    H.run(60);
+    H.key('down', 0);
+    H.run(420);
+    H.ok('e sobe', S.voa && S.alt > 14 && u.hp > u.E.hp - 1, [S.alt, u.hp]);
+    H.ok('o objetivo fica cumprido', lado()?.done, lado());
+    V.larga();
+  }],
+  ['ultraleve: vira para os dois lados, plana sem motor, pousa contra o vento e continua voando depois de carregar', async (H, g) => {
+    H.low();
+    H.hora(9);
+    const V = g.veic, W = g.weather, U = __U.uWind.value, up = W.update, avisos = [];
+    __bus.on('toast', (e) => avisos.push(e.t));
+    W.set('limpo', 9);
+    W.settle();
+    let de = 1.571 + Math.PI;
+    W.update = function (...a) {
+      up.apply(this, a);
+      U.x = Math.sin(de);
+      U.y = Math.cos(de);
+      this.wind = 0.22;
+    };
+    const solta = (x, z, yaw, alto, gas = 8) => {
+      H.at(x, z, yaw);
+      H.run(20);
+      const y = Math.max(g.world.heightAt(x, z), g.waterY(x, z)), v = V.cria('ultraleve', x, y + alto, z, yaw, { meu: 1, gas, pe: { helice: 1, vela: 2, correia: 1, couro: 3 } });
+      V.monta(v, true);
+      v.rb.setLinvel({ x: Math.sin(yaw) * 15, y: 0, z: Math.cos(yaw) * 15 }, true);
+      v.lv.set(Math.sin(yaw) * 15, 0, Math.cos(yaw) * 15);
+      Object.assign(v.S, { va: 15, voa: true, liga: true, rpm: 4000, gasA: 0.6 });
+      return v;
+    };
+    let v = solta(-600, 80, 0, 60), S = v.S;
+    H.run(60);
+    H.ok('largado no ar, voa', S.voa && V.dono === v, S.alt);
+    const gira = (lado) => {
+      const a = S.rumo;
+      H.key(lado, 1);
+      H.run(110);
+      H.key(lado, 0);
+      H.run(40);
+      return Math.atan2(Math.sin(S.rumo - a), Math.cos(S.rumo - a));
+    }, e = gira('left'), d = gira('right');
+    H.ok('vira para os dois lados', e > 0.35 && d < -0.35, [e, d]);
+    const y0 = v.pos.y;
+    H.key('attack', 1);
+    H.run(420);
+    H.key('attack', 0);
+    H.ok('mais motor faz subir', S.gasA > 0.97 && v.pos.y > y0 + 6, [S.gasA, v.pos.y - y0]);
+    H.key('down', 1);
+    H.run(240);
+    H.ok('nariz alto demais não derruba com motor cheio', S.voa && S.va > v.E.asa.v[0] * 0.8, [S.va, S.alt]);
+    H.key('down', 0);
+    H.run(120);
+    const q = { g: S.gasA, y: v.pos.y, va: S.va, gas: S.gas }, d1 = JSON.parse(JSON.stringify(__save.collect(g)));
+    __save.restore(g, d1);
+    H.run(20);
+    v = V.list.find((o) => o.k === 'ultraleve' && o.id !== 'ultra1');
+    S = v.S;
+    H.ok('carregar no ar mantém voo, altura, motor e combustível', V.dono === v && S.voa && S.liga && Math.abs(v.pos.y - q.y) < 4 && Math.abs(S.gasA - q.g) < 0.1 && S.va > 9 && Math.abs(S.gas - q.gas) < 0.1, [S.voa, S.liga, v.pos.y - q.y, S.gasA, S.va, S.gas]);
+    // Sem combustível: o motor morre e a asa continua planando
+    S.gas = 0.001;
+    H.run(90);
+    H.ok('sem gasolina o motor apaga', !S.liga, S.rpm);
+    const a = { x: v.pos.x, y: v.pos.y, z: v.pos.z };
+    for (let i = 0; i < 40 && S.voa && S.alt > 6; i++) H.run(15);
+    const anda = Math.hypot(v.pos.x - a.x, v.pos.z - a.z), cai = a.y - v.pos.y;
+    H.ok('e plana: anda bem mais do que cai', cai > 2 && anda / cai > 3.2, [anda, cai, anda / cai]);
+    V.larga();
+    V.remove(v);
+    // Pouso na faixa, contra o vento
+    g.surv.hp = 100;
+    v = solta(596, -260, 1.571, 9);
+    S = v.S;
+    S.gasA = 0;
+    H.pop();
+    for (let i = 0; i < 160 && (S.voa || Math.abs(S.v) > 0.4); i++) {
+      H.key('down', S.voa && S.alt < 3.2);
+      H.key('block', !S.voa);
+      H.run(8);
+    }
+    H.key('down', 0);
+    H.key('block', 0);
+    H.ok('pousa inteiro, sem machucar, e freia dentro da faixa', V.dono === v && !S.voa && Math.abs(S.v) < 0.6 && v.hp > v.E.hp - 1 && g.surv.hp > 99 && v.pos.x < 708, [S.voa, S.v, v.hp, g.surv.hp, v.pos.x]);
+    H.ok('o pouso tem som', H.pop(['veic']).some((o) => o[1].nome === 'pouso'));
+    H.tap('interact');
+    H.run(60);
+    H.ok('no chão dá para descer, e o motor apaga', !V.dono && !S.liga, [!!V.dono, S.liga]);
+    V.remove(v);
+    // Mar: afoga o motor, boia e quem pilota sai nadando
+    v = solta(158, 743, 0, 5);
+    S = v.S;
+    S.gasA = 0;
+    for (let i = 0; i < 120 && (V.dono || S.voa); i++) H.run(10);
+    H.run(120);
+    H.ok('no mar o motor afoga e dá para sair nadando', !S.liga && (!V.dono || (H.tap('interact'), H.run(60), !V.dono)) && g.player.ctrl.swim && !g.dead, [S.liga, !!V.dono, g.player.ctrl.swim]);
+    H.ok('e o aparelho boia', Math.abs(v.pos.y - g.waterY(v.pos.x, v.pos.z)) < 1.6, v.pos.y);
+    W.update = up;
+  }],
+  ['cada aparelho de voo mostra o painel dele e só os botões que usa', async (H, g) => {
+    H.low();
+    H.hora(11);
+    __ui.enter();
+    g.input.lastTouch = true;
+    const V = g.veic, vistos = () => [...document.querySelectorAll('.painelV > *')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 10);
+    for (const [k, diz, o] of [['planador', /km\/h/, {}], ['balao', /para cima/, {}], ['ultraleve', /rpm/, { gas: 5, pe: { helice: 1, vela: 2, correia: 1, couro: 3 } }]]) {
+      H.at(-632, 184, 0.9);
+      const v = V.poe(k, -632, 184, 0.9, { meu: 1, ...o });
+      H.run(10);
+      V.monta(v, true);
+      __frame(20);
+      const p = vistos(), r = p[0]?.getBoundingClientRect();
+      H.ok(`${k}: um painel só, o dele`, p.length === 1 && diz.test(p[0].textContent), p.map((e) => e.textContent.replace(/\s+/g, ' ')));
+      H.ok(`${k}: cabe na tela`, r && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1, r && [r.left, r.right, r.bottom, innerWidth, innerHeight]);
+      // Nenhum texto do painel por cima de outro texto ou selo
+      const T = [...p[0].querySelectorAll('text')].filter((e) => e.textContent.trim()).map((e) => [e, e.getBoundingClientRect()]), toca = [];
+      for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) {
+        const [, a] = T[i], [, b] = T[j], w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (w > 1.5 && h > Math.min(a.height, b.height) * 0.4) toca.push([T[i][0].textContent, T[j][0].textContent, w, h]);
+      }
+      H.ok(`${k}: nenhum número por cima do outro`, !toca.length, toca);
+      V.larga();
+      V.remove(v);
+      __frame(6);
+    }
+    H.ok('a pé, nenhum painel', !vistos().length, vistos().length);
+  }],
+  ['birutas: pano que obedece ao vento, de pé ao lado de cada decolagem, e vão para o mapa', async (H, g) => {
+    H.low();
+    H.hora(11);
+    g.weather.set('limpo', 9);
+    g.weather.settle();
+    const B = g.birutas, avisos = [];
+    __bus.on('toast', (e) => avisos.push(e.t));
+    H.ok('são nove, em terra firme e fora de árvore', B.lista.length === 9 && B.lista.every((b) => {
+      let perto = 0;
+      g.veg.treesNear(b.x, b.z, 1.2, () => perto++);
+      g.veg.rocksNear(b.x, b.z, 0.9, () => perto++);
+      return b.y > 1 && !perto && !(g.world.waterLevel(b.x, b.z) > b.y);
+    }), B.lista.map((b) => [b.id, b.y]));
+    for (const b of [B.lista[0], B.lista[8]]) {
+      H.at(b.x + 40, b.z, -1.57);
+      H.run(40);
+      H.ok(`${b.id}: de longe já está desenhada, mas ainda não no mapa`, B.pano.visible && B.pano.count >= 1 && !B.vista(b.id), [B.pano.count, B.vista(b.id)]);
+      H.at(b.x + 3, b.z + 2, -1.57);
+      H.run(60);
+      H.ok(`${b.id}: ao pé dela, marca a decolagem`, B.vista(b.id) && avisos.some((t) => /decola/.test(t)), avisos);
+      const q = g.phys.cast(b.x + 3, b.y + 1.4, b.z, -1, 0, 0, 4);
+      H.ok(`${b.id}: o poste é sólido`, q && Math.abs(q.d - 2.94) < 0.15, q?.d);
+    }
+    const d = JSON.parse(JSON.stringify(__save.collect(g)));
+    g.veic.sabe.clear();
+    __save.restore(g, d);
+    H.run(5);
+    H.ok('o que foi visto fica no salvamento', B.vista('b_pista') && B.vista('b_margem') && !B.vista('b_serra'));
+    H.at(-600, 215, 0);
+    H.run(60);
+    H.ok('longe de todas, nada é desenhado', !B.pano.visible && !B.pano.count, B.pano.count);
+    // A faixa da pista está livre para as rodas e as asas
+    let n = 0;
+    for (let x = 610; x <= 700; x += 6) {
+      g.veg.treesNear(x, -260, 5.2, () => n++);
+      g.veg.rocksNear(x, -260, 3, () => n++);
+    }
+    H.ok('nenhuma árvore ou rocha na faixa de decolagem', !n, n);
+  }],
 ];

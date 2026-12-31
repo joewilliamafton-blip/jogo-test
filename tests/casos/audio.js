@@ -13,7 +13,7 @@ export default [
     const mudos = [...ev].filter((e) => !r.s.includes(e) && !r.q.includes(e)), mortos = [...r.s, ...r.q].filter((e) => !ev.has(e)), ui = new Set([...txt[raiz + 'ui/ui.js'].matchAll(/'([a-z]+)'/g), ...Object.values(txt).join('\n').matchAll(/sfx\('([a-z]+)'\)/g)].map((m) => m[1]));
     ok(`${ev.size} eventos do jogo têm som ou estão na lista de silêncio`, !mudos.length, mudos);
     ok('nenhum som espera um evento que não existe', !mortos.length, mortos);
-    const orfaos = r.n.filter((n) => !(n.startsWith('m_') ? som.includes(n.slice(2)) : n.startsWith('ui_') ? ui.has(n.slice(3)) || som.includes(n) : n.startsWith('passo_') ? som.includes(n.slice(6)) : new RegExp(`['.\\s]${n}['\\s:.,]`).test(som) || Object.values(txt).some((t) => t.includes(`snd: '${n}'`))));
+    const orfaos = r.n.filter((n) => !(n.startsWith('m_') ? som.includes(n.slice(2)) : n.startsWith('ui_') ? ui.has(n.slice(3)) || som.includes(n) : n.startsWith('passo_') ? som.includes(n.slice(6)) : new RegExp(`['.\\s]${n}['\\s:.,]`).test(som) || Object.values(txt).some((t) => t.includes(`snd: '${n}'`) || t.includes(`pega: '${n}'`))));
     ok(`${r.n.length} sons do banco têm uso`, !orfaos.length, orfaos);
     return res;
   }, { fora: true, ...Q }],

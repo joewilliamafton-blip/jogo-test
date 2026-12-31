@@ -10,6 +10,9 @@ export const Q = 512; // mapas auxiliares, 4 m por amostra
 export const MAT = { SAND: 0, DUNE: 1, GRASS: 2, FOREST: 3, DIRT: 4, MUD: 5, SNOW: 6, ICE: 7, ASH: 8, RED: 9, CRYSTAL: 10, GRAVEL: 11 };
 export const BIOME = { OCEAN: 0, BEACH: 1, JUNGLE: 2, MEADOW: 3, DARK: 4, CRYSTAL: 5, SNOW: 6, VOLCANO: 7, DESERT: 8, RED: 9, WATER: 10, ICE: 11 };
 
+// Lugares que entraram depois do mapa assado: id, x, z, raio. Ficam sobre o relevo como ele é
+export const NOVOS = [['pista', 616, -246, 13]];
+
 export class WorldData {
   async load(bytes, tick) {
     const pk = new Pack(bytes);
@@ -76,6 +79,7 @@ export class WorldData {
       }
     }
     applyScars(this);
+    for (const [id, x, z, r] of NOVOS) this.meta.sites[id] ??= { x, z, y: +this.heightAt(x, z).toFixed(2), r };
     await tick(1);
     return this;
   }

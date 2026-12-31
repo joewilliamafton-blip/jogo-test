@@ -231,7 +231,7 @@ export const ANIMA = {
     const S = V.S, P = V.partes, d = dt || 1, A = V.E.asa.v, q = S.quer ?? A[1], f = q > A[1] ? (q - A[1]) / (A[2] - A[1]) : (q - A[1]) / (A[1] - A[0]), ok = !V.falta || (V.pe?.helice || 0) > 0;
     // Asa solta em cima do triciclo: barra puxada contra o peito abaixa o nariz dela, empurrada levanta, e para o lado ela deita antes do resto
     S.aP = damp(S.aP ?? 0.17, !V.dono ? 0.17 : S.voa ? f * (f > 0 ? 0.10 : 0.09) + S.estol * 0.05 : 0.04 - 0.12 * Math.max(0, V.e.sobe || 0), 6, d);
-    S.aR = damp(S.aR ?? 0, V.dono ? -(V.e.vira || 0) * (S.voa ? 0.15 : 0.05) + Math.sin((V.tv = (V.tv || 0) + dt) * 2.3) * 0.006 : 0, 6, d);
+    S.aR = damp(S.aR ?? 0, V.dono ? -(V.e.vira || 0) * (S.voa ? 0.12 : 0.05) + Math.sin((V.tv = (V.tv || 0) + dt) * 2.3) * 0.006 : 0, 6, d);
     P.asa.rotation.set(S.aP, 0, S.aR, 'YXZ');
     P.garfo.rotation.y = S.giro;
     // Girando depressa, a hélice vira um disco

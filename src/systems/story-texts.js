@@ -118,6 +118,22 @@ VELAS: no farol, na mesa da casa. No seco, para não enferrujar.
 COMBUSTÍVEL: o que sobrou na praia do Albatroz. Um galão no acampamento, outro no gerador do farol.
 
 Se você juntar tudo, ele é seu. Na descida, puxe o freio de mão.` },
+  pista: { title: 'Caderno de voo', who: N, text: `18 de dezembro de 1978.
+
+Os urubus do Areal sobem sem bater asa: onde eles giram, o ar quente sobe. Quis ver isso de perto e montei esta pista.
+
+A asa veio dobrada no porão do Albatroz. O motor é do kart do meu irmão, que ainda não deu falta. O comandante Pires jurou que aquilo não saía do chão. Saiu onze vezes. Na décima segunda, a hélice achou uma pedra.
+
+O que falta para voar de novo:
+
+HÉLICE: tábuas coladas com resina e cobre nas pontas. Dá para fazer nesta bancada.
+CORREIA: a reserva está na caixa, aqui na sombra.
+VELAS: levei as duas para a estação da serra. No frio seco não enferrujam.
+ASA: três remendos de couro.
+
+Motor todo, corra reto entre as pedras brancas e só então levante o nariz. Na volta, pouse contra o vento e olhe a biruta.
+
+Deixei birutas iguais a esta nos morros de onde dá para saltar com a asa-delta. Procure o pano laranja.` },
   mirante: { title: 'Do alto do mirante', who: I, text: `Daqui se vê quase tudo. A luneta é da Noemi, por favor não tirem do lugar.
 
 Contei quatro bocas de caverna: uma na praia do sul, uma no bosque violeta, uma na neve e uma ao pé do vulcão.

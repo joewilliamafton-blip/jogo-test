@@ -313,6 +313,7 @@ export const SOUNDS = {
   water: (e, A) => A.play('rega', at(e, 3, 50, { wait: 0.4 })),
   fill: (e, A) => A.play('encher', at(e, 3, 45, { wait: 0.4 })),
   cropHarvest: (e, A) => A.play('arranca', at(e, 3, 45, { v: 1.1 })),
+  biruta: (e, A) => A.play('ui_aviso', { bus: 'ui', wait: 0.4 }),
   cropReady: (e, A) => e.p && A.play('ui_aviso', { bus: 'ui', cd: 1 }),
   cropDead: (e, A) => e.p?.x !== undefined && A.play('folhagem', at(e.p, 2.5, 30, { v: 0.6, rate: 0.8 })),
   nibble: (e, A) => A.play('pasta', at(e, 3, 50, { cd: 0.4 })),

@@ -84,6 +84,13 @@ export function pasHelice(g, R, o = {}) {
     return [s * (x * Math.cos(t) - z * Math.sin(t)), s * r, x * Math.sin(t) + z * Math.cos(t)];
   };
   for (const s of [1, -1]) {
+    if (s < 0 && o.quebra) {
+      // Pá partida: a madeira abre em lascas
+      const q = o.quebra, f = (u) => q * (0.80 + 0.13 * Math.sin(u * 19) + 0.10 * Math.sin(u * 43 + 1));
+      g.set(o.cor || NOGAL, L.GRAIN, 0.5).sheet(16, 8, (u, v) => pt(u, v * f(u), s), { rect: [0, 0, 1, 2.4] });
+      g.set(CLARA, L.GRAIN, 1).sheet(16, 1, (u, v) => { const a = pt(u, f(u), s), b = pt(0.25, q * 0.80, s); return a.map((k, i) => k + (b[i] - k) * v); }, { two: true, rect: [0, 0, 1, 0.3] });
+      continue;
+    }
     g.set(o.cor || NOGAL, L.GRAIN, 0.42).sheet(12, 18, (u, v) => pt(u, v * 0.88, s), { rect: [0, 0, 1, 5] });
     g.set(o.ponta || CLARA, L.BRUSHED, 0.4, o.ponta ? 0 : 0.8).sheet(12, 5, (u, v) => pt(u, 0.88 + v * 0.12, s), { rect: [0, 0, 1, 1] });
   }

@@ -86,6 +86,11 @@ export default [
     __RC.forEach((r) => junta(r.need));
     Object.values(__B).forEach((b) => junta(b.need));
     Object.values(__CASA).forEach((p) => Object.values(p.need).forEach(junta));
+    // Peças e combustível: entram nos veículos (o conserto é conferido em veiculos.js, ar.js e barcos.js)
+    for (const v of Object.values(__VEIC)) {
+      Object.keys(v.pecas || {}).forEach((k) => usa.add(k));
+      if (v.motor && v.bocal) usa.add('gasolina');
+    }
     // Munição: gasta por uma arma (o disparo e a perda da flecha são conferidos em arco.js)
     if (__I.arco?.tool) usa.add('flecha');
     const parados = Object.keys(__I).filter((k) => !usa.has(k) && !['food', 'use', 'tool', 'wear', 'seed', 'bait', 'key'].some((p) => __I[k][p]));

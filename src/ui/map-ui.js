@@ -221,6 +221,7 @@ export class MapUI {
     for (const q of X.places) if (X.seen.has(q.id)) add('', q.g, zk > 2 ? q.name : '', q.x, q.z);
     for (const b of g.build.list) if (b.k === 'cama' && !b.fixed) add('lar', 'acampamento', zk > 3 ? 'Meu acampamento' : '', b.x, b.z);
     for (const v of g.veic.list) if (v.visto) add('veic', SINAL[v.E.tipo], zk > 2.4 ? v.E.nome : '', v.pos.x, v.pos.z);
+    for (const b of g.birutas.lista) if (g.birutas.vista(b.id) && !(b.id === 'b_pista' && X.seen.has('pista'))) add('mini', 'biruta', zk > 3 ? 'Decolagem' : '', b.x, b.z);
     for (const p of X.pins) add('pino', 'bandeira', '', p.x, p.z);
     const o = g.story?.target?.();
     if (o) add('rota', 'alfinete', zk > 2 ? 'Objetivo' : '', o.x, o.z);

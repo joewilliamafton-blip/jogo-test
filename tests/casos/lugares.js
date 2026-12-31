@@ -51,7 +51,7 @@ export default [
     g.god = true;
     const B = g.build, F = B.list.filter((b) => b.fixed), conta = {};
     for (const b of F) conta[b.k] = (conta[b.k] || 0) + 1;
-    H.ok('camas, fornos, bancadas, fogueiras e caixa estão na ilha', conta.cama === 4 && conta.forno === 3 && conta.bancada === 2 && conta.fogueira === 5 && conta.caixa === 1, conta);
+    H.ok('camas, fornos, bancadas, fogueiras e caixa estão na ilha', conta.cama === 4 && conta.forno === 3 && conta.bancada === 3 && conta.fogueira === 6 && conta.caixa === 1, conta);
     const txt = () => [g.inter.cur, g.inter.alt].filter(Boolean).map((t) => t.text).join(' | ');
     for (const b of F) {
       const site = [...g.pois.sites.keys()].find((k) => String(b.id).startsWith(k)) || '';

@@ -16,6 +16,7 @@ export const PLACES = {
   mirante: { name: 'Mirante do Meio', sub: 'Dá para ver quase a ilha toda daqui.', g: 'bandeira', r: 26 },
   naufragio: { name: 'Naufrágio do Albatroz', sub: 'Um cargueiro antigo encalhado na areia.', g: 'aviao', r: 36 },
   cabana: { name: 'Cabana da margem', sub: 'Alguém morou aqui por muito tempo.', g: 'casa', r: 28 },
+  pista: { name: 'Pista da Noemi', sub: 'Onze pousos e uma hélice quebrada.', g: 'biruta', r: 34 },
 };
 export const CAVES = {
   c_violeta: { name: 'Gruta Violeta', sub: 'Os cristais iluminam o caminho.', g: 'caverna', r: 14 },
