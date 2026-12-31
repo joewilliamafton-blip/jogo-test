@@ -142,7 +142,7 @@ export const VEIC = {
     vaos: [[0, 1.95, -0.15, 4.75, 0.42, 1.5], [0, 0.75, -0.6, 0.72, 0.6, 1.0]],
     asa: { area: 18, cd0: 0.045, k: 0.078, cmax: 1.5, v: [7.8, 10, 17], vira: 0.76, inc: PLAN.inc }, corre: { v: [2.2, 4.6, 6.4], a: 5.5, custo: 5 },
     vau: 0.5, dica: 'Vista a asa no alto, corra ladeira abaixo contra o vento e ela decola sozinha. Para trás freia e pousa macio.', conserto: 'corda',
-    assento: [0, -0.42, -0.10], saida: [[0, 0, 2.3], [0.9, 0, 2.1], [-0.9, 0, 2.1], [0, 0, -2.7], [2.4, 0, 1.2], [-2.4, 0, 1.2]], entra: [0, 0.9, 0.1, 2.3],
+    assento: [0, -0.42, -0.10], saida: [[0, 0, 2.3], [0.9, 0, 2.1], [-0.9, 0, 2.1], [0, 0, -2.7], [2.4, 0, 1.2], [-2.4, 0, 1.2]], entra: [0, 0.9, 0.1, 3],
     cam: { alt: 0.75, dist: 6.6, olho: -0.24 }, som: 'planador',
   },
   jipe: {

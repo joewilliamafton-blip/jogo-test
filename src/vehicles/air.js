@@ -251,6 +251,10 @@ function pousa(V, lv, H) {
       V.evento('recorde', { m: D });
       V.avisa(`Voo mais longo: ${Math.round(D)} metros`, 'good');
     } else V.avisa(`Pouso feito: ${Math.round(D)} metros de voo`, 'good');
+    if (!g.veic.sabe.has('termica')) {
+      g.veic.sabe.add('termica');
+      V.avisa('Urubus girando no céu mostram onde o ar quente sobe', 'info');
+    }
   }
   return false;
 }

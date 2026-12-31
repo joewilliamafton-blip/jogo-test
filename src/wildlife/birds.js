@@ -7,6 +7,7 @@ import { BIOME as B } from '../world/world-data.js';
 import { SPECIES } from '../world/tree-models.js';
 import { FX } from '../world/particles.js';
 import { bus } from '../utils/events.js';
+import { sol, termica } from '../vehicles/ares.js';
 import { angDiff, approach, clamp, damp, lerp, rnd, smoothstep, turnTo, TAU } from '../utils/math.js';
 
 const K = {
@@ -70,8 +71,14 @@ export class Birds {
         if (k === 'gaivota' && !(bi === B.BEACH && y > 0.3 && y < 1.9)) continue;
         if (k === 'arara' && !(bi === B.JUNGLE && Math.random() < 0.7)) continue;
         if (k === 'inhambu' && !((bi === B.JUNGLE || bi === B.MEADOW || bi === B.DARK) && y > 1 && W.waterLevel(x, z) < y && W.slopeAt(x, z) < 0.5)) continue;
-        if (k === 'urubu' && !(bi === B.VOLCANO || bi === B.DESERT || bi === B.RED || (bi === B.MEADOW && Math.random() < 0.15))) continue;
-        this.spawn(k, x, z, n);
+        // Urubu gira em cima do ar quente: serve de aviso para quem voa de planador
+        const T = k === 'urubu' ? termica(g, x, z, 190) : null;
+        if (k === 'urubu' && !(T && T.f * sol(g) > 0.5 && (bi === B.VOLCANO || bi === B.DESERT || bi === B.RED || (bi === B.MEADOW && Math.random() < 0.4)))) continue;
+        const f = this.spawn(k, T ? T.x : x, T ? T.z : z, n);
+        if (T) {
+          f.r = T.r * 0.9;
+          f.fixo = true;
+        }
         break;
       }
     }
@@ -195,7 +202,7 @@ export class Birds {
         // De vez em quando levantam voo sozinhas
         if (f.t > f.T && f.k !== 'inhambu' && f.b.every((b) => b.st === 'perch') && !(g.sky.night > 0.5)) this.takeoff(f, f.x + rnd(-1, 1), f.z + rnd(-1, 1));
       } else if (f.t > f.T && f.k !== 'urubu') this.land(f);
-      if (f.k === 'urubu') {
+      if (f.k === 'urubu' && !f.fixo) {
         f.x += Math.sin(this.t * 0.013 + f.ph) * dt * 0.8;
         f.z += Math.cos(this.t * 0.011 + f.ph) * dt * 0.8;
       }
