@@ -23,7 +23,7 @@ export function passoTerra(V, dt) {
   _r.set(1, 0, 0).applyQuaternion(_q);
   _u.set(0, 1, 0).applyQuaternion(_q);
   _f.set(0, 0, 1).applyQuaternion(_q);
-  const vf = lv.x * _f.x + lv.y * _f.y + lv.z * _f.z, M = V.massa, molhado = g.weather.wet ?? g.weather.rain ?? 0;
+  const vf = lv.x * _f.x + lv.y * _f.y + lv.z * _f.z, M = V.massa, molhado = g.weather.wetness || 0;
   S.v = vf;
   S.solo = 0;
   S.desliza = 0;
@@ -32,7 +32,9 @@ export function passoTerra(V, dt) {
   S.giro += clamp(dg, -mx, mx);
   // Primeiro as molas: a carga de cada roda decide o atrito
   let soma = 0;
-  const topo = R + (E.repouso ?? 0) + E.curso * 0.5, L = topo + E.curso * 0.5 + R * 0.0;
+  // Parado, a mola cede 'sag' e a origem do veículo fica exatamente no chão
+  const topo = R + (E.repouso ?? 0) + E.curso * 0.5, sag = (M * 9.81) / (W.length * E.mola), L = topo + sag;
+  S.sag = sag;
   for (const w of W) {
     _a.set(w.x, 0, w.z).applyQuaternion(_q);
     const ox = p.x + _a.x + _u.x * topo, oy = p.y + _a.y + _u.y * topo, oz = p.z + _a.z + _u.z * topo;

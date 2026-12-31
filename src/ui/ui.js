@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import { bus } from '../utils/events.js';
 import { damp, smoothstep } from '../utils/math.js';
 import { $, sty, txt } from './dom.js';
+import { PainelVeiculo } from './vehicle-hud.js';
 import { Hud, clock } from './hud.js';
 import { Touch } from './mobile-ui.js';
 import { BuildBar } from './build-bar.js';
@@ -31,6 +32,7 @@ export class UI {
     this.auto = 0;
     this.tt = 0;
     this.hud = new Hud(g, this);
+    this.dir = new PainelVeiculo(g, this);
     this.touch = new Touch(g, this);
     this.bar = new BuildBar(g, this);
     this.panel = new Panel(g, this);
@@ -492,6 +494,7 @@ export class UI {
     }
     if (this.frozen > 0) this.frozen--;
     this.hud.update(dt);
+    this.dir.update(dt);
     this.touch.update();
     this.bar.update();
     this.panel.update(dt);

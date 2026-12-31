@@ -1,5 +1,5 @@
 // Ajudas mínimas para montar e atualizar a interface sem retrabalho do navegador.
-import { glyph } from './glyphs.js';
+import { glyph, G } from './glyphs.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -56,4 +56,4 @@ export function gly(e, n) {
     e.innerHTML = glyph(n);
   }
 }
-export { glyph };
+export { glyph, G };

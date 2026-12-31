@@ -37,7 +37,7 @@ export class Veiculo {
     if (this.inv && o.c) this.inv.load(o.c);
     this.dono = null;
     this.tomba = false;
-    this.S = { v: 0, giro: 0, volante: 0, solo: 0, N: 0, chute: 0, chutes: 0, ar: 0, vy: 0, rpm: 0, marcha: 1, troca: 0, gas: o.gas ?? 0, calor: 0.15, liga: false, farol: !!o.farol, freio: 0, inc: 0, lado: 0, desliza: 0, km: o.km ?? 0, solta: 0 };
+    this.S = { v: 0, giro: 0, volante: 0, solo: 0, N: 0, chute: 0, chutes: 0, ar: 0, vy: 0, rpm: 0, marcha: 1, troca: 0, gas: o.gas ?? 0, calor: 0.15, liga: false, farol: !!o.farol, freio: 0, inc: 0, lado: 0, desliza: 0, km: o.km ?? 0, recorde: o.rec ?? 0, solta: 0 };
     this.e = { acel: 0, freio: 0, vira: 0, mao: false, chuta: false };
     this.rodas = E.contatos.map((c) => ({ ...c, comp: 0, N: 0, vel: 0, ang: 0, toca: false, desliza: 0, solo: 'grass', px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vx: 0, vy: 0, vz: 0 }));
     this.massa = E.massa;
@@ -249,6 +249,20 @@ export class Veiculo {
     S.freio = damp(S.freio, this.e.freio || (this.e.mao && this.dono) ? 1 : 0, 12, dt);
     S.volante = damp(S.volante, S.giro * (this.E.volta ?? 3.4), 18, dt);
     S.km += Math.abs(S.v) * dt * (this.firme ? 0 : 1);
+    // Descida da vez, para quem não tem motor: vale do embalo até parar
+    if (this.E.chuta && this.dono) {
+      if (S.v > 1.2) {
+        S.descida = (S.descida || 0) + S.v * dt;
+        S.quieto = 0;
+      } else if ((S.quieto = (S.quieto || 0) + dt) > 1.2 && S.descida) {
+        if (S.descida > (S.recorde || 0) + 1 && S.descida > 20) {
+          S.recorde = S.descida;
+          this.evento('recorde', { m: S.descida });
+          this.avisa(`Nova descida recorde: ${Math.round(S.descida)} metros`, 'good');
+        }
+        S.descida = 0;
+      }
+    }
     this.gira(this.firme ? 0 : dt);
     if (!this.firme && perto < 45) this.rastro(dt);
     if (this.brilho) {
@@ -301,7 +315,7 @@ export class Veiculo {
       const em = PECAS[this.k].soltas.roda.em;
       this.rodas.forEach((w, i) => {
         w.ang = (w.ang + (w.vel / E.r) * dt) % (Math.PI * 2);
-        const y = (E.repouso ?? 0) - E.curso * 0.5 + (w.toca ? w.comp : 0) + E.r - (w.toca ? 0 : 0.03);
+        const y = E.r - (S.sag || 0) + (w.toca || this.firme ? w.comp : 0);
         w.y = dt ? damp(w.y ?? E.r, clamp(y, E.r - E.curso * 0.6, E.r + E.curso * 0.6), 22, dt) : (w.y ?? E.r);
         _q.setFromEuler(_e.set(w.ang, w.guia ? S.giro : 0, 0, 'YXZ'));
         const some = this.semRoda?.includes(i) ? 0.0001 : 1;
@@ -326,7 +340,7 @@ export class Veiculo {
   }
   save() {
     const p = this.b.p1, q = this.b.q1, r = (v) => +v.toFixed(3), S = this.S;
-    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, km: Math.round(S.km), c: this.inv ? this.inv.save() : undefined };
+    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined };
   }
   remove() {
     this.desmonta3d();

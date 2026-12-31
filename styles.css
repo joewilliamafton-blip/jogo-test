@@ -156,6 +156,39 @@ body.obrando .atalhos { visibility: hidden; }
 .obra .casa em i.on { background: var(--colete); }
 @media (pointer: coarse) { .obra u { display: none; } }
 
+/* ---- Painel de quem dirige: no lugar dos atalhos ---- */
+body.dirigindo .atalhos { visibility: hidden; }
+.painelV { position: absolute; left: 50%; bottom: calc(var(--sb) + var(--u) * 6); transform: translateX(-50%); pointer-events: none; }
+.painelV svg { display: block; height: auto; overflow: visible; }
+.painelV .fundo { fill: rgba(14, 15, 17, .66); stroke: rgba(245, 244, 239, .20); stroke-width: 1; }
+.painelV text { fill: var(--sal); text-anchor: middle; font-family: B612, 'Trebuchet MS', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.painelV .num { font-weight: 700; }
+.painelV .leve { fill: var(--nevoa); }
+.painelV .esq { text-anchor: start; }
+.painelV .dir { text-anchor: end; font-weight: 700; }
+.painelV .novo { fill: var(--colete); }
+.painelV .fino, .painelV .risco, .painelV .grade, .painelV .linha, .painelV .patim, .painelV .calha, .painelV .medida, .painelV .perigo { fill: none; stroke: rgba(245, 244, 239, .42); stroke-width: 1.300; stroke-linecap: round; stroke-linejoin: round; }
+.painelV .risco { stroke-linecap: butt; }
+.painelV .forte { stroke: var(--sal); stroke-width: 1.800; }
+.painelV .grade { stroke-width: 3.400; stroke: rgba(245, 244, 239, .24); }
+.painelV .perigo { stroke: var(--coral); stroke-width: 3; stroke-linecap: butt; }
+.painelV .linha { stroke: rgba(245, 244, 239, .55); stroke-dasharray: 3 3; }
+.painelV .patim { stroke: var(--sal); stroke-width: 2.400; }
+.painelV .cheio { fill: var(--sal); }
+.painelV .calha { stroke-width: 5; stroke: rgba(245, 244, 239, .16); }
+.painelV .medida { stroke-width: 5; stroke: var(--sal); }
+.painelV .medida.mal { stroke: var(--coral); }
+.painelV .pont { fill: var(--colete); }
+.painelV .cubo { fill: var(--sal); }
+.painelV .alav { fill: var(--colete); }
+.painelV .selo { fill: none; stroke: currentColor; color: rgba(245, 244, 239, .30); stroke-width: 1.900; stroke-linecap: round; stroke-linejoin: round; }
+.painelV .selo.on { color: var(--colete); }
+.painelV .selo.mal { color: var(--coral); }
+.cima .mala { display: none; }
+body.dirigindo:not(.mouse) .cima .mala { display: grid; }
+body.dirigindo .legenda { bottom: calc(var(--sb) + var(--u) * 122); }
+body.dirigindo.mouse .pil { bottom: calc(var(--sb) + var(--u) * 122); }
+
 /* ---- Toque ---- */
 .bt { display: grid; place-items: center; background: rgba(14, 15, 17, .46); box-shadow: inset 0 0 0 calc(var(--u) * 1.300) rgba(245, 244, 239, .34); border-radius: 50%; color: var(--sal); pointer-events: auto; touch-action: none; transition: background .12s, transform .1s; }
 .bt.ap { background: rgba(255, 201, 56, .92); color: var(--mar); box-shadow: none; transform: scale(.93); }

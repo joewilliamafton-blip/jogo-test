@@ -318,10 +318,10 @@ export class Veiculos {
     } });
   }
   repara(v) {
-    const g = this.g, M = v.E.motor ? { lingote: 1 } : { corda: 1 };
-    if (!g.inv.has(M)) return v.avisa(`Precisa de 1 × ${ITEMS[Object.keys(M)[0]].name.toLowerCase()}`);
+    const g = this.g, id = v.E.conserto || (v.E.motor ? 'lingote' : 'corda');
+    if (!g.inv.count(id)) return v.avisa(`Precisa de 1 × ${ITEMS[id].name.toLowerCase()}`);
     g.act('monta', { aimY: v.pos.y + 0.6, hit: () => {
-      for (const k in M) g.inv.take(k, M[k]);
+      if (!g.inv.take(id, 1)) return;
       v.hp = Math.min(v.E.hp, Math.max(0, v.hp) + v.E.hp * 0.4);
       if (v.hp > v.E.hp * 0.5 && v.velho && !v.falta) {
         v.velho = false;
@@ -352,7 +352,7 @@ export class Veiculos {
     for (const s of Array.isArray(d?.l) ? d.l : []) {
       if (!VEIC[s?.k] || !Array.isArray(s.p) || s.p.length !== 3 || !s.p.every(Number.isFinite)) continue;
       const q = Array.isArray(s.q) && s.q.length === 4 && s.q.every(Number.isFinite) ? s.q : [0, 0, 0, 1];
-      this.cria(s.k, ...s.p, 0, { id: s.id, q, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), c: s.c });
+      this.cria(s.k, ...s.p, 0, { id: s.id, q, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), rec: num(s.rec, 0, 0, 1e6), c: s.c });
     }
     this.planta();
   }

@@ -12,6 +12,11 @@ const BT = [
   ['baixa', 'baixa', 180, 148, 44, 'Descer a peça'], ['ergue', 'ergue', 138, 186, 44, 'Subir a peça'],
 ];
 const OBRA = { use: 'rotate', dodge: 'use', crouch: 'encaixe' };
+// Quem dirige: cada botão ganha a função do veículo; os que não servem somem
+const GUIA = {
+  motor: { attack: ['acelerar', 'Acelerar'], block: ['re', 'Frear e dar ré'], jump: ['freio', 'Freio de mão'], use: ['farolete', 'Farol'], dodge: ['buzina', 'Buzina'] },
+  pe: { attack: ['impulso', 'Dar impulso'], block: ['freio', 'Frear'], dodge: ['recuo', 'Empurrar para trás'] },
+};
 const DEAD = 0.13;
 
 export class Touch {
@@ -42,6 +47,9 @@ export class Touch {
     const at = $('.atalhos');
     this.nav.inventory = this.hold(at, 'inventory', 'mochila', 'Mochila');
     this.nav.craft = this.hold(at, 'craft', 'criar', 'Criar');
+    // Dirigindo, os atalhos dão lugar ao painel, e a mochila passa para o alto
+    this.nav.mala = this.simple(this.top, 'inventory', 'mochila', 'Mochila');
+    this.nav.mala.classList.add('mala');
     this.ptr = new Map();
     this.sid = null;
     this.lid = null;
@@ -325,27 +333,47 @@ export class Touch {
       this.fit();
     }
     if (touch) {
+      const D = g.veic.dono, V = D && GUIA[D.E.comando || (D.E.motor ? 'motor' : 'pe')];
+      if (this.dir !== V) {
+        this.dir = V;
+        for (const [a, , , , , l] of BT) this.b[a].setAttribute('aria-label', V?.[a]?.[1] || l);
+      }
+      cls(this.b.sprint, 'nada', !!D);
+      if (V) {
+        const S = D.S, on = { use: D.E.motor ? S.farol : S.solta || S.ancora, jump: D.e.mao };
+        for (const [a] of BT) {
+          const b = V[a];
+          sty(this.b[a], 'display', b ? '' : 'none');
+          if (!b) continue;
+          gly(this.b[a], b[0]);
+          cls(this.b[a], 'nada', false);
+          cls(this.b[a], 'on', !!on[a]);
+        }
+      }
       const it = g.held, k = it?.tool?.kind, l = g.equip.label();
-      gly(this.b.attack, B ? 'sim' : l);
-      gly(this.b.block, B ? 'nao' : g.fish.state ? 'nao' : 'bloquear');
-      const u = B ? 'girar' : k === 'hammer' ? 'construir' : k === 'torch' || k === 'flare' ? 'tocha' : k === 'water' ? 'beber' : it?.food || it?.use ? 'comer' : it && ITEMS[it.id].wear ? 'vestir' : 'usar';
-      gly(this.b.use, u);
-      cls(this.b.use, 'nada', u === 'usar');
-      const K = B?.casa ? g.build.casa : null, peca = K && !B.tool;
-      gly(this.b.jump, c.swim ? 'subir' : 'pular');
-      gly(this.b.dodge, K ? 'virar' : 'esquivar');
-      gly(this.b.crouch, K ? 'encaixe' : c.swim ? 'mergulhar' : 'agachar');
-      cls(this.b.crouch, 'on', K ? !K.solta : c.crouch);
-      cls(this.b.sprint, 'on', g.run);
-      cls(this.stick, 'corre', g.run);
-      cls(this.b.block, 'on', g.combat.blocking);
-      // Na casa por peças dá para pular e continuar a obra; virar, encaixe, subir e descer só aparecem quando servem
-      const h = { jump: B && !K, dodge: B && !(peca && K.pose()), crouch: B && !peca, use: K && B.tool, ergue: !(peca && B.livre), baixa: !(peca && B.livre) };
-      for (const a in h) sty(this.b[a], 'display', h[a] ? 'none' : '');
+      if (!V) {
+        gly(this.b.attack, B ? 'sim' : l);
+        gly(this.b.block, B ? 'nao' : g.fish.state ? 'nao' : 'bloquear');
+        const u = B ? 'girar' : k === 'hammer' ? 'construir' : k === 'torch' || k === 'flare' ? 'tocha' : k === 'water' ? 'beber' : it?.food || it?.use ? 'comer' : it && ITEMS[it.id].wear ? 'vestir' : 'usar';
+        gly(this.b.use, u);
+        cls(this.b.use, 'nada', u === 'usar');
+        const K = B?.casa ? g.build.casa : null, peca = K && !B.tool;
+        gly(this.b.jump, c.swim ? 'subir' : 'pular');
+        gly(this.b.dodge, K ? 'virar' : 'esquivar');
+        gly(this.b.crouch, K ? 'encaixe' : c.swim ? 'mergulhar' : 'agachar');
+        cls(this.b.crouch, 'on', K ? !K.solta : c.crouch);
+        cls(this.b.sprint, 'on', g.run);
+        cls(this.stick, 'corre', g.run);
+        cls(this.b.block, 'on', g.combat.blocking);
+        // Na casa por peças dá para pular e continuar a obra; virar, encaixe, subir e descer só aparecem quando servem
+        const h = { jump: B && !K, dodge: B && !(peca && K.pose()), crouch: B && !peca, use: K && B.tool, ergue: !(peca && B.livre), baixa: !(peca && B.livre) };
+        for (const a in h) sty(this.b[a], 'display', h[a] ? 'none' : '');
+        for (const a of ['attack', 'block']) sty(this.b[a], 'display', '');
+      }
     }
     // Avisos de interação
-    const a = g.sitting ? { text: 'Levantar' } : g.busy || B ? null : g.inter.cur, b = g.sitting || g.busy || B ? null : g.inter.alt;
-    this.show(this.p1, a, 'mao', touch);
+    const D = g.veic.dono, a = D ? { text: D.descer || 'Descer', off: !!D.preso } : g.sitting ? { text: 'Levantar' } : g.busy || B ? null : g.inter.cur, b = D || g.sitting || g.busy || B ? null : g.inter.alt;
+    this.show(this.p1, a, D ? 'descer' : 'mao', touch);
     this.show(this.p2, b, 'usar', touch);
     if (B) {
       const K = B.casa && g.build.casa, sim = B.planta ? `Erguer aqui: ${B.planta.name.toLowerCase()}` : !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
