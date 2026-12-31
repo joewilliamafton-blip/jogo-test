@@ -130,7 +130,7 @@ export function kit() {
     // Caixa com todo tipo de material de obra
     enche(cx) {
       cx.inv.s.fill(null);
-      [['tabua', 900], ['madeira', 200], ['corda', 120], ['folhas', 900], ['galho', 500], ['fibra', 500], ['bambu', 900], ['pedra', 900], ['lingote', 400], ['sucata', 400], ['galhoG', 200], ['barro', 900], ['adobe', 900], ['tijolo', 900], ['cristal', 900]].forEach(([id, n], i) => __I[id] && (cx.inv.s[i] = { id, n }));
+      [['tabua', 900], ['madeira', 900], ['corda', 120], ['folhas', 900], ['galho', 500], ['fibra', 500], ['bambu', 900], ['pedra', 900], ['lingote', 400], ['sucata', 400], ['galhoG', 200], ['barro', 900], ['adobe', 900], ['tijolo', 900], ['cristal', 900]].forEach(([id, n], i) => __I[id] && (cx.inv.s[i] = { id, n }));
     },
     // Ergue casas inteiras pelo modo rápido e confere peça por peça
     casas(L, t) {
@@ -138,7 +138,7 @@ export function kit() {
       H.low();
       g.inv.s.fill(null);
       g.inv.add('martelo', 1);
-      const cx = B.spawn('caixa', P.x + 9, g.world.heightAt(P.x + 9, P.z + 9), P.z + 9, 0, {}), soma = () => cx.inv.s.reduce((a, s) => a + (s?.n || 0), 0);
+      const cx = B.list.find((q) => q.k === 'caixa') || B.spawn('caixa', P.x + 9, g.world.heightAt(P.x + 9, P.z + 9), P.z + 9, 0, {}), soma = () => cx.inv.s.reduce((a, s) => a + (s?.n || 0), 0);
       for (const id of L) {
         H.enche(cx);
         H.at(P.x, P.z + 11, 0);

@@ -198,7 +198,7 @@ export class BuildUI extends ListUI {
       g.build.start(b.id, b.casa || P ? t : undefined);
     };
   }
-  // Os cinco materiais, com a resistência de cada um
+  // Os dez materiais, com a resistência de cada um
   escolha(D, tem) {
     const f = el('div', 'escolhe', '', D), M = MATS[this.mat], max = MATS.ferro.hp;
     for (const t of ORDEM) {
@@ -210,6 +210,9 @@ export class BuildUI extends ListUI {
         this.draw();
       };
     }
+    // Na fila do celular o material escolhido fica à vista
+    const on = f.querySelector('.on');
+    if (on && f.scrollWidth > f.clientWidth + 2) f.scrollLeft = on.offsetLeft - f.offsetLeft - (f.clientWidth - on.offsetWidth) / 2;
     el('div', 'forca', `<span>Resistência</span><div class="trilho"><i style="transform:scaleX(${Math.sqrt(M.hp / max).toFixed(3)})"></i></div><b>${M.hp}</b>`, D);
     el('p', 'fraco', esc(M.desc), D);
   }

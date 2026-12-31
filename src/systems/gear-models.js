@@ -76,7 +76,7 @@ M.areia = () => {
     const w = 0.082 * Math.sin(Math.PI * Math.min(1, 0.06 + v * 0.94)) ** 0.7, x = (u - 0.5) * 2, z = (v - 0.5) * 0.30;
     return [x * w, 0.006 + 0.034 * x * x + 0.05 * (z / 0.15) ** 4 * 0.6, z];
   }, { two: true });
-  g.set(C.areia, L.ROCK, 1).push(0, 0.012, 0).ball(0.066, 0.052, 0.088, 18, 10, (d) => (d[1] < 0 ? 0.6 : 1) * (1 - 0.18 * Math.max(0, d[1]) ** 3) + 0.035 * gnoise3(d[0] * 5, d[1] * 5, d[2] * 5), { us: 4, vs: 3 }).pop();
+  g.set(C.areia, L.ROCK, 1).push(0, 0.012, 0).ball(0.066, 0.052, 0.088, 18, 10, (d) => (d[1] < 0 ? 0.12 : 1) * (1 - 0.18 * Math.max(0, d[1]) ** 3) + 0.035 * gnoise3(d[0] * 5, d[1] * 5, d[2] * 5), { us: 4, vs: 3 }).pop();
   return g;
 };
 M.adobe = () => {

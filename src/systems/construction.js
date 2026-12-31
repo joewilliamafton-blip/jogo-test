@@ -182,7 +182,7 @@ export class Construction {
     }
     const chao = p.inCave ? null : this.casa.chao(m.x, m.z, m.y);
     if (chao) {
-      if (m.k === 'fogueira' && ['palha', 'bambu', 'madeira'].includes(chao.t)) return 'Fogo em piso que queima não dá. Use piso de pedra ou de ferro';
+      if (m.k === 'fogueira' && ['palha', 'bambu', 'madeira', 'tora'].includes(chao.t)) return 'Fogo em piso que queima não dá. Use piso de barro, pedra, tijolo ou ferro';
       // O móvel inteiro precisa caber no piso
       const [a, , c] = d.half, s = Math.sin(m.yaw), k = Math.cos(m.yaw);
       for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if (this.casa.piso(m.x + (a * i * k + c * j * s) * 0.9, m.z + (c * j * k - a * i * s) * 0.9, m.y) !== m.y) return 'Passa da borda do piso';

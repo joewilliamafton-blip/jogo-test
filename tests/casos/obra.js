@@ -171,4 +171,113 @@ export default [
     H.ok('desistir apaga a marca e deixa o que foi feito', !b.obra && !b.fan && b.L.size > feitas);
     H.ok('a entrada da varanda tem degraus', (b.D || []).length > 0 || b.y - g.world.heightAt(v.x, v.z) < 0.3, [b.D?.length, b.y - g.world.heightAt(v.x, v.z)]);
   }],
+  ['construção rápida nos materiais novos: barro, adobe e tijolo', async (H, g) => {
+    H.casas(['cabana'], 'barro');
+    H.casas(['cabana'], 'adobe');
+    H.casas(['sobrado'], 'tijolo');
+  }],
+  ['construção rápida nos materiais novos: tora e cristal', async (H, g) => {
+    H.casas(['mirante'], 'tora');
+    H.casas(['cabana'], 'cristal');
+  }],
+  ['cavar: barro com as mãos e com a pá, areia na praia, buraco que esgota, salva e se fecha', async (H, g) => {
+    const w = g.world, V = g.cava, I = g.inv;
+    H.low();
+    I.s.fill(null);
+    // Beira de água doce com barro, e um ponto de praia longe dela
+    let P = null, A = null;
+    for (let r = 0; r < 300 && !P; r += 6) for (let a = 0; a < 6.28 && !P; a += 0.26) {
+      const x = -38 + Math.sin(a) * r, z = -108 + Math.cos(a) * r;
+      if (w.waterLevel(x, z) > w.heightAt(x, z) - 0.1 || w.slopeAt(x, z) > 0.2) continue;
+      H.at(x, z, 0);
+      const o = V.lugar();
+      if (o.k === 'barro') P = { x, z };
+    }
+    H.ok('há barro na beira do lago', !!P, P);
+    H.run(20);
+    H.ok('sem pá, oferece tirar com as mãos', /barro com as mãos/.test(g.inter.cur?.text), g.inter.cur?.text);
+    H.tap('interact');
+    H.until(() => I.count('barro') > 0, 200);
+    const mao = I.count('barro');
+    H.ok('com as mãos sai pouco', mao >= 1 && mao <= 2, mao);
+    H.until(() => !g.busy, 120);
+    // Pá: a ponta da folha chega à terra, e segurar o botão repete até o buraco esgotar
+    H.give('pa', 1);
+    H.run(20);
+    H.ok('o botão principal mostra a pá', g.equip.label() === 'cavar', g.equip.label());
+    H.pop();
+    H.key('attack', 1);
+    let perto = 9;
+    for (let i = 0; i < 90; i++) {
+      H.run(1);
+      const q = g.player.anim.clip;
+      if (q?.name !== 'cava' || q.t < 0.42 || q.t > 0.5) continue;
+      H.draw(1);
+      const t = g.player.tip.clone().applyMatrix4(g.player.anim.itemM);
+      perto = Math.min(perto, Math.abs(t.y - w.heightAt(t.x, t.z)));
+    }
+    H.ok('a folha entra na terra', perto < 0.14, perto);
+    H.until(() => V.L[0]?.n >= 4, 600);
+    H.run(150);
+    H.key('attack', 0);
+    H.run(60);
+    const n = I.count('barro') - mao;
+    H.ok('a pá rende bem mais que a mão', n >= 8, n);
+    H.ok('o buraco esgota em quatro cavadas', V.L.length === 1 && V.L[0].n === 4, V.L);
+    H.ok('gasta a pá', I.held?.d < 100, I.held);
+    H.ok('cada cavada tem som', H.pop(['dig']).length >= 3);
+    H.tap('attack');
+    H.run(10);
+    H.ok('buraco esgotado avisa', H.pop(['toast']).some((e) => /já deu o que tinha/.test(e[1].t)));
+    // Salva e volta; com o tempo o chão se fecha
+    const S = JSON.parse(JSON.stringify(V.save()));
+    V.load(S);
+    H.ok('volta do salvamento', V.L.length === 1 && V.L[0].n === 4 && V.L[0].k === 'barro', V.L);
+    V.update(0.1, 60);
+    H.ok('dias depois o buraco sumiu', V.L.length === 0, V.L);
+    // Areia
+    for (let a = 0; a < 6.28 && !A; a += 0.1) for (let r = 0; r < 60 && !A; r += 8) {
+      const x = -82 + Math.sin(a) * r, z = 352 + Math.cos(a) * r;
+      if (w.waterLevel(x, z) > w.heightAt(x, z) - 0.1 || w.slopeAt(x, z) > 0.2) continue;
+      H.at(x, z, 0);
+      const o = V.lugar();
+      if (o.k === 'areia') A = { x, z };
+    }
+    H.ok('na praia o chão é areia', !!A, A);
+    H.run(20);
+    H.ok('na praia ninguém oferece barro', !/barro/i.test(g.inter.cur?.text || ''), g.inter.cur?.text);
+    H.tap('attack');
+    H.until(() => I.count('areia') > 0, 200);
+    H.ok('a pá traz areia', I.count('areia') >= 2, I.count('areia'));
+    H.until(() => !g.busy, 160);
+    // Terra comum não rende barro, só avisa onde procurar
+    const T = H.plano(-600, 215, 6);
+    H.at(T.x, T.z, 0);
+    const b0 = I.count('barro');
+    H.pop();
+    H.tap('attack');
+    H.until(() => V.L.some((q) => q.k === 'terra'), 200);
+    H.ok('terra comum explica onde achar barro', I.count('barro') === b0 && H.pop(['toast']).some((e) => /beira de rio/.test(e[1].t)));
+  }],
+  ['chuva derrete barro sem telhado e poupa o que está coberto', async (H, g) => {
+    const C = g.build.casa, P = H.plano(-600, 215, 7);
+    H.low();
+    H.at(P.x + 9, P.z + 9);
+    const b = C.base(P.x, P.y + 0.5, P.z, 0), poe = (k, i, j, n, d = 0) => C.poe(b, { k, t: 'barro', i, j, n, d });
+    poe('piso', 0, 0, 0);
+    poe('piso', 3, 0, 0);
+    for (const [i, j, d] of [[0, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1]]) poe('parede', i, j, 0, d);
+    poe('teto', 0, 0, 2);
+    C.muda(b);
+    H.run(5);
+    const F = b.S.get('f,3,0,0') || [...b.L].find((p) => p.k === 'piso' && p.i === 3), D = [...b.L].find((p) => p.k === 'piso' && p.i === 0);
+    H.ok('as peças de barro estão de pé', !!F && !!D && b.L.size >= 6, b.L.size);
+    const f0 = F.hp, d0 = D.hp;
+    for (let i = 0; i < 6; i++) C.desgasta({ wind: 0.3, rain: 0.9 }, 1);
+    H.ok('a chuva gasta o piso descoberto', F.hp < f0 - 10, [f0, F.hp]);
+    H.ok('o piso coberto fica inteiro', D.hp === d0, [d0, D.hp]);
+    const m0 = D.hp;
+    for (let i = 0; i < 6; i++) C.desgasta({ wind: 0.3, rain: 0.1 }, 1);
+    H.ok('garoa não gasta nada', D.hp === m0);
+  }],
 ];

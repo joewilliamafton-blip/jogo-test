@@ -14,7 +14,7 @@ import { ITEMS } from './items.js';
 const MAX = 64, VEZES = 4, FECHA = 48, PERTO = 0.95; // buracos na ilha, cavadas por buraco, horas até o chão se fechar, raio de um buraco
 // O que sai de cada chão. cor: terra que voa e fica em volta
 const SOLO = {
-  barro: { id: 'barro', cor: [0.24, 0.145, 0.09], tom: srgb(0x7d5238), fundo: srgb(0x3a241a) },
+  barro: { id: 'barro', cor: [0.24, 0.145, 0.09], tom: srgb(0x684a36), fundo: srgb(0x2e2019) },
   areia: { id: 'areia', cor: [0.62, 0.52, 0.34], tom: srgb(0xcbb381), fundo: srgb(0x8b744c) },
   pedra: { id: 'pedra', cor: [0.36, 0.34, 0.31], tom: srgb(0x8f897f), fundo: srgb(0x4a453e) },
   terra: { cor: [0.20, 0.13, 0.08], tom: srgb(0x6b4a33), fundo: srgb(0x33221a) },
