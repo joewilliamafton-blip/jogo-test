@@ -33,6 +33,17 @@ const VEICULO = {
   },
   farol: (e, A) => A.play('trinco', at(e, 1.8, 20, { v: 0.7, rate: 1.5 })),
   buzina: (e, A) => A.play('jipeBuzina', at(e, 8, 320, { cd: 0.5, wait: 0.3 })),
+  campainha: (e, A) => A.play('campainha', at(e, 5, 170, { cd: 0.25, wait: 0.3 })),
+  salto: (e, A) => {
+    A.play('roupa', at(e, 2.4, 30, { v: 1.2 }));
+    A.play('tabua', at(e, 2.6, 46, { v: 0.45, rate: 1.25 }));
+  },
+  vela: (e, A) => A.play('icaVela', at(e, 4, 90, { v: e.on ? 1 : 0.75, rate: e.on ? 1 : 0.86, wait: 0.4 })),
+  encheu: (e, A) => A.play('velaEnche', at(e, 5, 130, { v: 0.35 + 0.75 * e.f, cd: 0.8 })),
+  cambo: (e, A) => {
+    A.play('velaEnche', at(e, 5, 130, { v: 0.4 + 0.7 * e.f, rate: 1.18, cd: 0.6 }));
+    A.play('tabua', at(e, 4, 80, { v: 0.5 + 0.5 * e.f, rate: 0.8, delay: 0.22 }));
+  },
   desvira: (e, A, bate) => A.play(bate, at(e, 4, 90, { v: 0.6, delay: 0.25 })),
   peca: (e, A) => A.play('instala', at(e, 3, 50, { wait: 0.4 })),
   conserta: (e, A) => A.play('conserta', at(e, 4, 110, { wait: 0.4 })),

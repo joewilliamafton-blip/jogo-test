@@ -16,6 +16,9 @@ const OBRA = { use: 'rotate', dodge: 'use', crouch: 'encaixe' };
 const GUIA = {
   motor: { attack: ['acelerar', 'Acelerar'], block: ['re', 'Frear e dar ré'], jump: ['freio', 'Freio de mão'], use: ['farolete', 'Farol'], dodge: ['buzina', 'Buzina'] },
   pe: { attack: ['impulso', 'Dar impulso'], block: ['freio', 'Frear'], dodge: ['recuo', 'Empurrar para trás'] },
+  patinete: { attack: ['impulso', 'Dar impulso com o pé'], block: ['freio', 'Frear'], jump: ['pular', 'Pular'] },
+  pedal: { attack: ['pedal', 'Pedalar com força'], block: ['freio', 'Frear'], jump: ['pular', 'Pular'], dodge: ['sino', 'Tocar a campainha'] },
+  vela: { attack: ['vela', 'Subir ou baixar a vela'], block: ['freio', 'Frear'] },
 };
 const DEAD = 0.13;
 
@@ -340,7 +343,7 @@ export class Touch {
       }
       cls(this.b.sprint, 'nada', !!D);
       if (V) {
-        const S = D.S, on = { use: D.E.motor ? S.farol : S.solta || S.ancora, jump: D.e.mao };
+        const S = D.S, on = { attack: D.E.vela && S.vela, use: D.E.motor ? S.farol : S.ancora, jump: D.e.mao };
         for (const [a] of BT) {
           const b = V[a];
           sty(this.b[a], 'display', b ? '' : 'none');

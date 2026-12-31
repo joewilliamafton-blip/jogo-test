@@ -292,6 +292,17 @@ export class Ambient {
         toca('rodaMadeira', clamp(sp / 4) ** 0.7 * (0.55 + 0.45 * duro), 0.35 + sp * 0.16, 3, 60);
         toca('freioMadeira', e.freio > 0.5 ? clamp((sp - 0.4) / 3) * 0.7 : 0, 0.8 + sp * 0.04, 3, 60, 0.05);
       }
+      if (som === 'bicicleta' && chao) {
+        toca('rolagem', clamp(sp / 9) ** 0.8 * 0.55, 0.95 + sp * 0.03, 2.4, 46);
+        toca('catraca', S.solta ? clamp(sp / 5) * 0.75 : 0, clamp(sp / 4.6, 0.35, 2.6), 2, 40, 0.05);
+        toca('freioMadeira', e.freio > 0.5 ? clamp((sp - 0.4) / 3) * 0.45 : 0, 1.25 + sp * 0.03, 2.6, 50, 0.05);
+      }
+      if (som === 'velejador') {
+        if (chao) toca('rodaMadeira', clamp(sp / 6) ** 0.8 * (0.5 + 0.4 * duro), 0.32 + sp * 0.075, 3.4, 80);
+        toca('freioMadeira', chao && e.freio > 0.5 ? clamp((sp - 0.4) / 3) * 0.7 : 0, 0.75 + sp * 0.03, 3, 70, 0.05);
+        // Pano batendo quando o vento não enche a vela
+        toca('velaPano', (S.pano || 0) * clamp((S.bate || 0) * 1.1) * clamp((S.va || 0) / 7, 0.2, 1), 0.85 + (S.va || 0) * 0.02, 4, 110);
+      }
       // Vento no rosto de quem vai depressa
       toca('asaVento', v === V.dono ? clamp((sp - 6) / 16) * 0.7 : 0, 0.7 + sp * 0.02, 6, 60, 0.3);
     }

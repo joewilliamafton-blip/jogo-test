@@ -937,7 +937,7 @@ export class Animator {
   attach(bone, off, rot, sc, mesh) {
     const i = this.B[bone], r = this.rig;
     _a.set(...off).sub(r.rest[i]).applyQuaternion(r.gq[i]).add(r.gp[i]);
-    _q.copy(r.gq[i]).multiply(_q2.setFromEuler(_e.set(rot[0], rot[1], rot[2])));
+    _q.copy(r.gq[i]).multiply(_q2.setFromEuler(_e.set(rot[0], rot[1], rot[2], rot[3] || 'XYZ')));
     mesh.matrix.compose(_a, _q, _b.set(sc, sc, sc)).premultiply(this.rootM);
     mesh.matrixWorld.copy(mesh.matrix);
   }

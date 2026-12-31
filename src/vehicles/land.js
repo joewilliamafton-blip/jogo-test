@@ -4,6 +4,7 @@ import { clamp, lerp, damp } from '../utils/math.js';
 import { smoothstep } from '../utils/noise.js';
 import { GROUP } from '../physics/physics-world.js';
 import { CHAO, NEVE } from './specs.js';
+import { passoVela } from './vela.js';
 
 const _r = new Vector3(), _u = new Vector3(), _f = new Vector3(), _n = new Vector3(), _d = new Vector3(), _s = new Vector3(), _a = new Vector3(), _v = new Vector3(), _j = new Vector3(), _q = new Quaternion(), _c = new Vector3();
 const im = { x: 0, y: 0, z: 0 }, pt = { x: 0, y: 0, z: 0 };
@@ -70,7 +71,7 @@ export function passoTerra(V, dt) {
   S.N = soma;
   const mot = E.motor ? motor(V, dt, vf) : null;
   // Freio de mão puxado sozinho quando não há ninguém
-  const mao = e.mao || !V.dono, tr = mot ? mot.F : 0;
+  const mao = e.mao || !V.dono, tr = mot ? mot.F : E.pedal ? pedala(V, dt, vf) : 0;
   let desl = 0;
   for (let i = 0; i < W.length; i++) {
     const w = W[i];
@@ -88,7 +89,7 @@ export function passoTerra(V, dt) {
     // Ao longo: motor, freio e resistência do chão
     let jl = (tr / W.length) * dt, segura = 0;
     if (E.patim) segura += (NEVE[w.solo] ?? 0.35) * w.N;
-    else segura += (mu0[1] * E.resist + E.extra) * w.N;
+    else segura += (mu0[1] * E.resist * (E.chao?.[w.solo] ?? 1) + E.extra) * w.N;
     if (e.freio) segura += E.freio * e.freio * share * (w.guia ? 1.15 : 0.85);
     if (mao) segura += tras ? mu * w.N : V.dono ? 0 : mu * w.N;
     if (mot && !e.acel && S.liga) segura += 0.05 * w.N;
@@ -135,6 +136,25 @@ export function passoTerra(V, dt) {
     im.z = -lv.z * ar * M;
     rb.applyImpulse(im, true);
   }
+  // Vento na vela: empurra para a frente; de lado, as rodas seguram
+  if (E.vela) {
+    const F = passoVela(V, dt, lv, _f, _r);
+    S.forca = F;
+    if (S.pano > 0.02 && V.dono) rb.applyImpulse({ x: _f.x * F * dt, y: _f.y * F * dt, z: _f.z * F * dt }, true);
+  }
+  // Pulinho com o corpo, para passar por raiz e degrau
+  S.pulo = Math.max(0, S.pulo - dt);
+  if (e.pula) {
+    e.pula = false;
+    if (V.dono && S.solo >= 2 && !S.pulo && g.surv.spend(5, 3)) {
+      S.pulo = 0.55;
+      const J = M * E.pula;
+      rb.applyImpulse({ x: _u.x * J * 0.4, y: J, z: _u.z * J * 0.4 }, true);
+      V.evento('salto');
+    }
+  }
+  // Parado, dá para recuar empurrando o chão com os pés
+  if (e.re && V.dono && S.solo >= 2 && vf > -(E.re || 0)) rb.applyImpulse({ x: -_f.x * M * 1.7 * dt, y: 0, z: -_f.z * M * 1.7 * dt }, true);
   // Empurrão: pé ou mão no chão
   if (E.chuta && V.dono) {
     const C = E.chuta;
@@ -165,6 +185,19 @@ export function passoTerra(V, dt) {
   // Tombado: quase parado com o teto para baixo
   V.tomba = _u.y < 0.35;
   _j.set(0, 0, 0);
+}
+
+// Pedal de uma marcha só: força de sobra na saída e potência limitada depois. A pedivela gira presa à roda e fica parada na banguela
+function pedala(V, dt, vf) {
+  const { E, S, e, g } = V, D = E.pedal, ac = V.dono && e.acel > 0.05 ? clamp(e.acel) : 0, w = Math.max(vf, 0) * D.rel;
+  S.forte = ac && e.forte && !g.surv.tired && g.surv.spend(D.custo * dt, 0.5) ? 1 : 0;
+  S.cad = damp(S.cad, ac ? w : 0, 9, dt);
+  S.ped = (S.ped + S.cad * dt) % (Math.PI * 2);
+  S.solta = !ac && vf > 0.6; // banguela: só a catraca estala
+  if (!ac || w > D.corta) return 0;
+  // O pé empurra mais com o pedal à frente do que nos pontos mortos
+  const pulso = 0.74 + 0.52 * Math.sin(S.ped) ** 2, P = (S.forte ? D.forte : D.calmo) * (g.surv.tired ? 0.55 : 1);
+  return Math.min(D.F * (S.forte ? 1.35 : 1), P / Math.max(vf, 0.9)) * ac * pulso;
 }
 
 function motor(V, dt, vf) {

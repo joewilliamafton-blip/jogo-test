@@ -423,6 +423,7 @@ export class Equipment {
 const NAS_COSTAS = {
   rolima: [[0, 1.10, -0.50], [-Math.PI / 2, 0, Math.PI], 1],
   treno: [[0, 1.32, -0.78], [-Math.PI / 2, 0, Math.PI], 0.92],
+  patinete: [[0.10, 0.66, -0.40], [0.72, Math.PI / 2, 0, 'YXZ'], 0.92],
 };
 const TRAIL = { ...FX.smoke, col: [0.8, 0.25, 0.2], s0: 0.15, s1: 1.2, a: 0.24, life: 2.4 };
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3();

@@ -2,6 +2,8 @@
 // os instrumentos dele; veículo primitivo mostra o que o corpo sente: inclinação, chão, vento e distância.
 import { bus } from '../utils/events.js';
 import { clamp, damp } from '../utils/math.js';
+import { rumoDaVela, MORTO } from '../vehicles/vela.js';
+import { CHAO } from '../vehicles/specs.js';
 import { $, el, txt, cls, glyph, G as DES } from './dom.js';
 
 const RAD = Math.PI / 180, KMH = 3.6;
@@ -92,6 +94,105 @@ const PAINEIS = {
       txt(H.fr, f ? 'Freando' : 'Freio solto');
     },
   },
+  patinete: {
+    w: 262, h: 82,
+    html: () => `<path class="fundo" d="M14 6H248Q256 6 256 14V68Q256 76 248 76H14Q6 76 6 68V14Q6 6 14 6z"/>
+        <path class="fino" d="${arco(46, 60, 44, -34, 34)}"/><path class="risco" d="${tiques(46, 60, 41, 44, -34, 34, 8)}"/><path class="linha" d="M18 66H74"/>
+        <g data-r="incl" transform="rotate(0 46 66)"><g class="cheio"><rect x="43.500" y="55" width="5" height="11" rx="2.500"/><path d="M40 52H52V55H40z"/><path d="M45.200 26H46.800V52H45.200z"/></g><path class="patim" d="M36 27.500H56"/><path class="pont" d="M44.600 21.500L46 15.500L47.400 21.500z"/></g>
+        <text data-r="num" x="114" y="46" font-size="28" class="num">0</text>${letra(114, 60, 'km/h', 9.5, 'leve')}
+        <text data-r="solo" x="148" y="25" font-size="12.500" class="esq">Terra</text>
+        <path class="calha" d="M150 36H230"/><path data-r="rola" class="medida" d="M150 36H230" pathLength="100" stroke-dasharray="0 200"/>
+        <text data-r="como" x="148" y="51" font-size="9.500" class="esq leve"></text>${selo('pe', 'impulso', 233, 10, 17)}${selo('freio', 'freio', 233, 50, 17)}<text data-r="dica" x="148" y="66" font-size="9.500" class="esq leve"></text>`,
+    up(H, v, dt, P, g) {
+      const S = v.S, k = Math.abs(S.v), Q = rolar(v), E = v.E.chuta;
+      P.a = damp(P.a ?? 0, -(S.deita || 0) / RAD, 10, dt);
+      gira(H.incl, clamp(P.a, -30, 30), 46, 66);
+      txt(H.num, String(Math.round(k * KMH)));
+      txt(H.solo, S.solo ? Q[0] : 'No ar');
+      P.d = damp(P.d ?? 0, S.solo ? Q[1] : 1, 7, dt);
+      traco(H.rola, P.d * 100);
+      cls(H.rola, 'mal', Q[1] < 0.3);
+      txt(H.como, Q[1] > 0.72 ? 'Rola solto' : Q[1] > 0.4 ? 'Rola bem' : Q[1] > 0.2 ? 'Rola pesado' : 'Atola: vá a pé');
+      // O pé só ajuda até certa velocidade; depois é a ladeira que manda
+      const fim = k > E.max * 0.92;
+      cls(H.pe, 'on', S.chute > 0);
+      cls(H.pe, 'mal', g.surv.tired);
+      txt(H.dica, g.surv.tired ? 'Sem fôlego' : S.inc < -0.09 && k > 2 ? 'Ladeira abaixo' : fim ? 'Embalo cheio' : `${metros(S.km)} rodados`);
+      cls(H.freio, 'mal', v.e.freio > 0.5);
+    },
+  },
+  bicicleta: {
+    w: 286, h: 90,
+    html: () => {
+      const X = 48, Y = 47, d = [];
+      for (let i = 0; i < 18; i++) d.push(`M${par(pol(X, Y, 14, i * 20))}L${par(pol(X, Y, 17.5, i * 20))}`);
+      return `<path class="fundo" d="M14 6H272Q280 6 280 14V76Q280 84 272 84H14Q6 84 6 76V14Q6 6 14 6z"/>
+        <circle class="fino" cx="${X}" cy="${Y}" r="31"/><path data-r="gasto" class="medida" d="${arco(X, Y, 31, 0, 359.9)}" pathLength="100" stroke-dasharray="0 200"/>
+        <g data-r="coroa" transform="rotate(0 ${X} ${Y})"><circle class="patim" cx="${X}" cy="${Y}" r="14"/><path class="patim" d="${d.join('')}"/></g>
+        <g data-r="braco" transform="rotate(0 ${X} ${Y})"><path class="bielas" d="M${X} ${Y - 23}V${Y + 23}"/></g><g class="pont"><rect data-r="p0" x="${X - 6}" y="${Y - 25.5}" width="12" height="5" rx="1.500"/><rect data-r="p1" x="${X - 6}" y="${Y + 20.500}" width="12" height="5" rx="1.500"/></g><circle class="cubo" cx="${X}" cy="${Y}" r="3.200"/>
+        <text data-r="num" x="124" y="50" font-size="30" class="num">0</text>${letra(124, 65, 'km/h', 9.5, 'leve')}
+        ${letra(166, 24, 'Cadência', 9.5, 'leve esq')}<text data-r="rpm" x="268" y="24" font-size="11" class="dir">0 rpm</text>
+        ${letra(166, 40, 'Fôlego', 9.5, 'leve esq')}<path class="calha" d="M206 37H266"/><path data-r="fol" class="medida" d="M206 37H266" pathLength="100" stroke-dasharray="0 200"/>
+        <text data-r="solo" x="166" y="56" font-size="9.500" class="esq leve"></text><text data-r="como" x="166" y="73" font-size="11.500" class="esq"></text>${selo('freio', 'freio', 249, 60, 18)}`;
+    },
+    up(H, v, dt, P, g) {
+      const S = v.S, k = Math.abs(S.v), a = (S.ped / RAD) % 360, Q = rolar(v), F = g.surv.st / g.surv.maxSt;
+      // De lado, com a frente para a direita: o pedal que desce passa pela direita
+      gira(H.coroa, a, 48, 47);
+      gira(H.braco, a, 48, 47);
+      for (const [n, o] of [['p0', 0], ['p1', 180]]) {
+        const q = pol(48, 47, 23, a + o);
+        lugar(H[n], q[0] - 6, q[1] - 2.5);
+      }
+      P.c = damp(P.c ?? 0, S.cad * 9.549, 6, dt);
+      txt(H.rpm, `${Math.round(P.c)} rpm`);
+      P.g = damp(P.g ?? 0, S.forte ? 1 : S.cad > 0.3 ? 0.5 : 0, 5, dt);
+      traco(H.gasto, P.g * 100);
+      cls(H.gasto, 'novo', S.forte);
+      txt(H.num, String(Math.round(k * KMH)));
+      P.f = damp(P.f ?? F, F, 8, dt);
+      traco(H.fol, P.f * 100);
+      cls(H.fol, 'mal', F < 0.22);
+      txt(H.solo, `${S.solo ? Q[0] : 'No ar'}, ${Math.abs(S.inc) < 0.035 ? 'plano' : `${Math.round(Math.abs(S.inc) / RAD)}° ${S.inc < 0 ? 'descendo' : 'subindo'}`}`);
+      txt(H.como, v.e.freio > 0.5 ? 'Freando' : g.surv.tired ? 'Sem fôlego' : S.forte ? 'Força total' : S.cad > 0.3 ? 'Pedalando' : k > 0.7 ? 'Na banguela' : 'Parada');
+      cls(H.freio, 'mal', v.e.freio > 0.5);
+    },
+  },
+  velejador: {
+    w: 306, h: 112,
+    html: () => {
+      const X = 58, Y = 56, a = MORTO, p = pol(X, Y, 44, -a), q = pol(X, Y, 44, a);
+      return `<path class="fundo" d="M14 6H292Q300 6 300 14V98Q300 106 292 106H14Q6 106 6 98V14Q6 6 14 6z"/>
+        <circle class="fino" cx="${X}" cy="${Y}" r="44"/><path class="risco" d="${tiques(X, Y, 40, 44, 0, 330, 11)}"/><path data-r="morto" class="morto" d="M${X} ${Y}L${par(p)}A44 44 0 0 1 ${par(q)}z"/>
+        <g class="casco"><path d="M${X - 1.500} ${Y - 25}H${X + 1.500}L${X + 2.500} ${Y + 20}H${X - 2.500}z"/><path d="M${X - 17} ${Y + 15.500}H${X + 17}V${Y + 18.500}H${X - 17}z"/><rect x="${X - 19.500}" y="${Y + 11}" width="3.600" height="12" rx="1.800"/><rect x="${X + 15.900}" y="${Y + 11}" width="3.600" height="12" rx="1.800"/><rect x="${X - 1.800}" y="${Y - 30}" width="3.600" height="11" rx="1.800"/></g>
+        <g data-r="vela" transform="rotate(0 ${X} ${Y - 9})"><path data-r="pano" class="pano" d="M${X} ${Y - 9}V${Y + 24}"/></g>
+        <g data-r="vento" transform="rotate(0 ${X} ${Y})"><path class="pont" d="M${X - 6} ${Y - 49}H${X + 6}L${X} ${Y - 33}z"/></g>
+        <text data-r="num" x="146" y="48" font-size="30" class="num">0</text>${letra(146, 63, 'km/h', 9.5, 'leve')}
+        ${letra(186, 25, 'Vento', 9.5, 'leve esq')}<text data-r="ven" x="288" y="25" font-size="11" class="dir">0 km/h</text>
+        ${letra(186, 41, 'Força', 9.5, 'leve esq')}<path class="calha" d="M222 38H286"/><path data-r="forca" class="medida" d="M222 38H286" pathLength="100" stroke-dasharray="0 200"/>
+        <text data-r="est" x="186" y="58" font-size="9.500" class="esq leve"></text><text data-r="rumo" x="116" y="91" font-size="12.500" class="esq"></text>${selo('freio', 'freio', 268, 47, 18)}${selo('icon', 'vela', 268, 77, 18)}`;
+    },
+    up(H, v, dt, P) {
+      const S = v.S, b = S.vb ?? 0, contra = b < MORTO, alta = S.pano > 0.6;
+      txt(H.num, String(Math.round(Math.abs(S.v) * KMH)));
+      // Vento que se sente em movimento: de onde ele chega, com a frente do carro para cima
+      const de = 180 - (S.vd ?? 0) / RAD;
+      P.w = P.w === undefined ? de : P.w + (((de - P.w + 540) % 360) - 180) * (1 - Math.exp(-6 * dt));
+      gira(H.vento, P.w % 360, 58, 56);
+      P.b = damp(P.b ?? 0, (S.boma || 0) / RAD, 8, dt);
+      gira(H.vela, P.b, 58, 47);
+      cls(H.pano, 'baixo', !alta);
+      cls(H.morto, 'mal', contra && alta);
+      txt(H.ven, `${Math.round((S.real || 0) * KMH)} km/h`);
+      P.f = damp(P.f ?? 0, alta ? clamp((S.forca || 0) / 260) : 0, 5, dt);
+      traco(H.forca, P.f * 100);
+      txt(H.est, !S.vela ? 'Vela arriada' : !alta ? 'Subindo a vela' : S.cheia > 0.6 ? 'Vela cheia' : 'Vela batendo');
+      txt(H.rumo, rumoDaVela(b));
+      cls(H.rumo, 'novo', b >= 50 && b < 118);
+      cls(H.icon, 'on', S.vela);
+      cls(H.freio, 'mal', v.e.freio > 0.5);
+    },
+  },
   treno: {
     w: 262, h: 82,
     html: () => `<path class="fundo" d="M14 6H248Q256 6 256 14V68Q256 76 248 76H14Q6 76 6 68V14Q6 6 14 6z"/>
@@ -119,6 +220,12 @@ const PAINEIS = {
 };
 // Chão do trenó: nome e quanto desliza, de 0 a 1
 const SOLO = { snow: ['Neve', 0.86], ice: ['Gelo', 1], grass: ['Capim', 0.34], forest: ['Mata', 0.24], sand: ['Areia', 0.24], mud: ['Lama', 0.30], ash: ['Cinza', 0.48], dirt: ['Terra', 0.16], gravel: ['Cascalho', 0.08], rock: ['Pedra', 0.10], wood: ['Madeira', 0.18] };
+// Chão das rodas: nome e quanto elas rolam livres, de 0 a 1, tirado da mesma conta que freia o veículo
+const NOME = { snow: 'Neve', ice: 'Gelo', grass: 'Capim', forest: 'Mata', sand: 'Areia', mud: 'Lama', ash: 'Cinza', dirt: 'Terra', gravel: 'Cascalho', rock: 'Pedra', wood: 'Madeira' };
+const rolar = (v) => {
+  const s = v.rodas[2].toca ? v.rodas[2].solo : v.rodas[0].solo, E = v.E, n = NOME[s] ? s : 'dirt', r = CHAO[n][1] * E.resist * (E.chao?.[n] ?? 1) + E.extra;
+  return [NOME[n], clamp(1 - Math.log(r / 0.010) / Math.log(0.16 / 0.010))];
+};
 const metros = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 1e4 ? 2 : 1).replace('.', ',')} km`);
 
 // Só mexe no desenho quando a diferença aparece na tela
@@ -134,12 +241,19 @@ export const pos = (e, x, y) => guarda(e, 'p', `${x.toFixed(1)} ${y.toFixed(1)}`
   e.setAttribute('cx', x.toFixed(1));
   e.setAttribute('cy', y.toFixed(1));
 });
+const lugar = (e, x, y) => guarda(e, 'l', `${x.toFixed(1)} ${y.toFixed(1)}`, () => {
+  e.setAttribute('x', x.toFixed(1));
+  e.setAttribute('y', y.toFixed(1));
+});
 export const traco = (e, k) => guarda(e, 't', Math.round(k), (v) => e.setAttribute('stroke-dasharray', `${v} 200`));
 
 // Teclas de cada tipo, mostradas nas primeiras vezes que se dirige
 const TECLAS = {
   motor: 'W acelera, S freia e dá ré, A e D viram, Espaço puxa o freio de mão, F acende o farol, Q buzina, E desce',
   pe: 'W dá impulso com o pé, A e D viram, S freia, E desce',
+  patinete: 'W dá impulso com o pé, A e D viram, Espaço pula, S freia e recua, E desce',
+  pedal: 'W pedala, Shift força, A e D viram, Espaço pula, S freia e recua, Q toca a campainha, E desce',
+  vela: 'Clique sobe e baixa a vela, A e D viram, Espaço freia, W empurra com os pés, E desce',
 };
 
 export class PainelVeiculo {

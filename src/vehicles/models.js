@@ -1,8 +1,11 @@
 // Índice dos modelos: que peças cada veículo tem, onde cada uma gira e a versão inteira, numa malha só, para longe e para os ícones.
 import { Geo } from '../utils/geo.js';
 import { JIPE, jipeCorpo, jipeCapo, jipeVolante, jipeRoda, jipeLuz, jipeVidro, ROLIMA, rolimaCorpo, rolimaEixo, trenoCorpo } from './models-land.js';
+import { PATIN, patinCorpo, patinGuidao, patinRoda, patinFreio, descanso, BICI, biciCorpo, biciGuidao, biciRoda, biciPedivela, biciPedal, CARRIN, carrinCorpo, carrinRoda, carrinCarga } from './models-prim.js';
+import { VELEJ, velejCorpo, velejGarfo, velejPedal, velejFreio, velejRoda, velaTala, retranca, velaBaixa, fita, escota } from './models-vela.js';
 
-// fixo(st): o corpo. soltas: { nome: { f(st), p: [x, y, z], r: [rx, ry, rz], longe: aparece na versão inteira } }
+// fixo(st): o corpo. soltas: { nome: { f(st), p: [x, y, z], r: [rx, ry, rz], longe: aparece de longe, so: não entra na versão inteira, em: [[x, y, z]…] para peças repetidas } }
+// roda.liga: que contatos do chão mexem em cada roda. dir: eixo de direção inclinado
 export const PECAS = {
   jipe: {
     fixo: jipeCorpo,
@@ -16,6 +19,49 @@ export const PECAS = {
   },
   rolima: { fixo: rolimaCorpo, soltas: { eixo: { f: rolimaEixo, p: [0, 0, ROLIMA.ef], r: [0, 0, 0] } } },
   treno: { fixo: trenoCorpo, soltas: {} },
+  patinete: {
+    fixo: patinCorpo, dir: PATIN.dir,
+    soltas: {
+      guidao: { f: patinGuidao, p: PATIN.dir.p, r: [0, 0, 0], longe: 1 },
+      freio: { f: patinFreio, p: [0, 0.140, -0.350], r: [0, 0, 0] },
+      descanso: { f: () => descanso(0.155), p: [0.056, 0.098, -0.02], r: [0, 0, 0], so: 1, sombra: false },
+      roda: { f: patinRoda, em: [[0, PATIN.r, PATIN.f], [0, PATIN.r, PATIN.t]], liga: [[0, 1], [2, 3]] },
+    },
+  },
+  bicicleta: {
+    fixo: biciCorpo, dir: BICI.dir,
+    soltas: {
+      guidao: { f: biciGuidao, p: BICI.dir.p, r: [0, 0, 0], longe: 1 },
+      pedivela: { f: biciPedivela, p: BICI.mov, r: [0, 0, 0] },
+      pedal: { f: biciPedal, em: [[BICI.pedal, BICI.mov[1] + BICI.biela, BICI.mov[2]], [-BICI.pedal, BICI.mov[1] - BICI.biela, BICI.mov[2]]] },
+      descanso: { f: () => descanso(0.30), p: [0.062, 0.262, -0.075], r: [0, 0, 0], so: 1, sombra: false },
+      roda: { f: biciRoda, em: [[0, BICI.r, BICI.f], [0, BICI.r, BICI.t]], liga: [[0, 1], [2, 3]] },
+    },
+  },
+  velejador: {
+    fixo: velejCorpo, dir: VELEJ.dir,
+    soltas: {
+      guidao: { f: velejGarfo, p: VELEJ.dir.p, r: [0, 0, 0] },
+      pedais: { f: velejPedal, p: VELEJ.pedal, r: [0, 0, 0] },
+      freio: { f: velejFreio, p: [0.315, 0.30, -0.42], r: [0, 0, 0] },
+      retranca: { f: () => retranca(VELEJ.vela), p: [0, VELEJ.boca, VELEJ.mastro[2]], r: [0, 0, 0], longe: 1 },
+      vela: { f: () => velaTala(VELEJ.vela), p: [0, VELEJ.boca, VELEJ.mastro[2]], r: [0, 0, 0], longe: 1 },
+      velaBaixa: { f: () => velaBaixa(VELEJ.vela), p: [0, VELEJ.boca, VELEJ.mastro[2]], r: [0, 0, 0], longe: 1, so: 1 },
+      fita: { f: fita, p: [0, VELEJ.topo - 0.02, VELEJ.mastro[2]], r: [0, Math.PI, 0], longe: 1, sombra: false },
+      escota: { f: escota, em: [[0, 0, 0], [0, 0, 0]], so: 1, sombra: false },
+      tirante: { f: escota, em: [[0, 0, 0], [0, 0, 0]], so: 1, sombra: false },
+      roda: { f: velejRoda, em: [[0, VELEJ.r, VELEJ.f], [VELEJ.bit, VELEJ.r, VELEJ.t], [-VELEJ.bit, VELEJ.r, VELEJ.t]], liga: [[0, 1], [2], [3]] },
+    },
+  },
+  carrinho: {
+    fixo: carrinCorpo,
+    soltas: {
+      carga1: { f: () => carrinCarga(1), p: [0, 0, 0], r: [0, 0, 0], so: 1 },
+      carga2: { f: () => carrinCarga(2), p: [0, 0, 0], r: [0, 0, 0], so: 1 },
+      carga3: { f: () => carrinCarga(3), p: [0, 0, 0], r: [0, 0, 0], so: 1 },
+      roda: { f: carrinRoda, em: [[0, CARRIN.r, CARRIN.eixo]], liga: [[0, 1]] },
+    },
+  },
 };
 const guardadas = new Map();
 // Malha de uma peça; o mesmo estado devolve a mesma malha
@@ -31,7 +77,9 @@ export function inteiro(k, st = {}) {
   const P = PECAS[k], g = new Geo();
   g.add(P.fixo(st));
   for (const n in P.soltas) {
-    const S = P.soltas[n], q = S.f(st);
+    const S = P.soltas[n];
+    if (S.so) continue;
+    const q = S.f(st);
     (S.em || [S.p]).forEach((p, i) => {
       if (n === 'roda' && st.semRoda?.includes(i)) return;
       g.push(p[0], p[1], p[2], ...(S.r || [0, 0, 0])).add(q).pop();

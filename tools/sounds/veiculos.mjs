@@ -182,6 +182,29 @@ export default {
     crackle(o, 0.01, 0.3, 12, 1500, 6000, 0.0012, 0.5, r);
     return o;
   } },
+  // Campainha de latão: duas batidas do martelinho num sino pequeno
+  campainha: { n: 2, lu: -19, f(r) {
+    const o = buf(1.9), f = r.r(2050, 2210), M = [[f, 0.42, 1], [f * 1.0036, 0.40, 0.7], [f * 2.41, 0.20, 0.62], [f * 2.43, 0.19, 0.4], [f * 3.94, 0.09, 0.4], [f * 5.72, 0.045, 0.24]];
+    for (const [t, k] of [[0.004, 0.8], [0.105, 1], [0.235, 0.7]]) {
+      hit(o, t, 0.0008, 5200, 1.2, 0.8 * k, r);
+      modes(o, t, M.map(([a, d, g]) => [a, d, g * r.r(0.85, 1.1)]), k, { at: 0.0006 });
+      strike(o, t, [[760, 0.006, 1], [1480, 0.004, 0.6]], 0.25 * k, r, { exc: 0.001 });
+    }
+    return o;
+  } },
+  // Corda correndo no moitão e o pano subindo pelo mastro
+  icaVela: { n: 2, lu: -23, f(r) {
+    const o = buf(1.7);
+    for (let i = 0; i < 4; i++) {
+      const t = 0.03 + i * 0.29 + r.r(-0.02, 0.02);
+      mix(o, grains(0.22, 700, 5200, 60, r, [[0, 0], [0.04, 1], [0.15, 0.7], [0.22, 0]]), t, 0.5);
+      puff(o, t + 0.05, 0.22, 240, 2600, r.r(0.45, 0.8), r, { rise: 0.35 });
+      creak(o, t + 0.02, 0.16, (u) => 70 + 60 * u, [[560, 0.010, 1], [1320, 0.006, 0.7]], 0.3, r);
+    }
+    thud(o, 1.26, 104, 0.04, 0.8);
+    puff(o, 1.24, 0.34, 180, 1900, 0.7, r, { rise: 0.3 });
+    return o;
+  } },
   // ---- Vela, remo, casco e âncora ----
   velaPano: { loop: 3.2, lu: -24, f(r) {
     const T = 3.2, o = ruido(T, 110, 2400, r), n = o.length, g = drift(n, 7, r, true);

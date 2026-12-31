@@ -6,9 +6,11 @@ import { smoothstep } from '../utils/noise.js';
 import { GROUP } from '../physics/physics-world.js';
 import { ITEMS, BUILDS } from '../systems/items.js';
 import { VEIC } from './specs.js';
-import { Veiculo } from './vehicle.js';
+import { Veiculo, parado } from './vehicle.js';
 import { pose } from './poses.js';
 
+// Nome curto com o artigo certo: o jipe, a bicicleta
+const oCurto = (E) => `${E.fem ? 'a' : 'o'} ${E.curto.toLowerCase()}`, noCurto = (E) => `${E.fem ? 'na' : 'no'} ${E.curto.toLowerCase()}`;
 const _q = new Quaternion(), _e = new Euler(0, 0, 0, 'YXZ'), _p = new Vector3(), _a = new Vector3(), _s = new Vector3(), _one = new Vector3(1, 1, 1), _f = new Vector3();
 // Quem dirige é animado parado na origem; a matriz do assento leva o corpo pronto até o veículo
 const sombra = () => ({ view: new Vector3(), pos: new Vector3(), viewYaw: 0, yaw: 0, grounded: true, swim: false, under: false, speed: 0, vel: new Vector3(), low: false, climb: null, air: 0, inCave: false, normal: new Vector3(0, 1, 0), depth: -9, waterY: -Infinity });
@@ -39,11 +41,11 @@ export class Veiculos {
   }
   // Altura e inclinação para nascer apoiado nas rodas, no chão ou em cima de uma obra
   apoia(k, x, z, yaw, y0) {
-    const g = this.g, W = VEIC[k].contatos, s = Math.sin(yaw), c = Math.cos(yaw), X = W[0].x, F = W[0].z, T = W[2].z, at = (a, b) => {
+    const g = this.g, W = VEIC[k].contatos, s = Math.sin(yaw), c = Math.cos(yaw), X = W[0].x, X2 = W[2].x, F = W[0].z, T = W[2].z, at = (a, b) => {
       const px = x + c * a + s * b, pz = z - s * a + c * b, h = g.world.heightAt(px, pz);
       return Math.max(h, y0 === undefined ? -99 : (g.phys.floor(px, y0 + 0.8, pz, 3)?.y ?? -99));
-    }, a = at(X, F), b = at(-X, F), d = at(X, T), e = at(-X, T);
-    _e.set(-Math.atan2((a + b - d - e) / 2, F - T), yaw, Math.atan2((a + d - b - e) / 2, 2 * X), 'YXZ');
+    }, a = at(X, F), b = at(-X, F), d = at(X2, T), e = at(-X2, T);
+    _e.set(-Math.atan2((a + b - d - e) / 2, F - T), yaw, Math.atan2(a + d - b - e, 2 * (X + X2)), 'YXZ');
     _q.setFromEuler(_e);
     const k0 = F / (F - T);
     return { p: [x, ((a + b) / 2) * (1 - k0) + ((d + e) / 2) * k0 + 0.02, z], q: [_q.x, _q.y, _q.z, _q.w] };
@@ -101,7 +103,7 @@ export class Veiculos {
     v.pesa(true);
     v.gonzo?.setEnabled(true);
     v.acorda();
-    v.e = { acel: 0, freio: 0, vira: 0, mao: false, chuta: false };
+    v.e = parado();
     P.anim.setPose(pose(v));
     P.anim.poseK = ja ? 1 : Math.max(P.anim.poseK, 0.12);
     this.rumo = this.giro(v);
@@ -122,7 +124,8 @@ export class Veiculos {
     v.dono = null;
     v.gonzo?.setEnabled(false);
     v.pesa(false);
-    v.e = { acel: 0, freio: 0, vira: 0, mao: true, chuta: false };
+    v.e = parado(true);
+    v.S.vela = false;
     v.parado = 0;
     if (v.S.liga) v.apaga();
     P.hideItem = false;
@@ -186,6 +189,27 @@ export class Veiculos {
       }
       if (P.dodge) v.evento('buzina');
       if (Math.abs(e.acel) > 0.1 && !v.S.liga && v.S.gas > 0 && v.hp > 0 && !v.falta) v.liga();
+    } else if (E.comando) {
+      const tras = y < -0.4;
+      e.mao = false;
+      e.acel = 0;
+      e.re = tras && v.S.v < 0.4;
+      e.freio = H.block || (tras && !e.re) ? 1 : 0;
+      if (E.comando === 'pedal') {
+        // Direcional pedala; o botão de ação ou a corrida força
+        e.forte = !!H.attack || !!H.sprint;
+        e.acel = e.forte ? 1 : Math.max(0, y);
+        if (P.dodge) v.evento('campainha');
+      } else if (E.comando === 'vela') {
+        if (P.attack) {
+          v.S.vela = !v.S.vela;
+          v.evento('vela', { on: v.S.vela });
+        }
+        if (H.jump) e.freio = 1;
+        // Sem vento que chegue, os pés ajudam a sair do lugar
+        e.chuta = y > 0.4 && v.S.v < 1.7;
+      } else e.chuta = !!H.attack || (toque ? y > 0.7 : y > 0.3);
+      if (E.pula && P.jump) e.pula = true;
     } else if (E.tipo === 'terra') {
       e.acel = 0;
       e.chuta = !!H.attack || (toque ? y > 0.7 : y > 0.3);
@@ -199,7 +223,7 @@ export class Veiculos {
     if (!v) return;
     v.e.acel = 0;
     v.e.vira = 0;
-    v.e.chuta = false;
+    v.e.chuta = v.e.forte = v.e.pula = v.e.re = false;
     v.e.freio = v.E.tipo === 'terra' ? 0.35 : 0;
   }
 
@@ -328,9 +352,9 @@ export class Veiculos {
       if (v.meu && !v.velho && BUILDS[v.k] && g.held?.tool?.kind === 'hammer') add({ ...em([0, 0.4, 0, 2.2]), text: `Desmontar ${N}`, key: 'use', pr: 0.3, item: 'martelo', fn: () => this.desmancha(v) });
       if (v.falta) {
         const tem = Object.keys(E.pecas).find((k) => (v.pe[k] || 0) < E.pecas[k].n && g.inv.count(k) > 0);
-        add({ ...em(E.capo), text: tem ? `Instalar ${ITEMS[tem].name.toLowerCase()}` : `Consertar o ${E.curto.toLowerCase()} (faltam ${v.falta} peças)`, item: tem, pr: 0.25, fn: () => this.instala(v, tem) });
+        add({ ...em(E.capo), text: tem ? `Instalar ${ITEMS[tem].name.toLowerCase()}` : `Consertar ${oCurto(E)} (faltam ${v.falta} peças)`, item: tem, pr: 0.25, fn: () => this.instala(v, tem) });
       } else if (v.hp < E.hp * 0.75) add({ ...em(E.capo || [0, 0.3, 0.8, 1.6]), text: v.hp <= 0 ? `Consertar ${E.curto.toLowerCase()}` : `Reparar (${Math.round((v.hp / E.hp) * 100)}%)`, pr: 0.12, fn: () => this.repara(v) });
-      if (!v.falta && (v.hp > 0 || E.motor)) add({ ...em(E.entra), text: E.motor ? `Dirigir o ${E.curto.toLowerCase()}` : `Sentar no ${E.curto.toLowerCase()}`, pr: 0.2, fn: () => this.monta(v) });
+      if (!v.falta && (v.hp > 0 || E.motor)) add({ ...em(E.entra), text: E.motor ? `Dirigir ${oCurto(E)}` : `${E.em ? 'Subir' : 'Sentar'} ${noCurto(E)}`, pr: 0.2, fn: () => this.monta(v) });
       if (E.motor && E.bocal && v.S.gas < E.motor.tanque - 1 && !v.falta) {
         const tem = g.inv.count('gasolina') > 0;
         add({ ...em(E.bocal), text: tem ? 'Abastecer' : `Tanque: ${Math.round(v.S.gas)} L`, item: tem ? 'gasolina' : undefined, off: tem ? '' : 'Precisa de um galão de combustível', pr: 0.05, fn: () => this.abastece(v) });
@@ -459,7 +483,7 @@ export class Veiculos {
     for (const s of Array.isArray(d?.l) ? d.l : []) {
       if (!VEIC[s?.k] || !Array.isArray(s.p) || s.p.length !== 3 || !s.p.every(Number.isFinite)) continue;
       const q = Array.isArray(s.q) && s.q.length === 4 && s.q.every(Number.isFinite) ? s.q : [0, 0, 0, 1];
-      this.cria(s.k, ...s.p, 0, { id: s.id, q, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), rec: num(s.rec, 0, 0, 1e6), c: s.c, meu: s.me ? 1 : 0, visto: s.vi ? 1 : 0, vel: list(s.vl).length === 3 && s.vl.every(Number.isFinite) ? s.vl : null });
+      this.cria(s.k, ...s.p, 0, { id: s.id, q, vela: !!s.ve, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), rec: num(s.rec, 0, 0, 1e6), c: s.c, meu: s.me ? 1 : 0, visto: s.vi ? 1 : 0, vel: list(s.vl).length === 3 && s.vl.every(Number.isFinite) ? s.vl : null });
     }
     this.planta();
   }

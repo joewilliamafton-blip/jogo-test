@@ -11,9 +11,14 @@ import { Inventory } from '../systems/inventory.js';
 import { VEIC } from './specs.js';
 import { PECAS, malha } from './models.js';
 import { passoTerra } from './land.js';
+import { ANIMA } from './anima.js';
 import { FX } from '../world/particles.js';
 
-const _m = new Matrix4(), _q = new Quaternion(), _e = new Euler(), _p = new Vector3(), _s = new Vector3(1, 1, 1), _v = new Vector3(), _u = new Vector3();
+const _m = new Matrix4(), _q = new Quaternion(), _q2 = new Quaternion(), _qd = new Quaternion(), _e = new Euler(), _p = new Vector3(), _s = new Vector3(1, 1, 1), _v = new Vector3(), _u = new Vector3(), _Z = new Vector3(0, 0, 1);
+// Como anda cada tipo de veículo
+const PASSO = { terra: passoTerra };
+// Comandos em repouso
+export const parado = (mao = false) => ({ acel: 0, freio: 0, vira: 0, mao, chuta: false, forte: false, pula: false, re: false });
 // Quanto cada chão guarda a marca
 const MACIO = { sand: 0.8, mud: 1, snow: 1, ash: 0.7, dirt: 0.45, grass: 0.32, forest: 0.4, gravel: 0.18 }, POEIRA_NEVE = { ...FX.dust, col: [0.86, 0.90, 0.96], life: 0.7 };
 let vidro = null;
@@ -42,8 +47,10 @@ export class Veiculo {
     this.cresce = 1;
     this.imerso = 0; // quanto de água há acima do piso dele
     this.tomba = false;
-    this.S = { v: 0, giro: 0, volante: 0, solo: 0, N: 0, chute: 0, chutes: 0, ar: 0, vy: 0, rpm: 0, marcha: 1, troca: 0, gas: o.gas ?? 0, calor: 0.15, liga: false, farol: !!o.farol, freio: 0, inc: 0, lado: 0, desliza: 0, km: o.km ?? 0, recorde: o.rec ?? 0, solta: 0 };
-    this.e = { acel: 0, freio: 0, vira: 0, mao: false, chuta: false };
+    this.S = { v: 0, giro: 0, volante: 0, solo: 0, N: 0, chute: 0, chutes: 0, ar: 0, vy: 0, rpm: 0, marcha: 1, troca: 0, gas: o.gas ?? 0, calor: 0.15, liga: false, farol: !!o.farol, freio: 0, inc: 0, lado: 0, desliza: 0, km: o.km ?? 0, recorde: o.rec ?? 0, solta: 0, ped: 0, cad: 0, pulo: 0, vela: !!o.vela, pano: o.vela ? 1 : 0 };
+    this.e = parado();
+    this.qb = new Quaternion(); // giro do corpo físico, sem a inclinação do desenho
+    this.qv = new Quaternion(2, 0, 0, 0);
     this.rodas = E.contatos.map((c) => ({ ...c, comp: 0, N: 0, vel: 0, ang: 0, toca: false, desliza: 0, solo: 'grass', px: 0, py: 0, pz: 0, nx: 0, ny: 1, nz: 0, vx: 0, vy: 0, vz: 0 }));
     this.massa = E.massa;
     this.parado = 0;
@@ -91,7 +98,8 @@ export class Veiculo {
         m.instanceMatrix.setUsage(DynamicDrawUsage);
         m.boundingSphere = new Sphere(new Vector3(0, 0.5, 0), 2.4);
         m.layers.enable(LAYER_REFL);
-        cast(m, true, false);
+        if (S.sombra ?? true) cast(m, true, false);
+        S.em.forEach((c, i) => m.setMatrixAt(i, _m.makeTranslation(...c)));
         this.G.add(m);
         this.partes[n] = m;
       } else {
@@ -99,6 +107,7 @@ export class Veiculo {
         m.position.set(...S.p);
         m.rotation.set(...S.r);
         m.userData.q0 = m.quaternion.clone();
+        m.userData.longe = S.longe;
         this.partes[n] = m;
       }
     }
@@ -222,7 +231,7 @@ export class Veiculo {
     }
     this.bateu = Math.max(0, (this.bateu || 0) - dt);
     this.agua(dt);
-    passoTerra(this, dt);
+    (PASSO[this.E.tipo] || passoTerra)(this, dt);
     const l2 = rb.linvel();
     this.lv.set(l2.x, l2.y - 9.81 * dt, l2.z);
     // Sem ninguém e quieto: estaciona
@@ -274,6 +283,7 @@ export class Veiculo {
     const f = perto > FREEZE + 4;
     if (this.b.off !== f && (this.firme || !this.dono)) this.b.freeze(f);
     if (f) return;
+    if (this.E.deita) this.inclina(dt);
     _v.set(0, 0, 1).applyQuaternion(G.quaternion);
     _u.set(1, 0, 0).applyQuaternion(G.quaternion);
     S.inc = Math.asin(clamp(_v.y, -1, 1));
@@ -310,6 +320,16 @@ export class Veiculo {
       this.brilho.visible = this.aceso;
       this.brilho.material.userData.u.uPow.value = damp(this.brilho.material.userData.u.uPow.value, S.farol ? 1 : 0, 9, dt);
     }
+  }
+  // Duas rodas: fica em pé na ladeira, deita para dentro da curva e, estacionado, descansa na vareta
+  inclina(dt) {
+    const Q = this.G.quaternion, S = this.S, D = this.E.deita, b = this.qb;
+    if (!Q.equals(this.qv)) b.copy(Q);
+    _u.set(1, 0, 0).applyQuaternion(b);
+    _v.set(0, 1, 0).applyQuaternion(b);
+    const nivel = clamp(Math.atan2(_u.y, _v.y), -0.5, 0.5), alvo = this.dono ? clamp(Math.atan((S.v * S.v * Math.tan(S.giro)) / (D.eixos * 9.81)) * 1.05, -D.max, D.max) : D.parado;
+    S.deita = dt ? damp(S.deita ?? alvo, alvo, 7, dt) : (S.deita ?? alvo);
+    this.qv.copy(Q.copy(b).multiply(_q.setFromAxisAngle(_Z, -(nivel + S.deita))));
   }
   // Primeira vez que se chega perto de um veículo abandonado
   acha() {
@@ -357,20 +377,37 @@ export class Veiculo {
     }
   }
   gira(dt) {
-    const E = this.E, S = this.S, R = this.partes.roda;
+    const E = this.E, S = this.S, P = PECAS[this.k], R = this.partes.roda, D = P.dir;
+    // Eixo de direção inclinado: garfo, guidão e roda giram juntos em volta dele
+    if (D) {
+      _qd.setFromAxisAngle(_v.set(0, Math.cos(D.t), -Math.sin(D.t)), S.giro);
+      this.partes.guidao.quaternion.copy(_qd);
+    }
     if (R) {
-      const em = PECAS[this.k].soltas.roda.em;
-      this.rodas.forEach((w, i) => {
-        w.ang = (w.ang + (w.vel / E.r) * dt) % (Math.PI * 2);
-        const y = E.r - (S.sag || 0) + (w.toca || this.firme ? w.comp : 0);
+      const { em, liga } = P.soltas.roda;
+      em.forEach((c, i) => {
+        // Uma roda do desenho pode seguir dois pontos de apoio
+        const L = liga?.[i], w = this.rodas[L ? L[0] : i];
+        let vel = 0, comp = 0;
+        for (const j of L || [i]) {
+          const q = this.rodas[j], n = L ? L.length : 1;
+          vel += q.vel / n;
+          comp += (q.toca || this.firme ? q.comp : 0) / n;
+        }
+        w.ang = (w.ang + (vel / E.r) * dt) % (Math.PI * 2);
+        const y = E.r - (S.sag || 0) + comp;
         w.y = dt ? damp(w.y ?? E.r, clamp(y, E.r - E.curso * 0.6, E.r + E.curso * 0.6), 22, dt) : (w.y ?? E.r);
-        _q.setFromEuler(_e.set(w.ang, w.guia ? S.giro : 0, 0, 'YXZ'));
         const some = this.semRoda?.includes(i) ? 0.0001 : 1;
-        R.setMatrixAt(i, _m.compose(_p.set(em[i][0], w.y, em[i][2]), _q, _s.set(some, some, some)));
+        _p.set(c[0], w.y, c[2]);
+        if (D && w.guia) {
+          _q.copy(_qd).multiply(_q2.setFromEuler(_e.set(w.ang, 0, 0)));
+          _p.sub(_v.set(...D.p)).applyQuaternion(_qd).add(_v);
+        } else _q.setFromEuler(_e.set(w.ang, w.guia ? S.giro : 0, 0, 'YXZ'));
+        R.setMatrixAt(i, _m.compose(_p, _q, _s.set(some, some, some)));
       });
       R.instanceMatrix.needsUpdate = true;
     }
-    this.anima?.(dt);
+    ANIMA[this.k]?.(this, dt);
     const v = this.partes.volante;
     if (v) v.quaternion.copy(v.userData.q0).multiply(_q.setFromEuler(_e.set(0, 0, S.volante)));
     const x = this.partes.eixo;
@@ -387,7 +424,7 @@ export class Veiculo {
   }
   save() {
     const p = this.b.p1, q = this.b.q1, r = (v) => +v.toFixed(3), S = this.S;
-    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined, me: this.meu || undefined, vi: this.visto || undefined, vl: this.dono ? [this.lv.x, this.lv.y, this.lv.z].map(r) : undefined };
+    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, ve: S.vela ? 1 : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined, me: this.meu || undefined, vi: this.visto || undefined, vl: this.dono ? [this.lv.x, this.lv.y, this.lv.z].map(r) : undefined };
   }
   remove() {
     this.desmonta3d();

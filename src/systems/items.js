@@ -131,6 +131,7 @@ add('equipamento', [
   // Veículos leves, que se leva nas costas até o lugar da descida
   ['rolima', 'Carrinho de rolimã', 12, 1, 'Vai nas costas até o alto da ladeira. Use para pôr no chão.', { tool: { kind: 'veic', dur: 100 }, den: 0.5 }],
   ['treno', 'Trenó', 16, 1, 'Vai nas costas até a neve. Use para pôr no chão.', { tool: { kind: 'veic', dur: 100 }, den: 0.5 }],
+  ['patinete', 'Patinete de madeira', 9, 1, 'Vai nas costas onde não dá para andar nele. Use para pôr no chão.', { tool: { kind: 'veic', dur: 100 }, den: 0.5 }],
 ]);
 add('diverso', [
   ['bateria', 'Bateria do avião', 3.5, 1, 'Ainda guarda carga. Parte do farol de resgate.', { key: 1, den: 3 }],
@@ -242,6 +243,9 @@ export const BUILDS = {
   // Veículos: depois de prontos saem do sistema de obras e passam para a frota (vehicles/fleet.js)
   rolima: { veic: 1, name: 'Carrinho de rolimã', desc: 'Tábua, dois eixos e quatro rolamentos. Não tem motor: escolha uma ladeira. A alavanca é o freio.', need: [['tabua', 4], ['galhoG', 2], ['corda', 2], ['rolamento', 4]], r: 0.7, slope: 1, hp: 160 },
   treno: { veic: 1, name: 'Trenó', desc: 'Patins de madeira com sola de ferro. Voa na neve e no gelo; na terra e na areia arrasta quase parado.', need: [['tabua', 5], ['galhoG', 4], ['corda', 4], ['lingote', 2]], r: 0.9, slope: 1, hp: 200 },
+  patinete: { veic: 1, name: 'Patinete de madeira', desc: 'Empurre com o pé e deixe rolar. Deita na curva, pula raiz e vai nas costas quando o caminho aperta.', need: [['tabua', 3], ['galhoG', 2], ['corda', 1], ['rolamento', 2]], r: 0.7, slope: 1, hp: 140 },
+  bicicleta: { veic: 1, name: 'Bicicleta de bambu', desc: 'Quadro de bambu amarrado com fibra e resina, transmissão de couro. É o jeito mais rápido de andar sem motor. O cesto leva 6 pilhas.', need: [['bambu', 8], ['couro', 4], ['corda', 4], ['resina', 4], ['rolamento', 4], ['correia', 1]], r: 0.9, slope: 1, hp: 220 },
+  velejador: { veic: 1, name: 'Carro a vela', desc: 'Três rodas de tábua e uma vela de retalhos. Com vento de lado voa na praia e no deserto. O cesto leva 8 pilhas.', need: [['bambu', 12], ['tabua', 6], ['corda', 8], ['tecido|couro', 8], ['rolamento', 4]], r: 1.5, slope: 1, hp: 320 },
 };
 for (const k in BUILDS) BUILDS[k].id = k;
 

@@ -1,5 +1,5 @@
 // Oficina dos veículos: chapa recortada, tubo dobrado, pneu, banco e outras formas que se repetem.
-import { ShapeUtils, Vector2 } from 'three';
+import { ShapeUtils, Vector2, Vector3, Matrix4 } from 'three';
 import { srgb, norm } from '../utils/geo.js';
 import { LAYER as L } from '../render/layers.js';
 import { spline } from '../systems/craft-geo.js';
@@ -148,3 +148,93 @@ export function rolo(g, x, y, z, R, voltas = 4, r = 0.012, o = {}) {
   }
   return g.push(x, y, z, o.rx || 0, o.ry || 0, o.rz || 0).set(o.cor || COR.corda, L.ROPE, 1).tube(P, r, 5, { us: 0.5, vs: 6, cap0: true, cap1: true }).pop();
 }
+
+// ---- Oficina primitiva: tábua recortada, bambu, amarração com fibra e rodas de madeira ----
+const EX = new Vector3(1, 0, 0), EY = new Vector3(0, 1, 0), EZ = new Vector3(0, 0, 1), DEITA = new Matrix4().makeBasis(EZ, EX, EY), DE_LADO = new Matrix4().makeBasis(EZ, EY, new Vector3(-1, 0, 0));
+// Tábua deitada: contorno em [z, x], veio ao comprido
+export const prancha = (g, x, y, z, P, e, o = {}) => chapa(g.push(x, y, z, o.rx || 0, o.ry || 0, o.rz || 0).push(DEITA), P, e, o).pop().pop();
+// Peça em pé vista de lado: contorno em [z, y], espessura em x
+export const perfil = (g, x, y, z, P, e, o = {}) => chapa(g.push(x, y, z, o.rx || 0, o.ry || 0, o.rz || 0).push(DE_LADO), P, e, o).pop().pop();
+// Vara de bambu com os nós salientes. o.no: distância entre nós; o.fina: quanto afina até a outra ponta
+export function vara(g, a, b, r, o = {}) {
+  const D = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(D / (o.no ?? 0.24))), P = [], R = [], e = 0.0045 / D, f = (t, k) => {
+    P.push(a.map((v, i) => mix(v, b[i], t)));
+    R.push(r * k * mix(1, o.fina ?? 1, t));
+  };
+  f(0, 1);
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5 + Math.sin(i * 2.7 + D * 9) * 0.13) / n;
+    f(t - 2.2 * e, 0.985);
+    f(t - 0.7 * e, 1.11);
+    f(t + 0.7 * e, 1.11);
+    f(t + 2.2 * e, 0.985);
+  }
+  f(1, 1);
+  const m = P.length - 1;
+  return g.set(o.cor || COR.bambu, L.BAMBOO, o.rug ?? 0.75).tube(P, R, o.seg ?? 7, { cap0: true, cap1: true, us: 0.4, vs: 1.6, capMat: [COR.madeira, L.RINGS, 1], tint: (t) => {
+    const i = Math.round(t * m);
+    return i > 0 && i < m && (i - 1) % 4 === 1 ? 0.66 : 1;
+  } });
+}
+// Encontro de varas enrolado com fibra e resina. D: direções para onde a fibra avança
+export function junta(g, p, D, r, o = {}) {
+  g.set(o.cor || FIBRA, L.ROPE, 0.9);
+  for (const d of D) {
+    const l = Math.hypot(...d), c = o.c ?? 0.062, q = (t) => p.map((v, i) => v + (d[i] / l) * c * t);
+    g.tube([q(-0.12), q(0.3), q(0.7), q(1)], [r * 1.32, r * 1.36, r * 1.24, r * 1.07], o.seg ?? 8, { cap0: true, cap1: true, us: 0.6, vs: 5 });
+  }
+  return g;
+}
+const FIBRA = srgb(0x8a6c3e), CLARA = srgb(0xb98f5a);
+// Roda de tábua no eixo x: três pranchas presas por travessas, cinta em volta e cubo
+export function rodaPau(g, R, W, o = {}) {
+  const c = o.cinta ?? 0.012, r = R - c, h = o.meio ?? 0.36, Y = [-r, -r * h, r * h, r], n = o.seg ?? 7;
+  for (let i = 0; i < 3; i++) {
+    const a0 = Math.asin(cl(Y[i] / r + (i ? 0.012 : 0), -1, 1)), a1 = Math.asin(cl(Y[i + 1] / r - (i < 2 ? 0.012 : 0), -1, 1));
+    g.set(COR.madeira.map((v) => v * [0.88, 1.04, 0.94][i]), L.GRAIN, 1);
+    perfil(g, 0, 0, 0, [...arco(0, 0, r, a0, a1, n), ...arco(0, 0, r, Math.PI - a1, Math.PI - a0, n)], W * 0.86, { us: 2.2 });
+  }
+  // Travessas dos dois lados, com pregos de ferro
+  if (o.trav !== 0) for (const s of [-1, 1]) for (const z of [-0.5, 0.5]) {
+    g.set(COR.escura, L.GRAIN, 1);
+    cx(g, s * (W * 0.43 + 0.006), 0, z * r, 0.013, r * 1.52, r * 0.24, { bevel: 0.003, us: 2 });
+    g.set(COR.ferro, L.BRUSHED, 0.8, 0.5);
+    for (const y of [-0.62, -0.18, 0.18, 0.62]) parafuso(g, s * (W * 0.43 + 0.0125), y * r, z * r, 0.0055, 0, s * HALF);
+  }
+  // Cinta de couro cru, costurada, ou de ferro
+  const w = W / 2;
+  g.set(o.ferro ? COR.ferro : COR.couro.map((v) => v * 0.8), o.ferro ? L.BRUSHED : L.LEATHER, o.ferro ? 0.7 : 1, o.ferro ? 0.6 : 0).push(0, 0, 0, 0, 0, HALF).lathe([[r - 0.002, -w, 0.7], [R - 0.002, -w * 0.98], [R, -w * 0.6], [R, w * 0.6], [R - 0.002, w * 0.98], [r - 0.002, w, 0.7]], (o.volta ?? 26), { us: 8, vs: 5 }).pop();
+  if (o.cubo !== 0) {
+    g.set(CLARA, L.GRAIN, 0.8);
+    eixo(g, 0, 0, 0, R * 0.21, W + 0.045, 12, { us: 2 });
+    g.set(COR.ferro, L.BRUSHED, 0.7, 0.6);
+    for (const s of [-1, 1]) eixo(g, s * (W / 2 + 0.017), 0, 0, R * 0.225, 0.008, 12);
+  }
+  return g;
+}
+// Roda de raios no eixo x: aro de madeira curvada, sola de couro e raios finos de bambu cruzados
+export function rodaRaio(g, R, W, o = {}) {
+  const w = W / 2, a = R - 0.046, n = o.n ?? 18, v = o.volta ?? 32;
+  g.push(0, 0, 0, 0, 0, HALF);
+  g.set(CLARA, L.GRAIN, 0.7).lathe([[a, -w * 0.62, 0.75], [a + 0.004, -w * 0.9], [R - 0.024, -w * 0.94], [R - 0.022, w * 0.94], [a + 0.004, w * 0.9], [a, w * 0.62, 0.75], [a, -w * 0.62, 0.75]], v, { us: 9, vs: 3 });
+  g.set(COR.couro.map((q) => q * 0.62), L.LEATHER, 1).lathe([[R - 0.026, -w * 0.98, 0.7], [R - 0.012, -w * 1.04], [R - 0.003, -w * 0.6], [R, 0], [R - 0.003, w * 0.6], [R - 0.012, w * 1.04], [R - 0.026, w * 0.98, 0.7]], v, { us: 12, vs: 5 });
+  g.pop();
+  g.set(COR.bambu, L.BAMBOO, 0.7);
+  for (let i = 0; i < n; i++) {
+    const s = i % 2 ? 1 : -1, t = (i / n) * TAU, q = t + (i % 4 < 2 ? 0.42 : -0.42);
+    g.tube([[s * 0.028, Math.cos(q) * 0.024, Math.sin(q) * 0.024], [s * 0.003, Math.cos(t) * (a + 0.003), Math.sin(t) * (a + 0.003)]], 0.0031, 4, { us: 0.3, vs: 3 });
+  }
+  g.set(COR.escura, L.GRAIN, 0.8);
+  eixo(g, 0, 0, 0, 0.021, 0.074, 10);
+  for (const s of [-1, 1]) eixo(g, s * 0.030, 0, 0, 0.030, 0.007, 12);
+  return g;
+}
+// Cesto redondo de vime. s: escala em x e z
+export function cesto(g, x, y, z, r, h, o = {}) {
+  g.push(x, y, z, 0, 0, 0, [o.sx ?? 1, 1, o.sz ?? 1]).set(o.cor || srgb(0xa98650), L.WICKER, 1);
+  g.lathe([[0.001, 0.0, 0.6], [r * 0.78, 0.0, 0.7], [r * 0.80, 0.004], [r * 0.93, h * 0.5], [r, h]], 16, { us: 4, vs: 5 });
+  g.lathe([[r * 0.97, h], [r * 0.90, h * 0.5, 0.8], [r * 0.76, 0.012, 0.5], [0.001, 0.012, 0.45]], 16, { us: 4, vs: 5 });
+  g.set(FIBRA, L.ROPE, 1).tube(Array.from({ length: 21 }, (_, i) => [Math.cos((i / 20) * TAU) * r * 0.99, h, Math.sin((i / 20) * TAU) * r * 0.99]), 0.0095, 6, { us: 0.5, vs: 6, up: [0, 1, 0] });
+  return g.pop();
+}
+export { FIBRA, CLARA };

@@ -103,5 +103,5 @@ P.gasolina = () => {
   return g;
 };
 // Os que se leva nas costas são o próprio veículo
-for (const k of ['rolima', 'treno']) P[k] = () => inteiro(k);
+for (const k of ['rolima', 'treno', 'patinete']) P[k] = () => inteiro(k);
 export const PARTES = P;
