@@ -2,7 +2,7 @@
 import { Geo } from '../../../src/utils/geo.js';
 import { LAYER as L } from '../../../src/render/layers.js';
 import { gnoise3 } from '../../../src/utils/noise.js';
-import { abs, mn, mx, cl, ss, mix, smin, smax, sph, ell, cap, srgb, mc, mul, fb } from '../../lib/sdf.mjs';
+import { abs, mn, mx, cl, ss, mix, smin, sph, ell, srgb, mc, fb } from '../../lib/sdf.mjs';
 import { crv, ringTube } from '../quadrupede.mjs';
 
 // Altura da linha de cima do pescoço em cada z, para crinas
@@ -160,4 +160,3 @@ export default {
     },
   },
 };
-void [smax, cap, mul];

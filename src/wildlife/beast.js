@@ -321,9 +321,10 @@ export class Beast extends Body {
         fx *= 1 - leap;
       }
       if (er > 0.05 && l.front) {
-        // Em pé: os braços sobem com o peito e ficam soltos na frente
-        const H = this.hip, c = Math.cos(er), n = Math.sin(er), hp = r.rest[id.hips], y = l.hoof.y + H * 0.30 - hp.y, z = l.hoof.z - hp.z + H * 0.10;
-        _f.set(l.hoof.x * (1 + P.ergue * 1.1), hp.y + y * c + z * n, hp.z - y * n + z * c);
+        // Em pé: as mãos pendem na frente do peito; quem abraça para se defender abre os braços
+        const H = this.hip, o = r.gp[l.a], ab = D.abre || 0, bal = Math.sin(T * 1.9 + i * 1.3) * 0.03;
+        _f.set(o.x + l.s * H * (0.05 + 0.62 * ab), o.y - H * (0.50 - 0.50 * ab + bal), o.z + H * (0.30 - 0.04 * ab));
+        foot = lerp(foot, 0.75 - 1.1 * ab, P.ergue);
         if (at?.k === 'swipe' && i === (at.e ? 0 : 1)) {
           const t = at.t / 0.5, up = bump(t, 0, 0.28, 0.6), go = smoothstep(0.26, 0.55, t) * smoothstep(1.1, 0.75, t);
           _f.x += l.s * H * (0.34 * up - 0.5 * go);

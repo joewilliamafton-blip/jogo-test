@@ -8,6 +8,7 @@ import campina from './bichos/campina.mjs';
 import mata from './bichos/mata.mjs';
 import serra from './bichos/serra.mjs';
 import deserto from './bichos/deserto.mjs';
+import { arreios } from './bichos/arreio.mjs';
 
 // Medidas de cada quadrúpede; outras espécies partem daqui com `escala`
 export const FORMA = {
@@ -236,7 +237,7 @@ export const FORMA = {
   },
 };
 Object.assign(FORMA, campina, mata, serra(FORMA), deserto(FORMA));
-export const ANIMALS = { ...Object.fromEntries(Object.entries(FORMA).map(([k, s]) => [k, () => beast(s)])), tartaruga: turtle, iguana: lizard };
+export const ANIMALS = { ...Object.fromEntries(Object.entries(FORMA).map(([k, s]) => [k, () => beast(s)])), tartaruga: turtle, iguana: lizard, ...arreios(FORMA) };
 
 // ---------- Tartaruga-marinha ----------
 const SCUTE = [[0, 0.262], [0, 0.135], [0, 0.0], [0, -0.135], [0, -0.262], [0.150, 0.215], [0.168, 0.070], [0.166, -0.075], [0.140, -0.212]];

@@ -423,8 +423,9 @@ export class Ambient {
     this.gull -= dt;
     if (this.gull <= 0) {
       this.gull = rnd(38, 95);
-      const wild = w[B.JUNGLE] + w[B.DARK] + w[B.MEADOW] * 0.6, a = rnd(TAU), r = rnd(120, 200);
-      if (night > 0.5 && Math.random() < wild * 0.75 * storm) A.play(Math.random() < 0.62 ? 'graxaimUiva' : 'oncaLonge', { x: p.x + Math.cos(a) * r, y: p.y + 4, z: p.z + Math.sin(a) * r, near: 70, far: 420, bus: 'amb', v: air, wait: 3 });
+      // Na serra e na Mata Sombria são os lobos que se chamam
+      const wild = w[B.JUNGLE] + w[B.DARK] + w[B.MEADOW] * 0.6 + w[B.SNOW], a = rnd(TAU), r = rnd(120, 200), lobo = w[B.SNOW] + w[B.DARK] * 0.5;
+      if (night > 0.5 && Math.random() < wild * 0.75 * storm) A.play(Math.random() * wild < lobo ? 'loboUiva' : Math.random() < 0.62 ? 'graxaimUiva' : 'oncaLonge', { x: p.x + Math.cos(a) * r, y: p.y + 4, z: p.z + Math.sin(a) * r, near: 70, far: 420, bus: 'amb', v: air, wait: 3 });
     }
   }
   perch(s, p, k = 1) {

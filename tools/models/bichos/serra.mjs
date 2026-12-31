@@ -1,6 +1,6 @@
 // Bichos do frio: lobo-da-serra, raposa e lebre da neve, leopardo-da-neve e lhama.
 import { gnoise3 } from '../../../src/utils/noise.js';
-import { abs, sq, ss, mx, mix, sph, srgb, mc, fb } from '../../lib/sdf.mjs';
+import { abs, ss, sph, srgb, mc, fb } from '../../lib/sdf.mjs';
 import { cell, escala } from '../quadrupede.mjs';
 
 export default (F) => ({
@@ -100,4 +100,3 @@ export default (F) => ({
     },
   },
 });
-void [sq, mx, mix];

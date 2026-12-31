@@ -1,5 +1,5 @@
 // Bichos por região: campina, matas, margens, serra, deserto, mesas e mata violeta. Mesmo formato de species.js.
-// Extras: nada = quanto do corpo afunda; bando = caça em grupo; pe = ergue-se para ameaçar; caca = presas; doma = comida e confiança; perigo = distância mínima da queda.
+// Extras: nada = quanto do corpo afunda; bando = caça em grupo; pe = ergue-se para ameaçar; abre = braços abertos quando em pé; caca = presas; doma = comida e confiança; perigo = distância mínima da queda.
 import { BIOME as B } from '../world/world-data.js';
 import { PRINT } from '../world/ground-fx.js';
 
@@ -26,7 +26,7 @@ export const NOVAS = {
     name: 'Tamanduá-bandeira', desc: 'Passa o dia de cupinzeiro em cupinzeiro. Se ficar em pé de braços abertos, não é abraço: aquelas garras rasgam couro.',
     model: 'tamandua', mind: 'urso', hp: 84, walk: 0.75, trot: 1.9, run: 4.6, acc: 6, turn: 2.6, r: 0.26, len: 0.5, h: 0.62,
     see: 12, fov: 1.8, hear: 0.8, smell: 1.4, flee: 30, range: 70, day: [7, 20], slope: 0.85, dmg: 17, knock: 4.6,
-    groups: 4, herd: [1, 1], bio: { [B.MEADOW]: 0.8, [B.JUNGLE]: 0.3, [B.RED]: 0.12 }, pe: 1, bravo: 3.4, perigo: 90, cor: [0.18, 0.15, 0.12],
+    groups: 4, herd: [1, 1], bio: { [B.MEADOW]: 0.8, [B.JUNGLE]: 0.3, [B.RED]: 0.12 }, pe: 1, abre: 1, bravo: 3.4, perigo: 90, cor: [0.18, 0.15, 0.12],
     aviso: 'O tamanduá ficou em pé: está se defendendo. Recue devagar.', fim: 'As garras do tamanduá foram fundo.',
     loot: [['carne', 3], ['couro', 3]], print: [PRINT.PAW, 0.075], tail: [0.10, 0.1], graze: [0.1, 0.25, 0.55], up: 0.05, bound: 0.05, flex: 0.10, stride: 0.9, tailRun: 0.05,
   },

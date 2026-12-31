@@ -200,6 +200,7 @@ export function beast(s) {
     }
     M.geo(g, { bones: [q + 'd' + lado], skip: !s.garrasLonge });
   }
+  M.campo = f; // a superfície do corpo, para vestir coisas nele
   if (s.pronto) s.pronto(M, s);
   return M;
 }
