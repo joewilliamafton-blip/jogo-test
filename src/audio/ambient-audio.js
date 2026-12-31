@@ -25,6 +25,8 @@ const CALLS = [
   { n: 'urutau', w: { [B.JUNGLE]: 0.5, [B.DARK]: 0.9 }, h: N, far: 1 },
 ];
 const FROG = ['sapoCururu', 'sapoMartelo', 'perereca', 'perereca', 'ra'];
+// Quanto cada chão ressoa debaixo de uma roda dura
+const DURO = { rock: 1, wood: 1, gravel: 0.85, dirt: 0.7, ice: 0.8, ash: 0.45, grass: 0.4, forest: 0.4, mud: 0.25, sand: 0.25, snow: 0.2 };
 const inHours = (h, [a, b]) => (a < b ? h > a && h < b : h > a || h < b);
 
 export class Ambient {
@@ -236,6 +238,8 @@ export class Ambient {
     const fi = g.fish, run = fi?.state === 'fight' && (fi.running || fi.reeling);
     this.set('linha', run ? clamp(0.35 + fi.ten * 0.75) : 0, { rate: fi?.running ? 1.18 + (fi.ten || 0) * 0.4 : 0.8 }, { k: 0.06 });
 
+    this.veiculo();
+
     // ---- Farol, rádio e resgate ----
     const S = g.story, lp = g.pois?.spot?.('farol', 'lampada'), R = S?.rescue;
     this.near('farol', S?.k > 0.05 ? lp : null, 2.4, 60, S?.k || 0);
@@ -251,6 +255,51 @@ export class Ambient {
     this.life(dt, p, air, night, T);
   }
 
+  // Veículo que se ouve: o de quem dirige ou, sem ninguém ao volante, o que ainda rola por perto
+  veiculo() {
+    const g = this.g, V = g.veic, c = g.player.ctrl.pos;
+    if (!V) return;
+    let v = V.dono;
+    if (!v) for (const q of V.list) if (!q.firme && Math.hypot(q.pos.x - c.x, q.pos.z - c.z) < 60) v = q;
+    const on = (this.vs ??= new Set()), S = v?.S, sp = v ? Math.hypot(v.lv.x, v.lv.z) : 0, chao = v && S.solo > 0, w = v?.rodas?.find((q) => q.toca), duro = w ? (DURO[w.solo] ?? 0.6) : 0, p = v && { x: v.pos.x, y: v.pos.y + 0.5, z: v.pos.z }, agora = new Set();
+    const toca = (n, k, rate = 1, near = 3, far = 90, K = 0.12) => {
+      if (k <= 0.004) return;
+      agora.add(n);
+      on.add(n);
+      this.near(n, p, near, far, k, rate, { k: K });
+    };
+    if (v) {
+      const som = v.E.som, e = v.e;
+      if (som === 'jipe' && S.liga) {
+        const r = S.rpm, x = clamp((r - 1050) / 700), ac = Math.max(0, Math.abs(e.acel || 0));
+        toca('jipeLento', (1 - x) * (0.8 + 0.2 * ac), clamp(r / 800, 0.5, 2), 5, 190, 0.08);
+        toca('jipeForte', x * (0.62 + 0.45 * ac), clamp(r / 2400, 0.4, 1.8), 6, 260, 0.08);
+      }
+      if (som === 'jipe' && chao) {
+        toca('rolagem', clamp((sp - 0.6) / 11) * 0.95, 0.75 + sp * 0.032, 4, 70);
+        toca('derrapa', clamp(S.desliza * 1.5) * clamp(sp / 5 + (e.acel ? 0.35 : 0)), 0.9 + sp * 0.012, 4, 90, 0.06);
+      }
+      if (som === 'rolima' && chao) {
+        toca('rolamentos', clamp(sp / 7) ** 0.8 * (0.35 + 0.65 * duro), 0.5 + sp * 0.085, 3, 80);
+        toca('freioMadeira', e.freio > 0.5 ? clamp((sp - 0.4) / 3) * 0.8 : 0, 0.8 + sp * 0.04, 3, 60, 0.05);
+      }
+      if (som === 'treno' && chao) {
+        const neve = w && (w.solo === 'snow' || w.solo === 'ice');
+        toca('desliza', clamp(sp / 8) ** 0.8 * (neve ? 1 : 0.55), 0.7 + sp * 0.05, 3, 70);
+        toca('derrapa', neve ? (e.freio > 0.5 ? clamp(sp / 4) * 0.5 : 0) : clamp(sp / 4) * 0.5, 0.8, 3, 60);
+      }
+      if (som === 'madeira' && chao) {
+        toca('rodaMadeira', clamp(sp / 4) ** 0.7 * (0.55 + 0.45 * duro), 0.35 + sp * 0.16, 3, 60);
+        toca('freioMadeira', e.freio > 0.5 ? clamp((sp - 0.4) / 3) * 0.7 : 0, 0.8 + sp * 0.04, 3, 60, 0.05);
+      }
+      // Vento no rosto de quem vai depressa
+      toca('asaVento', v === V.dono ? clamp((sp - 6) / 16) * 0.7 : 0, 0.7 + sp * 0.02, 6, 60, 0.3);
+    }
+    for (const n of on) if (!agora.has(n)) {
+      this.bed[n]?.to(0);
+      on.delete(n);
+    }
+  }
   // Ondas quebrando na areia, no mesmo compasso da espuma desenhada
   waves(dt, p, air, can) {
     const g = this.g, A = this.A, e = this.e, W = g.world, R = U.uNoise.value?.userData?.r;

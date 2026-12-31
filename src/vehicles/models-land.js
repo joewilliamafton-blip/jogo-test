@@ -1,6 +1,7 @@
 // Veículos de terra: jipe da expedição de 1978, carrinho de rolimã e trenó. Origem no chão, entre os eixos; frente em +z, esquerda em +x.
-import { Geo } from '../utils/geo.js';
-import { L, srgb, COR, TAU, HALF, mix, cl, arco, circulo, chapa, tubo, barra, cx, eixo, parafuso, disco, anel, pneu, aro, banco, amarra, corda, rolo } from './kit.js';
+import { Geo, norm, cross } from '../utils/geo.js';
+import { sorte } from '../systems/craft-geo.js';
+import { L, srgb, spline, COR, TAU, HALF, mix, cl, arco, circulo, chapa, tubo, barra, cx, eixo, parafuso, disco, anel, pneu, aro, banco, amarra, corda, rolo } from './kit.js';
 
 // ---- Jipe ----
 export const JIPE = { ef: 0.95, er: -1.08, r: 0.355, bit: 0.62, lar: 0.17, capo: [0, 1.02, 0.38], volante: [0.36, 1.05, 0.06], inc: 0.62 };
@@ -322,15 +323,35 @@ export function jipeCorpo(st = {}) {
     g.set(COR.casca, L.BARK, 1).push(s * (bit - 0.16), -0.06, z).cyl(0.13, 0.12, 0.36, 10, { us: 2, capMat: [COR.madeira, L.RINGS, 1] }).pop();
   }
   if (st.velho) {
-    // Anos parado: folhas e areia acumuladas no assoalho e um cipó na lateral
+    // Anos parado: folhas e areia acumuladas no assoalho, musgo na lataria e cipó subindo por tudo
     g.set(srgb(0x7a6a48), L.ROCK, 1.2);
     for (const [x, z, r, h] of [[0.5, -0.6, 0.2, 0.05], [-0.42, -1.2, 0.26, 0.07], [-0.55, 0.1, 0.18, 0.05], [0.1, -1.4, 0.24, 0.06]]) g.push(x, 0.53, z).ball(r, h, r * 0.8, 10, 6).pop();
+    g.set(srgb(0x4f6a2c), L.PILE, 1.2);
+    for (const [x, y, z, a, b, rz] of [[0.42, 1.045, 1.10, 0.17, 0.24, -0.05], [-0.30, 1.05, 0.62, 0.14, 0.20, 0.04], [0.66, 0.905, 1.28, 0.10, 0.22, 0], [-0.66, 0.905, 0.86, 0.10, 0.28, 0], [0.765, 0.995, -1.42, 0.04, 0.20, 0], [-0.765, 0.995, -0.98, 0.04, 0.24, 0]]) g.push(x, y, z, 0, 0, rz).ball(a, 0.014, b, 12, 5).pop();
+    cipo(g, [[0.98, -0.02, -1.55], [0.90, 0.34, -1.42], [0.815, 0.72, -1.30], [0.79, 1.02, -1.12], [0.60, 1.04, -0.92], [0.42, 0.90, -0.70], [0.44, 1.08, -0.52], [0.40, 1.10, -0.20]], 34, 3);
+    cipo(g, [[-0.96, -0.02, 1.72], [-0.88, 0.40, 1.70], [-0.72, 0.86, 1.52], [-0.40, 1.03, 1.30], [-0.10, 1.09, 0.92], [0.18, 1.10, 0.60], [0.36, 1.12, 0.38], [0.45, 1.36, 0.27], [0.30, 1.66, 0.23], [-0.05, 1.67, 0.23], [-0.42, 1.665, 0.23]], 52, 8);
+    cipo(g, [[-0.95, 0, -0.30], [-0.86, 0.36, -0.22], [-0.80, 0.70, -0.06], [-0.79, 0.98, 0.16], [-0.70, 1.20, 0.26], [-0.69, 1.52, 0.23]], 26, 5);
+    cipo(g, [[0.30, 0.10, 1.95], [0.34, 0.50, 1.78], [0.20, 0.72, 1.66], [0.10, 0.98, 1.58], [0.24, 1.07, 1.24]], 20, 12);
   }
   return g;
 }
+// Cipó que cresceu por cima: caule fino e folhas em pares, viradas para fora
+function cipo(g, P, n, semente) {
+  const Q = spline(P, n + 1), r = sorte(semente), c = srgb(0x5d8037);
+  g.set(srgb(0x5b5a34), L.BARK, 1).tube(Q, (t) => 0.0095 * (1 - t * 0.7), 5, { us: 0.3, vs: 5 });
+  for (let i = 2; i <= n; i++) for (const s of [-1, 1]) {
+    if (r() < 0.16) continue;
+    const p = Q[i], q = Q[Math.max(0, i - 1)], d = norm([p[0] - q[0], p[1] - q[1], p[2] - q[2]]), up = Math.abs(d[1]) > 0.8 ? [Math.sign(p[0]) || 1, 0, 0] : [0, 1, 0], L0 = norm(cross(d, up)), N = norm(cross(L0, d)), k = 0.055 + r() * 0.05, w = k * 0.42, a = 0.25 + r() * 0.5, tint = 0.72 + r() * 0.5;
+    const dir = norm([0, 1, 2].map((j) => L0[j] * s + d[j] * (0.3 + r() * 0.4) + N[j] * a)), lado = norm(cross(dir, N)), face = norm(cross(lado, dir));
+    g.set(c.map((v) => v * tint), L.LEAF, 0.9).sheet(2, 3, (u, v) => {
+      const e = Math.sin(Math.PI * Math.min(1, v * 0.94 + 0.06)) ** 0.7 * w * (u * 2 - 1), h = -Math.abs(u * 2 - 1) * w * -0.5 - v * v * k * 0.3;
+      return [0, 1, 2].map((j) => p[j] + dir[j] * v * k * 1.5 + lado[j] * e + face[j] * h);
+    }, { two: true, rect: [0.1, 0.1, 0.5, 0.6] });
+  }
+}
 // Galão de combustível: caixa com vincos em X, três alças e bocal
 export function galao(g, x, y, z, w = 0.34, h = 0.44, d = 0.15, cor = srgb(0x7a2e22)) {
-  g.push(x, y, z).set(cor, L.PAINT, 0.7, 0.15);
+  g.push(x, y, z).set(cor, L.PLASTIC, 0.85, 0.12);
   cx(g, 0, h * 0.46, 0, w, h * 0.92, d, { bevel: 0.03 });
   for (const s of [-1, 1]) for (const k of [-1, 1]) barra(g, [-w * 0.34, h * (k > 0 ? 0.14 : 0.72), s * (d / 2 - 0.002)], [w * 0.34, h * (k > 0 ? 0.72 : 0.14), s * (d / 2 - 0.002)], 0.009, { seg: 5 });
   for (const k of [-0.035, 0, 0.035]) tubo(g, [[-w * 0.24, h * 0.9, k], [-w * 0.20, h * 0.99, k], [w * 0.10, h * 0.99, k], [w * 0.14, h * 0.9, k]], 0.007, { n: 10, seg: 5 });
@@ -341,7 +362,7 @@ export function galao(g, x, y, z, w = 0.34, h = 0.44, d = 0.15, cor = srgb(0x7a2
 // ---- Carrinho de rolimã ----
 export const ROLIMA = { ef: 0.44, er: -0.46, bit: 0.31, r: 0.046, alt: 0.125 };
 // Rolamento de aço: anel de fora, anel de dentro e esferas. No eixo x
-function rolamento(g, x, y, z) {
+export function rolamento(g, x, y, z) {
   const r = ROLIMA.r;
   g.push(x, y, z, 0, 0, HALF).set(COR.aco, L.BRUSHED, 0.5, 0.85);
   g.lathe([[r - 0.012, -0.012], [r - 0.002, -0.012], [r, -0.009], [r, 0.009], [r - 0.002, 0.012], [r - 0.012, 0.012]], 18, { us: 3 });

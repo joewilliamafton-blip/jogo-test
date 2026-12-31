@@ -311,7 +311,7 @@ export function kit() {
     // Primeiro objetivo em aberto, recalculado na hora
     meta() {
       g.story.gT = 0;
-      return g.story.goals().find((q) => !q.done);
+      return g.story.goals().find((q) => !q.done && !q.extra);
     },
     // Procura um lugar firme ao redor de um ponto, vai até lá e devolve a ação oferecida naquele ponto
     ir(s, d = [0.9, 1.3], a0 = 0) {

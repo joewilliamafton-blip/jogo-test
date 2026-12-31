@@ -36,6 +36,11 @@ export class Veiculo {
     this.inv = E.carga ? new Inventory(E.carga, false) : null;
     if (this.inv && o.c) this.inv.load(o.c);
     this.dono = null;
+    this.meu = o.meu ? 1 : 0; // feito ou já usado pelo jogador
+    this.visto = o.visto || o.meu ? 1 : 0;
+    this.vel0 = o.vel || null;
+    this.cresce = 1;
+    this.imerso = 0; // quanto de água há acima do piso dele
     this.tomba = false;
     this.S = { v: 0, giro: 0, volante: 0, solo: 0, N: 0, chute: 0, chutes: 0, ar: 0, vy: 0, rpm: 0, marcha: 1, troca: 0, gas: o.gas ?? 0, calor: 0.15, liga: false, farol: !!o.farol, freio: 0, inc: 0, lado: 0, desliza: 0, km: o.km ?? 0, recorde: o.rec ?? 0, solta: 0 };
     this.e = { acel: 0, freio: 0, vira: 0, mao: false, chuta: false };
@@ -54,6 +59,10 @@ export class Veiculo {
     let n = 0;
     for (const k in this.E.pecas) n += this.E.pecas[k].n - (this.pe[k] || 0);
     return n;
+  }
+  // Luz ligada e com bateria
+  get aceso() {
+    return !!this.brilho && this.S.farol && (this.S.liga || this.S.gas > 0) && !this.falta;
   }
   get pos() {
     return this.G.position;
@@ -165,7 +174,8 @@ export class Veiculo {
     if (S.liga || !this.E.motor) return true;
     if (this.falta) return this.avisa(`Ainda faltam peças: ${this.lista()}`);
     if (this.hp <= 0) return this.avisa('O motor está quebrado. Conserte antes de ligar.');
-    if (S.gas <= 0) return this.avisa('Sem gasolina no tanque');
+    if (S.gas <= 0) return this.avisa('Tanque vazio. Abasteça com um galão de combustível.');
+    if (this.imerso > (this.E.vau ?? 0.7)) return this.avisa('O motor não pega com água até aqui');
     S.liga = true;
     S.rpm = 300;
     S.marcha = 1;
@@ -211,6 +221,7 @@ export class Veiculo {
       this.batida(dv);
     }
     this.bateu = Math.max(0, (this.bateu || 0) - dt);
+    this.agua(dt);
     passoTerra(this, dt);
     const l2 = rb.linvel();
     this.lv.set(l2.x, l2.y - 9.81 * dt, l2.z);
@@ -218,6 +229,20 @@ export class Veiculo {
     const w = rb.angvel(), quieto = Math.hypot(l2.x, l2.y, l2.z) < 0.12 && Math.hypot(w.x, w.y, w.z) < 0.12;
     this.parado = this.dono || !quieto ? Math.min(0, this.parado + dt) : this.parado + dt;
     if (this.parado > 0.6 && (S.solo || this.b.age > 3)) this.fixa(true);
+  }
+  // Veículo de terra dentro da água: a madeira boia, o ferro afunda e o motor afoga
+  agua(dt) {
+    const g = this.g, E = this.E, p = this.rb.translation(), l = this.rb.linvel(), wl = g.waterY(p.x, p.z), h = Number.isFinite(wl) ? wl - p.y : 0, m = this.massa, vau = E.vau ?? 0.7;
+    this.imerso = Math.max(0, h);
+    if (h <= 0.04) return;
+    const k = clamp(h / 0.9), leve = E.massa < 200;
+    // Arrasto da água, e empuxo: o jipe só fica mais leve
+    const F = leve ? m * 9.81 * Math.min(1.25, h / 0.22) - l.y * m * 3 : m * 9.81 * 0.32 * k;
+    this.rb.applyImpulse({ x: -l.x * m * k * (leve ? 1.6 : 0.95) * dt, y: F * dt, z: -l.z * m * k * (leve ? 1.6 : 0.95) * dt }, true);
+    if (h > vau) {
+      if (this.S.liga) this.apaga('A água afogou o motor');
+      if (this.dono && h > vau + (leve ? 0.12 : 0.35)) g.veic.desce({ ja: true });
+    }
   }
   batida(dv) {
     const g = this.g, f = dv * this.E.bate;
@@ -239,6 +264,13 @@ export class Veiculo {
       this.corpo3d.geometry = longe ? leve(malha(this.k, 'fixo', st)) : malha(this.k, 'fixo', st);
       for (const n in this.partes) if (!this.partes[n].isInstancedMesh && !PECAS[this.k].soltas[n].longe) this.partes[n].visible = !longe;
     }
+    if (this.cresce < 1) {
+      this.cresce = Math.min(1, this.cresce + dt / 0.35);
+      const u = 1 - (1 - this.cresce) ** 3;
+      G.scale.setScalar(0.72 + 0.28 * u);
+      this.b.sync(1);
+    }
+    if (!this.visto && perto < 13 && this.g.player.ctrl.grounded) this.acha();
     const f = perto > FREEZE + 4;
     if (this.b.off !== f && (this.firme || !this.dono)) this.b.freeze(f);
     if (f) return;
@@ -265,10 +297,25 @@ export class Veiculo {
     }
     this.gira(this.firme ? 0 : dt);
     if (!this.firme && perto < 45) this.rastro(dt);
+    if (!this.firme) {
+      this.g.veic.atropela(this, dt);
+      // Último lugar seco, para onde o reboque leva
+      this.tS = (this.tS || 0) - dt;
+      if (this.tS <= 0 && !this.imerso && S.solo > 2 && !this.tomba) {
+        this.tS = 0.7;
+        this.seco = [G.position.x, G.position.z, this.g.veic.giro(this)];
+      }
+    }
     if (this.brilho) {
-      this.brilho.visible = S.farol && (S.liga || S.gas > 0) && !longe;
+      this.brilho.visible = this.aceso;
       this.brilho.material.userData.u.uPow.value = damp(this.brilho.material.userData.u.uPow.value, S.farol ? 1 : 0, 9, dt);
     }
+  }
+  // Primeira vez que se chega perto de um veículo abandonado
+  acha() {
+    this.visto = 1;
+    this.evento('achou');
+    this.avisa(`${this.E.nome}: abandonado, mas dá para consertar`, 'good');
   }
   // Capim deitado, marcas no chão, poeira, neve levantada e água espirrada
   rastro(dt) {
@@ -340,7 +387,7 @@ export class Veiculo {
   }
   save() {
     const p = this.b.p1, q = this.b.q1, r = (v) => +v.toFixed(3), S = this.S;
-    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined };
+    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined, me: this.meu || undefined, vi: this.visto || undefined, vl: this.dono ? [this.lv.x, this.lv.y, this.lv.z].map(r) : undefined };
   }
   remove() {
     this.desmonta3d();

@@ -151,13 +151,13 @@ export class CraftUI extends ListUI {
   }
 }
 
-// Três jeitos de construir: peça por peça, a casa inteira de uma vez, e os objetos do acampamento
-const MODOS = ['Livre', 'Rápida', 'Acampamento'];
+// O que se constrói: peça por peça, a casa inteira de uma vez, os objetos do acampamento e os veículos
+const MODOS = ['Livre', 'Rápida', 'Acampamento', 'Veículos'];
 export class BuildUI extends ListUI {
   mount(at, head) {
     this.cat = null;
     this.base(at, head, 'Construir', MODOS);
-    if (this.cur && !this.cur.casa) $$('.fichas button', at)[this.cur.planta ? 1 : 2].click();
+    if (this.cur && !this.cur.casa) $$('.fichas button', at)[this.cur.planta ? 1 : this.cur.veic ? 3 : 2].click();
     this.draw();
     this.enter();
   }
@@ -169,7 +169,7 @@ export class BuildUI extends ListUI {
   draw() {
     const g = this.g, C = g.build.casa, modo = this.cat || MODOS[0], t = this.mat;
     const L = modo === 'Livre' ? FAMILIA.flat().map((k) => ({ casa: 1, id: k, name: CASA[k].name, desc: CASA[k].desc, need: CASA[k].need[t] }))
-      : modo === 'Rápida' ? Object.values(PLANTAS).map((P) => ({ planta: P, id: P.id, name: P.name, desc: P.desc, need: soma(P.L, t) })) : Object.values(BUILDS);
+      : modo === 'Rápida' ? Object.values(PLANTAS).map((P) => ({ planta: P, id: P.id, name: P.name, desc: P.desc, need: soma(P.L, t) })) : Object.values(BUILDS).filter((b) => !b.veic === (modo !== 'Veículos'));
     const pode = (b) => (b.planta ? C.tem(b.need) : b.casa ? C.tem(b.need) : g.inv.has(b.need));
     this.cur = L.find((b) => b.id === this.cur?.id) || L[0];
     this.l.innerHTML = '';

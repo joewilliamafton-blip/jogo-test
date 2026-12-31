@@ -9,6 +9,7 @@ import { buildGeo } from './build-models.js';
 import { BUILDS, CASA, ITEMS, RECIPES } from './items.js';
 import { Casa } from './house.js';
 import { PLANTAS, Rapida } from './house-plans.js';
+import { Patio } from '../vehicles/patio.js';
 import { encaixa, muros, tampa } from './furniture.js';
 import { CRESCE } from './fire.js';
 import { prende, pecaDe, assenta } from './mount.js';
@@ -69,6 +70,7 @@ export class Construction {
     this.faltaU = { uGhost: { value: new Vector3() }, uFA: vegU.uFA };
     this.faltaMat = previa(this.faltaU);
     this.rapida = new Rapida(g, this);
+    this.patio = new Patio(g, this);
     bus.on('treeFall', (e) => this.despenca((b) => b.em === 'a' + e.t));
     bus.on('rockBreak', (e) => this.despenca((b) => b.em === 'r' && Math.hypot(b.x - e.x, b.z - e.z) < 2.4));
   }
@@ -78,6 +80,7 @@ export class Construction {
   start(k, t, leva = null) {
     if (CASA[k]) return this.casa.start(k, t);
     if (PLANTAS[k]) return this.rapida.start(k, t);
+    if (BUILDS[k].veic) return this.patio.start(k, t);
     this.cancel(true);
     const d = DEF[k];
     this.mode = { k, rot: 0, quarto: 0, ok: false, why: null, x: 0, y: 0, z: 0, yaw: 0, onde: null, V: null, M: new Matrix4(), T: new Matrix4(), m: [], leva };
@@ -98,6 +101,7 @@ export class Construction {
     const m = this.mode;
     if (m?.casa) return this.casa.gira(s);
     if (m?.planta) return void (m.rot = (m.rot + s) & 3);
+    if (m?.veic) return void ((m.rot += s * 0.2618), (m.t = 0));
     if (m && !DEF[m.k].mural) m.onde ? (m.quarto = (m.quarto + s) & 3) : (m.rot += s * 0.2618), m.t = 0;
   }
   cancel(quiet) {
@@ -211,6 +215,7 @@ export class Construction {
   preview(dt) {
     if (this.mode.casa) return this.casa.preview(dt);
     if (this.mode.planta) return this.rapida.preview(dt);
+    if (this.mode.veic) return this.patio.preview(dt);
     const m = this.mode;
     if (this.g.dead || this.g.player.ctrl.swim) return this.cancel();
     this.mira(m);
@@ -320,6 +325,7 @@ export class Construction {
     const m = this.mode, g = this.g;
     if (m?.casa) return this.casa.confirm();
     if (m?.planta) return this.rapida.confirm();
+    if (m?.veic) return this.patio.confirm();
     if (!m || g.busy) return;
     this.mira(m);
     m.why = this.check(m);

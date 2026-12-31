@@ -81,6 +81,7 @@ export class Equipment {
     if (k === 'water') return g.farm.near ? 'regar' : 'beber';
     if (k === 'spear') return 'estocada';
     if (k === 'bow') return 'arco';
+    if (k === 'veic') return 'volante';
     if (it?.food || it?.use) return 'comer';
     if (it?.seed) return 'plantar';
     return k ? 'golpe' : 'soco';
@@ -99,6 +100,7 @@ export class Equipment {
     if (k === 'rod') return g.fish.cast();
     if (k === 'water') return this.pour();
     if (k === 'flare') return this.toggle();
+    if (k === 'veic') return g.busy ? undefined : g.build.start(it.id, g.inv.held);
     if (it?.seed && !k) return this.plant();
     if (it && !it.tool && (it.food || it.use)) return this.consume(g.inv.sel);
     if (k === 'bow') return g.bow.begin();
@@ -294,6 +296,7 @@ export class Equipment {
     const k = it.tool?.kind;
     if (k === 'torch' || k === 'flare') return this.toggle();
     if (k === 'hammer') return bus.emit('open', { menu: 'build' });
+    if (k === 'veic') return g.busy ? undefined : g.build.start(it.id, g.inv.held);
     if (k === 'water') return this.pour();
     if (it.seed && !it.food) return this.plant();
     if (it.wear) return g.inv.putOn(g.inv.sel) && bus.emit('wearOn', { id: it.id });
@@ -327,7 +330,8 @@ export class Equipment {
       this.sel = key;
       this.lit = false;
       const model = it?.tool?.cap && s.id === 'cuia' && s.w > 0 ? 'cuiaC' : it?.model;
-      g.player.equip(it ? { model, carry: it.tool?.carry || (it.tool ? 'tool' : 'cup'), item: it } : null);
+      // Veículo carregado vai nas costas: as mãos ficam livres
+      g.player.equip(it && it.tool?.kind !== 'veic' ? { model, carry: it.tool?.carry || (it.tool ? 'tool' : 'cup'), item: it } : null);
       // Tocha tirada da parede ainda acesa
       if (this.passa && it?.tool?.kind === this.passa) this.lit = this.passa, this.fg = 1;
       this.passa = null;
@@ -400,7 +404,25 @@ export class Equipment {
       a.attach(bone, off, rot, sc, c.m);
       c.m.visible = P.visible && !P.close && !(slot !== 'costas' && P.cam.k1 > 0.6);
     }
+    this.carga(a, P);
+  }
+  // Veículo pequeno guardado na mochila vai em pé nas costas, à vista de todos
+  carga(a, P) {
+    const g = this.g, s = g.inv.s.find((q) => q && ITEMS[q.id].tool?.kind === 'veic'), id = s?.id, cur = this.cargaM;
+    if (cur?.id !== id) {
+      if (cur) g.dropMesh(cur.m);
+      this.cargaM = id ? { id, m: g.addMesh(ITEMS[id].model) } : null;
+    }
+    const c = this.cargaM, L = id && NAS_COSTAS[id];
+    if (!c || !L) return;
+    a.attach('pack', L[0], L[1], L[2], c.m);
+    c.m.visible = P.visible && !P.close && P.cam.k1 < 0.6 && !g.veic.dono;
   }
 }
+// Onde e como cada veículo pequeno vai preso nas costas: posição, giro e escala
+const NAS_COSTAS = {
+  rolima: [[0, 1.10, -0.50], [-Math.PI / 2, 0, Math.PI], 1],
+  treno: [[0, 1.32, -0.78], [-Math.PI / 2, 0, Math.PI], 0.92],
+};
 const TRAIL = { ...FX.smoke, col: [0.8, 0.25, 0.2], s0: 0.15, s1: 1.2, a: 0.24, life: 2.4 };
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3();

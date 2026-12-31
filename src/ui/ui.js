@@ -15,6 +15,7 @@ import { REGIONS } from '../world/places.js';
 import { U } from '../render/uniforms.js';
 import { view } from '../utils/view.js';
 import { Awake, Back } from '../utils/device.js';
+import { SINAL } from '../vehicles/specs.js';
 
 const _p = new Vector3(), _t = new Vector3();
 const GRADE = [1.42, 1.1, 0, 0.24]; // brilho, saturação, contraste e vinheta do jogo
@@ -406,6 +407,8 @@ export class UI {
     if (o) L.push({ id: 'o', x: o.x, z: o.z, g: 'alfinete' });
     for (const [i, p] of g.explore.pins.entries()) L.push({ id: 'p' + i, x: p.x, z: p.z, g: 'bandeira', c: 'pino' });
     if (g.bed) L.push({ id: 'b', x: g.bed.x, z: g.bed.z, g: 'casa', c: 'casa' });
+    // Veículos que a pessoa conhece
+    for (const v of g.veic.list) if (v.visto && v !== g.veic.dono) L.push({ id: 'v' + v.id, x: v.pos.x, z: v.pos.z, g: SINAL[v.E.tipo], c: 'veic' });
     return L;
   }
 
@@ -518,7 +521,7 @@ export class UI {
     I.end();
   }
   goal() {
-    const o = this.g.story?.goals().find((q) => !q.done);
+    const o = this.g.story?.goals().find((q) => !q.done && !q.extra);
     this.hud.goal(o ? o.t : '');
   }
 }

@@ -111,6 +111,7 @@ export function* camp(S) {
   yield;
   post(S, -9.6, 1.4, -HALF - 0.1, [['exp', 0.95, 1.62], ['farol', 0.95, 1.15, 0.12, { h: 0.26 }], ['seta', 0.34, 0.8, 0, { h: 0.24 }]]);
   S.drums(8.6, 3.4, 3, { fallen: [2], cols: [C.rust, C.olive] });
+  S.box('solto', 7.3, S.h(7.3, 2.3) + 0.01, 2.3, 0.7, [['gasolina', 1]], { id: 'galao' });
   S.on(-0.9, 0.95, 0.4, () => S.g.set(C.black, L.RUST, 0.8, 0.6).push(0, 0.12, 0, 0.5, 0, 0.8).lathe([[0.001, 0], [0.11, 0.01], [0.13, 0.06], [0.11, 0.14], [0.105, 0.14], [0.12, 0.06], [0.001, 0.02]], 14).pop());
   for (let i = 0; i < 7; i++) {
     const a = R.range(0, TAU), d = R.range(4, 9);
@@ -181,6 +182,7 @@ export function* station(S) {
   S.box('armario', 1.75, 0, 2.17, Math.PI, [['cachecol', 1], ['remedio', 1], ['tecido', 2]], { id: 'armario' });
   S.shelf(3.3, 0, 0.2, -HALF, 1.3, 1.9, { col: C.woodG });
   S.box('caixote', -3.0, 0, 1.0, HALF, [['racao', 2], ['barra', 2], ['carvao', 4]], { id: 'mantimento' });
+  S.box('solto', 0.42, 0.01, -2.0, 0.35, [['batCarro', 1]], { id: 'batjipe' });
   S.g.set(C.white, L.PAPER, 1).push(-2.6, 1.6, -2.38).box(0.9, 0.62, 0.01, { bevel: 0 }).pop();
   S.sign('quadro', -2.6, 1.6, -2.37, 0.82, { h: 0.52 });
   S.note('tempo', -2.35, 1.5, -2.33, 0, 'folha', { rx: HALF });
@@ -328,7 +330,9 @@ export function* post3(S) {
   S.on(1.2, 1.2, 0.3, () => {
     S.crate(0, 0, 0, 0.75).crate(0.86, 0, 0.1, 0.62);
     S.sign('fragil', 0, 0.36, 0.42, 0.44, { ry: 0 });
+    S.box('solto', 0.02, 0.76, 0.02, 0.4, [['correia', 1]], { id: 'correia' });
   });
+  for (const [i, x, z, a] of [[1, -4.5, -1.5, 0.4], [2, -4.9, -0.7, 1.3]]) S.box('solto', x, S.h(x, z) + 0.01, z, a, [['pneu', 1]], { id: 'pneu' + i });
   S.box('caixote', -3.2, S.h(-3.2, 1.0), 1.0, 0.2, [['corda', 1], ['sucata', 3], ['fio', 1]], { id: 'fora' });
   S.box('solto', 0.4, S.h(0.4, 3.2) + 0.01, 3.2, 0.5, [['sucata', 2]], { id: 's1' });
   yield;
@@ -465,6 +469,7 @@ export function* cabin(S) {
   S.chair(0.75, 0, -1.5, -HALF - 0.3);
   S.lantern(-0.9, 0.785, -2.0);
   S.note('caetano2', -0.1, 0.79, -1.8, 0.25, 'diario');
+  S.note('jipe', -0.52, 0.79, -1.66, -0.2, 'folha');
   S.jar(0.35, 0.785, -2.05, C.green).jar(0.47, 0.785, -1.95, C.cream);
   S.shelf(-1.35, 0, 2.2, Math.PI, 1.4, 1.75, { col: C.wood, n: 4 });
   S.box('bau', -2.65, 0, 0.9, HALF, [['s_batata', 3], ['s_cenoura', 3], ['s_repolho', 3], ['iscaB', 3]], { id: 'sementes' });

@@ -278,6 +278,7 @@ export function* lighthouse(S) {
     S.rod([0.7, 0.8, -0.6], [0.7, 2.4, -0.8], 0.04, { col: C.rust });
     S.roof(0, 0.1, 0, 1.4, 1.1, 2.0, 0, 0.55);
     S.box('caixote', -0.8, 0.12, -0.55, 0.15, [['sucata', 3], ['fio', 1]], { id: 'ger' });
+    S.box('solto', -0.35, 0.13, 0.62, 0.9, [['gasolina', 1]], { id: 'galao' });
   });
   S.wire([8.0, S.h(8.0, -5) + 2.1, -4.4], [LAMP.x + 2.4, 3.4, LAMP.z - 2.2], 0.35, 0.014, C.black);
   yield;
@@ -308,6 +309,7 @@ function yieldless(S, y, hw, hd) {
   S.chair(hw - 1.45, y, -0.1, HALF);
   S.note('caetano', hw - 0.72, y + 0.785, -0.05, -HALF, 'diario');
   S.papers(hw - 0.7, y + 0.785, -0.6, 4, 0.35);
+  S.box('solto', hw - 0.92, y + 0.79, 0.2, 0.5, [['vela', 4]], { id: 'velas' });
   S.lantern(hw - 0.55, y + 0.78, 0.4, { lit: 0 });
   S.shelf(-0.9, y, -hd + 0.32, 0, 1.0, 1.9, { n: 4, col: C.wood });
   S.sign('exp', 2.35, y + 1.6, -hd + 0.16, 0.8, {});
@@ -577,6 +579,7 @@ export function* ship(S) {
     S.crate(0, 0, 0, 0.85).crate(1.15, 0, 0.35, 0.7, { yaw: 0.5 }).crate(0.25, 0.85, 0.05, 0.6, { yaw: 0.3 });
     S.box('caixote', -1.2, 0, 0.5, -0.4, [['corda', 1], ['tabua', 3]], { id: 'praia' });
   });
+  for (const [i, x, z, a] of [[1, 14.9, -0.6, 0.5], [2, 15.4, -1.1, 1.7]]) S.box('solto', x, S.h(x, z) + 0.01, z, a, [['gasolina', 1]], { id: 'galao' + i });
   yield;
   S.barrel(7.2, S.h(7.2, 1.6), 1.6, { wood: true, r: 0.32, h: 0.8, rx: HALF, yaw: 0.7 });
   S.barrel(16.2, S.h(16.2, 1.0) + 0.24, 1.0, { r: 0.29, col: C.rust, rx: HALF, yaw: 1.4 });

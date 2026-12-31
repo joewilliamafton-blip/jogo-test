@@ -2,6 +2,7 @@
 import { HALF, SIZE, BIOME } from '../world/world-data.js';
 import { LABELS } from '../world/places.js';
 import { EN } from '../systems/explore.js';
+import { SINAL } from '../vehicles/specs.js';
 import { clamp, lerp } from '../utils/math.js';
 import { $, el, glyph, own } from './dom.js';
 import { px, py, box } from '../utils/view.js';
@@ -219,6 +220,7 @@ export class MapUI {
     for (const [t, x, z, s, id] of LABELS) if (!id || X.regs.has(id)) add('reg', '', t, x, z, 0, clamp(s * 0.36 * Math.sqrt(zk), 8, 25));
     for (const q of X.places) if (X.seen.has(q.id)) add('', q.g, zk > 2 ? q.name : '', q.x, q.z);
     for (const b of g.build.list) if (b.k === 'cama' && !b.fixed) add('lar', 'acampamento', zk > 3 ? 'Meu acampamento' : '', b.x, b.z);
+    for (const v of g.veic.list) if (v.visto) add('veic', SINAL[v.E.tipo], zk > 2.4 ? v.E.nome : '', v.pos.x, v.pos.z);
     for (const p of X.pins) add('pino', 'bandeira', '', p.x, p.z);
     const o = g.story?.target?.();
     if (o) add('rota', 'alfinete', zk > 2 ? 'Objetivo' : '', o.x, o.z);

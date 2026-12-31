@@ -195,7 +195,7 @@ export class Inventory {
   // Conserto custa parte da receita
   repairCost(s) {
     const it = ITEMS[s.id];
-    if (s.d === undefined || !it.tool || it.max > 1 || s.d >= it.tool.dur * 0.98 || it.tool.kind === 'flare') return null;
+    if (s.d === undefined || !it.tool || it.max > 1 || s.d >= it.tool.dur * 0.98 || ['flare', 'spark', 'veic'].includes(it.tool.kind)) return null;
     const f = 1 - s.d / it.tool.dur, metal = /F$/.test(s.id) && s.id !== 'lancaF' && s.id !== 'varaF';
     if (metal) return [['lingote', 1]];
     if (s.id === 'lancaF') return [['obsidiana', 1], ['fibra', 2]];

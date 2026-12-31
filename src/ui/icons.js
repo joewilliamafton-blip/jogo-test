@@ -2,11 +2,13 @@
 import { Scene, PerspectiveCamera, ShaderMaterial, Mesh, Vector3, Vector4, Matrix4, WebGLRenderTarget, RGBAFormat, UnsignedByteType, DoubleSide } from 'three';
 import { propTex } from '../render/materials.js';
 import { settle } from '../render/gpu.js';
-import { ITEMS, CASA } from '../systems/items.js';
+import { ITEMS, CASA, BUILDS } from '../systems/items.js';
 import { itemGeo } from '../systems/item-models.js';
 import { buildGeo } from '../systems/build-models.js';
 import { casaGeo, junta, lugar } from '../systems/house-models.js';
 import { PLANTAS, plantaGeo } from '../systems/house-plans.js';
+import { VEIC } from '../vehicles/specs.js';
+import { malha } from '../vehicles/models.js';
 
 const COLS = 11;
 const VS = /* glsl */ `uniform mat4 uVP; uniform vec4 uTile; attribute vec4 color; attribute vec4 aMat; varying vec2 vUv; varying vec4 vC; varying vec4 vM; varying vec3 vN; varying vec3 vP;
@@ -54,13 +56,13 @@ const atlas = { url: '', n: 0, rows: 1, at: {} };
 
 export async function makeIcons(renderer, px = 128) {
   await settle(renderer);
-  const ids = Object.keys(ITEMS), extra = ['fogueira', 'cama', 'abrigo', 'caixa', 'bancada', 'forno', 'coletor', 'poste', 'tochaP', 'cerca', ...Object.keys(CASA)].map((k) => 'b_' + k), casas = Object.keys(PLANTAS).map((k) => 'r_' + k), all = [...ids, ...extra, ...casas], rows = Math.ceil(all.length / COLS), W = COLS * px, H = rows * px;
+  const ids = Object.keys(ITEMS), extra = ['fogueira', 'cama', 'abrigo', 'caixa', 'bancada', 'forno', 'coletor', 'poste', 'tochaP', 'cerca', ...Object.keys(BUILDS).filter((k) => BUILDS[k].veic), ...Object.keys(CASA)].map((k) => 'b_' + k), casas = Object.keys(PLANTAS).map((k) => 'r_' + k), all = [...ids, ...extra, ...casas], rows = Math.ceil(all.length / COLS), W = COLS * px, H = rows * px;
   const rt = new WebGLRenderTarget(W, H, { format: RGBAFormat, type: UnsignedByteType, depthBuffer: true, samples: 4 });
   const scene = new Scene(), cam = new PerspectiveCamera(22, 1, 0.01, 200), used = [];
   const mat = new ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { ...propTex, uEye: { value: null }, uVP: { value: null }, uTile: { value: null } }, side: DoubleSide, toneMapped: false });
   // Tudo em um só desenho: cada objeto é projetado dentro do próprio quadro do atlas
   all.forEach((id, i) => {
-    const b = id.startsWith('b_'), peca = b && !!CASA[id.slice(2)], geo = id.startsWith('r_') ? plantaGeo(PLANTAS[id.slice(2)].L, 'madeira') : peca ? casinha(id.slice(2)) : b ? buildGeo(id.slice(2)) : itemGeo(ITEMS[id].model), m = frame(geo, id), p = geo.attributes.position, mesh = new Mesh(geo, mat);
+    const b = id.startsWith('b_'), peca = b && !!CASA[id.slice(2)], geo = id.startsWith('r_') ? plantaGeo(PLANTAS[id.slice(2)].L, 'madeira') : peca ? casinha(id.slice(2)) : b && VEIC[id.slice(2)] ? malha(id.slice(2), 'inteiro') : b ? buildGeo(id.slice(2)) : itemGeo(ITEMS[id].model), m = frame(geo, id), p = geo.attributes.position, mesh = new Mesh(geo, mat);
     mesh.matrixAutoUpdate = mesh.frustumCulled = false;
     mesh.matrix.copy(m);
     used.push(geo);

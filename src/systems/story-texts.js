@@ -108,6 +108,16 @@ O módulo na serra, a antena no vulcão. Assim ninguém acende aquele farol por 
 Tem uma garganta na rocha a oeste daqui, quente feito forno. Dá para trabalhar ferro lá dentro.
 
 Se tiver alguém me ouvindo: não acende o farol. Não antes de calar o altar.` },
+  jipe: { title: 'Recado sobre o jipe', who: C, text: `O jipe desceu do Albatroz em outubro de 1978 e está aí fora, debaixo da árvore grande. Quem parou fui eu: não tenho mais aonde chegar com pressa.
+
+Tirei as peças para ninguém sair rodando atrás da luz, de noite. Estão guardadas:
+
+PNEUS e CORREIA: no posto 3, na beira da cinza.
+BATERIA: na estação da serra. Foi ela que acendeu a lâmpada no inverno em que dormi lá.
+VELAS: no farol, na mesa da casa. No seco, para não enferrujar.
+COMBUSTÍVEL: o que sobrou na praia do Albatroz. Um galão no acampamento, outro no gerador do farol.
+
+Se você juntar tudo, ele é seu. Na descida, puxe o freio de mão.` },
   mirante: { title: 'Do alto do mirante', who: I, text: `Daqui se vê quase tudo. A luneta é da Noemi, por favor não tirem do lugar.
 
 Contei quatro bocas de caverna: uma na praia do sul, uma no bosque violeta, uma na neve e uma ao pé do vulcão.

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { Rng, SR, air, hp, loud, peak, trim } from './sounds/dsp.mjs';
 import { writePack } from './lib/pack.mjs';
 
-const MODULES = ['fogo', 'passos', 'golpes', 'agua', 'ar', 'bichos', 'gente', 'maquinas', 'abertura', 'interface', 'instrumentos'];
+const MODULES = ['fogo', 'passos', 'golpes', 'agua', 'ar', 'bichos', 'gente', 'maquinas', 'veiculos', 'abertura', 'interface', 'instrumentos'];
 const PACK = new URL('../assets/sounds.pack', import.meta.url).pathname;
 const MARGIN = 0.1; // sobra em volta de cada laço: a emenda nunca cai na borda do MP3
 const dB = (v) => 10 ** (v / 20);
@@ -111,7 +111,7 @@ if (!isMainThread) {
   const t0 = Date.now(), got = [];
   // Módulos mais pesados separados entre os núcleos
   const so = process.argv.find((a) => a.startsWith('--so='))?.slice(5).split(',');
-  let jobs = [['golpes', 'interface', 'passos'], ['instrumentos', 'ar'], ['bichos', 'gente', 'abertura'], ['agua', 'maquinas', 'fogo']];
+  let jobs = [['golpes', 'interface', 'passos'], ['instrumentos', 'ar'], ['bichos', 'gente', 'abertura'], ['agua', 'maquinas', 'fogo'], ['veiculos']];
   if (so) {
     jobs = jobs.map((j) => j.filter((m) => so.includes(m))).filter((j) => j.length);
     const b = readFileSync(PACK), h = 4 + b.readUInt32LE(0), { meta, off } = JSON.parse(b.subarray(4, h))[0], dono = {};

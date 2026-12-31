@@ -16,6 +16,33 @@ const me = (A, h = 1.4, o) => {
   return { x: p.x, y: p.y + h, z: p.z, near: 2.6, far: 50, ...o };
 };
 
+// O que acontece com um veículo: bate é o som de pancada do material dele
+const VEICULO = {
+  chute: (e, A) => A.play('passo_terra', at(e, 2.4, 40, { v: 1.1, delay: 0.2 })),
+  pouso: (e, A, bate) => A.play(e.v2 > 3 ? bate : 'cambio', at(e, 3, 80, { v: clamp(0.2 + e.v2 * 0.09, 0.2, 0.9), rate: 1.1 })),
+  marcha: (e, A) => A.play('cambio', at(e, 2.4, 40, { v: 0.7 })),
+  liga: (e, A) => A.play(e.v.E.pega || 'jipePega', at(e, 5, 160, { pri: 2, wait: 0.5 })),
+  apaga: (e, A) => A.play('jipePara', at(e, 4, 120, { rate: e.v.E.som === 'jipe' ? 1 : 1.5 })),
+  quebra: (e, A, bate) => {
+    A.play('quebrou', at(e, 3, 70));
+    A.play(bate, at(e, 5, 130, { v: 0.8, rate: 0.85 }));
+  },
+  batida: (e, A, bate) => {
+    if (e.mole) A.play('impactoP', at(e, 4, 90, { v: 1.1 }));
+    A.play(bate, at(e, 5, 160, { v: clamp(0.25 + e.f * 0.085, 0.3, 1.3) * (e.mole ? 0.5 : 1), pri: 2, cd: 0.2 }));
+  },
+  farol: (e, A) => A.play('trinco', at(e, 1.8, 20, { v: 0.7, rate: 1.5 })),
+  buzina: (e, A) => A.play('jipeBuzina', at(e, 8, 320, { cd: 0.5, wait: 0.3 })),
+  desvira: (e, A, bate) => A.play(bate, at(e, 4, 90, { v: 0.6, delay: 0.25 })),
+  peca: (e, A) => A.play('instala', at(e, 3, 50, { wait: 0.4 })),
+  conserta: (e, A) => A.play('conserta', at(e, 4, 110, { wait: 0.4 })),
+  abastece: (e, A) => A.play('encher', at(e, 2.4, 36, { rate: 0.85, wait: 0.4 })),
+  agua: (e, A) => A.play('mergulho', at(e, 4, 90, { v: 0.4 + 0.6 * e.f, cd: 0.4 })),
+  recorde: (e, A) => A.play('ui_ok', { bus: 'ui', wait: 0.4 }),
+  posto: (e, A, bate) => A.play(bate, at(e, 3, 60, { v: 0.45, rate: 1.15 })),
+  achou: (e, A) => A.play('ui_aviso', { bus: 'ui', wait: 0.4 }),
+  reboca: (e, A) => A.play('arrasta', at(e, 4, 80, { v: 1.2, wait: 0.4 })),
+};
 const BEAST = {
   veado: { alarm: 'veadoAlarme', flee: ['veadoAlarme', 0.5], hurt: 'veadoDor', die: ['veadoDor', 1, 0.86], eat: 'pasta', drink: 'lambe', threat: 'veadoAlarme', charge: 'veadoAlarme', swipe: 'vento2' },
   javali: { alarm: 'javali', flee: ['javaliGrita', 0.4], threat: 'javali', growl: 'javali', charge: 'javaliBufa', hurt: 'javaliGrita', die: ['javaliGrita', 1, 0.84], eat: 'javali', drink: 'lambe', swipe: 'javaliBufa', pounce: 'javaliBufa' },
@@ -231,6 +258,14 @@ export const SOUNDS = {
     A.play('dobradica', at(e, 2.4, 40, { v: 0.9, rate: e.mat === 'ferro' ? 0.8 : e.mat === 'palha' || e.mat === 'bambu' ? 1.3 : 1 }));
     A.play('trinco', at(e, 2, 34, { v: 0.8, delay: e.on ? 0 : 0.42 }));
   },
+  // ---- Veículos ----
+  veic: (e, A) => VEICULO[e.nome]?.(e, A, e.v?.E.motor ? 'metalBate' : 'madeiraBate'),
+  monta: (e, A) => {
+    A.play('roupa', me(A, 0.8, { v: 1.4 }));
+    A.play(e.v.E.motor ? 'cambio' : 'tabua', me(A, 0.4, { v: 0.6, delay: 0.32 }));
+  },
+  desmonta: (e, A) => A.play(e.cai ? 'tombo' : 'roupa', me(A, 0.6, { v: 1.3 })),
+  veiculoPronto: (e, A) => A.play('ui_criar', { bus: 'ui', wait: 0.4 }),
   dismantle: (e, A) => A.play('desmonta', at(e, 5, 110, { wait: 0.4 })),
   repair: (e, A) => A.play('conserta', at(e, 4, 110, { wait: 0.4 })),
   collapse: (e, A) => A.play('desaba', at(e, 7, 200, { pri: 2, wait: 0.5 })),

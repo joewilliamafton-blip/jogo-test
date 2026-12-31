@@ -354,7 +354,7 @@ export class Touch {
       if (!V) {
         gly(this.b.attack, B ? 'sim' : l);
         gly(this.b.block, B ? 'nao' : g.fish.state ? 'nao' : 'bloquear');
-        const u = B ? 'girar' : k === 'hammer' ? 'construir' : k === 'torch' || k === 'flare' ? 'tocha' : k === 'water' ? 'beber' : it?.food || it?.use ? 'comer' : it && ITEMS[it.id].wear ? 'vestir' : 'usar';
+        const u = B ? 'girar' : k === 'hammer' ? 'construir' : k === 'torch' || k === 'flare' ? 'tocha' : k === 'water' ? 'beber' : it?.food || it?.use ? 'comer' : it && ITEMS[it.id].wear ? 'vestir' : k === 'veic' ? 'volante' : 'usar';
         gly(this.b.use, u);
         cls(this.b.use, 'nada', u === 'usar');
         const K = B?.casa ? g.build.casa : null, peca = K && !B.tool;
@@ -376,7 +376,7 @@ export class Touch {
     this.show(this.p1, a, D ? 'descer' : 'mao', touch);
     this.show(this.p2, b, 'usar', touch);
     if (B) {
-      const K = B.casa && g.build.casa, sim = B.planta ? `Erguer aqui: ${B.planta.name.toLowerCase()}` : !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
+      const K = B.casa && g.build.casa, sim = B.planta ? `Erguer aqui: ${B.planta.name.toLowerCase()}` : B.veic ? (B.de ? `Pôr aqui: ${B.veic.curto.toLowerCase()}` : `Montar aqui: ${B.veic.curto.toLowerCase()}`) : !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
       this.show(this.p1, { text: B.ok ? sim : B.why || 'Olhe para onde a peça vai', off: !B.ok }, 'construir', touch);
       if (!touch) this.show(this.p2, { text: !K ? 'Girar com R, cancelar com B' : B.tool ? 'Sair com B' : `R gira${K.pose() ? ', F vira' : ''}, ${B.livre ? 'roda sobe e desce' : 'Q troca o material'}, G ${K.solta ? 'liga' : 'desliga'} o encaixe`, off: 1 }, 'girar', true);
     }

@@ -149,7 +149,7 @@ export function collect(g) {
   return {
     v: VERSION, p: { x: r2(c.pos.x), y: r2(c.pos.y), z: r2(c.pos.z), yaw: r2(c.yaw), cy: r2(m.yaw), cp: r2(m.pitch), first: m.first ? 1 : 0, zoom: r2(m.zoom), cave: c.inCave ? 1 : 0, low: c.low ? 1 : 0 },
     t: +g.time.total.toFixed(4), s: g.surv.save(), inv: g.inv.save(), w: g.weather.save(), tr: g.trees.save(), mi: g.mining.save(), dr: g.drops.save(), fl: g.bow.save(), fa: g.farm.save(), cv: g.cava.save(), bu: g.build.save(), ve: g.veg.saveTaken(),
-    ex: g.explore.save(), st: g.story?.save(), wi: g.wild?.save?.(), po: g.pois?.save?.(), stats: g.stats, played: Math.round(g.played || 0), spawn: g.spawn, bed: g.bed || null,
+    ex: g.explore.save(), vc: g.veic.save(), st: g.story?.save(), wi: g.wild?.save?.(), po: g.pois?.save?.(), stats: g.stats, played: Math.round(g.played || 0), spawn: g.spawn, bed: g.bed || null,
   };
 }
 // Aplica um estado salvo; sem dados, zera tudo para um jogo novo. Devolve o nome das partes que não puderam ser lidas.
@@ -160,6 +160,7 @@ export function restore(g, d) {
   g.dead = null;
   g.fish.stop(true);
   g.build.cancel(true);
+  if (g.veic.dono) g.veic.desce({ ja: true });
   g.player.anim.setPose(null);
   g.free();
   const T = g.time, lost = [];
@@ -187,6 +188,7 @@ export function restore(g, d) {
   part('pedras', g.mining, d?.mi);
   part('caixas da ilha', g.pois, d?.po);
   part('construções', g.build, d?.bu);
+  part('veículos', g.veic, d?.vc);
   part('plantação', g.farm, d?.fa);
   part('buracos', g.cava, d?.cv);
   part('itens no chão', g.drops, d?.dr);
@@ -216,6 +218,7 @@ export function restore(g, d) {
   if (p.zoom > 0) m.zoom = clamp(p.zoom, 1.5, 8);
   m.snap(g.player.ctrl);
   g.equip.sel = -1;
+  g.veic.continua();
   bus.emit('loaded', { fresh: !d });
   return lost;
 }

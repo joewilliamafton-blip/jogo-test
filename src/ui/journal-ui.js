@@ -40,7 +40,7 @@ export class JournalUI {
   }
   goals(at) {
     const G = this.g.story?.goals() || [], u = el('ul', 'metas rola', '', at);
-    for (const o of G) el('li', o.done ? 'feito' : '', `${glyph(o.done ? 'sim' : 'alfinete')}<div>${esc(o.t)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>`, u);
+    for (const o of G) el('li', o.done ? 'feito' : o.extra ? 'extra' : '', `${glyph(o.done ? 'sim' : 'alfinete')}<div>${esc(o.t)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</div>`, u);
   }
   notes(at) {
     const N = this.g.story?.notes() || [];

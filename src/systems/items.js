@@ -44,6 +44,14 @@ add('material', [
   ['tecido', 'Tecido', 0.15, 20, 'Retalhos de assentos e malas.', { fuel: 12, den: 0.6 }],
   ['sucata', 'Sucata de avião', 0.6, 20, 'Alumínio torcido e parafusos.', { den: 2.7, snd: 'metal' }],
   ['fio', 'Fio de cobre', 0.12, 20, 'Fiação elétrica reaproveitada.', { den: 4 }],
+  // Peças de veículo
+  ['rolamento', 'Rolamento', 0.2, 20, 'Dois anéis de aço com esferas no meio. Gira quase sem atrito.', { den: 7.5, snd: 'metal' }],
+  ['pneu', 'Pneu', 9, 4, 'Já montado no aro, com garras para lama. Serve no jipe.', { den: 1.1 }],
+  ['vela', 'Vela de ignição', 0.1, 12, 'Solta a faísca que queima o combustível dentro do motor.', { den: 3, snd: 'metal' }],
+  ['batCarro', 'Bateria', 12, 2, 'Placas de metal em ácido. Dá a partida e acende os faróis.', { den: 2.2, snd: 'metal' }],
+  ['correia', 'Correia do motor', 0.3, 6, 'Leva a força do motor até o ventilador que o esfria.', { den: 1.1 }],
+  ['helice', 'Hélice', 3, 1, 'Duas pás de madeira coladas, lixadas e com ponta de cobre.', { den: 0.7 }],
+  ['gasolina', 'Galão de combustível', 4.5, 4, 'Cinco litros. Abastece qualquer motor.', { den: 1 }],
 ]);
 const T = (kind, o) => ({ max: 1, tool: { kind, reach: 2.4, ...o } });
 add('ferramenta', [
@@ -120,6 +128,9 @@ add('equipamento', [
   ['cachecol', 'Cachecol de couro', 0.5, 1, 'Protege do frio da montanha.', { wear: 'pescoco', cold: 9, den: 0.5 }],
   ['chapeu', 'Chapéu de palha', 0.2, 1, 'Protege do sol do deserto.', { wear: 'cabeca', heat: 8, den: 0.2 }],
   ['mochilaG', 'Bolsas extras', 0.8, 1, 'Presas à mochila. Aumentam a carga em 20 kg.', { wear: 'costas', cap: 20, den: 0.5 }],
+  // Veículos leves, que se leva nas costas até o lugar da descida
+  ['rolima', 'Carrinho de rolimã', 12, 1, 'Vai nas costas até o alto da ladeira. Use para pôr no chão.', { tool: { kind: 'veic', dur: 100 }, den: 0.5 }],
+  ['treno', 'Trenó', 16, 1, 'Vai nas costas até a neve. Use para pôr no chão.', { tool: { kind: 'veic', dur: 100 }, den: 0.5 }],
 ]);
 add('diverso', [
   ['bateria', 'Bateria do avião', 3.5, 1, 'Ainda guarda carga. Parte do farol de resgate.', { key: 1, den: 3 }],
@@ -191,6 +202,12 @@ export const RECIPES = [
   R('cachecol', 1, [['couro', 2], ['tecido', 1], ['fibra', 4]], { g: 'Equipamento', st: 'bancada' }),
   R('mochilaG', 1, [['couro', 4], ['corda', 3], ['tecido', 2]], { g: 'Equipamento', st: 'bancada' }),
   R('fio', 2, [['lingoteC', 1]], { g: 'Materiais', st: 'bancada' }),
+  R('rolamento', 2, [['lingote', 1]], { g: 'Veículos', st: 'bancada' }),
+  R('vela', 2, [['lingote', 1], ['fio', 1], ['barro', 1]], { g: 'Veículos', st: 'bancada' }),
+  R('correia', 1, [['couro', 2], ['resina', 1]], { g: 'Veículos', st: 'bancada', desc: 'Tiras de couro coladas com resina. Serve no lugar da correia de borracha.' }),
+  R('pneu', 1, [['couro', 4], ['corda', 4], ['resina', 4]], { g: 'Veículos', st: 'bancada', name: 'Pneu de couro', desc: 'Couro cru esticado sobre corda enrolada e endurecido com resina. Roda como o de borracha.' }),
+  R('batCarro', 1, [['lingoteC', 2], ['lingote', 1], ['enxofre', 3], ['@agua', 1]], { g: 'Veículos', st: 'bancada' }),
+  R('helice', 1, [['tabua', 4], ['resina', 3], ['lingoteC', 1]], { g: 'Veículos', st: 'bancada' }),
   R('sinalizador', 1, [['enxofre', 2], ['carvao', 1], ['resina', 1], ['casca', 2]], { g: 'Ferramentas', st: 'bancada' }),
   // Fogueira
   R('carneA', 1, [['carne', 1]], { g: 'Cozinha', st: 'fogo', t: 3 }),
@@ -206,6 +223,7 @@ export const RECIPES = [
   R('lingoteC', 1, [['cobre', 2], ['carvao', 1]], { g: 'Metal', st: 'forno', t: 4 }),
   R('tijolo', 4, [['adobe', 4], ['carvao', 1]], { g: 'Materiais', st: 'forno', t: 4 }),
   R('vidro', 1, [['areia', 3], ['carvao', 1]], { g: 'Materiais', st: 'forno', t: 4 }),
+  R('gasolina', 1, [['resina', 4], ['coco', 3]], { g: 'Veículos', st: 'forno', t: 5, desc: 'Resina destilada com óleo de coco. Queima no motor como gasolina e enche um galão de cinco litros.' }),
 ];
 export const STATION = { bancada: 'bancada', fogo: 'fogueira acesa', forno: 'forno aceso' };
 
@@ -221,6 +239,9 @@ export const BUILDS = {
   poste: { name: 'Tocha de chão', desc: 'Luz fixa para o acampamento.', need: [['galhoG', 1], ['fibra', 4], ['resina|casca', 2]], r: 0.35, slope: 0.6, hp: 40, tocha: 1 },
   tochaP: { name: 'Tocha de parede', desc: 'Prende em parede, pilar, escada, pedra e tronco. Dá para pegar de volta, acesa ou apagada.', need: [['tocha', 1]], r: 0.2, slope: 9, hp: 40, tocha: 1, mural: 1 },
   cerca: { name: 'Cerca', desc: 'Mantém os animais longe da horta.', need: [['galho', 6], ['corda', 1]], r: 1.0, slope: 0.6, hp: 90, line: 1 },
+  // Veículos: depois de prontos saem do sistema de obras e passam para a frota (vehicles/fleet.js)
+  rolima: { veic: 1, name: 'Carrinho de rolimã', desc: 'Tábua, dois eixos e quatro rolamentos. Não tem motor: escolha uma ladeira. A alavanca é o freio.', need: [['tabua', 4], ['galhoG', 2], ['corda', 2], ['rolamento', 4]], r: 0.7, slope: 1, hp: 160 },
+  treno: { veic: 1, name: 'Trenó', desc: 'Patins de madeira com sola de ferro. Voa na neve e no gelo; na terra e na areia arrasta quase parado.', need: [['tabua', 5], ['galhoG', 4], ['corda', 4], ['lingote', 2]], r: 0.9, slope: 1, hp: 200 },
 };
 for (const k in BUILDS) BUILDS[k].id = k;
 

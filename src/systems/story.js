@@ -93,7 +93,7 @@ export class Story {
     bus.emit('open', { menu: 'note', id });
     if (first) {
       bus.emit('note', { id, title: n.title });
-      const r = { marina: 'Todo mundo saiu. Só falta eu.', cracha: 'Primeiro dia de trabalho. Já estou atrasado.', avo: 'Não passou em cima. Caiu em cima.', irene1: 'Caetano cuida do rádio… Vô?', foto: 'Esse sorriso eu conheço. É o meu avô.', caetano2: 'Quatro anos sozinho aqui, vô.', caetano: 'Primeiro a lente, depois a luz.', altar: 'Chama é um, onda é dois. Faltam duas.', manual: 'Isso eu sei consertar.' }[id];
+      const r = { marina: 'Todo mundo saiu. Só falta eu.', cracha: 'Primeiro dia de trabalho. Já estou atrasado.', avo: 'Não passou em cima. Caiu em cima.', jipe: 'Um jipe inteiro, só falta montar.', irene1: 'Caetano cuida do rádio… Vô?', foto: 'Esse sorriso eu conheço. É o meu avô.', caetano2: 'Quatro anos sozinho aqui, vô.', caetano: 'Primeiro a lente, depois a luz.', altar: 'Chama é um, onda é dois. Faltam duas.', manual: 'Isso eu sei consertar.' }[id];
       if (r) this.say(r, 3.6, 0.8);
     }
   }
@@ -154,10 +154,26 @@ export class Story {
     if (R0 >= 1) for (let i = out.length; i--; ) if (!out[i].done) out.splice(i, 1);
     if (R0 >= 1) add('Vá até a praia do farol', R0 >= 6, R0 >= 4 ? 'O bote está na areia, ao pé do cabo.' : 'O navio está a caminho.', this.rescue.beach);
     if (R0 >= 6) add('Explore o que falta da ilha', false, `${Math.round(g.explore.pct * 100)}% do mapa revelado. O bote continua à sua espera.`);
+    this.extras(out);
     return (this.gl = out);
   }
+  // Tarefas à parte: aparecem no diário sem tomar o lugar do objetivo principal
+  extras(out) {
+    const g = this.g, j = g.veic?.list.find((v) => v.id === 'jipe1');
+    if (!j || !(j.visto || this.read.has('jipe'))) return;
+    const S = g.world.meta.sites, li = this.read.has('jipe'), onde = { pneu: ['posto do vulcão', S.posto], correia: ['posto do vulcão', S.posto], batCarro: ['estação da serra', S.estacao], vela: ['farol', S.farol] }, F = [];
+    let to = null;
+    for (const k in j.E.pecas) {
+      const n = j.E.pecas[k].n - (j.pe[k] || 0) - g.inv.count(k);
+      if (n <= 0) continue;
+      F.push(`${n > 1 ? `${n} × ` : ''}${j.E.pecas[k].nome.toLowerCase()}${li ? ` (${onde[k][0]})` : ''}`);
+      to ??= li ? onde[k][1] : null;
+    }
+    const m = j.falta, sub = m ? (F.length ? `Falta achar: ${F.join(', ')}.${li ? '' : ' Talvez a cabana ao lado tenha alguma pista.'}` : 'Você tem todas as peças. Leve até o capô do jipe.') : j.S.gas > 0 || g.inv.count('gasolina') ? 'Pronto para rodar.' : 'Só falta combustível. O Albatroz trouxe galões.';
+    out.push({ t: 'Conserte o jipe da expedição', done: !m && j.S.gas > 0, sub, to: m && F.length ? to : { x: j.pos.x, z: j.pos.z }, extra: 1 });
+  }
   target() {
-    const o = this.goals().find((q) => !q.done);
+    const o = this.goals().find((q) => !q.done && !q.extra);
     return o?.to || null;
   }
   // told: a abertura já mostrou o despertar

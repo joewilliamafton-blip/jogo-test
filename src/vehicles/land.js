@@ -158,7 +158,7 @@ export function passoTerra(V, dt) {
     rb.setAngvel({ x: lerp(w.x, _c.x, k), y: w.y, z: lerp(w.z, _c.z, k) }, true);
     S.ar += dt;
   } else {
-    if (S.ar > 0.28) V.evento('pouso', { v: Math.max(0, -S.vy) });
+    if (S.ar > 0.28) V.evento('pouso', { v2: Math.max(0, -S.vy) });
     S.ar = 0;
   }
   S.vy = lv.y;
@@ -194,6 +194,6 @@ function motor(V, dt, vf) {
   // Consumo: marcha lenta gasta pouco, subida e lama gastam mais
   S.gas = Math.max(0, S.gas - dt * m.gasto * (0.12 + ac * (0.45 + 0.75 * (S.rpm / m.corta))) * 10);
   S.calor = damp(S.calor, 0.42 + 0.30 * ac * (S.rpm / m.corta) + 0.22 * sobe, 0.02, dt);
-  if (S.gas <= 0) V.apaga('A gasolina acabou');
+  if (S.gas <= 0) V.apaga('O combustível acabou');
   return { F: F * Math.sign(S.marcha), ac };
 }
