@@ -19,6 +19,7 @@ import { Survival, COST } from './player/survival.js';
 import { Combat } from './player/combat.js';
 import { Archery } from './player/archery.js';
 import { Equipment } from './player/equipment.js';
+import { Fogo } from './systems/fire.js';
 import { Inventory, HOT } from './systems/inventory.js';
 import { Drops } from './systems/drops.js';
 import { Grab } from './systems/grab.js';
@@ -99,6 +100,8 @@ export class Game {
     this.fish = new Fishing(this);
     this.build = new Construction(this);
     this.equip = new Equipment(this);
+    this.fogo = new Fogo(this);
+    this.vai = null; // caminhada automática até um alvo
     this.inter = new Interaction(this);
     this.explore = new Explore(this);
     this.lights = new Lights(this);
@@ -171,6 +174,29 @@ export class Game {
     this.player.anim.stop();
     this.free();
     a?.cancel?.();
+  }
+
+  // Vai andando até ficar a r metros do ponto e então chama fn; qualquer comando do jogador desiste
+  achega(x, z, r, fn) {
+    const p = this.player.ctrl.pos;
+    if (Math.hypot(x - p.x, z - p.z) <= r + 0.06) return fn();
+    this.vai = { x, z, r, fn, t: 0, d: 1e9, p: 0 };
+  }
+  anda(dt, desiste) {
+    const v = this.vai, c = this.player.ctrl, dx = v.x - c.pos.x, dz = v.z - c.pos.z, d = Math.hypot(dx, dz);
+    v.t += dt;
+    if (desiste || this.busy || c.swim || v.t > 5) return void (this.vai = null);
+    // Parado por algo no caminho: faz dali, se der
+    v.p = d < v.d - 0.004 ? 0 : v.p + dt;
+    v.d = Math.min(v.d, d);
+    if (d <= v.r || v.p > 0.5) {
+      this.vai = null;
+      if (d <= v.r + 0.8) v.fn();
+      return;
+    }
+    c.wish.x = dx / d;
+    c.wish.z = dz / d;
+    c.wish.m = clamp((d - v.r) * 2.2, 0.3, 0.75);
   }
 
   // ---- Mundo ----
@@ -445,6 +471,7 @@ export class Game {
       c.wish.m = Math.min(1, m);
       c.wish.y = Math.sin(cam.pitch) * (my > 0 ? 1 : -1);
     }
+    if (this.vai) this.anda(dt, m > 0.3 || P.jump || P.attack || P.dodge || P.block || P.use || P.interact);
     // Corrida: segura no teclado, alterna no toque
     if (I.lastTouch) {
       if (P.sprint) this.run = !this.run;
@@ -737,6 +764,7 @@ export class Game {
 
     // Sistemas
     this.equip.update(dt);
+    this.fogo.update(dt);
     this.fish.update(dt);
     this.fishes.update(dt);
     this.farm.update(dt, hours);

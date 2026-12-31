@@ -213,6 +213,7 @@ export const SOUNDS = {
   buildDeny: (e, A) => A.play('ui_nao', { bus: 'ui', cd: 0.3 }),
   encaixou: (e, A) => A.play('ui_toque', { bus: 'ui', v: 0.6, rate: 1.7, cd: 0.07 }),
   built: (e, A) => {
+    if (e.prega) return void A.play('montar', at(e, 3.5, 60, { v: 0.6, rate: 1.35, wait: 0.4 }));
     // Peça de casa: duas marteladas no ritmo da mão, com o som do material
     if (e.mat) {
       A.play('montar', at(e, 5, 110, { pri: 2, wait: 0.4, v: 0.8, rate: { palha: 1.25, bambu: 1.12, pedra: 0.82, ferro: 0.92 }[e.mat] || 1 }));
@@ -228,6 +229,10 @@ export const SOUNDS = {
   dismantle: (e, A) => A.play('desmonta', at(e, 5, 110, { wait: 0.4 })),
   repair: (e, A) => A.play('conserta', at(e, 4, 110, { wait: 0.4 })),
   collapse: (e, A) => A.play('desaba', at(e, 7, 200, { pri: 2, wait: 0.5 })),
+  broca: (e, A) => A.play('broca', at(e, 2.2, 26, { v: 0.9, cd: 0 })),
+  faisca: (e, A) => A.play('faisca', at(e, 2.6, 40, { cd: 0 })),
+  sopra: (e, A) => A.play('sopra', me(A, 0.7, { v: 0.9 })),
+  isqueiro: (e, A) => A.play('isqueiro', at(e, 1.8, 20)),
   fuel: (e, A) => A.play('lenha', at(e, 3, 50, { v: 0.9 })),
   fireOn: (e, A) => A.play('acende', at(e, 3.5, 60, { pri: 2, wait: 0.4 })),
   fireOff: (e, A) => A.play('apaga', at(e, 3, 50, { v: 0.8, wait: 0.4 })),
@@ -357,7 +362,7 @@ export const SOUNDS = {
   ui: (e, A) => A.play('ui_' + e.k, { bus: 'ui', dr: 0.02 }),
 };
 // Eventos que não têm som de propósito: estado interno, texto na tela ou assunto da trilha
-export const SILENT = new Set(['rompeu', 'watch', 'toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'filmAsk', 'filmDo', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
+export const SILENT = new Set(['acendeu', 'rompeu', 'watch', 'toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'filmAsk', 'filmDo', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
 
 export function wire(A) {
   for (const k in SOUNDS) bus.on(k, (e) => SOUNDS[k](e || {}, A));

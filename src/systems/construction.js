@@ -9,6 +9,8 @@ import { buildGeo } from './build-models.js';
 import { BUILDS, CASA, ITEMS, RECIPES } from './items.js';
 import { Casa } from './house.js';
 import { encaixa, muros, tampa } from './furniture.js';
+import { CRESCE } from './fire.js';
+import { prende, pecaDe, assenta } from './mount.js';
 import { Inventory } from './inventory.js';
 import { FX } from '../world/particles.js';
 import { bus } from '../utils/events.js';
@@ -27,13 +29,15 @@ const DEF = {
   forno: { costas: 1, parts: ['forno'], cols: [cyl(0.5, 0.66, 0, 0.45, 0), cyl(0.25, 0.2, 0, 1.18, 0)], half: [0.62, 0.55, 0.7], fire: { max: 900, rate: 0.8, y: 0.30, z: 0.10, r: 11, c: [9.5, 3.3, 0.75], heat: 0.5, s: 0.62, vent: 1.45, inner: 1 }, start: 150 },
   coletor: { costas: 1, parts: ['coletor'], cols: [cyl(0.21, 0.28, 0, 0.21, 0), ...POSTS], half: [0.68, 0.6, 0.68], tank: 20 },
   poste: { costas: 1, parts: ['poste'], cols: [cyl(0.78, 0.07, 0, 0.78, 0)], half: [0.15, 0.6, 0.15], fire: { max: 700, rate: 0.4, y: 1.56, r: 16, c: [9.5, 3.9, 1.1], heat: 0.12, s: 0.55 }, start: 260 },
+  // mural: fica preso numa superfície em pé (mount.js). item: a obra é o próprio objeto da mochila, que volta inteiro
+  tochaP: { mural: 1, item: 'tocha', parts: ['tochaP'], half: [0.1, 0.35, 0.16], fire: { max: 420, rate: 0.4, y: 0.42, z: 0.255, r: 14, c: [9, 3.7, 1.05], heat: 0.1, s: 0.5 }, start: 420 },
   cerca: { parts: ['cerca'], cols: [box(1.06, 0.55, 0.07, 0, 0.5, 0)], shear: 1, half: [0.85, 0.4, 0.12] },
 };
 const inBox = (dx, dy, dz, yaw, hx, hz, h) => {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   return Math.abs(c * dx - s * dz) < hx && Math.abs(s * dx + c * dz) < hz && dy > -0.6 && dy < h;
 };
-const FUEL = ['madeira', 'galho', 'galhoG', 'carvao', 'casca', 'tabua', 'folhas', 'resina'];
+const FUEL = ['madeira', 'galho', 'galhoG', 'carvao', 'casca', 'tabua', 'folhas', 'resina'], ESTOPA = ['resina', 'casca', 'fibra', 'folhas'];
 
 const FUMES = { ...FX.smoke, s0: 0.13, s1: 1.25, a: 0.13, life: 4.2, col: [0.22, 0.21, 0.21] }, STEAMY = { ...FX.smoke, s0: 0.2, s1: 1.7, a: 0.24, life: 4.2, col: [0.62, 0.62, 0.64] };
 export class Construction {
@@ -58,6 +62,8 @@ export class Construction {
       frag: 'if (vMat.x < -0.5 && texture2D(uFA, vUv).a < 0.42) discard; float rm = pow(1.0 - abs(dot(ng, V)), 2.0), ln = 0.75 + 0.25 * sin(vWP.y * 60.0 - uTime * 5.0); s.emis = uGhost * (ambient(vec3(0.0, 1.0, 0.0)) * uAmbK * 1.1 + 0.03) * (0.6 + rm * 1.6) * ln; s.alpha = 0.40 + rm * 0.35;',
     });
     this.casa = new Casa(g, this);
+    bus.on('treeFall', (e) => this.despenca((b) => b.em === 'a' + e.t));
+    bus.on('rockBreak', (e) => this.despenca((b) => b.em === 'r' && Math.hypot(b.x - e.x, b.z - e.z) < 2.4));
   }
 
   // ---- Modo de posicionamento ----
@@ -83,7 +89,7 @@ export class Construction {
   rotate(s = 1) {
     const m = this.mode;
     if (m?.casa) return this.casa.gira(s);
-    if (m) m.onde ? (m.quarto = (m.quarto + s) & 3) : (m.rot += s * 0.2618), m.t = 0;
+    if (m && !DEF[m.k].mural) m.onde ? (m.quarto = (m.quarto + s) & 3) : (m.rot += s * 0.2618), m.t = 0;
   }
   cancel(quiet) {
     const m = this.mode;
@@ -111,6 +117,7 @@ export class Construction {
   }
   zona(b) {
     const d = DEF[b.k];
+    if (d.mural) return;
     if (!b.cave && !this.g.player.ctrl.inCave && this.casa.piso(b.x, b.z, b.y) === null) this.g.zones.add(b.id, b.x, b.z, b.k === 'cerca' ? 0.35 : b.k === 'poste' ? 0.3 : Math.max(d.half[0], d.half[2]) + 0.15);
   }
   // Extremos livres de cercas próximas
@@ -140,6 +147,7 @@ export class Construction {
       return out.set(c, 0, s, x, k2, 1, 0, (a + b) / 2, -s, 0, c, z, 0, 0, 0, 1);
     }
     _q.setFromAxisAngle(_y, yaw);
+    if (d.mural) return out.compose(_v.set(x, y, z), _q, _one);
     if (d.align) {
       const e = Math.max(0.35, d.half[0]);
       _n.set(H(-e, 0) - H(e, 0), 2 * e, H(0, -e) - H(0, e)).normalize();
@@ -158,6 +166,11 @@ export class Construction {
     const g = this.g, d = DEF[m.k], b = BUILDS[m.k], w = g.world, p = g.player.ctrl;
     if (!m.leva && !g.inv.has(b.need)) return 'Faltam materiais';
     if (!m.leva && this.list.filter((q) => !q.fixed).length >= 160) return 'Limite de construções atingido';
+    if (d.mural) {
+      if (!m.preso) return 'Olhe de perto para uma parede, pilar, escada, pedra ou tronco';
+      if (g.water && w.waterLevel(m.x, m.z) > m.y - 0.1 && !p.inCave) return 'Não dá para prender na água';
+      return this.list.some((q) => q !== m.leva && Math.hypot(q.x - m.x, q.y - m.y, q.z - m.z) < 0.28) ? 'Já existe algo aqui' : null;
+    }
     const chao = p.inCave ? null : this.casa.chao(m.x, m.z, m.y);
     if (chao) {
       if (m.k === 'fogueira' && ['palha', 'bambu', 'madeira'].includes(chao.t)) return 'Fogo em piso que queima não dá. Use piso de pedra ou de ferro';
@@ -214,7 +227,9 @@ export class Construction {
   mira(m) {
     const g = this.g, p = g.player.ctrl.pos, y0 = g.player.cam.yaw + Math.PI, b = BUILDS[m.k], d = DEF[m.k];
     this.casa.olho();
-    const A = this.casa.alvo(), dx = A.x - p.x, dz = A.z - p.z, D = Math.hypot(dx, dz), r = clamp(D, b.r + 0.55, 4.2), h = D > 0.05 ? [dx / D, dz / D] : [Math.sin(y0), Math.cos(y0)];
+    const A = this.casa.alvo();
+    if (d.mural) return this.miraMural(m, A);
+    const dx = A.x - p.x, dz = A.z - p.z, D = Math.hypot(dx, dz), r = clamp(D, b.r + 0.55, Math.max(b.r + 0.55, d.half[0] + 1.45, d.half[2] + 1.45)), h = D > 0.05 ? [dx / D, dz / D] : [Math.sin(y0), Math.cos(y0)];
     let x = p.x + h[0] * r, z = p.z + h[1] * r, yaw = y0 + Math.PI + m.rot, onde = null;
     if (m.k === 'cerca') {
       yaw = y0 + m.rot;
@@ -239,6 +254,54 @@ export class Construction {
     Object.assign(m, { x, z, yaw, onde, y: this.ground(x, z, p.y) });
     this.matrix(m.k, x, m.y, z, yaw, m.T);
   }
+  // Objeto de parede: gruda na superfície olhada
+  miraMural(m, A) {
+    const g = this.g, s = prende(g, A, { solto: this.casa.solta, alt: DEF[m.k].alt }), y0 = g.player.cam.yaw;
+    if (s && s.onde !== m.onde && s.onde !== 'livre') {
+      m.pulso = 1;
+      bus.emit('encaixou', { k: m.k });
+    }
+    Object.assign(m, s || { x: A.x, y: A.y, z: A.z, yaw: y0, onde: null }, { preso: s });
+    this.matrix(m.k, m.x, m.y, m.z, m.yaw, m.T);
+  }
+  // Prende com a mão o que se está segurando, sem abrir o modo de obra
+  prega(k) {
+    const g = this.g, i = g.inv.sel, s = g.inv.s[i], m = { k, x: 0, y: 0, z: 0, yaw: 0, T: new Matrix4() };
+    this.casa.olho();
+    this.miraMural(m, this.casa.alvo());
+    const e = this.check(m);
+    if (e) return bus.emit('toast', { t: e, k: 'warn' });
+    g.act('encostaA', { faceYaw: m.yaw + Math.PI, aimY: m.y + 0.2 - g.player.ctrl.pos.y, hit: () => {
+      if (g.inv.s[i] !== s) return;
+      const on = g.equip.lit === 'torch', f = g.equip.fg ?? 1, d = s.d;
+      g.equip.lit = false;
+      g.inv.removeAt(i, 1);
+      const b = this.spawn(k, m.x, m.y, m.z, m.yaw, { preso: m.preso, fuel: d, cave: g.player.ctrl.inCave });
+      if (on) this.light(b, true, f, 1);
+      g.stats.built++;
+      bus.emit('built', { b, x: b.x, y: b.y, z: b.z, k, prega: 1 });
+    } });
+  }
+  // Tira da parede e leva na mão, do jeito que estava
+  despega(b) {
+    const g = this.g, id = DEF[b.k].item, on = b.lit, d = Math.max(1, b.fuel);
+    if (g.inv.add(id, 1, { d })) return bus.emit('toast', { t: 'Mochila cheia.', k: 'warn' });
+    this.remove(b);
+    const i = g.inv.s.findIndex((s) => s?.id === id && s.d === d);
+    if (i >= 0 && i < 6) g.select(i);
+    if (on && g.inv.held?.id === id) g.equip.passa = 'torch';
+  }
+  // A peça da casa, a árvore ou a pedra que segurava sumiu
+  despenca(f) {
+    for (const b of [...this.list]) if (b.em && !b.fixed && f(b)) this.remove(b, 0.6);
+  }
+  reassenta(p) {
+    for (const b of this.list) if (b.peca === p) {
+      assenta(p, b);
+      this.matrix(b.k, b.x, b.y, b.z, b.yaw, b.M);
+      this.pose(b);
+    }
+  }
   confirm() {
     const m = this.mode, g = this.g;
     if (m?.casa) return this.casa.confirm();
@@ -250,32 +313,33 @@ export class Construction {
       bus.emit('buildDeny', { why: m.why });
       return;
     }
-    const { k, x, y, z, yaw, leva } = m, need = BUILDS[k].need;
+    const { k, x, y, z, yaw, leva, preso } = m, need = BUILDS[k].need;
     g.act('build', {
       faceYaw: Math.atan2(x - g.player.ctrl.pos.x, z - g.player.ctrl.pos.z),
       hit: () => {
         if (leva) {
           if (this.mode !== m || !this.list.includes(leva)) return;
           Object.assign(leva, { x, y, z, yaw, cave: g.player.ctrl.inCave ? 1 : 0 });
+          if (preso) leva.em = preso.em, leva.peca = preso.p;
           for (let i = 0; i < 4; i++) g.parts.dust(x + rnd(-1, 1) * DEF[k].half[0], y, z + rnd(-1, 1) * DEF[k].half[2], g.soil(x, z), 0.8);
           bus.emit('built', { b: leva, x, y, z, k, muda: 1 });
           return this.cancel();
         }
         if (!g.inv.has(need)) return;
         for (const [id, n] of need) g.inv.take(id, n);
-        const b = this.spawn(k, x, y, z, yaw, { grow: 1, cave: g.player.ctrl.inCave });
+        const b = this.spawn(k, x, y, z, yaw, { grow: 1, cave: g.player.ctrl.inCave, preso });
         for (let i = 0; i < 4; i++) g.parts.dust(x + rnd(-1, 1) * DEF[k].half[0], y, z + rnd(-1, 1) * DEF[k].half[2], g.soil(x, z), 0.8);
         g.stats.built++;
         bus.emit('built', { b, x, y, z, k });
         // Cercas e tochas continuam no modo para colocar em sequência
-        if (!(k === 'cerca' || k === 'poste') || !g.inv.has(need)) this.cancel();
+        if (!(k === 'cerca' || BUILDS[k].tocha) || !g.inv.has(need)) this.cancel();
       },
     });
   }
 
   // ---- Objetos prontos ----
   spawn(k, x, y, z, yaw, o = {}) {
-    const d = DEF[k], g = this.g, b = { id: o.id || 'b' + ++this.uid, k, x, y, z, yaw, hp: BUILDS[k].hp, fuel: o.fuel ?? d.start ?? 0, lit: false, w: 0, m: [], M: new Matrix4(), t: 0, sm: 0, grow: o.grow ? 0 : 1, fixed: !!o.fixed, cave: o.cave ? 1 : 0, open: 0, seed: rnd(9), wetT: 0 };
+    const d = DEF[k], g = this.g, b = { id: o.id || 'b' + ++this.uid, k, x, y, z, yaw, hp: BUILDS[k].hp, fuel: o.fuel ?? d.start ?? 0, lit: false, w: 0, m: [], M: new Matrix4(), t: 0, sm: 0, grow: o.grow ? 0 : 1, fixed: !!o.fixed, cave: o.cave ? 1 : 0, em: o.preso?.em, peca: o.preso?.p, open: 0, seed: rnd(9), wetT: 0, fg: 1 };
     this.matrix(k, x, y, z, yaw, b.M, o.cave);
     b.inv = d.slots ? new Inventory(d.slots, false) : null;
     for (const p of d.parts) {
@@ -322,7 +386,7 @@ export class Construction {
       _v.set(b.M.elements[12], b.M.elements[13], b.M.elements[14]);
     }
     const P = _v.clone(), Q = _q.clone();
-    this.g.phys.addStatic(b.id, b.x, b.z, 2, (ph, info) => d.cols.map((c) => {
+    if (d.cols) this.g.phys.addStatic(b.id, b.x, b.z, 2, (ph, info) => d.cols.map((c) => {
       const o = new Vector3(c.x, c.y, c.z).applyQuaternion(Q).add(P), r = Q.clone();
       if (c.rz) r.multiply(new Quaternion().setFromAxisAngle(_zx, c.rz));
       const D = c.t === 'box' ? RAPIER.ColliderDesc.cuboid(c.hx, c.hy, c.hz) : RAPIER.ColliderDesc.cylinder(c.h, c.r);
@@ -330,7 +394,7 @@ export class Construction {
     }), { type: 'build', b, mat: b.k === 'forno' ? 'stone' : 'wood' });
   }
   remove(b, back = 0) {
-    const g = this.g, i = this.list.indexOf(b);
+    const g = this.g, i = this.list.indexOf(b), d = DEF[b.k];
     if (i < 0) return;
     this.list.splice(i, 1);
     for (const m of [...b.m, b.water]) if (m) {
@@ -340,7 +404,8 @@ export class Construction {
     g.phys.removeStatic(b.id);
     g.zones.remove(b.id);
     this.stamp++;
-    if (back) {
+    if (back && d.item) g.drops.spawn(d.item, 1, b.x, b.y, b.z, [rnd(-1, 1), 1, rnd(-1, 1)], { d: Math.max(1, b.fuel) });
+    else if (back) {
       const l = BUILDS[b.k].need.map(([id, n]) => [id.split('|')[0], Math.floor(n * back)]).filter(([, n]) => n > 0);
       if (b.inv) for (const s of b.inv.s) if (s) g.drops.spawn(s.id, s.n, b.x, b.y + 0.4, b.z, [rnd(-1, 1), 2, rnd(-1, 1)], s);
       g.drops.scatter(l, b.x, b.y + 0.4, b.z, 0.4, 1.8);
@@ -355,41 +420,33 @@ export class Construction {
   }
 
   // ---- Fogo ----
-  hasFuel() {
-    return FUEL.find((id) => this.g.inv.count(id) > 0);
+  hasFuel(b) {
+    return (b && BUILDS[b.k].tocha ? ESTOPA : FUEL).find((id) => this.g.inv.count(id) > 0);
   }
   addFuel(b) {
     const g = this.g, f = DEF[b.k].fire, held = g.inv.held;
-    const id = held && FUEL.includes(held.id) ? held.id : this.hasFuel();
-    if (!id) return bus.emit('toast', { t: 'Você não tem nada para queimar.', k: 'warn' });
+    const L = BUILDS[b.k].tocha ? ESTOPA : FUEL, id = held && L.includes(held.id) ? held.id : this.hasFuel(b);
+    if (!id) return bus.emit('toast', { t: L === FUEL ? 'Você não tem nada para queimar.' : 'Precisa de resina, casca ou fibra.', k: 'warn' });
     let n = 0;
-    while (b.fuel < f.max - ITEMS[id].fuel * 0.5 && g.inv.count(id) && n < 3) {
+    while (b.fuel < f.max - ITEMS[id].fuel * 0.5 && g.inv.count(id) && n < (L === FUEL ? 3 : 8)) {
       g.inv.take(id, 1);
       b.fuel = Math.min(f.max, b.fuel + ITEMS[id].fuel);
       n++;
     }
-    if (n && b.lit) g.parts.burst(8, b.x, b.y + f.y, b.z, 0.2, 0.5, 1.6, FX.ember);
+    if (n && b.lit) g.parts.burst(8, b.x + Math.sin(b.yaw) * (f.z || 0), b.y + f.y, b.z + Math.cos(b.yaw) * (f.z || 0), 0.2, 0.5, 1.6, FX.ember);
     bus.emit('fuel', { x: b.x, y: b.y, z: b.z, lit: b.lit, n });
   }
-  ignite(b) {
-    const g = this.g;
-    if (b.fuel <= 0) return this.addFuel(b);
-    if (!g.equip.lit) {
-      const t = ['fibra', 'casca', 'folhas', 'resina'].find((k) => g.inv.count(k));
-      if (!t) return bus.emit('toast', { t: 'Precisa de fibra, casca ou folhas secas para acender.', k: 'warn' });
-      g.inv.take(t, 1);
-    }
-    if (g.weather.rain > 0.35 && !this.covered(b.x, b.y, b.z)) return bus.emit('toast', { t: 'A chuva apaga a faísca. Cubra o fogo ou espere.', k: 'warn' });
-    this.light(b, true);
-  }
-  light(b, on) {
+  // forca: tamanho da chama no começo. Fogo aceso pela mão nasce pequeno e cresce
+  light(b, on, forca = 1, quieto) {
     if (b.lit === on) return;
     b.lit = on;
+    b.fg = forca;
     b.wetT = 0;
-    const f = DEF[b.k].fire;
+    const f = DEF[b.k].fire, fz = b.k === 'forno' ? 0 : f.z || 0, X = b.x + Math.sin(b.yaw) * fz, Z = b.z + Math.cos(b.yaw) * fz;
+    if (quieto) return;
     if (b.k === 'fogueira') b.m[1].material = on ? this.emberMat : this.g.itemMat;
-    if (on) this.g.parts.burst(10, b.x, b.y + f.y, b.z, 0.12, 0.4, 1.5, FX.ember);
-    else for (let i = 0; i < 5; i++) this.g.parts.smoke(b.x, b.y + f.y, b.z, 0.8, [0.6, 0.6, 0.62]);
+    if (on) this.g.parts.burst(10, X, b.y + f.y, Z, 0.12, 0.4, 1.5, FX.ember);
+    else for (let i = 0; i < 5; i++) this.g.parts.smoke(X, b.y + f.y, Z, 0.8, [0.6, 0.6, 0.62]);
     bus.emit(on ? 'fireOn' : 'fireOff', { x: b.x, y: b.y, z: b.z, k: b.k });
   }
   // Calor recebido em um ponto (0..1)
@@ -398,7 +455,7 @@ export class Construction {
     for (const b of this.list) {
       if (!b.lit) continue;
       const d = Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z);
-      if (d < 6) h += DEF[b.k].fire.heat * clamp(1.25 - d / 5) ** 1.5;
+      if (d < 6) h += DEF[b.k].fire.heat * clamp(1.25 - d / 5) ** 1.5 * (0.2 + 0.8 * b.fg);
     }
     return Math.min(1, h);
   }
@@ -439,10 +496,11 @@ export class Construction {
   provide(p, add) {
     const g = this.g, h = g.held, ham = h?.tool?.kind === 'hammer', s = g.inv.held;
     this.casa.provide(p, add);
+    this.ofereceMural(p, add);
     for (const b of this.list) {
       const dx = b.x - p.x, dz = b.z - p.z;
-      if (dx * dx + dz * dz > 14 || Math.abs(b.y - p.y) > 1.9) continue;
-      const d = DEF[b.k], N = BUILDS[b.k].name, base = { x: b.x, y: b.y + Math.min(0.7, d.half[1]), z: b.z, r: Math.max(d.half[0], d.half[2]) + 1.55 };
+      if (dx * dx + dz * dz > 14 || Math.abs(b.y - p.y - (b.em ? 1.1 : 0)) > 1.9) continue;
+      const d = DEF[b.k], N = BUILDS[b.k].name, base = { x: b.x, y: b.y + (b.em ? 0.1 : Math.min(0.7, d.half[1])), z: b.z, r: Math.max(d.half[0], d.half[2]) + 1.55 };
       if (ham && !b.fixed) {
         if (b.hp < BUILDS[b.k].hp * 0.9) add({ ...base, text: `Consertar ${N.toLowerCase()}`, item: 'martelo', clip: 'build', pr: 0.3, fn: () => this.repair(b) });
         else add({ ...base, text: 'Mudar de lugar', item: 'martelo', pr: 0.2, fn: () => this.start(b.k, null, b), off: b.lit ? 'Apague o fogo primeiro.' : null });
@@ -454,14 +512,16 @@ export class Construction {
       }
       if (d.fire) {
         const f = d.fire, low = b.fuel < f.max * 0.6;
-        if (b.fuel <= 1) add({ ...base, text: 'Colocar lenha', item: 'madeira', clip: 'pick', fn: () => this.addFuel(b), off: this.hasFuel() ? null : 'Você não tem nada para queimar.' });
-        else if (!b.lit) add({ ...base, text: `Acender ${N.toLowerCase()}`, item: 'tocha', clip: 'ignite', pr: 0.1, fn: () => this.ignite(b) });
+        if (d.item && b.fuel > 1) add({ ...base, key: b.lit ? undefined : 'use', text: `Pegar a ${ITEMS[d.item].name.toLowerCase()}`, item: d.item, clip: 'reach', fn: () => this.despega(b) });
+        if (b.fuel <= 1) add({ ...base, text: BUILDS[b.k].tocha ? 'Trocar a estopa' : 'Colocar lenha', item: BUILDS[b.k].tocha ? 'resina' : 'madeira', clip: 'pick', fn: () => this.addFuel(b), off: this.hasFuel(b) ? null : BUILDS[b.k].tocha ? 'Precisa de resina, casca ou fibra.' : 'Você não tem nada para queimar.' });
+        else if (!b.lit) add({ ...base, text: `Acender ${N.toLowerCase()}`, item: 'tocha', pr: 0.1, fn: () => g.fogo.acende(b) });
+        else if (b.k === 'tochaP') add({ ...base, key: 'use', text: low && this.hasFuel(b) ? 'Alimentar tocha' : 'Apagar tocha', clip: low && this.hasFuel(b) ? 'pick' : null, fn: () => (low && this.hasFuel(b) ? this.addFuel(b) : this.light(b, false)) });
         else if (b.k !== 'poste') {
           add({ ...base, text: b.k === 'forno' ? 'Usar o forno' : 'Cozinhar', item: b.k === 'forno' ? 'lingote' : 'peixeA', fn: () => bus.emit('open', { menu: 'craft', st: b.k === 'forno' ? 'forno' : 'fogo' }) });
           if (h?.tool?.cap && s.w > 0 && s.q) add({ ...base, key: 'use', text: 'Ferver a água', item: h.id, off: s.q === 'sal' ? 'Ferver não tira o sal da água do mar.' : null, fn: () => this.boil() });
           else if (low && this.hasFuel()) add({ ...base, key: 'use', text: 'Colocar lenha', clip: 'pick', fn: () => this.addFuel(b) });
           else if (b.k === 'fogueira') add({ ...base, key: 'use', text: 'Sentar', fn: () => g.sit(b) });
-        } else add({ ...base, text: low ? 'Alimentar tocha' : 'Apagar tocha', clip: 'pick', fn: () => (low && this.hasFuel() ? this.addFuel(b) : this.light(b, false)) });
+        } else add({ ...base, text: low && this.hasFuel(b) ? 'Alimentar tocha' : 'Apagar tocha', clip: 'pick', fn: () => (low && this.hasFuel(b) ? this.addFuel(b) : this.light(b, false)) });
       } else if (b.k === 'cama') {
         add({ ...base, text: g.time.night || g.surv.rest < 55 ? 'Dormir' : 'Deitar e salvar', fn: () => g.sleep(b) });
       } else if (b.k === 'caixa') add({ ...base, text: 'Abrir caixa', item: 'caixaI', fn: () => this.openBox(b) });
@@ -484,6 +544,16 @@ export class Construction {
         } });
       }
     }
+  }
+  // Tocha na mão e uma superfície em pé bem na frente: dá para prender ali
+  ofereceMural(p, add) {
+    const g = this.g, h = g.held;
+    if (h?.tool?.kind !== 'torch' || this.mode) return;
+    this.casa.olho();
+    const A = this.casa.alvo(), s = prende(g, A);
+    if (!s || Math.hypot(s.x - p.x, s.z - p.z) > 2.3) return;
+    const onde = s.em === 'p' ? { pilar: 'no pilar', escada: 'na escada' }[s.p.k] || 'na parede' : s.em[0] === 'a' ? 'no tronco' : s.em === 'r' ? 'na pedra' : 'na parede';
+    add({ x: s.x, y: Math.min(s.y, p.y + 1.6), z: s.z, r: 2.5, pr: -0.2, any: true, text: `Prender a tocha ${onde}`, item: 'tocha', fn: () => this.prega('tochaP') });
   }
   // Com o recipiente na mão, ferve direto no fogo, sem abrir a tela de criação
   boil() {
@@ -545,9 +615,11 @@ export class Construction {
       const f = d.fire;
       if (!f || !b.lit) continue;
       b.fuel -= secs * f.rate;
+      if (b.fg < 1) b.fg = Math.min(1, b.fg + secs / (CRESCE[b.k] || 5));
+      const cg = b.fg * b.fg * (3 - 2 * b.fg);
       if (W.rain > 0.3 && !f.inner && !(b.cov ??= this.covered(b.x, b.y, b.z) || !!b.cave)) b.wetT += secs * W.rain;
       else b.wetT = Math.max(0, b.wetT - secs);
-      if (b.fuel <= 0 || b.wetT > (b.k === 'poste' ? 70 : 32)) {
+      if (b.fuel <= 0 || b.wetT > (BUILDS[b.k].tocha ? 70 : 32)) {
         const wet = b.fuel > 0;
         b.fuel = Math.max(0, b.fuel);
         this.light(b, false);
@@ -557,17 +629,17 @@ export class Construction {
         continue;
       }
       const k = clamp(b.fuel / 90, 0.35, 1) * (1 - clamp(b.wetT / 40) * 0.6), n = 0.82 + 0.10 * Math.sin(g.t * 11 + b.seed * 9) + 0.08 * Math.sin(g.t * 23.3 + b.seed * 5), sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), fz = f.z || 0;
-      const fx = b.x + sy * (f.inner ? 0.75 : 0), fzz = b.z + cy * (f.inner ? 0.75 : 0);
-      if (D < 90) this.lights.push({ x: fx + Math.sin(g.t * 9 + b.seed) * 0.03, y: b.y + f.y + (f.inner ? 0.15 : 0.8 * f.s), z: fzz + Math.cos(g.t * 7.3) * 0.03, r: f.r, c: [f.c[0] * k * n, f.c[1] * k * n, f.c[2] * k * n], d: D });
+      const lz = f.inner ? 0.75 : fz, fx = b.x + sy * lz, fzz = b.z + cy * lz;
+      if (D < 90) this.lights.push({ x: fx + Math.sin(g.t * 9 + b.seed) * 0.03, y: b.y + f.y + (f.inner ? 0.15 : 0.8 * f.s), z: fzz + Math.cos(g.t * 7.3) * 0.03, r: f.r, c: f.c.map((q) => q * k * n * (0.08 + 0.92 * cg)), d: D });
       if (D > 75) continue;
       // Chama: na fogueira nasce no meio da lenha; no forno, dentro da boca
-      g.flames.fire(b.x + sy * fz, b.y + f.y - (f.inner ? 0.05 : 0.2 * f.s), b.z + cy * fz, f.s * (f.inner ? 0.8 : 1), k, D, { seed: b.seed, wind: f.inner ? 0 : 1 });
+      g.flames.fire(b.x + sy * fz, b.y + f.y - (f.inner ? 0.05 : 0.2 * f.s), b.z + cy * fz, f.s * (f.inner ? 0.8 : 1) * (0.24 + 0.76 * cg), k * (0.5 + 0.5 * cg), D, { seed: b.seed, wind: f.inner ? 0 : 1 });
       b.t -= dt;
       if (b.t <= 0) {
         b.t = (D < 25 ? 0.05 : 0.11) / parts.k;
         if (Math.random() < 0.14 && D < 40) parts.spawn(b.x + sy * fz, b.y + f.y + 0.15, b.z + cy * fz, rnd(-0.3, 0.3), rnd(1, 2), rnd(-0.3, 0.3), FX.ember);
         // Coluna de fumaça: muitos fiapos finos que se abrem ao subir, mais grossa com lenha molhada
-        if (Math.random() < 0.34) parts.spawn(b.x + rnd(-0.08, 0.08), b.y + (f.vent || f.y + 0.95 * f.s), b.z + rnd(-0.08, 0.08), rnd(-0.12, 0.12), rnd(0.8, 1.3), rnd(-0.12, 0.12), W.rain > 0.2 || b.wetT > 4 ? STEAMY : FUMES);
+        if (Math.random() < 0.34) parts.spawn(b.x + sy * (f.vent ? 0 : fz) + rnd(-0.08, 0.08), b.y + (f.vent || f.y + 0.95 * f.s), b.z + cy * (f.vent ? 0 : fz) + rnd(-0.08, 0.08), rnd(-0.12, 0.12), rnd(0.8, 1.3), rnd(-0.12, 0.12), W.rain > 0.2 || b.wetT > 4 ? STEAMY : FUMES);
       }
       // Encostar no fogo queima
       if (!f.inner && b.k === 'fogueira' && D < 0.42 && Math.abs(p.y - b.y) < 0.6 && !g.dead) g.surv.tick('burn', dt, 0.6, () => g.surv.damage(4, 'fogo'));
@@ -582,7 +654,7 @@ export class Construction {
   save() {
     const r = (v) => +v.toFixed(3), fx = {};
     for (const b of this.list) if (b.fixed) fx[b.id] = this.state(b);
-    return { l: this.list.filter((b) => !b.fixed).map((b) => ({ k: b.k, p: [r(b.x), r(b.y), r(b.z), r(b.yaw)], c: b.cave ? 1 : 0, ...this.state(b) })), fx, h: this.casa.save() };
+    return { l: this.list.filter((b) => !b.fixed).map((b) => ({ k: b.k, p: [r(b.x), r(b.y), r(b.z), r(b.yaw)], c: b.cave ? 1 : 0, ...(b.em ? { e: b.em } : 0), ...this.state(b) })), fx, h: this.casa.save() };
   }
   load(d) {
     for (const b of [...this.list]) if (!b.fixed) this.remove(b);
@@ -597,7 +669,10 @@ export class Construction {
       if (s.l && DEF[b.k].fire) this.light(b, true);
     };
     for (const s of list(d?.l)) if (DEF[s.k] && Array.isArray(s.p) && s.p.length > 3 && s.p.every((v) => Number.isFinite(v) && Math.abs(v) < 3000)) {
-      const b = this.spawn(s.k, ...s.p, { cave: s.c });
+      // O que estava preso precisa achar de novo a parede, a árvore ou a pedra
+      const mural = DEF[s.k].mural, preso = mural && { em: typeof s.e === 'string' ? s.e : 'm', p: s.e === 'p' ? pecaDe(this.casa, s.p[0], s.p[1], s.p[2], s.p[3]) : null };
+      if (mural && s.e === 'p' && !preso.p) continue;
+      const b = this.spawn(s.k, ...s.p, { cave: s.c, preso });
       put(b, s);
     }
     // As estruturas da ilha voltam ao estado original quando não há registro delas

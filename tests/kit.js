@@ -536,12 +536,13 @@ export function kit() {
       return t.text;
     },
     // Aciona a interação cujo texto combina com re; devolve o alvo ou null
-    use(re, max = 240) {
+    use(re, max = 900) {
       this.run(12);
       const t = [g.inter.cur, g.inter.alt].find((a) => a && re.test(a.text));
       if (!t) return null;
       this.tap(t === g.inter.cur ? 'interact' : 'use');
-      this.until(() => !g.busy, max);
+      // Chegar perto, fazer o gesto inteiro e só então seguir
+      this.until(() => !g.busy && !g.vai && !g.fogo.v, max);
       this.run(6);
       return t.text;
     },

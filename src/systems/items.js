@@ -52,6 +52,8 @@ add('ferramenta', [
   ['varaF', 'Vara reforçada', 1.0, 1, 'Molinete e guias de metal. Lança mais longe e a linha aguenta mais.', T('rod', { pow: 1.4, dur: 200, dmg: 3, stam: 0, cast: 24, line: 1.7, carry: 'rod', model: 'varaF' })],
   ['martelo', 'Martelo de pedra', 1.0, 1, 'Abre o menu de construção e conserta estruturas.', T('hammer', { pow: 1, dur: 200, dmg: 9, stam: 6 })],
   ['tocha', 'Tocha', 0.7, 5, 'Ilumina, aquece um pouco e afasta animais.', { tool: { kind: 'torch', dur: 420, dmg: 7, stam: 6, reach: 2.2, carry: 'raise' } }],
+  ['isqueiro', 'Isqueiro', 0.05, 1, 'Veio na bagagem do voo. Acende na hora, até o gás acabar.', { tool: { kind: 'spark', dur: 60 }, max: 1, den: 1.2 }],
+  ['pederneira', 'Pederneira', 0.15, 1, 'Pedra e aço que soltam faísca. Acende o fogo bem mais rápido que girar um graveto.', { tool: { kind: 'spark', dur: 90 }, max: 1, den: 3, snd: 'pedra' }],
   ['cuia', 'Cuia de coco', 0.3, 1, 'Guarda água para beber, regar ou ferver.', { tool: { kind: 'water', cap: 4, reach: 2.4, carry: 'cup' }, max: 1 }],
   ['cantil', 'Cantil de alumínio', 0.4, 1, 'Veio do avião. Leva bastante água.', { tool: { kind: 'water', cap: 8, reach: 2.4, carry: 'cup' }, max: 1 }],
 ]);
@@ -154,6 +156,7 @@ export const RECIPES = [
   R('enxada', 1, [['galho', 2], ['lamina', 1], ['fibra', 3]], { g: 'Ferramentas' }),
   R('martelo', 1, [['pedra', 1], ['galho', 1], ['corda', 1]], { g: 'Ferramentas' }),
   R('tocha', 1, [['galho', 1], ['fibra', 3], ['resina|casca', 1]], { g: 'Ferramentas' }),
+  R('pederneira', 1, [['pedra', 2], ['sucata', 1], ['fibra', 1]], { g: 'Ferramentas' }),
   R('galho', 4, [['madeira', 1]], { g: 'Materiais' }),
   R('isca', 3, [['cogumelo|figo|carne|cactoF', 1]], { g: 'Pesca' }),
   R('cuia', 1, [['coco', 1]], { g: 'Ferramentas' }),
@@ -203,7 +206,8 @@ export const BUILDS = {
   bancada: { name: 'Bancada', desc: 'Libera ferramentas de metal, tábuas e equipamentos.', need: [['madeira', 5], ['pedra', 4], ['corda', 2]], r: 1.1, slope: 0.25, hp: 150 },
   forno: { name: 'Forno de pedra', desc: 'Funde minério em lingotes.', need: [['pedra', 14], ['madeira', 3], ['fibra', 4]], r: 1.0, slope: 0.25, hp: 220 },
   coletor: { name: 'Coletor de chuva', desc: 'Junta água potável quando chove. Orvalho rende pouco.', need: [['galhoG', 4], ['folhas', 10], ['tecido|couro', 1], ['corda', 1]], r: 1.0, slope: 0.3, hp: 90 },
-  poste: { name: 'Tocha de chão', desc: 'Luz fixa para o acampamento.', need: [['galhoG', 1], ['fibra', 4], ['resina|casca', 2]], r: 0.35, slope: 0.6, hp: 40 },
+  poste: { name: 'Tocha de chão', desc: 'Luz fixa para o acampamento.', need: [['galhoG', 1], ['fibra', 4], ['resina|casca', 2]], r: 0.35, slope: 0.6, hp: 40, tocha: 1 },
+  tochaP: { name: 'Tocha de parede', desc: 'Prende em parede, pilar, escada, pedra e tronco. Dá para pegar de volta, acesa ou apagada.', need: [['tocha', 1]], r: 0.2, slope: 9, hp: 40, tocha: 1, mural: 1 },
   cerca: { name: 'Cerca', desc: 'Mantém os animais longe da horta.', need: [['galho', 6], ['corda', 1]], r: 1.0, slope: 0.6, hp: 90, line: 1 },
 };
 for (const k in BUILDS) BUILDS[k].id = k;

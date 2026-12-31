@@ -918,6 +918,7 @@ export class Casa {
     p.t = t;
     p.hp = MATS[t].hp;
     this.colide(p);
+    this.obra.reassenta(p);
     if (p.f) this.folha(p);
     this.muda(p.b);
     for (let i = 0; i < 6; i++) this.g.parts.dust(p.w.x + rnd(-1, 1), p.w.y + rnd(-0.8, 0.8), p.w.z + rnd(-1, 1), COR[t], 0.7);
@@ -1026,8 +1027,9 @@ export class Casa {
       this.nasce.splice(i, 1);
     }
     p.novo = null;
+    this.obra.despenca((o) => o.peca === p);
     // O que estava em cima do piso não fica flutuando
-    if (classe(p) === 'f') for (const o of [...this.obra.list]) if (!o.fixed) {
+    if (classe(p) === 'f') for (const o of [...this.obra.list]) if (!o.fixed && !o.em) {
       _w.set(o.x, o.y, o.z).applyMatrix4(b.inv);
       if (Math.abs(_w.x - p.i * G) < M && Math.abs(_w.z - p.j * G) < M && Math.abs(_w.y - p.n * SOBE) < 0.2) this.obra.remove(o, 0.6);
     }

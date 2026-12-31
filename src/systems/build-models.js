@@ -2,7 +2,7 @@
 import { Geo, srgb } from '../utils/geo.js';
 import { Rng, hash2 } from '../utils/noise.js';
 import { LAYER as L } from '../render/layers.js';
-import { COL as C, curve, wrap } from './item-models.js';
+import { COL as C, curve, wrap, ITEM_GEO } from './item-models.js';
 import { strip, card } from '../world/tree-models.js';
 
 const TAU = Math.PI * 2;
@@ -202,6 +202,19 @@ M.poste = () => {
     const a = (i / 5) * TAU;
     stone(g, Math.cos(a) * 0.12, 0.02, Math.sin(a) * 0.12, 0.075, i + 30, { d: 6 });
   }
+  return g;
+};
+// ---- Tocha de parede: a origem fica na parede, +z para fora ----
+M.tochaP = () => {
+  const g = new Geo();
+  // Chapa de madeira pregada, com um braço de galho que segura o cabo
+  g.set(C.woodD, L.GRAIN, 1).push(0, 0, 0.014).box(0.105, 0.30, 0.028, { bevel: 0.006, us: 2.4 }).pop();
+  for (const y of [-0.115, 0.115]) g.set(srgb(0x4b4a48), L.STEEL, 0.8, 0.6).push(0, y, 0.027, Math.PI / 2, 0, 0).lathe([[0.0125, 0], [0.011, 0.005], [0.0001, 0.007]], 8).pop();
+  pole(g, [0, 0.05, 0.02], [0, 0.055, 0.135], 0.017, 0.015, { seg: 6, n: 3, wob: 0.002 });
+  pole(g, [0, -0.095, 0.02], [0, 0.03, 0.115], 0.013, 0.012, { seg: 6, n: 3, wob: 0.002 });
+  g.push(0, 0.03, 0.118, 0.34, 0, 0).add(ITEM_GEO.tocha());
+  wrap(g, 0.03, 0.026, 4, C.rope, 0.008);
+  g.pop();
   return g;
 };
 // ---- Cerca: 2 m entre os mourões, extremos em x = ±1 ----

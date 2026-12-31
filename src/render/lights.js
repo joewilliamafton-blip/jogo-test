@@ -68,6 +68,7 @@ export class Lights {
     for (const s of this.near) put(s, s.amb ? dayK : s.lava ? 0.85 + 0.15 * Math.sin(g.t * 1.7 + s.x) : 1);
     for (const s of g.build.lights || []) put(s);
     if (g.equip.light) put(g.equip.light, 1);
+    if (g.fogo?.light) put(g.fogo.light, 1);
     if (g.weather.boltLight) put(g.weather.boltLight);
     for (const s of g.flashes) put(s, clamp(s.t / s.T));
     all.sort((a, b) => b.w - a.w);

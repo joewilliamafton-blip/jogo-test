@@ -3,6 +3,7 @@
 import { SPECIES } from '../world/tree-models.js';
 import { BIOME as B } from '../world/world-data.js';
 import { U } from '../render/uniforms.js';
+import { BUILDS } from '../systems/items.js';
 import { clamp, damp, lerp, rnd, smoothstep, TAU } from '../utils/math.js';
 
 const PALM = new Set(['coqueiro', 'acai', 'tamareira', 'bananeira']);
@@ -225,7 +226,7 @@ export class Ambient {
     // ---- Fogo ----
     for (let i = 0; i < 2; i++) {
       const f = e.fires[i], b = (this.bed['fogo' + i] ??= f ? A.loop('fogo', { k: 0.3 }) : undefined);
-      if (b) f ? b.at({ x: f.x, y: f.y + 0.4, z: f.z }, 2.2, 32, f.k === 'poste' ? 0.35 : 1, f.k === 'forno' ? 0.82 : i ? 1.07 : 1) : b.to(0);
+      if (b) f ? b.at({ x: f.x, y: f.y + 0.4, z: f.z }, 2.2, 32, BUILDS[f.k]?.tocha ? 0.35 : 1, f.k === 'forno' ? 0.82 : i ? 1.07 : 1) : b.to(0);
     }
     const tk = g.equip.lit;
     this.set('tocha', tk && !wet ? (tk === 'flare' ? 0 : 0.6 + Math.min(0.5, c.speed * 0.09)) : 0, null, { k: 0.15 });

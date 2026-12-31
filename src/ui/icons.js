@@ -53,7 +53,7 @@ const atlas = { url: '', n: 0, rows: 1, at: {} };
 
 export async function makeIcons(renderer, px = 128) {
   await settle(renderer);
-  const ids = Object.keys(ITEMS), extra = ['fogueira', 'cama', 'abrigo', 'caixa', 'bancada', 'forno', 'coletor', 'poste', 'cerca', ...Object.keys(CASA)].map((k) => 'b_' + k), all = [...ids, ...extra], rows = Math.ceil(all.length / COLS), W = COLS * px, H = rows * px;
+  const ids = Object.keys(ITEMS), extra = ['fogueira', 'cama', 'abrigo', 'caixa', 'bancada', 'forno', 'coletor', 'poste', 'tochaP', 'cerca', ...Object.keys(CASA)].map((k) => 'b_' + k), all = [...ids, ...extra], rows = Math.ceil(all.length / COLS), W = COLS * px, H = rows * px;
   const rt = new WebGLRenderTarget(W, H, { format: RGBAFormat, type: UnsignedByteType, depthBuffer: true, samples: 4 });
   const scene = new Scene(), cam = new PerspectiveCamera(22, 1, 0.01, 200), used = [];
   const mat = new ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { ...propTex, uEye: { value: null }, uVP: { value: null }, uTile: { value: null } }, side: DoubleSide, toneMapped: false });

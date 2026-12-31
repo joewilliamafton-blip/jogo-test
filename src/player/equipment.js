@@ -282,9 +282,16 @@ export class Equipment {
       bus.emit('torchOff', {});
       return;
     }
+    if (it.tool.kind === 'torch') return g.fogo.acende();
+    if (g.busy) return;
     if (g.player.ctrl.swim || g.player.wet.y > 0.85) return bus.emit('toast', { t: 'Molhado demais para acender.', k: 'warn' });
-    this.lit = it.tool.kind;
-    bus.emit('torchOn', { kind: it.tool.kind });
+    // Sinalizador: a tampa risca a ponta
+    g.act('isqueiroT', { speed: 1.7, hit: () => g.held === it && this.acendeu('flare') });
+  }
+  acendeu(kind) {
+    this.lit = kind;
+    this.fg = 0;
+    bus.emit('torchOn', { kind });
   }
 
   update(dt) {
@@ -297,6 +304,9 @@ export class Equipment {
       this.lit = false;
       const model = it?.tool?.cap && s.id === 'cuia' && s.w > 0 ? 'cuiaC' : it?.model;
       g.player.equip(it ? { model, carry: it.tool?.carry || (it.tool ? 'tool' : 'cup'), item: it } : null);
+      // Tocha tirada da parede ainda acesa
+      if (this.passa && it?.tool?.kind === this.passa) this.lit = this.passa, this.fg = 1;
+      this.passa = null;
     }
     // Vestíveis presos ao esqueleto
     this.dress();
@@ -318,7 +328,9 @@ export class Equipment {
       s.d ??= it.tool.dur;
       s.d -= dt;
       _a.set(0, fl ? 0.12 : 0.42, 0).applyMatrix4(g.player.anim.itemM);
-      const f = 0.86 + 0.14 * Math.sin(g.t * 17) * Math.sin(g.t * 23.7);
+      // A chama nasce pequena e toma a estopa em pouco mais de um segundo
+      this.fg = Math.min(1, (this.fg ?? 1) + dt / 1.3);
+      const cg = 0.25 + 0.75 * this.fg, f = (0.86 + 0.14 * Math.sin(g.t * 17) * Math.sin(g.t * 23.7)) * (0.12 + 0.88 * this.fg);
       this.light = fl ? { x: _a.x, y: _a.y, z: _a.z, r: 26, c: [9 * f, 1.1 * f, 0.7 * f] } : { x: _a.x, y: _a.y + 0.05, z: _a.z, r: 16, c: [9.5 * f, 3.9 * f, 1.1 * f] };
       // A chama fica para trás de quem corre; o rastro acompanha com atraso
       const vv = c.vel, L = this.lean;
@@ -326,12 +338,12 @@ export class Equipment {
       const fo = { kind: fl ? FLARE : FIRE, seed: 0.41, lx: L[0], ly: L[1], lz: L[2], wind: 0.35 };
       if (g.player.close) {
         // Corpo escondido pela câmera colada: fica só a luz
-      } else if (fl) g.flames.put(_a.x, _a.y - 0.02, _a.z, 0.16, 0.30, { ...fo, k: 1.6 });
+      } else if (fl) g.flames.put(_a.x, _a.y - 0.02, _a.z, 0.16 * cg, 0.30 * cg, { ...fo, k: 1.6 });
       else {
         // Uma língua alta por trás da estopa e outra baixa e translúcida pela frente: o fogo envolve a cabeça da tocha
         const e = g.camera.position, ex = e.x - _a.x, ey = e.y - _a.y, ez = e.z - _a.z, el = 0.07 / (Math.hypot(ex, ey, ez) || 1);
-        g.flames.put(_a.x, _a.y - 0.13, _a.z, 0.30, 0.56, fo);
-        g.flames.put(_a.x + ex * el, _a.y + ey * el - 0.15, _a.z + ez * el, 0.24, 0.36, { ...fo, seed: 0.77, k: 0.42 });
+        g.flames.put(_a.x, _a.y - 0.13 * cg, _a.z, 0.30 * cg, 0.56 * cg, fo);
+        g.flames.put(_a.x + ex * el, _a.y + ey * el - 0.15 * cg, _a.z + ez * el, 0.24 * cg, 0.36 * cg, { ...fo, seed: 0.77, k: 0.42 });
       }
       this.flT -= dt;
       if (this.flT <= 0) {

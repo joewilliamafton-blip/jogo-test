@@ -152,7 +152,7 @@ export class Animal {
     for (const m of g.caves.mouths) if (Math.abs(m.x - this.x) < 26 && Math.abs(m.z - this.z) < 26) o.push(m);
     for (const b of g.build.list) {
       const d = Math.hypot(b.x - this.x, b.z - this.z);
-      if (d < 12) o.push({ x: b.x, z: b.z, r: (BUILDS[b.k]?.r || 0.8) * 0.9, hard: 1, fire: b.lit && (b.k === 'fogueira' || b.k === 'poste' || b.k === 'forno') ? 1 : 0 });
+      if (d < 12) o.push({ x: b.x, z: b.z, r: (BUILDS[b.k]?.r || 0.8) * 0.9, hard: BUILDS[b.k]?.mural ? 0 : 1, fire: b.lit && (b.k === 'fogueira' || b.k === 'forno' || BUILDS[b.k]?.tocha) ? 1 : 0 });
     }
     g.build.casa.cerca(this.x, this.z, R + 2, o);
     for (const L of g.trees.logs) if (L.rest) {

@@ -282,7 +282,7 @@ export class Hud {
     } else sty(P, 'opacity', '0');
     sty(E.mira, 'opacity', cam.k1 > 0.5 || g.combat.charging || g.bow.on || g.held?.tool?.kind === 'rod' ? '.9' : '0');
     // Corda do arco: o anel fecha e se enche conforme a puxada; cheio, o tiro sai com tudo
-    const fz = g.bow.st === 'puxa' ? Math.round(g.bow.forca * 40) / 40 : -1;
+    const fz = g.bow.st === 'puxa' ? Math.round(g.bow.forca * 40) / 40 : g.fogo.k >= 0 ? Math.round(g.fogo.k * 40) / 40 : -1;
     if (fz !== this.fz) {
       this.fz = fz;
       sty(E.forca, 'opacity', fz < 0 ? '0' : '1');

@@ -735,7 +735,7 @@ export const POSE = [null,
 ];
 // ---- Colisão ----
 // Caixas { c, h } alinhadas à peça ou cascos { P } de pontos, no espaço da própria peça
-const GROSSO = { palha: 0.07, bambu: 0.055, madeira: 0.05, pedra: 0.10, ferro: 0.045 };
+export const GROSSO = { palha: 0.07, bambu: 0.055, madeira: 0.05, pedra: 0.10, ferro: 0.045 };
 const cx = (x0, x1, y0, y1, e) => ({ c: [(x0 + x1) / 2, (y0 + y1) / 2, 0], h: [(x1 - x0) / 2, (y1 - y0) / 2, e] });
 const casco = (P, w) => ({ P: P.flatMap(([y, z]) => [[-w, y, z], [w, y, z]]) });
 export function solidos(k, t) {
