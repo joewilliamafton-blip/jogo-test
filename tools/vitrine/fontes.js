@@ -27,3 +27,10 @@ export const casa = (id) => {
   const [k, t, longe] = id.split('_');
   return k.startsWith('montada') ? junta(CASINHA(t, k.endsWith('2')), longe ? 1 : 0) : casaGeo(k, t, longe ? 1 : 0);
 };
+
+// Veículos: `jipe`, `jipe@velho` ou `jipe#capo` para uma peça só
+import { inteiro, malha } from '../../src/vehicles/models.js';
+export const veiculo = (id) => {
+  const [a, peca] = id.split('#'), [k, st] = a.split('@'), E = st === 'velho' ? { velho: 1, semRoda: [1, 2] } : { bateria: 1, correia: 1, vela: 1 };
+  return peca ? malha(k, peca, E) : inteiro(k, E).build();
+};

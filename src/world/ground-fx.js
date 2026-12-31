@@ -3,7 +3,7 @@ import { UnsignedByteType, RGBAFormat, RGFormat, LinearFilter, Vector4, Vector2,
 import { Pass, makeRT } from '../render/gpu.js';
 import { U } from '../render/uniforms.js';
 
-export const PRINT = { BOOT: 0, HOOF: 1, PAW: 2, BIRD: 3, DRAG: 4, BARE: 5, TINY: 6 };
+export const PRINT = { BOOT: 0, HOOF: 1, PAW: 2, BIRD: 3, DRAG: 4, BARE: 5, TINY: 6, PNEU: 7, TRILHO: 8 };
 
 export class Trample {
   constructor(renderer, size = 40, res = 256) {
@@ -94,7 +94,7 @@ export class Prints {
     const m = new ShaderMaterial({
       uniforms: { uC: this.uC },
       vertexShader: /* glsl */ `attribute vec4 a0; attribute vec4 a1; uniform vec4 uC; varying vec2 vP; varying vec4 vA;
-        void main() { vP = position.xy; vA = a1; float c = cos(a0.z), s = sin(a0.z); vec2 q = position.xy * vec2(a0.w * (a1.x > 3.5 && a1.x < 4.5 ? 0.6 : 0.52), a0.w); q = vec2(c * q.x + s * q.y, -s * q.x + c * q.y);
+        void main() { vP = position.xy; vA = a1; float c = cos(a0.z), s = sin(a0.z); vec2 q = position.xy * vec2(a0.w * (a1.x > 7.5 ? 0.17 : a1.x > 6.5 ? 0.46 : a1.x > 3.5 && a1.x < 4.5 ? 0.6 : 0.52), a0.w); q = vec2(c * q.x + s * q.y, -s * q.x + c * q.y);
         gl_Position = vec4((a0.xy + q - uC.xy) * uC.z * 2.0, 0.0, 1.0); }`,
       // a1: tipo, profundidade, água, espelhado
       fragmentShader: /* glsl */ `varying vec2 vP; varying vec4 vA;
@@ -106,6 +106,8 @@ export class Prints {
           else if (t == 3) { for (int i = -1; i <= 1; i++) { float a = float(i) * 0.6; vec2 q = p + vec2(0.0, 0.5); q = vec2(cos(a) * q.x - sin(a) * q.y, sin(a) * q.x + cos(a) * q.y); d = max(d, el(q, vec2(0.0, 0.6), vec2(0.13, 0.7))); } }
           else if (t == 4) { d = el(p, vec2(0.0), vec2(0.9, 0.95)) * 0.7; }
           else if (t == 5) { d = max(el(p, vec2(0.05, 0.25), vec2(0.62, 0.42)), el(p, vec2(0.0, -0.58), vec2(0.46, 0.34))); d = max(d, el(p, vec2(0.22, -0.1), vec2(0.28, 0.4)) * 0.7); for (int i = 0; i < 5; i++) d = max(d, el(p, vec2(-0.42 + float(i) * 0.24, 0.86 - abs(float(i) - 0.8) * 0.07), vec2(0.12, 0.11))); }
+          else if (t == 7) { d = (1.0 - smoothstep(0.82, 0.98, abs(p.x))) * (1.0 - smoothstep(0.92, 1.0, abs(p.y))) * (0.58 + 0.42 * step(0.05, sin(p.y * 15.7 + abs(p.x) * 5.0 + step(0.0, p.x) * 3.1))); }
+          else if (t == 8) { d = (1.0 - smoothstep(0.70, 0.98, abs(p.x))) * (1.0 - smoothstep(0.94, 1.0, abs(p.y))); }
           else d = el(p, vec2(0.0), vec2(0.6, 0.6));
           gl_FragColor = vec4(d * vA.y, d * vA.z, 0.0, 1.0); }`,
       depthTest: false,

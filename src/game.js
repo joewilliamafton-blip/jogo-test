@@ -32,6 +32,7 @@ import { FishLife } from './systems/fish-life.js';
 import { Fishing } from './systems/fishing.js';
 import { Farming } from './systems/farming.js';
 import { Cava } from './systems/digging.js';
+import { Veiculos } from './vehicles/fleet.js';
 import { Construction } from './systems/construction.js';
 import { Explore } from './systems/explore.js';
 import { Wildlife } from './systems/wildlife.js';
@@ -108,7 +109,8 @@ export class Game {
     this.explore = new Explore(this);
     this.lights = new Lights(this);
     this.amb = new Ambience(this);
-    this.inter.register(this.drops, this.bow, this.trees, this.res, this.farm, this.cava, this.build);
+    this.veic = new Veiculos(this);
+    this.inter.register(this.veic, this.drops, this.bow, this.trees, this.res, this.farm, this.cava, this.build);
     // Cratera: ponto mais alto da lava
     let c = null;
     for (const p of this.water.lavaPts) if (!c || p.y > c.y) c = p;
@@ -434,6 +436,7 @@ export class Game {
     c.jumpHeld = false;
     if (!free) {
       this.run = false;
+      this.veic.solta();
       if (this.combat.holding !== null || this.combat.charging) {
         this.combat.holding = null;
         this.combat.charging = false;
@@ -463,6 +466,7 @@ export class Game {
       rel.modo();
       P.attack = false;
     } else if (rel.on && (P.jump || P.dodge || P.interact || P.use || P.block || P.view || c.swim)) rel.baixa();
+    if (this.veic.dono) return this.veic.controla(I, dt);
     const mx = I.move.x, my = I.move.y, m = Math.hypot(mx, my);
     if (this.sitting && (m > 0.4 || P.jump || P.interact)) {
       this.stand();
@@ -760,11 +764,12 @@ export class Game {
     this.caves.update(dt);
     this.phys.stream(c.pos.x, c.pos.z);
     this.phys.step(dt);
+    this.veic.frame(dt);
     const s = this.surv;
     P.effort = damp(P.effort, clamp((c.speed - 3) / 3.2) * 0.8 + (this.busy === 'work' ? 0.5 : 0) + clamp(1 - s.st / 45) * 0.55, 0.9, dt);
     P.frame(dt, this.phys.alpha, { rain: s.shelter ? 0 : W.rain, dry: 0.008 + this.build.heatAt(c.pos) * 0.05 + (this.sky.day || 0) * 0.006 * clamp((W.temp - 12) / 18) });
     if (this.dead) this.dead.t += dt;
-    P.camera(dt, { aim: this.combat.charging || this.combat.blocking || this.bow.on, build: !!this.build.mode });
+    P.camera(dt, { aim: this.combat.charging || this.combat.blocking || this.bow.on, build: !!this.build.mode, veic: this.veic.camera });
 
     // Sistemas
     this.equip.update(dt);

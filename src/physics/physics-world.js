@@ -340,7 +340,8 @@ export class PhysicsWorld {
   }
 
   // Raio: devolve { d, x, y, z, nx, ny, nz, info } ou null
-  cast(ox, oy, oz, dx, dy, dz, max, groups = GROUP.Q_SOLID, exclude, pred) {
+  // corpo: corpo rígido ignorado (as rodas não batem no próprio veículo)
+  cast(ox, oy, oz, dx, dy, dz, max, groups = GROUP.Q_SOLID, exclude, pred, corpo) {
     const r = this.ray;
     r.origin.x = ox;
     r.origin.y = oy;
@@ -348,7 +349,7 @@ export class PhysicsWorld {
     r.dir.x = dx;
     r.dir.y = dy;
     r.dir.z = dz;
-    const h = this.rw.castRayAndGetNormal(r, max, true, undefined, groups, exclude, undefined, pred);
+    const h = this.rw.castRayAndGetNormal(r, max, true, undefined, groups, exclude, corpo, pred);
     if (!h) return null;
     const t = h.timeOfImpact;
     return { d: t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, nx: h.normal.x, ny: h.normal.y, nz: h.normal.z, col: h.collider, info: this.info.get(h.collider.handle) };

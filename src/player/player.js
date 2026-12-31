@@ -97,7 +97,9 @@ export class Player {
     const showItem = this.item && !this.hideItem && !(an.clip && (an.clip.c.tool === 'hide')) && !c.climb && !(an.poseK > 0.5);
     const bow = this.g.bow, arco = this.item?.carry === 'bow';
     if (bow) this.arq.pose(dt, bow.estado(arco && showItem));
-    an.update(dt, c, { k1: cam.k1, lookYaw: o.lookYaw ?? cam.yaw + Math.PI, lookPitch: cam.pitch, held: showItem ? this.item : null, effort: this.effort, lid: o.lid || 0, gripAny: !!this.item });
+    const V = c.monta ? this.g.veic : null;
+    an.update(dt, V ? V.corpo : c, { k1: cam.k1, lookYaw: (o.lookYaw ?? cam.yaw + Math.PI) - (V ? c.viewYaw : 0), lookPitch: cam.pitch, held: showItem ? this.item : null, effort: this.effort, lid: o.lid || 0, gripAny: !!this.item });
+    if (V) V.assenta(an);
     const m = this.mesh;
     m.matrix.copy(an.rootM);
     m.matrixWorld.copy(an.rootM);

@@ -1,0 +1,362 @@
+// Frota da ilha: cria, guarda e atualiza os veículos, senta o jogador neles e cuida de peças, combustível, carga e conserto.
+import { Matrix4, Quaternion, Vector3, Euler } from 'three';
+import { bus } from '../utils/events.js';
+import { clamp, lerp, angDiff, num } from '../utils/math.js';
+import { smoothstep } from '../utils/noise.js';
+import { GROUP } from '../physics/physics-world.js';
+import { ITEMS } from '../systems/items.js';
+import { VEIC } from './specs.js';
+import { Veiculo } from './vehicle.js';
+import { pose } from './poses.js';
+
+const _q = new Quaternion(), _e = new Euler(0, 0, 0, 'YXZ'), _p = new Vector3(), _a = new Vector3(), _s = new Vector3(), _one = new Vector3(1, 1, 1), _f = new Vector3();
+// Quem dirige é animado parado na origem; a matriz do assento leva o corpo pronto até o veículo
+const sombra = () => ({ view: new Vector3(), pos: new Vector3(), viewYaw: 0, yaw: 0, grounded: true, swim: false, under: false, speed: 0, vel: new Vector3(), low: false, climb: null, air: 0, inCave: false, normal: new Vector3(0, 1, 0), depth: -9, waterY: -Infinity });
+
+export class Veiculos {
+  constructor(g) {
+    this.g = g;
+    this.list = [];
+    this.dono = null; // veículo que o jogador está dirigindo
+    this.n = 0;
+    this.M = new Matrix4();
+    this.M0 = new Matrix4();
+    this.t = 0;
+    this.corpo = sombra();
+    this.rumo = 0;
+    g.phys.pre.push((dt) => {
+      for (const v of this.list) if (!v.firme && !v.b.off) v.passo(dt);
+    });
+    bus.on('die', () => this.dono && this.desce({ ja: true }));
+  }
+  cria(k, x, y, z, yaw = 0, o = {}) {
+    const v = new Veiculo(this.g, k, { ...o, id: o.id ?? `${k}${++this.n}`, p: [x, y, z], yaw });
+    this.list.push(v);
+    return v;
+  }
+  // Altura e inclinação para nascer apoiado nas rodas, no chão ou em cima de uma obra
+  apoia(k, x, z, yaw, y0) {
+    const g = this.g, W = VEIC[k].contatos, s = Math.sin(yaw), c = Math.cos(yaw), X = W[0].x, F = W[0].z, T = W[2].z, at = (a, b) => {
+      const px = x + c * a + s * b, pz = z - s * a + c * b, h = g.world.heightAt(px, pz);
+      return Math.max(h, y0 === undefined ? -99 : (g.phys.floor(px, y0 + 0.8, pz, 3)?.y ?? -99));
+    }, a = at(X, F), b = at(-X, F), d = at(X, T), e = at(-X, T);
+    _e.set(-Math.atan2((a + b - d - e) / 2, F - T), yaw, Math.atan2((a + d - b - e) / 2, 2 * X), 'YXZ');
+    _q.setFromEuler(_e);
+    const k0 = F / (F - T);
+    return { p: [x, ((a + b) / 2) * (1 - k0) + ((d + e) / 2) * k0 + 0.02, z], q: [_q.x, _q.y, _q.z, _q.w] };
+  }
+  // Põe um veículo de terra no lugar, já inclinado como o chão
+  poe(k, x, z, yaw = 0, o = {}) {
+    const A = this.apoia(k, x, z, yaw, o.y);
+    return this.cria(k, ...A.p, yaw, { ...o, q: A.q });
+  }
+  remove(v) {
+    if (this.dono === v) this.desce({ ja: true });
+    this.list.splice(this.list.indexOf(v), 1);
+    v.remove();
+  }
+  perto(x, z, r) {
+    let b = null, d = r;
+    for (const v of this.list) {
+      const e = Math.hypot(v.pos.x - x, v.pos.z - z);
+      if (e < d) {
+        d = e;
+        b = v;
+      }
+    }
+    return b;
+  }
+
+  // ---- Subir e descer ----
+  monta(v) {
+    const g = this.g, P = g.player, c = P.ctrl;
+    if (this.dono || g.dead || g.cine) return false;
+    if (v.tomba) return v.avisa('Está tombado. Desvire primeiro.');
+    if (v.hp <= 0 && !v.E.motor) return v.avisa(`${v.E.nome} está quebrado. Conserte antes de usar.`);
+    g.stand();
+    g.stopAct();
+    if (g.build.mode) g.build.cancel();
+    if (g.combat.blocking) g.combat.unblock();
+    g.bow.desiste();
+    P.watch.baixa?.();
+    this.M0.copy(P.anim.rootM);
+    this.dono = v;
+    v.dono = g;
+    this.t = 0;
+    this.livre = 0;
+    P.hideItem = true;
+    c.monta = v;
+    c.col.setEnabled(false);
+    c.climb = c.dash = c.step = null;
+    c.crouch = c.sprint = false;
+    c.vel.set(0, 0, 0);
+    v.pesa(true);
+    v.gonzo?.setEnabled(true);
+    v.acorda();
+    v.e = { acel: 0, freio: 0, vira: 0, mao: false, chuta: false };
+    P.anim.setPose(pose(v));
+    P.anim.poseK = Math.max(P.anim.poseK, 0.12);
+    this.rumo = this.giro(v);
+    P.cam.free = 0;
+    if (P.cam.first) P.cam.pitch = v.E.cam.olho ?? -0.1;
+    bus.emit('monta', { v, k: v.k });
+    if (v.E.motor && !v.S.liga) v.liga();
+    return true;
+  }
+  // o: { ja: sem procurar lugar com calma, cai: foi arremessado }
+  desce(o = {}) {
+    const v = this.dono, g = this.g;
+    if (!v) return false;
+    const P = g.player, c = P.ctrl, vel = v.rb.linvel(), sp = Math.hypot(vel.x, vel.y, vel.z);
+    if (!o.ja && !o.cai && sp > 9 && v.E.tipo === 'terra') return v.avisa('Rápido demais para descer. Freie primeiro.');
+    const q = this.saida(v, o);
+    this.dono = null;
+    v.dono = null;
+    v.gonzo?.setEnabled(false);
+    v.pesa(false);
+    v.e = { acel: 0, freio: 0, vira: 0, mao: true, chuta: false };
+    v.parado = 0;
+    if (v.S.liga) v.apaga();
+    P.hideItem = false;
+    c.monta = null;
+    c.col.setEnabled(true);
+    P.anim.setPose(null);
+    P.anim.poseK = 0;
+    c.teleport(q.x, q.y, q.z, q.yaw);
+    if (sp > 1.5) c.vel.set(vel.x * 0.5, Math.min(3, vel.y * 0.5 + (o.cai ? 2 : 0)), vel.z * 0.5);
+    c.face = null;
+    P.anim.plant(c, true);
+    if (o.cai) c.knock(vel.x / (sp || 1), vel.z / (sp || 1), Math.min(4, sp * 0.4), 2);
+    bus.emit('desmonta', { v, k: v.k, cai: !!o.cai });
+    return true;
+  }
+  // Lugar livre ao lado para pisar; sem nenhum, fica em cima do próprio veículo
+  saida(v, o) {
+    const g = this.g, A = v.E.assento, s = v.pt(A[0], A[1] + 0.75, A[2], _a).clone(), yaw = this.giro(v);
+    for (const [x, , z] of v.E.saida) {
+      const t = v.pt(x, 0.4, z, _p), dx = t.x - s.x, dz = t.z - s.z, L = Math.hypot(dx, dz) || 1;
+      const h = g.phys.cast(s.x, s.y + 0.15, s.z, dx / L, 0, dz / L, L + 0.3, GROUP.Q_ALL, undefined, undefined, v.rb);
+      if (h) continue;
+      const f = g.phys.floor(t.x, s.y + 1.2, t.z, 4.2), y = f ? f.y : g.world.heightAt(t.x, t.z);
+      if (Math.abs(y - v.pos.y) > 1.9 && !o.ja) continue;
+      if (g.phys.cast(t.x, y + 0.35, t.z, 0, 1, 0, 1.45, GROUP.Q_SOLID)) continue;
+      return { x: t.x, y: y + 0.03, z: t.z, yaw: yaw + (Math.abs(x) > 0.1 ? Math.sign(x) * 0.6 : 0) };
+    }
+    return { x: s.x, y: Math.max(v.pos.y + A[1] + 1.0, g.world.heightAt(s.x, s.z) + 0.1), z: s.z, yaw };
+  }
+  giro(v) {
+    _f.set(0, 0, 1).applyQuaternion(v.G.quaternion);
+    return Math.atan2(_f.x, _f.z);
+  }
+
+  // ---- Comando ----
+  controla(I, dt) {
+    const v = this.dono, P = I.press, H = I.held, e = v.e, E = v.E, x = clamp(I.move.x, -1, 1), y = clamp(I.move.y, -1, 1), toque = I.lastTouch;
+    if (P.interact) {
+      this.desce();
+      return;
+    }
+    e.vira = -x * (Math.abs(x) < 0.06 ? 0 : 1);
+    if (E.motor && E.tipo === 'terra') {
+      // Acelerador no botão (toque) ou no direcional; ré e freio no mesmo lugar
+      const f = toque ? (H.attack ? 1 : Math.max(0, y) > 0.35 ? (y - 0.35) / 0.65 : 0) : Math.max(0, y), t = toque ? (H.block ? 1 : y < -0.45 ? (-y - 0.45) / 0.55 : 0) : Math.max(0, -y);
+      const vf = v.S.v;
+      e.mao = !!H.jump;
+      if (t > 0 && vf > 0.9) {
+        e.freio = t;
+        e.acel = 0;
+      } else if (f > 0 && vf < -0.9) {
+        e.freio = f;
+        e.acel = 0;
+      } else {
+        e.freio = 0;
+        e.acel = f - t;
+      }
+      if (P.use) {
+        v.S.farol = !v.S.farol;
+        v.evento('farol', { on: v.S.farol });
+      }
+      if (P.dodge) v.evento('buzina');
+      if (Math.abs(e.acel) > 0.1 && !v.S.liga && v.S.gas > 0 && v.hp > 0 && !v.falta) v.liga();
+    } else if (E.tipo === 'terra') {
+      e.acel = 0;
+      e.chuta = !!H.attack || (toque ? y > 0.7 : y > 0.3);
+      e.freio = H.block || H.jump || y < -0.4 ? 1 : 0;
+      e.mao = false;
+      if (P.dodge && v.S.v < 0.6) v.rb.applyImpulse(_a.set(0, 0, -1).applyQuaternion(v.G.quaternion).multiplyScalar(v.massa * 1.4), true);
+    }
+  }
+  solta() {
+    const v = this.dono;
+    if (!v) return;
+    v.e.acel = 0;
+    v.e.vira = 0;
+    v.e.chuta = false;
+    v.e.freio = v.E.tipo === 'terra' ? 0.35 : 0;
+  }
+
+  // ---- Quadro: roda entre a física e o personagem ----
+  frame(dt) {
+    const g = this.g, c = g.player.ctrl;
+    for (const v of this.list) v.frame(dt, this.dono === v ? 0 : Math.hypot(v.pos.x - c.pos.x, v.pos.z - c.pos.z));
+    const v = this.dono;
+    if (!v) return;
+    this.t = Math.min(1, this.t + dt / 0.5);
+    const A = v.E.assento, G = v.G, u = smoothstep(0, 1, this.t);
+    pose(v);
+    // Assento: acompanha a inclinação inteira do veículo
+    this.M.compose(G.position, G.quaternion, _one).multiply(_mt.makeTranslation(A[0], A[1], A[2]));
+    if (u < 1) {
+      this.M0.decompose(_p, _q, _s);
+      this.M.decompose(_a, _q2, _s);
+      _p.lerp(_a, u);
+      _p.y += Math.sin(u * Math.PI) * 0.22;
+      this.M.compose(_p, _q.slerp(_q2, u), _one);
+    }
+    const yaw = this.giro(v), l = v.rb.linvel();
+    _p.setFromMatrixPosition(this.M);
+    c.prev.copy(_p);
+    c.pos.copy(_p);
+    c.view.copy(_p);
+    c.vel.set(l.x, l.y, l.z);
+    c.speed = 0;
+    c.yaw = c.yaw0 = c.viewYaw = yaw;
+    c.grounded = true;
+    c.swim = c.under = c.low = false;
+    c.depth = -9;
+    c.air = 0;
+    c.off = 0;
+    // A câmera gira junto com o veículo e, sem ninguém mexer nela, volta para trás dele
+    const cam = g.player.cam, dy = angDiff(this.rumo, yaw);
+    this.rumo = yaw;
+    cam.yaw += dy;
+    this.livre = cam.free > 0.84 ? 1.4 : Math.max(0, this.livre - dt);
+    if (!this.livre && Math.abs(v.S.v) > 1.2) {
+      const alvo = yaw + Math.PI + (v.S.v < -1.2 && !cam.first ? Math.PI : 0), k = 1 - Math.exp(-(cam.first ? 3.4 : 2.2) * dt);
+      cam.yaw += angDiff(cam.yaw, alvo) * k;
+      cam.pitch = lerp(cam.pitch, cam.first ? (v.E.cam.olho ?? -0.1) : -0.2, k * 0.7);
+    }
+    this.corpo.vel.set(0, 0, 0);
+  }
+  // Depois que o corpo foi posto na pose, leva tudo para o assento
+  assenta(an) {
+    an.rootM.premultiply(this.M);
+    an.itemM.premultiply(this.M);
+    an.itemL.premultiply(this.M);
+  }
+  get camera() {
+    const v = this.dono;
+    if (!v) return null;
+    _e.setFromQuaternion(v.G.quaternion);
+    return { v, alt: v.E.cam.alt, dist: v.E.cam.dist, rola: _e.z, sobe: -_e.x, vel: Math.abs(v.S.v), centro: v.pt(0, v.E.cam.alt, v.E.cam.z ?? -0.1, _c) };
+  }
+
+  // ---- Oferta de ações em volta ----
+  provide(p, add) {
+    const g = this.g;
+    if (this.dono) return;
+    for (const v of this.list) {
+      const d = Math.hypot(v.pos.x - p.x, v.pos.z - p.z);
+      if (d > 5) continue;
+      const E = v.E, em = (q) => {
+        const w = v.pt(q[0], q[1], q[2], _a);
+        return { x: w.x, y: w.y, z: w.z, r: q[3] };
+      };
+      if (v.tomba) {
+        add({ ...em([0, 0.3, 0, 2.6]), text: `Desvirar ${E.curto.toLowerCase()}`, pr: 0.3, clip: 'pull', fn: () => this.desvira(v) });
+        continue;
+      }
+      if (v.falta) {
+        const tem = Object.keys(E.pecas).find((k) => (v.pe[k] || 0) < E.pecas[k].n && g.inv.count(k) > 0);
+        add({ ...em(E.capo), text: tem ? `Instalar ${ITEMS[tem].name.toLowerCase()}` : `Consertar o ${E.curto.toLowerCase()} (faltam ${v.falta} peças)`, item: tem, pr: 0.25, fn: () => this.instala(v, tem) });
+      } else if (v.hp < E.hp * 0.75) add({ ...em(E.capo || [0, 0.3, 0.8, 1.6]), text: v.hp <= 0 ? `Consertar ${E.curto.toLowerCase()}` : `Reparar (${Math.round((v.hp / E.hp) * 100)}%)`, pr: 0.12, fn: () => this.repara(v) });
+      if (!v.falta && (v.hp > 0 || E.motor)) add({ ...em(E.entra), text: E.motor ? `Dirigir o ${E.curto.toLowerCase()}` : `Sentar no ${E.curto.toLowerCase()}`, pr: 0.2, fn: () => this.monta(v) });
+      if (E.motor && E.bocal && v.S.gas < E.motor.tanque - 1 && !v.falta) {
+        const tem = g.inv.count('gasolina') > 0;
+        add({ ...em(E.bocal), text: tem ? 'Abastecer' : `Tanque: ${Math.round(v.S.gas)} L (precisa de gasolina)`, item: tem ? 'gasolina' : undefined, off: !tem, pr: 0.05, fn: () => this.abastece(v) });
+      }
+      if (v.inv) add({ ...em(E.mala || [0, 0.5, -0.6, 1.3]), text: 'Abrir a bagagem', pr: E.mala ? 0.16 : -0.05, key: E.mala ? undefined : 'use', fn: () => this.abre(v) });
+      if (E.leva) add({ ...em([0, 0.25, 0, 1.6]), text: `Guardar ${E.curto.toLowerCase()} na mochila`, key: 'use', item: E.leva, pr: 0, fn: () => this.pega(v) });
+    }
+  }
+  abre(v) {
+    bus.emit('open', { menu: 'box', box: { inv: v.inv, name: `Bagagem: ${v.E.curto.toLowerCase()}`, x: v.pos.x, y: v.pos.y, z: v.pos.z } });
+  }
+  pega(v) {
+    const g = this.g;
+    if (v.inv?.s.some(Boolean)) return v.avisa('Esvazie a bagagem antes de guardar');
+    if (g.inv.add(v.E.leva, 1, { d: Math.max(1, Math.round((v.hp / v.E.hp) * 100)) })) return v.avisa('Não cabe na mochila');
+    this.remove(v);
+    bus.emit('gain', { id: v.E.leva, n: 1 });
+  }
+  desvira(v) {
+    const g = this.g;
+    v.fixa(false);
+    v.parado = -1;
+    const yaw = this.giro(v), y = g.world.heightAt(v.pos.x, v.pos.z);
+    v.b.place([v.pos.x, Math.max(v.pos.y, y) + 0.45, v.pos.z], this.apoia(v.k, v.pos.x, v.pos.z, yaw, v.pos.y).q);
+    v.lv.set(0, 0, 0);
+    v.bateu = 0.6;
+    v.tomba = false;
+    v.evento('desvira');
+  }
+  instala(v, k) {
+    const g = this.g;
+    if (!k) return v.avisa(`Faltam peças: ${v.lista()}`);
+    g.act('monta', { aimY: v.pos.y + 0.9, hit: () => {
+      if (!g.inv.take(k, 1)) return;
+      v.pe[k] = (v.pe[k] || 0) + 1;
+      v.evento('peca', { peca: k });
+      const falta = v.falta;
+      if (!falta) {
+        v.velho = false;
+        v.hp = v.E.hp;
+      }
+      v.redesenha();
+      bus.emit('toast', { t: falta ? `${ITEMS[k].name} no lugar. Faltam: ${v.lista()}` : `${v.E.nome} pronto para rodar!`, k: 'good' });
+      if (!falta) bus.emit('veiculoPronto', { k: v.k });
+    } });
+  }
+  repara(v) {
+    const g = this.g, M = v.E.motor ? { lingote: 1 } : { corda: 1 };
+    if (!g.inv.has(M)) return v.avisa(`Precisa de 1 × ${ITEMS[Object.keys(M)[0]].name.toLowerCase()}`);
+    g.act('monta', { aimY: v.pos.y + 0.6, hit: () => {
+      for (const k in M) g.inv.take(k, M[k]);
+      v.hp = Math.min(v.E.hp, Math.max(0, v.hp) + v.E.hp * 0.4);
+      if (v.hp > v.E.hp * 0.5 && v.velho && !v.falta) {
+        v.velho = false;
+        v.redesenha();
+      }
+      v.evento('conserta');
+    } });
+  }
+  abastece(v) {
+    const g = this.g;
+    if (!g.inv.count('gasolina')) return v.avisa('Precisa de um galão de gasolina');
+    g.act('monta', { aimY: v.pos.y + 0.8, hit: () => {
+      if (!g.inv.take('gasolina', 1)) return;
+      v.S.gas = Math.min(v.E.motor.tanque, v.S.gas + 5);
+      v.evento('abastece');
+      bus.emit('toast', { t: `Tanque: ${Math.round(v.S.gas)} de ${v.E.motor.tanque} litros`, k: 'good' });
+    } });
+  }
+
+  // ---- Salvar ----
+  save() {
+    return { n: this.n, l: this.list.map((v) => v.save()), m: this.dono?.id };
+  }
+  load(d) {
+    if (this.dono) this.desce({ ja: true });
+    for (const v of [...this.list]) this.remove(v);
+    this.n = num(d?.n, 0, 0, 1e6);
+    for (const s of Array.isArray(d?.l) ? d.l : []) {
+      if (!VEIC[s?.k] || !Array.isArray(s.p) || s.p.length !== 3 || !s.p.every(Number.isFinite)) continue;
+      const q = Array.isArray(s.q) && s.q.length === 4 && s.q.every(Number.isFinite) ? s.q : [0, 0, 0, 1];
+      this.cria(s.k, ...s.p, 0, { id: s.id, q, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), c: s.c });
+    }
+    this.planta();
+  }
+  // Veículos que a ilha já tem: aparecem uma vez, mesmo num jogo salvo antes de existirem
+  planta() {}
+}
+const _mt = new Matrix4(), _q2 = new Quaternion(), _c = new Vector3();

@@ -254,7 +254,7 @@ export class Animator {
       knee.set(s, 0, de ? 0.12 : 0.55).applyQuaternion(h);
     } else {
       const K = s > 0 ? P.legs.L : P.legs.R;
-      at.set(K[0], 0, K[1]);
+      at.set(K[0], K[4] || 0, K[1]); // quinta medida: altura do apoio (pedal, eixo, ripa)
       if (P.chao) at.y = this.gnd(root.x + K[0] * cy + K[1] * sy, root.z - K[0] * sy + K[1] * cy, root.y) - root.y;
       ankle(at, K[2] * D, K[3] * D, s, null, 0, q);
       knee.set(s * P.knee[0], P.knee[1], P.knee[2]);

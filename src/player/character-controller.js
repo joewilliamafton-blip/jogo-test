@@ -49,6 +49,7 @@ export class Controller {
     this.low = false;
     this.ground = null;
     this.fly = false;
+    this.monta = null; // veículo que o jogador dirige
     const rw = phys.rw;
     this.rb = rw.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     this.col = rw.createCollider(RAPIER.ColliderDesc.capsule(TALL / 2 - RAD, RAD).setCollisionGroups(GROUP.PLAYER).setFriction(0.3), this.rb);
@@ -171,6 +172,11 @@ export class Controller {
     this.stagger = Math.max(0, this.stagger - dt);
     this.jumpBuf = Math.max(0, this.jumpBuf - dt);
 
+    // Dirigindo: quem manda na posição é o veículo
+    if (this.monta) {
+      this.rb.setNextKinematicTranslation({ x: p.x, y: p.y + this.h / 2, z: p.z });
+      return;
+    }
     if (this.climb) {
       const c = this.climb;
       c.t += dt / c.T;
@@ -428,6 +434,7 @@ export class Controller {
   }
 
   frame(alpha) {
+    if (this.monta) return;
     this.view.lerpVectors(this.prev, this.pos, alpha);
     this.view.y += this.off;
     this.viewYaw = this.yaw0 + angDiff(this.yaw0, this.yaw) * alpha;
