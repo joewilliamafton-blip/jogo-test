@@ -309,8 +309,10 @@ export class Ambient {
         toca('cascoAgua', boia * (0.10 + 0.75 * clamp(sp / 3.6)), 0.72 + sp * (som === 'jangada' ? 0.10 : 0.07), 2.6, 46, 0.15);
         if (som === 'jangada') toca('velaPano', (S.pano || 0) * clamp(Math.max(S.bate || 0, S.folga || 0) * 1.1) * clamp((S.va || 0) / 7, 0.2, 1), 0.78 + (S.va || 0) * 0.02, 4, 120);
       }
+      // Pano da asa: treme ao correr com ela, bate forte no estol e quase cala no planeio
+      if (som === 'planador') toca('velaPano', (S.voa ? 0.10 + 0.8 * (S.estol || 0) : 0.4) * clamp((S.va || 0) / 7), 0.95 + (S.va || 0) * 0.02, 3.4, 90);
       // Vento no rosto de quem vai depressa
-      toca('asaVento', v === V.dono ? clamp((sp - 6) / 16) * 0.7 : 0, 0.7 + sp * 0.02, 6, 60, 0.3);
+      toca('asaVento', v === V.dono ? (v.E.tipo === 'ar' ? clamp(((S.va || 0) - 4) / 13) * 0.85 : clamp((sp - 6) / 16) * 0.7) : 0, 0.7 + (v.E.tipo === 'ar' ? S.va || 0 : sp) * 0.02, 6, 60, 0.3);
     }
     for (const n of on) if (!agora.has(n)) {
       this.bed[n]?.to(0);

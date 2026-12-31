@@ -8,6 +8,7 @@ import { remo, MAO, PEGA } from './remos.js';
 import { punhoDoLeme } from './anima.js';
 import { Vector3 } from 'three';
 import { VEIC } from './specs.js';
+import { PLAN } from './models-ar.js';
 
 const mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -147,6 +148,36 @@ const FAZ = {
       P.hip[2] = -38 + 4 * puxa;
       P.sp[0] = 6 + 14 * k * (1 - v) - 5 * puxa;
       P.sp[2] = -(S.vl || 1) * 7 * puxa * Math.min(1, (S.va || 0) / 9) + g * 6;
+    },
+  },
+  planador: {
+    P: nova({ hip: [0.93, -0.02, 6], sp: [6, 0, 0], knee: [0.10, 0.1, 1], elbow: [0.85, -0.6, -0.2], f: 0.95 }),
+    f(V, P) {
+      const S = V.S, A = V.lugar || V.E.assento, d = S.deita || 0, vel = Math.abs(S.v || 0), k = S.voa ? 0 : Math.min(1, vel / 5.5), leve = S.leve || 0, fase = (S.ped || 0) / (Math.PI * 2), B = PLAN.barra, H = PLAN.H;
+      const anda = S.voa ? 0 : ss(0.25, 1.1, vel), apoio = mix(0.60, 0.38, k), a = mix(0.20, 0.46, k) * anda, re = S.v < 0 ? -1 : 1;
+      for (const [q, s, o] of [['L', 1, 0.5], ['R', -1, 0]]) {
+        // Passada: pé apoiado indo para trás, depois a perna dobra e volta para a frente
+        let f = (fase + o) % 1;
+        if (re < 0) f = 1 - f;
+        const chao = f < apoio, u = chao ? f / apoio : (f - apoio) / (1 - apoio), e = u * u * (3 - 2 * u);
+        const z = chao ? mix(a, -a * 1.1, u) : mix(-a * 1.1, a, e), alto = chao ? 0 : mix(0.06, 0.24, k) * Math.sin(Math.PI * u ** 0.82) * anda, calc = (chao ? (u < 0.22 ? mix(-14, 0, u / 0.22) : 46 * ss(0.5, 1, u)) : u < 0.32 ? mix(46, 70, u / 0.32) : mix(70, -14, ss(0.32, 1, u))) * anda * mix(0.6, 1, k);
+        // Deitado, as pernas vão esticadas para trás, com um balanço leve
+        const w = Math.sin((V.tq = (V.tq || 0) + 0.008) * 1.7 + s) * 0.02, solto = Math.max(S.voa ? 1 - d : 0, leve * 0.5) * (1 - d);
+        poe(P.legs[q], s * mix(mix(0.115, 0.065, k), 0.075, d), mix(z + 0.02 * s * (1 - anda) - solto * (s > 0 ? 0.10 : -0.06), -1.30 + w, d), s * mix(5, 2, d), mix(calc + solto * 26, 104, d), mix(alto + solto * 0.10, 0.665 + w * 0.6, d));
+      }
+      // Mãos: nos montantes enquanto corre; na barra quando voa
+      const m = ss(0.22, 0.8, d), t = 0.555, X = B[0] * t + 0.03 * (1 - t), Y = mix(H - 0.045, B[1], t), Z = mix(0.03, B[2], t), arco = Math.sin(Math.PI * m) * 0.10;
+      for (const [q, s] of [['L', 1], ['R', -1]]) poe(P.hands[q], s * mix(X, PLAN.pega, m) - A[0], mix(Y, B[1] + 0.004, m) - A[1] - arco * 0.2, mix(Z, B[2], m) - A[2] - arco, s * mix(-0.377, -1, m), mix(0.92, 0, m), mix(-0.107, 0, m), mix(-0.2 * s, 0, m), mix(0.22, -0.72, m), mix(0.95, 0.70, m));
+      const y = anda * mix(0.012, 0.030, k) * -Math.cos(fase * Math.PI * 4 - 0.9);
+      P.hip[0] = mix(0.945 - 0.030 * k + y, 0.80, d);
+      P.hip[1] = mix(-0.02 + 0.02 * k, -0.36, d);
+      P.hip[2] = mix(3 + 9 * k + Math.max(-6, Math.min(14, S.gama ? S.gama * 20 : 0)), 84, d);
+      P.sp[0] = mix(4 + 10 * k, -9, d);
+      P.sp[1] = -Math.cos(fase * Math.PI * 2) * 7 * k * (1 - d);
+      P.sp[2] = -(V.e.vira || 0) * 7 * d;
+      P.knee[1] = mix(0.1, -0.5, d);
+      P.knee[2] = mix(1, 0.3, d);
+      P.elbow[1] = mix(-0.6, -0.25, d);
     },
   },
   jipe: {

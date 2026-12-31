@@ -292,6 +292,50 @@ const PAINEIS = {
       cls(H.prof, 'mal', d < 0.6);
     },
   },
+  planador: {
+    w: 306, h: 106,
+    html: () => {
+      const X = 54, Y = 55, a0 = -125, a1 = 125, L = [0, 20, 40, 60];
+      return `<path class="fundo" d="M14 6H292Q300 6 300 14V92Q300 100 292 100H14Q6 100 6 92V14Q6 6 14 6z"/>
+        <path class="perigo" d="${arco(X, Y, 41, a0, a0 + (250 * 27) / 70)}"/><path class="fino" d="${arco(X, Y, 41, a0, a1)}"/><path class="risco" d="${tiques(X, Y, 37, 41, a0, a1, 14)}"/>
+        ${L.map((v) => letra(...pol(X, Y, 28, a0 + (250 * v) / 70).map((q, i) => q + i * 3), v, 8.5, 'leve')).join('')}${ponteiro('vel', X, Y, 36, 3)}<circle class="cubo" cx="${X}" cy="${Y}" r="4"/>
+        <text data-r="num" x="${X}" y="87" font-size="15" class="num">0</text>${letra(X, 96, 'km/h', 7.5, 'leve')}
+        <path class="linha" data-r="hor" d="M106 42H204"/>
+        <g data-r="asa" transform="rotate(0 155 42)"><path class="cheio" d="M155 30L197 39.500L194 42L155 35.500L116 42L113 39.500z"/><path class="fino forte" d="M155 35L147 52.500H163z"/><circle class="cheio" cx="155" cy="47" r="3.400"/></g>
+        <text data-r="est" x="155" y="76" font-size="11"></text>
+        <g data-r="vento" transform="rotate(0 124 89)"><path class="pont" d="M124 81L129 94L124 90.500L119 94z"/></g><text data-r="ven" x="136" y="93" font-size="9.500" class="esq leve">0 km/h</text>
+        <path class="calha" d="M221 18V88"/><path class="risco forte" d="M215 53H227"/><g data-r="vz"><path class="pont" d="M221 53L213 48V58z"/></g>
+        <text data-r="alt" x="263" y="42" font-size="25" class="num">0</text>${letra(263, 54, 'metros', 8.5, 'leve')}
+        <text data-r="sobe" x="263" y="72" font-size="11">0,0 m/s</text><text data-r="vai" x="263" y="89" font-size="9" class="leve"></text>`;
+    },
+    up(H, v, dt, P) {
+      const S = v.S, T = v.E.asa, W = S.ar3 || CALMO, k = (S.va || 0) * KMH, sf = Math.sin(S.rumo || 0), cf = Math.cos(S.rumo || 0), costas = W.x * sf + W.z * cf;
+      P.va = damp(P.va ?? 0, k, 7, dt);
+      gira(H.vel, -125 + 250 * clamp(P.va / 70), 54, 55);
+      txt(H.num, String(Math.round(k)));
+      cls(H.num, 'mal', S.voa && S.va < T.v[0] * 0.99);
+      gira(H.asa, -(S.fi || 0) / RAD, 155, 42);
+      P.h = damp(P.h ?? 0, clamp((S.inc || 0) * 40, -14, 14), 7, dt);
+      muda(H.hor, 0, P.h);
+      // Seta do vento: para onde ele sopra, com a frente da asa para cima
+      const de = -Math.atan2(W.x * cf - W.z * sf, costas) / RAD;
+      P.w = P.w === undefined ? de : P.w + (((de - P.w + 540) % 360) - 180) * (1 - Math.exp(-6 * dt));
+      gira(H.vento, P.w % 360, 124, 89);
+      txt(H.ven, `vento ${Math.round(Math.hypot(W.x, W.z) * KMH)}`);
+      P.z = damp(P.z ?? 0, S.voa ? clamp(S.vz / 5, -1, 1) : 0, 7, dt);
+      muda(H.vz, 0, -P.z * 34);
+      txt(H.alt, String(Math.max(0, Math.round(S.alt || 0))));
+      const z = S.voa ? S.vz || 0 : 0;
+      txt(H.sobe, `${z > 0.05 ? '+' : ''}${(Math.abs(z) < 0.05 ? 0 : z).toFixed(1).replace('.', ',')} m/s`);
+      cls(H.sobe, 'novo', z > 0.25);
+      txt(H.vai, S.voa ? `chega a ${metros(S.alcance || 0)}` : S.recorde ? `melhor ${metros(S.recorde)}` : '');
+      txt(H.est, S.voa ? (S.estol > 0.5 ? 'Estol: ganhe velocidade' : S.alt < 7 && S.vz < 0 ? 'Prepare o pouso' : S.sobe > 0.6 ? 'Ar subindo' : S.sobe < -0.8 ? 'Ar descendo' : 'Planando')
+        : costas > 2.4 ? 'Vento pelas costas' : S.va > 5.4 ? 'Não pare de correr' : (S.gama || 0) > -0.09 ? 'Procure uma ladeira' : 'Corra ladeira abaixo');
+      cls(H.est, 'mal', S.estol > 0.5 || (!S.voa && costas > 2.4));
+      cls(H.est, 'novo', S.voa && S.sobe > 0.6 && S.estol < 0.5);
+    },
+  },
+
   carrinho: {
     w: 292, h: 90,
     html: () => {
@@ -395,6 +439,7 @@ const lugar = (e, x, y) => guarda(e, 'l', `${x.toFixed(1)} ${y.toFixed(1)}`, () 
 });
 const linha = (e, x0, y0, x1, y1) => guarda(e, 'n', `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`, (v) => e.setAttribute('d', v));
 const escala = (e, k, y) => guarda(e, 's', Math.round(k * 50) / 50, (v) => e.setAttribute('transform', `translate(0 ${y}) scale(1 ${v}) translate(0 ${-y})`));
+const muda = (e, x, y) => guarda(e, 'm', `translate(${x.toFixed(1)} ${y.toFixed(1)})`, (v) => e.setAttribute('transform', v)), CALMO = { x: 0, y: 0, z: 0 };
 export const traco = (e, k) => guarda(e, 't', Math.round(k), (v) => e.setAttribute('stroke-dasharray', `${v} 200`));
 
 // Teclas de cada tipo, mostradas nas primeiras vezes que se dirige
@@ -406,6 +451,7 @@ const TECLAS = {
   mao: 'W, A, S e D empurram, puxam e viram, Shift corre, clique direito abre a caçamba, F despeja, E solta',
   vela: 'Clique sobe e baixa a vela, A e D viram, Espaço freia, W empurra com os pés, E desce',
   remo: 'W rema, Shift força, A e D viram, S segura o barco e rema de ré, E sai',
+  planador: 'W corre, Shift corre mais, Espaço salta, E solta. No ar: A e D inclinam, W mergulha, S vai devagar e pousa macio',
   jangada: 'Clique sobe e baixa a vela, A e D viram, W e S balançam o remo de popa, clique direito solta a corda da vela, F joga a âncora, E larga o leme',
 };
 

@@ -59,9 +59,13 @@ export class Patio {
       if (_u.set(0, 1, 0).applyQuaternion(m.Q).y < 0.79) return 'Inclinado demais: ele desceria sozinho';
     }
     // Espaço livre, um pouco acima do chão para o relevo não atrapalhar
-    _p.set(m.cx.c.x, m.cx.c.y + 0.18, m.cx.c.z).applyQuaternion(m.Q).add(_u.set(m.x, m.y, m.z));
-    const c = g.phys.rw.intersectionWithShape(_p, m.Q, new RAPIER.Cuboid(H.x * 0.94, Math.max(0.05, H.y - 0.1), H.z * 0.96), undefined, GROUP.Q_ALL, undefined, undefined, (k) => !PASSA.has(g.phys.info.get(k.handle)?.type));
-    return c ? 'Algo está no caminho' : null;
+    // Asa larga: só precisa de vão na altura dela e em volta da armação
+    const C = m.cx.c, vaos = E.vaos || [[C.x, C.y + 0.18, C.z, H.x * 0.94, Math.max(0.05, H.y - 0.1), H.z * 0.96]];
+    for (const [x, y, z, a, b, c] of vaos) {
+      _p.set(x, y, z).applyQuaternion(m.Q).add(_u.set(m.x, m.y, m.z));
+      if (g.phys.rw.intersectionWithShape(_p, m.Q, new RAPIER.Cuboid(a, b, c), undefined, GROUP.Q_ALL, undefined, undefined, (k) => !PASSA.has(g.phys.info.get(k.handle)?.type))) return E.tipo === 'ar' ? 'A asa precisa de espaço aberto' : 'Algo está no caminho';
+    }
+    return null;
   }
   preview(dt) {
     const m = this.C.mode, g = this.g;

@@ -19,7 +19,9 @@ const me = (A, h = 1.4, o) => {
 // O que acontece com um veículo: bate é o som de pancada do material dele
 const VEICULO = {
   chute: (e, A) => A.play('passo_terra', at(e, 2.4, 40, { v: 1.1, delay: 0.2 })),
-  pouso: (e, A, bate) => A.play(e.v2 > 3 ? bate : 'cambio', at(e, 3, 80, { v: clamp(0.2 + e.v2 * 0.09, 0.2, 0.9), rate: 1.1 })),
+  decola: (e, A) => A.play('velaEnche', at(e, 4, 90, { v: 0.55, rate: 1.1 })),
+  estol: (e, A) => A.play('velaEnche', at(e, 4, 90, { v: 0.8, rate: 0.72, cd: 0.8 })),
+  pouso: (e, A, bate) => A.play(e.v2 > 3 ? bate : e.v?.E.tipo === 'ar' && !e.v.E.motor ? 'tralha' : 'cambio', at(e, 3, 80, { v: clamp(0.2 + e.v2 * 0.09, 0.2, 0.9), rate: 1.1 })),
   marcha: (e, A) => A.play('cambio', at(e, 2.4, 40, { v: 0.7 })),
   liga: (e, A) => A.play(e.v.E.pega || 'jipePega', at(e, 5, 160, { pri: 2, wait: 0.5 })),
   apaga: (e, A) => A.play('jipePara', at(e, 4, 120, { rate: e.v.E.som === 'jipe' ? 1 : 1.5 })),

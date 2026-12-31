@@ -3,6 +3,7 @@ import { Geo } from '../utils/geo.js';
 import { JIPE, jipeCorpo, jipeCapo, jipeVolante, jipeRoda, jipeLuz, jipeVidro, ROLIMA, rolimaCorpo, rolimaEixo, trenoCorpo } from './models-land.js';
 import { PATIN, patinCorpo, patinGuidao, patinRoda, patinFreio, descanso, BICI, biciCorpo, biciGuidao, biciRoda, biciPedivela, biciPedal, CARRIN, carrinCorpo, carrinRoda, carrinCarga } from './models-prim.js';
 import { VELEJ, velejCorpo, velejGarfo, velejPedal, velejFreio, velejRoda, velaTala, retranca, velaBaixa, fita, escota } from './models-vela.js';
+import { PLAN, naAsa, planadorCorpo, planadorPe } from './models-ar.js';
 import { JANG, canoaCorpo, canoaTampa, remo, caiaqueCorpo, caiaqueTampa, remoDuplo, jangadaCorpo, jangadaLeme, velaLatina, velaEnrolada, tranca, tauacu } from './models-agua.js';
 
 // fixo(st): o corpo. soltas: { nome: { f(st), p: [x, y, z], r: [rx, ry, rz], longe: aparece de longe, so: não entra na versão inteira, em: [[x, y, z]…] para peças repetidas } }
@@ -61,6 +62,13 @@ export const PECAS = {
       carga2: { f: () => carrinCarga(2), p: [0, 0, 0], r: [0, 0, 0], so: 1 },
       carga3: { f: () => carrinCarga(3), p: [0, 0, 0], r: [0, 0, 0], so: 1 },
       roda: { f: carrinRoda, em: [[0, CARRIN.r, CARRIN.eixo]], liga: [[0, 1]] },
+    },
+  },
+  planador: {
+    fixo: planadorCorpo,
+    soltas: {
+      pe: { f: planadorPe, p: naAsa(PLAN, [0, -0.04, PLAN.apoio]), r: [0, 0, 0] },
+      alca: { f: escota, em: [[0, 0, 0], [0, 0, 0]], so: 1, sombra: false },
     },
   },
   canoa: { fixo: canoaCorpo, tampa: canoaTampa, soltas: { remo: { f: remo, p: [0.11, 0.115, -0.44], r: [-1.672, 0, -0.03] } } },

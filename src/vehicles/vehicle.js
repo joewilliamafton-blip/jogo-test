@@ -12,15 +12,16 @@ import { VEIC } from './specs.js';
 import { PECAS, malha } from './models.js';
 import { passoTerra } from './land.js';
 import { passoAgua, nivel } from './water.js';
+import { passoAr, asas } from './air.js';
 import { ANIMA } from './anima.js';
 import { FX } from '../world/particles.js';
 import { Wake } from '../world/beams.js';
 
 const _m = new Matrix4(), _q = new Quaternion(), _q2 = new Quaternion(), _qd = new Quaternion(), _e = new Euler(), _p = new Vector3(), _s = new Vector3(1, 1, 1), _v = new Vector3(), _u = new Vector3(), _Z = new Vector3(0, 0, 1);
 // Como anda cada tipo de veículo
-const PASSO = { terra: passoTerra, agua: passoAgua };
+const PASSO = { terra: passoTerra, agua: passoAgua, ar: passoAr };
 // Comandos em repouso
-export const parado = (mao = false) => ({ acel: 0, freio: 0, vira: 0, mao, chuta: false, forte: false, pula: false, re: false });
+export const parado = (mao = false) => ({ acel: 0, freio: 0, vira: 0, sobe: 0, mao, chuta: false, forte: false, pula: false, re: false });
 // Quanto cada chão guarda a marca
 const MACIO = { sand: 0.8, mud: 1, snow: 1, ash: 0.7, dirt: 0.45, grass: 0.32, forest: 0.4, gravel: 0.18 }, POEIRA_NEVE = { ...FX.dust, col: [0.86, 0.90, 0.96], life: 0.7 };
 let vidro = null, fundo = null;
@@ -173,6 +174,9 @@ export class Veiculo {
       this.gonzo.setEnabled(false);
     }
     if (this.barco) for (const c of this.b.cols) c.setSolverGroups(GROUP.CASCO);
+    // Caixas marcadas são da asa: só batem no que estiver em volta quando ela voa
+    this.asas = E.caixas.flatMap((c, i) => (c[6] ? [[this.b.cols[i], c[6]]] : []));
+    asas(this, 0);
     this.pesa(false);
     this.fixa(!this.barco || !this.boiaEm(...o.p));
   }

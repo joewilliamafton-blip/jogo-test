@@ -17,6 +17,7 @@ export const GROUP = {
   // Quem faz força em quem: o corpo do jogador esbarra num barco, mas não o arremessa
   CORPO: grp(G.PLAYER, 0xffff),
   CASCO: grp(0xffff, 0xffff & ~G.PLAYER),
+  ASA: grp(G.DYN, G.TREE | G.NOCAM), // asa carregada nos ombros: só árvore atrapalha
   FALL: grp(G.DYN, G.STATIC | G.DYN | G.PLAYER | G.ANIMAL), // tronco que escorrega entre as árvores vizinhas
   DEBRIS: grp(G.DEBRIS, G.STATIC),
   ANIMAL: grp(G.ANIMAL, G.STATIC | G.TREE | G.DYN | G.PLAYER),

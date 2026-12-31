@@ -11,6 +11,7 @@ import { pose } from './poses.js';
 import { Empurra } from './handcart.js';
 import { nivel, rumoDaAgua } from './water.js';
 import { Beira } from './beira.js';
+import { asas, embarca, amarraBalao } from './air.js';
 
 // Nome curto com o artigo certo: o jipe, a bicicleta
 const oCurto = (E) => `${E.fem ? 'a' : 'o'} ${E.curto.toLowerCase()}`, noCurto = (E) => `${E.fem ? 'na' : 'no'} ${E.curto.toLowerCase()}`;
@@ -140,6 +141,7 @@ export class Veiculos {
     v.pesa(true);
     v.gonzo?.setEnabled(true);
     v.acorda();
+    if (v.E.tipo === 'ar') embarca(v);
     v.e = parado();
     P.anim.setPose(pose(v));
     P.anim.poseK = ja ? 1 : Math.max(P.anim.poseK, 0.12);
@@ -156,6 +158,7 @@ export class Veiculos {
     if (!v) return false;
     const P = g.player, c = P.ctrl, vel = v.rb.linvel(), sp = Math.hypot(vel.x, vel.y, vel.z);
     if (!o.ja && !o.cai && sp > 9 && v.E.tipo === 'terra') return v.avisa('Rápido demais para descer. Freie primeiro.');
+    if (!o.ja && !o.cai && v.E.tipo === 'ar' && v.S.voa && v.S.alt > 1.4) return v.avisa(v.E.comando === 'balao' ? 'Alto demais para sair. Deixe esfriar e pouse primeiro.' : 'Alto demais para sair. Pouse primeiro.');
     const q = v.barco ? this.beira.desembarca(v) : this.saida(v, o);
     this.dono = null;
     v.dono = null;
@@ -165,6 +168,7 @@ export class Veiculos {
     v.S.vela = false;
     v.parado = 0;
     if (v.S.liga) v.apaga();
+    if (v.E.tipo === 'ar') asas(v, 0);
     P.hideItem = false;
     c.monta = null;
     c.col.setEnabled(true);
@@ -185,7 +189,8 @@ export class Veiculos {
       const t = v.pt(x, 0.4, z, _p), dx = t.x - s.x, dz = t.z - s.z, L = Math.hypot(dx, dz) || 1;
       const h = g.phys.cast(s.x, s.y + 0.15, s.z, dx / L, 0, dz / L, L + 0.3, GROUP.Q_ALL, undefined, undefined, v.rb);
       if (h) continue;
-      const f = g.phys.floor(t.x, s.y + 1.2, t.z, 4.2), y = f ? f.y : g.world.heightAt(t.x, t.z);
+      // Na água funda, sai nadando na superfície
+      const f = g.phys.floor(t.x, s.y + 1.2, t.z, 4.2), y = Math.max(f ? f.y : g.world.heightAt(t.x, t.z), nivel(g, t.x, t.z) - 1.3);
       if (Math.abs(y - v.pos.y) > 1.9 && !o.ja) continue;
       if (g.phys.cast(t.x, y + 0.35, t.z, 0, 1, 0, 1.45, GROUP.Q_SOLID)) continue;
       return { x: t.x, y: y + 0.03, z: t.z, yaw: yaw + (Math.abs(x) > 0.1 ? Math.sign(x) * 0.6 : 0) };
@@ -205,7 +210,8 @@ export class Veiculos {
       return;
     }
     e.vira = -x * (Math.abs(x) < 0.06 ? 0 : 1);
-    if (E.motor && E.tipo === 'terra') {
+    if (E.tipo === 'ar') this.pilota(v, I, x, y);
+    else if (E.motor && E.tipo === 'terra') {
       // Acelerador no botão (toque) ou no direcional; ré e freio no mesmo lugar
       const f = toque ? (H.attack ? 1 : Math.max(0, y) > 0.35 ? (y - 0.35) / 0.65 : 0) : Math.max(0, y), t = toque ? (H.block ? 1 : y < -0.45 ? (-y - 0.45) / 0.55 : 0) : Math.max(0, -y);
       const vf = v.S.v;
@@ -273,10 +279,31 @@ export class Veiculos {
       if (P.dodge && v.S.v < 0.6) v.rb.applyImpulse(_a.set(0, 0, -1).applyQuaternion(v.G.quaternion).multiplyScalar(v.massa * 1.4), true);
     }
   }
+  // Quem voa: o direcional inclina e escolhe a velocidade; os botões mudam em cada aeronave
+  pilota(v, I, x, y) {
+    const P = I.press, H = I.held, e = v.e, k = v.E.comando;
+    e.acel = Math.abs(y) < 0.08 ? 0 : y;
+    e.forte = !!H.attack || !!H.sprint;
+    e.freio = H.block ? 1 : 0;
+    e.mao = false;
+    if (k === 'planador' && P.jump) e.pula = true;
+    if (k === 'balao') {
+      // Um empurrão para onde se olha, e a corda que amarra no chão
+      e.vira = 0;
+      e.acel = clamp(Math.hypot(x, y));
+      if (e.acel > 0.1) v.S.mira = this.g.player.cam.yaw + Math.PI + Math.atan2(-x, y);
+      if (P.use) amarraBalao(v);
+    }
+    if (k === 'ultraleve') {
+      e.sobe = -e.acel;
+      e.acel = 0;
+      if (v.S.gas > 0 && !v.S.liga && P.attack && v.hp > 0 && !v.falta) v.liga();
+    }
+  }
   solta() {
     const v = this.dono;
     if (!v) return;
-    v.e.acel = 0;
+    v.e.acel = v.e.sobe = 0;
     v.e.vira = 0;
     v.e.chuta = v.e.forte = v.e.pula = v.e.re = false;
     v.e.freio = v.E.tipo === 'terra' ? 0.35 : 0;
@@ -290,8 +317,9 @@ export class Veiculos {
     const v = this.dono;
     if (!v) return;
     this.t = Math.min(1, this.t + dt / 0.5);
-    const A = v.E.assento, G = v.G, u = smoothstep(0, 1, this.t);
+    const G = v.G, u = smoothstep(0, 1, this.t);
     pose(v);
+    const A = v.lugar || v.E.assento; // pendurado na asa, o corpo se desloca para comandar
     // Assento: acompanha a inclinação inteira do veículo
     this.M.compose(G.position, G.quaternion, _one).multiply(_mt.makeTranslation(A[0], A[1], A[2]));
     if (u < 1) {
@@ -344,7 +372,7 @@ export class Veiculos {
     const g = this.g, l = v.lv, sp = Math.hypot(l.x, l.z);
     v.semB = Math.max(0, (v.semB || 0) - dt);
     if (sp < 0.3 || v.semB > 0) return;
-    const c = v.meia ??= g.build.patio.caixa(v.k);
+    const c = v.meia ??= v.E.toca ? { c: new Vector3(...v.E.toca[0]), h: new Vector3(...v.E.toca[1]) } : g.build.patio.caixa(v.k);
     for (const a of g.wild?.active || []) {
       if (a.st === 'dead' || Math.abs(a.y - v.pos.y) > 2) continue;
       _a.set(a.x - v.pos.x, 0, a.z - v.pos.z).applyQuaternion(_q.copy(v.G.quaternion).invert());
@@ -395,7 +423,7 @@ export class Veiculos {
         return { x: w.x, y: w.y, z: w.z, r: q[3] };
       };
       const N = E.curto.toLowerCase();
-      if (v.imerso > 0.4 && E.tipo === 'terra') {
+      if (v.imerso > (E.tipo === 'ar' ? 0.06 : 0.4) && !v.barco) {
         const tem = g.inv.count('corda') > 0;
         add({ ...em([0, 0.6, 0, 3.4]), y: p.y + 0.8, text: `Rebocar ${N} para a margem`, item: 'corda', off: tem ? '' : 'Precisa de 1 corda para rebocar', pr: 0.35, any: true, fn: () => this.reboca(v) });
         continue;
@@ -411,7 +439,7 @@ export class Veiculos {
       } else if (v.hp < E.hp * 0.75) add({ ...em(E.capo || [0, 0.3, 0.8, 1.6]), text: v.hp <= 0 ? `Consertar ${E.curto.toLowerCase()}` : `Reparar (${Math.round((v.hp / E.hp) * 100)}%)`, pr: 0.12, fn: () => this.repara(v) });
       if (v.barco) this.beira.ofertas(v, p, add);
       else if (E.comando === 'mao') v.hp > 0 && add({ ...em(E.entra), text: `Pegar ${oCurto(E)}`, pr: 0.2, fn: () => this.leva.chega(v) });
-      else if (!v.falta && (v.hp > 0 || E.motor)) add({ ...em(E.entra), text: E.motor ? `Dirigir ${oCurto(E)}` : `${E.em ? 'Subir' : 'Sentar'} ${noCurto(E)}`, pr: 0.2, fn: () => this.monta(v) });
+      else if (!v.falta && (v.hp > 0 || E.motor)) add({ ...em(E.entra), text: E.sobe || (E.motor ? `Dirigir ${oCurto(E)}` : `${E.em ? 'Subir' : 'Sentar'} ${noCurto(E)}`), pr: 0.2, fn: () => this.monta(v) });
       if (E.motor && E.bocal && v.S.gas < E.motor.tanque - 1 && !v.falta) {
         const tem = g.inv.count('gasolina') > 0;
         add({ ...em(E.bocal), text: tem ? 'Abastecer' : `Tanque: ${Math.round(v.S.gas)} L`, item: tem ? 'gasolina' : undefined, off: tem ? '' : 'Precisa de um galão de combustível', pr: 0.05, fn: () => this.abastece(v) });

@@ -2,6 +2,7 @@
 import { Geo } from '../utils/geo.js';
 import { L, srgb, TAU, HALF, COR, mix, cx, barra, tubo, pneu, aro, parafuso } from './kit.js';
 import { galao, rolamento } from './models-land.js';
+import { planadorDobrado } from './models-ar.js';
 import { inteiro } from './models.js';
 
 const PRETO = srgb(0x232426), LOUCA = srgb(0xe9e4d6), CHUMBO = srgb(0x9aa0a4), VERMELHO = srgb(0xa8322a), NOGAL = srgb(0x7a4e2c), CLARA = srgb(0xb98a56);
@@ -104,4 +105,5 @@ P.gasolina = () => {
 };
 // Os que se leva nas costas são o próprio veículo
 for (const k of ['rolima', 'treno', 'patinete']) P[k] = () => inteiro(k);
+P.planador = planadorDobrado;
 export const PARTES = P;

@@ -202,6 +202,7 @@ body.dirigindo .atalhos { visibility: hidden; }
 .painelV .selo { fill: none; stroke: currentColor; color: rgba(245, 244, 239, .30); stroke-width: 1.900; stroke-linecap: round; stroke-linejoin: round; }
 .painelV .selo.on { color: var(--colete); }
 .painelV .selo.mal { color: var(--coral); }
+.painelV text.mal { fill: var(--coral); }
 .cima .mala { display: none; }
 body.dirigindo:not(.mouse) .cima .mala { display: grid; }
 body.dirigindo .legenda { bottom: calc(var(--sb) + var(--u) * 122); }

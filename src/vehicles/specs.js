@@ -3,6 +3,7 @@ import { JIPE, ROLIMA, TRENO } from './models-land.js';
 import { PATIN, BICI, CARRIN } from './models-prim.js';
 import { VELEJ } from './models-vela.js';
 import { JANG, REMO, REMO2 } from './models-agua.js';
+import { PLAN } from './models-ar.js';
 
 // Chão: atrito e resistência a rolar (fração do peso)
 export const CHAO = {
@@ -130,6 +131,19 @@ export const VEIC = {
     empurra: [0.72, 7, 0.26, 0.36], assento: [0, JANG.conves, JANG.banco[2]], saida: [[0, 0, -1.25], [-0.45, 0, -0.6], [0, 0, 0.4]], entra: [0, 0.9, -1.7, 1.7], mala: [0.56, 0.75, 0.16, 1.2],
     esteira: { w0: 0.85, open: 0.34, life: 6, step: 0.7, v: 3.4, z: -2.5, jato: 1.6 },
     cam: { alt: 1.55, dist: 6.6, olho: -0.04, z: -0.6 }, som: 'jangada',
+  },
+  // Aeronaves. asa: área, arrasto parado, arrasto da sustentação, sustentação máxima, velocidades (mínima, calma, máxima), inclinação máxima e ângulo de montagem
+  // caixas com sétimo número: 1 pano, 2 armação, 3 só com a asa pousada. toca: o que esbarra em bicho. pe: quanto o pé fica abaixo da armação
+  planador: {
+    nome: 'Planador', curto: 'Planador', tipo: 'ar', hud: 'planador', comando: 'planador', sai: 'Soltar o planador', sobe: 'Vestir o planador',
+    leva: 'planador', massa: 17, piloto: 68, cm: [0, 0.62, 0], raio: [0.9, 1.5, 1.6], hp: 140, bate: 1.2, adamp: 0.4,
+    caixas: [[0, 0.045, PLAN.barra[2], 0.72, 0.03, 0.05, 2], [0, 0.70, PLAN.apoio + 0.03, 0.04, 0.68, 0.04, 3], [0, 1.80, 0.25, 1.5, 0.05, 1.05, 1], [2.9, 1.86, -0.35, 1.4, 0.05, 0.75, 1], [-2.9, 1.86, -0.35, 1.4, 0.05, 0.75, 1]], corpo: [0, 0.42, -0.04, 0.21, 0.34],
+    contatos: apoios(0.70, PLAN.barra[2], 0.05, PLAN.apoio + 0.03), pe: 0.42, toca: [[0, 0.5, 0], [0.5, 0.7, 0.5]],
+    vaos: [[0, 1.95, -0.15, 4.75, 0.42, 1.5], [0, 0.75, -0.6, 0.72, 0.6, 1.0]],
+    asa: { area: 18, cd0: 0.045, k: 0.078, cmax: 1.5, v: [7.8, 10, 17], vira: 0.82, inc: PLAN.inc }, corre: { v: [2.2, 4.6, 6.4], a: 5.5, custo: 5 },
+    vau: 0.5, dica: 'Vista a asa no alto, corra ladeira abaixo contra o vento e ela decola sozinha. Para trás freia e pousa macio.', conserto: 'corda',
+    assento: [0, -0.42, -0.10], saida: [[0, 0, 2.3], [0.9, 0, 2.1], [-0.9, 0, 2.1], [0, 0, -2.7], [2.4, 0, 1.2], [-2.4, 0, 1.2]], entra: [0, 0.9, 0.1, 2.3],
+    cam: { alt: 0.75, dist: 6.6, olho: -0.24 }, som: 'planador',
   },
   jipe: {
     nome: 'Jipe da expedição', curto: 'Jipe', tipo: 'terra', hud: 'jipe',

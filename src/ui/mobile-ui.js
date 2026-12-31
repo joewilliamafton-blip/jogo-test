@@ -21,6 +21,7 @@ const GUIA = {
   vela: { attack: ['vela', 'Subir ou baixar a vela'], block: ['freio', 'Frear'] },
   remo: { attack: ['remo', 'Remar com força'], block: ['freio', 'Segurar o barco e remar de ré'] },
   jangada: { attack: ['vela', 'Subir ou baixar a vela'], block: ['vento', 'Soltar a corda da vela'], use: ['ancora', 'Jogar ou recolher a âncora'] },
+  planador: { attack: ['correr', 'Correr e, no ar, mergulhar'], block: ['freio', 'Segurar e, no ar, ir devagar'], jump: ['pular', 'Saltar'] },
   mao: { block: ['caixa', 'Abrir a caçamba'], use: ['despejar', 'Despejar a carga'] },
 };
 const DEAD = 0.13;

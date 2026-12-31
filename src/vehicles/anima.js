@@ -6,6 +6,7 @@ import { VELEJ } from './models-vela.js';
 import { JANG, LEME } from './models-agua.js';
 import { nivel } from './water.js';
 import { remo } from './remos.js';
+import { PLAN } from './models-ar.js';
 
 const _X = new Vector3(), _Yv = new Vector3(), _Z = new Vector3(), _c = new Vector3(), _iq = new Quaternion();
 const _m = new Matrix4(), _q = new Quaternion(), _a = new Vector3(), _b = new Vector3(), _d = new Vector3(), _s = new Vector3(1, 1, 1), _Y = new Vector3(0, 1, 0);
@@ -55,7 +56,28 @@ function moitaoJ(V, out) {
   const N = JANG.vela, d = N.b * N.escota, r = -(V.S.boma || 0);
   return out.set(-Math.sin(r) * d, JANG.boca + N.sobe * N.escota - 0.15, JANG.mastro[2] - Math.cos(r) * d);
 }
+// Onde o corpo de quem voa fica pendurado: o peso vai para o lado da curva, para a frente no mergulho e para trás ao frear
+function peso(V, dt, d) {
+  const S = V.S, A = V.E.assento, v = V.E.asa.v, L = (V.lugar ??= [...A]), q = S.quer ?? v[1], f = q > v[1] ? (q - v[1]) / (v[2] - v[1]) : (q - v[1]) / (v[1] - v[0]);
+  S.px = damp(S.px || 0, V.dono ? V.e.vira * 0.17 * d : 0, 7, dt);
+  S.pz = damp(S.pz ?? 0, V.dono ? (f > 0 ? f * 0.26 : f * 0.09) * d : 0, 7, dt);
+  L[0] = A[0] + S.px;
+  L[2] = A[2] - 0.15 * d + S.pz;
+}
 export const ANIMA = {
+  planador(V, dt) {
+    const S = V.S, P = V.partes, d = V.dono ? S.deita || 0 : 0;
+    peso(V, dt || 1, d);
+    // Forquilha do rabo: recolhida junto da quilha enquanto alguém carrega a asa
+    S.peR = damp(S.peR ?? (V.dono ? 1 : 0), V.dono ? 1 : 0, 6, dt || 1);
+    P.pe.rotation.x = -(Math.PI / 2 + PLAN.inc) * S.peR;
+    const on = !!V.dono && !V.longe;
+    if (P.alca.visible !== on) P.alca.visible = on;
+    if (!on) return;
+    // Tiras do colete até a quilha: das costas quando deitado, dos ombros quando em pé
+    const L = V.lugar, y = L[1] + 1.36 - 0.42 * d, z = L[2] - 0.12 - 0.10 * d;
+    for (const s of [1, -1]) estica(P.alca, s > 0 ? 0 : 1, _a.set(L[0] + s * (0.13 - 0.05 * d), y, z + 0.16 * d * s), _b.set(s * 0.03, PLAN.H - 0.08, -0.02), 1.5);
+  },
   canoa(V, dt) {
     remando(V, dt, [0.11, 0.115, -0.44]);
   },
