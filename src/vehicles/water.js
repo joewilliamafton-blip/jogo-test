@@ -200,7 +200,7 @@ function entra(V, R) {
   V.evento('remada', { f: k, lado: R.lado });
   S.rem = (S.rem || 0) + 1;
   if (y < -900) return;
-  g.parts.splash(w.x, y, w.z, 0.16 + 0.14 * k);
+  g.parts.splash(w.x, y, w.z, 0.09 + 0.13 * k);
   V.rb.applyTorqueImpulse({ x: _f.x * -R.lado * V.massa * 0.035 * k, y: 0, z: _f.z * -R.lado * V.massa * 0.035 * k }, true);
 }
 // A pá sai pingando

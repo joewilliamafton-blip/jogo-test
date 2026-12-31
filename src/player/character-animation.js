@@ -279,6 +279,12 @@ export class Animator {
     }
     return a;
   }
+  // Passou a pisar num veículo, ou deixou de pisar: os pés parados procuram o chão novo
+  piso(v, c) {
+    if (v === this.conves) return;
+    this.conves = v;
+    for (const f of this.foot) f.gy = f.p.y = this.gnd(f.p.x, f.p.z, c.view.y, f.n);
+  }
   gnd(x, z, y, out) {
     const V = this.conves, h = V ? this.ph.cast(x, y + 0.75, z, 0, -1, 0, 1.9, GROUP.Q_ALL, undefined, (c) => this.ph.info.get(c.handle)?.type === 'veic') : this.ph.floor(x, y + 0.75, z, 1.9), g = h ? h.y : Math.max(this.w.heightAt(x, z), y - 0.9);
     if (out) h ? out.set(h.nx, h.ny, h.nz) : out.set(0, 1, 0);

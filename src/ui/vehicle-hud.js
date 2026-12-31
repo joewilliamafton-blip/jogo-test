@@ -227,7 +227,7 @@ const PAINEIS = {
         <g data-r="casco" transform="rotate(0 64 66)"><path class="cacamba" d="M43 63L52 57H76L85 63L76 74H52z"/><path class="cheio" d="M56 57C55 47 58 42 64 42S73 47 72 57z"/><circle class="cubo" cx="64" cy="34" r="6"/></g>
         <g data-r="remo" transform="rotate(0 64 50)"><path class="punho fina" d="M30 50H98"/><path class="pont" d="M12 46.500Q22 44.500 31 48.500V51.500Q22 55.500 12 53.500z"/><path class="pont" d="M116 46.500Q106 44.500 97 48.500V51.500Q106 55.500 116 53.500z"/></g>
         <text data-r="num" x="152" y="50" font-size="30" class="num">0</text>${letra(152, 65, 'km/h', 9.5, 'leve')}
-        ${letra(190, 25, 'Remadas', 9.5, 'leve esq')}<text data-r="cad" x="280" y="25" font-size="11" class="dir">0 por min</text>
+        ${letra(190, 25, 'Ritmo', 9.5, 'leve esq')}<text data-r="cad" x="280" y="25" font-size="11" class="dir">0 por min</text>
         ${letra(190, 41, 'Fôlego', 9.5, 'leve esq')}<path class="calha" d="M236 38H278"/><path data-r="fol" class="medida" d="M236 38H278" pathLength="100" stroke-dasharray="0 200"/>
         ${letra(190, 57, 'Couro', 9.5, 'leve esq')}<path class="calha" d="M236 54H278"/><path data-r="couro" class="medida" d="M236 54H278" pathLength="100" stroke-dasharray="0 200"/>
         <text data-r="est" x="190" y="77" font-size="12" class="esq"></text>${selo('mal', 'alerta', 262, 63, 18)}`,

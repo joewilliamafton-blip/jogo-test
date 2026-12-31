@@ -101,7 +101,7 @@ export class Player {
     if (bow) this.arq.pose(dt, bow.estado(arco && showItem));
     const V = c.monta ? this.g.veic : null, D = c.conves, K = this.dk;
     // No convés de um barco, os pés plantados e o olhar viram com ele
-    an.conves = !V && c.ground?.info?.type === 'veic' ? c.ground.info.v : null;
+    an.piso(!V && c.ground?.info?.type === 'veic' ? c.ground.info.v : null, c);
     if (D && K.v === D) cam.yaw += an.carrega(K.p, K.q, D.G);
     K.v = D;
     if (D) {
