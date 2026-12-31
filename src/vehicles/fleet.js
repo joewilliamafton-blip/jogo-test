@@ -174,7 +174,7 @@ export class Veiculos {
 
   // ---- Comando ----
   controla(I, dt) {
-    const v = this.dono, P = I.press, H = I.held, e = v.e, E = v.E, x = clamp(I.move.x, -1, 1), y = clamp(I.move.y, -1, 1), toque = I.lastTouch;
+    const g = this.g, v = this.dono, P = I.press, H = I.held, e = v.e, E = v.E, x = clamp(I.move.x, -1, 1), y = clamp(I.move.y, -1, 1), toque = I.lastTouch;
     if (P.interact) {
       this.desce();
       return;
@@ -211,7 +211,10 @@ export class Veiculos {
         // Direcional pedala; o botão de ação ou a corrida força
         e.forte = !!H.attack || !!H.sprint;
         e.acel = e.forte ? 1 : Math.max(0, y);
-        if (P.dodge) v.evento('campainha');
+        if (P.dodge) {
+          v.evento('campainha');
+          g.wild?.noise(v.pos.x, v.pos.z, 24, 1);
+        }
       } else if (E.comando === 'vela') {
         if (P.attack) {
           v.S.vela = !v.S.vela;

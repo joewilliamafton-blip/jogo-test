@@ -196,4 +196,193 @@ export default [
     const t = window.__NOTES.jipe.text;
     H.ok('o recado cita cada lugar', ['posto 3', 'estação', 'farol', 'Albatroz', 'acampamento'].every((q) => t.includes(q)));
   }],
+  ['todo veículo de terra vira para os dois lados', async (H, g) => {
+    H.low();
+    const w = window.__U.uWind.value, volta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    for (const [k, v0] of [['jipe', 6], ['rolima', 5], ['treno', 5], ['patinete', 4], ['bicicleta', 5], ['velejador', 5]]) {
+      const giro = {};
+      for (const lado of ['left', 'right']) {
+        const v = g.veic.poe(k, 660, -260, Math.atan2(w.x, w.y) + 1.57, { gas: 20, pe: { pneu: 2, batCarro: 1, vela: 4, correia: 1 } });
+        H.at(664, -256, 0);
+        g.veic.monta(v, true);
+        H.run(10);
+        const a = g.veic.giro(v), s = Math.sin(a) * v0, c = Math.cos(a) * v0;
+        v.rb.setLinvel({ x: s, y: 0, z: c }, true);
+        v.lv.set(s, 0, c);
+        H.key(lado, 1);
+        H.run(50);
+        H.key(lado, 0);
+        giro[lado] = volta(a, g.veic.giro(v));
+        g.veic.desce({ ja: true });
+        g.veic.remove(v);
+      }
+      H.ok(k, giro.left > 0.12 && giro.right < -0.12 && Math.abs(giro.left + giro.right) < 0.5, [giro.left, giro.right]);
+    }
+  }],
+  ['patinete e bicicleta: embalo, curva deitada, pulo, freio e descanso', async (H, g) => {
+    H.low();
+    for (const [k, minimo] of [['patinete', 2.4], ['bicicleta', 4.2]]) {
+      const v = g.veic.poe(k, -640, 170, 0.5, { meu: 1 }), alto = () => v.pos.y - g.world.heightAt(v.pos.x, v.pos.z), up = () => 1 - 2 * (v.G.quaternion.x ** 2 + v.G.quaternion.z ** 2);
+      H.at(-638.9, 170, 0);
+      H.face(v.pos.x, v.pos.z);
+      H.run(40);
+      H.ok(`${k}: encostado no descanso, sem cair`, up() > 0.95 && up() < 0.9995 && !v.tomba, up());
+      H.ok(`${k}: oferece subir`, /Subir n[oa]/.test(g.inter.cur?.text || ''), g.inter.cur?.text);
+      H.tap('interact');
+      H.run(60);
+      H.ok(`${k}: sobe`, g.veic.dono === v);
+      H.key('attack', 1);
+      H.run(300);
+      H.ok(`${k}: pega velocidade no capim`, v.S.v > minimo, v.S.v);
+      if (k === 'bicicleta') H.ok('os pedais giram com a roda', v.S.ped !== 0 && v.S.cad > 2, [v.S.ped, v.S.cad]);
+      // De volta ao começo do gramado, já no embalo, para não acabar nas paredes do castelo
+      const volta = () => {
+        const A = g.veic.apoia(k, -640, 170, 0.5);
+        v.b.place(A.p, A.q);
+        v.rb.setLinvel({ x: Math.sin(0.5) * 4, y: 0, z: Math.cos(0.5) * 4 }, true);
+        v.lv.set(Math.sin(0.5) * 4, 0, Math.cos(0.5) * 4);
+        v.bateu = 0.3;
+        H.run(6);
+      };
+      volta();
+      const a0 = g.veic.giro(v);
+      H.key('right', 1);
+      H.run(45);
+      const l = g.veic.giro(v) - a0, e = v.pt(1, 0, 0).sub(v.pos);
+      H.ok(`${k}: vira para a direita e deita para dentro da curva`, Math.atan2(Math.sin(l), Math.cos(l)) < -0.1 && e.y > 0.04, [l, e.y]);
+      H.key('right', 0);
+      volta();
+      const y0 = alto();
+      let m = 0;
+      H.tap('jump');
+      for (let i = 0; i < 36; i++) {
+        H.run(1);
+        m = Math.max(m, alto() - y0);
+      }
+      H.ok(`${k}: o pulo tira as rodas do chão`, m > 0.1, m);
+      if (k === 'bicicleta') {
+        H.pop();
+        H.tap('dodge');
+        H.run(3);
+        H.ok('a campainha toca', H.pop(['veic']).some((q) => q[1].nome === 'campainha'));
+      }
+      H.key('attack', 0);
+      H.key('block', 1);
+      H.run(130);
+      H.key('block', 0);
+      H.ok(`${k}: freia até parar`, Math.abs(v.S.v) < 0.3, v.S.v);
+      H.tap('interact');
+      H.run(160);
+      H.ok(`${k}: desce ao lado e ele fica em pé`, !g.veic.dono && !v.tomba && v.hp > v.E.hp * 0.8 && up() > 0.9, [v.tomba, v.hp, up()]);
+      if (v.E.leva) {
+        g.veic.pega(v);
+        H.until(() => !g.busy, 400);
+        H.run(5);
+        H.ok('o patinete vai nas costas', g.equip.cargaM?.id === 'patinete' && !g.veic.list.includes(v), g.equip.cargaM?.id);
+      } else g.veic.remove(v);
+    }
+  }],
+  ['carro a vela: rende de lado para o vento, bate de frente e a vela sobe e desce', async (H, g) => {
+    H.low();
+    g.weather.set('vento', 60);
+    g.weather.settle();
+    const v = g.veic.poe('velejador', 660, -260, 0, { meu: 1 }), S = v.S, w = window.__U.uWind.value;
+    H.at(662, -260, 0);
+    H.run(30);
+    g.veic.monta(v, true);
+    H.run(20);
+    // Ângulo entre a frente do carro e o lado de onde o vento vem, com o rumo seguro
+    const corre = (b, n) => {
+      const yaw = Math.atan2(w.x, w.y) + Math.PI - b, A = g.veic.apoia('velejador', 660, -260, yaw);
+      v.b.place(A.p, A.q);
+      v.lv.set(0, 0, 0);
+      v.bateu = 0.5;
+      for (let i = 0; i < n; i += 5) {
+        const y = g.veic.giro(v), d = Math.atan2(Math.sin(yaw - y), Math.cos(yaw - y));
+        H.key('left', d > 0.02);
+        H.key('right', d < -0.02);
+        H.run(5);
+      }
+      H.key('left', 0);
+      H.key('right', 0);
+      return S.v;
+    };
+    H.ok('começa com a vela arriada', !S.vela && S.pano < 0.05 && v.partes.velaBaixa.visible, S.pano);
+    H.tap('attack');
+    H.run(110);
+    H.ok('a vela sobe', S.vela && S.pano > 0.95 && v.partes.vela.visible && !v.partes.velaBaixa.visible, S.pano);
+    const a = corre(1.6, 110), la = S.vl;
+    H.ok('vento de lado empurra', a > 2.4 && g.veic.dono === v, a);
+    const c = corre(-1.6, 110);
+    H.ok('do outro lado também, com a vela trocada', c > 2.4 && S.vl === -la, [c, S.vl, la]);
+    const f = corre(0.15, 150);
+    H.ok('de frente para o vento não anda, e o pano bate', f < 0.5 && S.bate > 0.3, [f, S.bate]);
+    H.tap('attack');
+    H.run(110);
+    H.ok('arria', !S.vela && S.pano < 0.05, S.pano);
+    H.tap('attack');
+    H.run(110);
+    g.veic.desce({ ja: true });
+    H.run(200);
+    H.ok('quem desce deixa a vela arriada e o carro parado', !S.vela && S.pano < 0.05 && Math.abs(S.v) < 0.2, [S.pano, S.v]);
+  }],
+  ['carrinho de mão: pegar, empurrar, carregar, despejar, obra e salvar', async (H, g) => {
+    H.low();
+    const V = g.veic, L = V.leva, c = g.player.ctrl, an = g.player.anim, v = V.poe('carrinho', -640, 172, 0.5, { meu: 1 });
+    const mao = () => Math.max(...an.armOrder.map((A) => {
+      const p = A.go.clone().applyQuaternion(an.rig.gq[A.h]).add(an.rig.gp[A.h]).applyMatrix4(an.rootM);
+      return p.distanceTo(v.pt(A.s * 0.27, 0.56, -0.76));
+    })), t = v.pt(0, 0, -1.9);
+    H.at(t.x, t.z, 0.5);
+    H.run(40);
+    H.ok('oferece pegar e abrir a caçamba', /Pegar o carrinho/.test(g.inter.cur?.text || ''), [g.inter.cur?.text, g.inter.alt?.text]);
+    H.tap('interact');
+    H.until(() => V.mao, 200);
+    H.run(40);
+    H.ok('vai até os varais e pega', V.mao === v && !V.dono);
+    g.player.cam.yaw = L.yaw + Math.PI;
+    const p0 = c.pos.clone();
+    H.key('up', 1);
+    H.run(90);
+    H.draw(1);
+    const vazio = v.S.v;
+    H.ok('anda com o carrinho na frente', vazio > 2.4 && c.pos.distanceTo(p0) > 3, [vazio, c.pos.distanceTo(p0)]);
+    H.ok('as duas mãos nos varais', mao() < 0.03, mao());
+    H.ok('a roda encosta no chão e gira', Math.abs(v.pt(0, 0, 0.64).y + 0.0 - g.world.heightAt(v.pt(0, 0, 0.64).x, v.pt(0, 0, 0.64).z)) < 0.09 && v.rodas[0].ang !== 0, v.pt(0, 0, 0.64).y);
+    H.key('up', 0);
+    H.run(20);
+    const a0 = L.yaw;
+    H.key('right', 1);
+    H.run(60);
+    H.key('right', 0);
+    H.ok('vira devagar para o lado pedido', L.yaw < a0 - 0.5, L.yaw - a0);
+    H.run(20);
+    H.ok('a caçamba tem limite de 160 quilos', v.inv.add('pedra', 30) >= 0 && v.inv.add('madeira', 200) > 0 && v.inv.weight() <= 160.01 && v.inv.weight() > 100, v.inv.weight());
+    g.player.cam.yaw = L.yaw + Math.PI;
+    H.key('up', 1);
+    H.run(80);
+    H.ok('cheio vai mais devagar', v.S.v < vazio * 0.75 && v.S.v > 0.6, [v.S.v, vazio]);
+    H.key('up', 0);
+    H.run(20);
+    H.ok('a obra enxerga o que está na caçamba', g.build.casa.conta('pedra') === v.inv.count('pedra') && v.inv.count('pedra') > 0, [g.build.casa.conta('pedra'), v.inv.count('pedra')]);
+    const kg = v.inv.weight(), s = JSON.parse(JSON.stringify(window.__save.collect(g)));
+    window.__save.restore(g, s);
+    H.run(60);
+    const u = V.list.find((q) => q.k === 'carrinho'), q = u.G.quaternion;
+    H.ok('salvo na mão, volta de pé no chão com a carga', !V.mao && u && Math.abs(u.inv.weight() - kg) < 0.01 && 1 - 2 * (q.x ** 2 + q.z ** 2) > 0.985, [u?.inv.weight(), kg, 1 - 2 * (q.x ** 2 + q.z ** 2)]);
+    L.pega(u);
+    H.run(40);
+    const n = g.drops.list.size, peso = u.inv.s.filter(Boolean).length;
+    H.tap('use');
+    H.run(80);
+    H.ok('despeja tudo no chão', g.drops.list.size - n === peso && u.inv.weight() === 0, [g.drops.list.size - n, peso]);
+    H.tap('interact');
+    H.run(100);
+    H.ok('solto, assenta nos pés', !V.mao && !u.tomba && u.hp === u.E.hp && !an.maos, [u.tomba, u.hp]);
+    L.pega(u);
+    H.run(20);
+    H.at(-600, 80, 0);
+    H.run(5);
+    H.ok('longe dele, as mãos se soltam', !V.mao && !g.player.hideItem);
+  }],
 ];

@@ -74,7 +74,7 @@ export const VEIC = {
     contatos: apoios(0.10, VELEJ.f, VELEJ.bit, VELEJ.t),
     r: VELEJ.r, curso: 0.09, mola: 26000, amort: 1500, kap: 0.72, resist: 0.5, extra: 0.002, giro: [0.44, 0.075, 15], vgiro: 1.8, freio: 4.6, arrasto: 0.62, macio: 0.3,
     chao: { sand: 0.62, dirt: 0.9, grass: 1.0, forest: 1.5, gravel: 1, snow: 0.8, mud: 1.3 },
-    vela: { area: 11, ica: 1.2, abre: 1.32 },
+    vela: { area: 13, teto: 640, ica: 1.2, abre: 1.32 },
     vau: 0.36, dica: 'Vire de lado para o vento e suba a vela. De frente para o vento ela só bate; a fita no mastro mostra de onde ele vem.',
     chuta: { v: 0.62, max: 1.9, T: 0.95 }, re: 0.7,
     assento: [0, 0.355, -0.25], saida: [[1.35, 0, -0.1], [-1.35, 0, -0.1], [0, 0, -1.7], [0, 0, 2.0]], entra: [0, 0.5, -0.2, 1.9], mala: [0, 0.6, -1.05, 1.1],

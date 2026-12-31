@@ -29,7 +29,7 @@ export function passoTerra(V, dt) {
   S.solo = 0;
   S.desliza = 0;
   // Volante: quanto mais rápido, menos vira
-  const lim = lerp(E.giro[0], E.giro[1], smoothstep(0, E.giro[2], Math.abs(vf))), alvo = clamp(e.vira) * lim, dg = alvo - S.giro, mx = E.vgiro * dt * (Math.sign(dg) !== Math.sign(S.giro) ? 1.7 : 1);
+  const lim = lerp(E.giro[0], E.giro[1], smoothstep(0, E.giro[2], Math.abs(vf))), alvo = clamp(e.vira, -1, 1) * lim, dg = alvo - S.giro, mx = E.vgiro * dt * (Math.sign(dg) !== Math.sign(S.giro) ? 1.7 : 1);
   S.giro += clamp(dg, -mx, mx);
   // Primeiro as molas: a carga de cada roda decide o atrito
   let soma = 0;

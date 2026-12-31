@@ -48,7 +48,9 @@ export function passoVela(V, dt, lv, f, r) {
   // A retranca abre metade do ângulo do vento, para o lado protegido
   const alvo = clamp((b * RAD) / 2, 0.14, N.abre ?? 1.35) * S.vl;
   S.boma = damp(S.boma ?? alvo, S.pano > 0.15 ? alvo : S.vl * 0.05, Math.sign(alvo) === Math.sign(S.boma || alvo) ? 4 : 2.6, dt);
-  return 0.6 * N.area * va * va * empuxo(b) * S.pano;
+  // Com vento forte a mão folga a corda: a força cresce cada vez menos
+  const F = 0.6 * N.area * va * va * empuxo(b) * S.pano;
+  return F > 0 && N.teto ? N.teto * (1 - Math.exp(-F / N.teto)) : F;
 }
 // O que o vento do lugar permite, em palavras, para o painel
 export function rumoDaVela(b) {
