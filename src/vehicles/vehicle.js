@@ -39,8 +39,10 @@ export class Veiculo {
     this.pe = E.pecas ? { ...o.pe } : null;
     this.velho = !!o.velho;
     this.inv = E.carga ? new Inventory(E.carga, false) : null;
+    if (E.kg) this.inv.kg = E.kg;
     if (this.inv && o.c) this.inv.load(o.c);
     this.dono = null;
+    this.mao = 0; // empurrado a pé
     this.meu = o.meu ? 1 : 0; // feito ou já usado pelo jogador
     this.visto = o.visto || o.meu ? 1 : 0;
     this.vel0 = o.vel || null;
@@ -281,7 +283,7 @@ export class Veiculo {
     }
     if (!this.visto && perto < 13 && this.g.player.ctrl.grounded) this.acha();
     const f = perto > FREEZE + 4;
-    if (this.b.off !== f && (this.firme || !this.dono)) this.b.freeze(f);
+    if (this.b.off !== f && (this.firme || !this.dono) && !this.mao) this.b.freeze(f);
     if (f) return;
     if (this.E.deita) this.inclina(dt);
     _v.set(0, 0, 1).applyQuaternion(G.quaternion);
@@ -423,7 +425,7 @@ export class Veiculo {
     return out.set(x, y, z).applyQuaternion(this.G.quaternion).add(this.G.position);
   }
   save() {
-    const p = this.b.p1, q = this.b.q1, r = (v) => +v.toFixed(3), S = this.S;
+    const A = this.mao ? this.g.veic.apoia(this.k, this.b.p1[0], this.b.p1[2], this.g.veic.giro(this), this.b.p1[1] + 0.3) : null, p = A?.p || this.b.p1, q = A?.q || this.b.q1, r = (v) => +v.toFixed(3), S = this.S;
     return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, ve: S.vela ? 1 : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined, me: this.meu || undefined, vi: this.visto || undefined, vl: this.dono ? [this.lv.x, this.lv.y, this.lv.z].map(r) : undefined };
   }
   remove() {

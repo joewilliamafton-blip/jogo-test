@@ -189,6 +189,11 @@ body.dirigindo .atalhos { visibility: hidden; }
 .painelV .pano.baixo { stroke: rgba(245, 244, 239, .34); stroke-dasharray: 2 4; }
 .painelV .morto { fill: rgba(245, 244, 239, .10); }
 .painelV .morto.mal { fill: rgba(243, 107, 81, .42); }
+.painelV .vaga { fill: rgba(245, 244, 239, .07); stroke: rgba(245, 244, 239, .30); stroke-width: 1; }
+.painelV .vaga.on { fill: var(--sal); stroke: var(--sal); }
+.painelV .cacamba { fill: rgba(245, 244, 239, .10); stroke: var(--sal); stroke-width: 1.800; stroke-linejoin: round; }
+.painelV .monte { fill: rgba(245, 244, 239, .55); }
+.painelV .punho { fill: none; stroke: var(--colete); stroke-width: 4.400; stroke-linecap: round; }
 .painelV .selo { fill: none; stroke: currentColor; color: rgba(245, 244, 239, .30); stroke-width: 1.900; stroke-linecap: round; stroke-linejoin: round; }
 .painelV .selo.on { color: var(--colete); }
 .painelV .selo.mal { color: var(--coral); }

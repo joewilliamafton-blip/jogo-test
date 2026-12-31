@@ -408,7 +408,7 @@ export class UI {
     for (const [i, p] of g.explore.pins.entries()) L.push({ id: 'p' + i, x: p.x, z: p.z, g: 'bandeira', c: 'pino' });
     if (g.bed) L.push({ id: 'b', x: g.bed.x, z: g.bed.z, g: 'casa', c: 'casa' });
     // Veículos que a pessoa conhece
-    for (const v of g.veic.list) if (v.visto && v !== g.veic.dono) L.push({ id: 'v' + v.id, x: v.pos.x, z: v.pos.z, g: SINAL[v.E.tipo], c: 'veic' });
+    for (const v of g.veic.list) if (v.visto && v !== g.veic.usa) L.push({ id: 'v' + v.id, x: v.pos.x, z: v.pos.z, g: SINAL[v.E.tipo], c: 'veic' });
     return L;
   }
 

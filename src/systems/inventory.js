@@ -10,6 +10,7 @@ export class Inventory {
   constructor(n = SLOTS, main = true) {
     this.s = Array(n).fill(null);
     this.main = main;
+    this.kg = 400; // quanto a caixa ou bagagem aguenta
     this.sel = 0;
     this.wear = { cabeca: null, pescoco: null, costas: null };
     this.seen = new Set();
@@ -18,7 +19,7 @@ export class Inventory {
     bus.emit('inv', this);
   }
   get cap() {
-    return this.main ? BASE_CAP + (this.wear.costas ? ITEMS[this.wear.costas].cap : 0) : 400;
+    return this.main ? BASE_CAP + (this.wear.costas ? ITEMS[this.wear.costas].cap : 0) : this.kg;
   }
   weight() {
     let w = 0;

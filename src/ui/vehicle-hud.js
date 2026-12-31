@@ -193,6 +193,33 @@ const PAINEIS = {
       cls(H.freio, 'mal', v.e.freio > 0.5);
     },
   },
+  carrinho: {
+    w: 292, h: 90,
+    html: () => {
+      let q = '';
+      for (let i = 0; i < 12; i++) q += `<rect data-r="q${i}" class="vaga" x="${194 + (i % 6) * 14.500}" y="${15 + (i > 5 ? 14.500 : 0)}" width="11" height="11" rx="2.200"/>`;
+      return `<path class="fundo" d="M14 6H278Q286 6 286 14V76Q286 84 278 84H14Q6 84 6 76V14Q6 6 14 6z"/><path class="linha" d="M16 74H122"/>
+        <g data-r="carro" transform="rotate(0 100 64)"><path data-r="monte" class="monte" d="M41 34.500Q48 25 57 27Q64 17 73 22Q84 21 92 34.500z" transform="translate(0 34.500) scale(1 0) translate(0 -34.500)"/><path class="cacamba" d="M38 34H95L87 55H49z"/><path data-r="fundo" class="monte" d="M38 34H95L87 55H49z" transform="translate(0 55) scale(1 0) translate(0 -55)"/>
+        <path class="patim" d="M100 64L20 43M55 52L50 74M55 60L64 56"/><circle class="patim" cx="100" cy="64" r="9.500"/><circle class="cubo" cx="100" cy="64" r="2.400"/><path class="punho" d="M20 43L31 46"/></g>
+        <text data-r="kg" x="156" y="46" font-size="28" class="num">0</text><text x="156" y="61" font-size="9.500" class="leve">de 160 kg</text>${q}
+        <text data-r="est" x="194" y="58" font-size="11.500" class="esq"></text><text data-r="dica" x="194" y="73" font-size="9.500" class="esq leve"></text>`;
+    },
+    up(H, v, dt, P, g) {
+      const L = g.veic.leva, w = v.inv.weight(), f = clamp(w / v.E.kg), n = v.inv.s.filter(Boolean).length;
+      // De lado, com a roda para a direita: a caçamba inclina junto com a de verdade
+      P.a = damp(P.a ?? 0, v.S.inc / RAD, 14, dt);
+      gira(H.carro, clamp(-P.a - 6, -40, 60), 100, 64);
+      P.f = damp(P.f ?? f, f, 7, dt);
+      escala(H.fundo, clamp(P.f / 0.5), 55);
+      escala(H.monte, clamp((P.f - 0.45) / 0.5), 34.5);
+      txt(H.kg, String(Math.round(w)));
+      cls(H.kg, 'novo', f > 0.92);
+      for (let i = 0; i < 12; i++) cls(H['q' + i], 'on', i < n);
+      txt(H.est, L.tip ? 'Despejando' : !n ? 'Caçamba vazia' : f < 0.25 ? 'Leve' : f < 0.6 ? 'Carregado' : f < 0.95 ? 'Pesado' : 'No limite');
+      txt(H.dica, L.nao || (f < 0.45 ? 'Dá para correr' : f < 0.6 ? 'Só andando' : 'Anda e vira devagar'));
+      cls(H.dica, 'novo', !!L.nao);
+    },
+  },
   treno: {
     w: 262, h: 82,
     html: () => `<path class="fundo" d="M14 6H248Q256 6 256 14V68Q256 76 248 76H14Q6 76 6 68V14Q6 6 14 6z"/>
@@ -245,6 +272,7 @@ const lugar = (e, x, y) => guarda(e, 'l', `${x.toFixed(1)} ${y.toFixed(1)}`, () 
   e.setAttribute('x', x.toFixed(1));
   e.setAttribute('y', y.toFixed(1));
 });
+const escala = (e, k, y) => guarda(e, 's', Math.round(k * 50) / 50, (v) => e.setAttribute('transform', `translate(0 ${y}) scale(1 ${v}) translate(0 ${-y})`));
 export const traco = (e, k) => guarda(e, 't', Math.round(k), (v) => e.setAttribute('stroke-dasharray', `${v} 200`));
 
 // Teclas de cada tipo, mostradas nas primeiras vezes que se dirige
@@ -253,6 +281,7 @@ const TECLAS = {
   pe: 'W dá impulso com o pé, A e D viram, S freia, E desce',
   patinete: 'W dá impulso com o pé, A e D viram, Espaço pula, S freia e recua, E desce',
   pedal: 'W pedala, Shift força, A e D viram, Espaço pula, S freia e recua, Q toca a campainha, E desce',
+  mao: 'W, A, S e D empurram, puxam e viram, Shift corre, clique direito abre a caçamba, F despeja, E solta',
   vela: 'Clique sobe e baixa a vela, A e D viram, Espaço freia, W empurra com os pés, E desce',
 };
 
@@ -271,7 +300,7 @@ export class PainelVeiculo {
     });
   }
   get v() {
-    return this.g.veic.dono;
+    return this.g.veic.usa;
   }
   update(dt) {
     const v = this.v, r = this.root;

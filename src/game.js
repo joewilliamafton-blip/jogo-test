@@ -467,6 +467,7 @@ export class Game {
       P.attack = false;
     } else if (rel.on && (P.jump || P.dodge || P.interact || P.use || P.block || P.view || c.swim)) rel.baixa();
     if (this.veic.dono) return this.veic.controla(I, dt);
+    if (this.veic.mao) return this.veic.leva.controla(I, dt);
     const mx = I.move.x, my = I.move.y, m = Math.hypot(mx, my);
     if (this.sitting && (m > 0.4 || P.jump || P.interact)) {
       this.stand();
@@ -760,7 +761,7 @@ export class Game {
     // Física e personagem
     if (this.surv.tired && c.sprint) c.sprint = false;
     const over = this.inv.weight() / this.inv.cap;
-    c.mul = (over > 0.85 ? lerp(1, 0.82, clamp((over - 0.85) / 0.15)) : 1) * (this.surv.sick > 0 ? 0.9 : 1) * (this.surv.body < -60 ? 0.88 : 1) * (this.surv.tired ? 0.86 : 1);
+    c.mul = (over > 0.85 ? lerp(1, 0.82, clamp((over - 0.85) / 0.15)) : 1) * (this.surv.sick > 0 ? 0.9 : 1) * (this.surv.body < -60 ? 0.88 : 1) * (this.surv.tired ? 0.86 : 1) * this.veic.leva.passo;
     this.caves.update(dt);
     this.phys.stream(c.pos.x, c.pos.z);
     this.phys.step(dt);

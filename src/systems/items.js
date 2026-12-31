@@ -245,6 +245,7 @@ export const BUILDS = {
   treno: { veic: 1, name: 'Trenó', desc: 'Patins de madeira com sola de ferro. Voa na neve e no gelo; na terra e na areia arrasta quase parado.', need: [['tabua', 5], ['galhoG', 4], ['corda', 4], ['lingote', 2]], r: 0.9, slope: 1, hp: 200 },
   patinete: { veic: 1, name: 'Patinete de madeira', desc: 'Empurre com o pé e deixe rolar. Deita na curva, pula raiz e vai nas costas quando o caminho aperta.', need: [['tabua', 3], ['galhoG', 2], ['corda', 1], ['rolamento', 2]], r: 0.7, slope: 1, hp: 140 },
   bicicleta: { veic: 1, name: 'Bicicleta de bambu', desc: 'Quadro de bambu amarrado com fibra e resina, transmissão de couro. É o jeito mais rápido de andar sem motor. O cesto leva 6 pilhas.', need: [['bambu', 8], ['couro', 4], ['corda', 4], ['resina', 4], ['rolamento', 4], ['correia', 1]], r: 0.9, slope: 1, hp: 220 },
+  carrinho: { veic: 1, name: 'Carrinho de mão', desc: 'Leva 160 quilos em 12 pilhas, empurrado a pé. Serve de caixa durante a obra e despeja tudo de uma vez.', need: [['tabua', 5], ['galhoG', 4], ['corda', 2], ['lingote', 1]], r: 0.8, slope: 1, hp: 180 },
   velejador: { veic: 1, name: 'Carro a vela', desc: 'Três rodas de tábua e uma vela de retalhos. Com vento de lado voa na praia e no deserto. O cesto leva 8 pilhas.', need: [['bambu', 12], ['tabua', 6], ['corda', 8], ['tecido|couro', 8], ['rolamento', 4]], r: 1.5, slope: 1, hp: 320 },
 };
 for (const k in BUILDS) BUILDS[k].id = k;

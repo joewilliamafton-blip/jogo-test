@@ -1,6 +1,6 @@
 // Vela, mastro e carro a vela: três rodas de tábua, viga de bambu, assento baixo e uma vela com talas de bambu.
 import { Geo } from '../utils/geo.js';
-import { L, COR, FIBRA, CLARA, TAU, HALF, srgb, mix, cl, ss, cx, barra, tubo, eixo, anel, parafuso, amarra, corda, prancha, perfil, vara, junta, rodaPau, rolo, cesto } from './kit.js';
+import { L, COR, CLARA, HALF, srgb, mix, cl, ss, cx, barra, tubo, eixo, parafuso, amarra, corda, perfil, vara, junta, rodaPau, cesto } from './kit.js';
 
 const RETALHO = [srgb(0xcdbb90), srgb(0xb99a63), srgb(0xd8cba8), srgb(0xa88655), srgb(0xc2ab7c)], VERMELHA = srgb(0x9a3d2a);
 
@@ -19,7 +19,7 @@ export function velaTala(V) {
         // Entre as talas o pano faz barriga
         p[0] += 0.028 * Math.sin(Math.PI * b) * Math.sin(Math.PI * cl(u * 0.94 + 0.03));
         return p;
-      }, { two: true, rect: [u0 * V.b * 1.3, v0 * V.h * 1.3, u1 * V.b * 1.3, v1 * V.h * 1.3], ao: (a, b) => 0.82 + 0.18 * Math.sin(Math.PI * b) });
+      }, { two: true, rect: [u0 * V.b * 3.4, v0 * V.h * 3.4, u1 * V.b * 3.4, v1 * V.h * 3.4], ao: (a, b) => 0.82 + 0.18 * Math.sin(Math.PI * b) });
     }
   }
   // Talas de bambu com ilhoses de corda no mastro
@@ -37,12 +37,10 @@ export function velaTala(V) {
     }
   }
   // Remendo costurado e bainha de corda na borda livre
-  const R = P(0.56, 0.30);
   g.set(srgb(0x7d7a58), L.CLOTH, 1).sheet(4, 4, (a, b) => {
     const u = 0.50 + a * 0.13, v = 0.24 + b * 0.10, p = P(u, v);
     return [p[0] + 0.028 * Math.sin(Math.PI * cl(((v * n) % 1))) * Math.sin(Math.PI * cl(u * 0.94 + 0.03)) + 0.004, p[1], p[2]];
   }, { two: true, rect: [0, 0, 1, 1] });
-  void R;
   g.set(COR.corda, L.ROPE, 1).tube(Array.from({ length: n * 3 + 1 }, (_, i) => P(1, i / (n * 3))), 0.007, 5, { us: 0.5, vs: 7 });
   g.set(COR.corda, L.ROPE, 1).tube(Array.from({ length: 9 }, (_, i) => P(i / 8, 0)), 0.006, 5, { us: 0.5, vs: 7 });
   return g;
@@ -192,4 +190,3 @@ export function escota() {
   g.set(COR.corda, L.ROPE, 1).tube([[0, 0, 0], [0, 0.5, 0], [0, 1, 0]], 0.0062, 6, { us: 0.5, vs: 12 });
   return g;
 }
-export { FIBRA, TAU, tubo, anel, prancha, rolo };

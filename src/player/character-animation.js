@@ -157,6 +157,9 @@ export class Animator {
     this.airK = 0;
     this.swimK = 0;
     this.poseK = 0;
+    this.maos = null; // só as mãos presas a algo (varais do carrinho): { L, R, f, k, peso } no referencial dos pés
+    this.maosV = null;
+    this.maosK = 0;
     this.mix = 1; // passagem de uma postura para outra
     this.prev = null;
     this.mute = false; // figurante: não deixa pegada nem som de passo
@@ -375,6 +378,9 @@ export class Animator {
     this.swimK = damp(this.swimK, c.swim && !c.climb ? 1 : 0, 6, dt);
     this.poseK = clamp(this.poseK + (this.pose ? dt : -dt) / (this.pose?.free ? 0.7 : 0.55));
     const pk = smoothstep(0, 1, this.poseK), PO = this.pose || this.lastPose;
+    if (this.maos) this.maosV = this.maos;
+    this.maosK = damp(this.maosK, this.maos ? this.maos.k : 0, 16, dt);
+    const mo = this.maosK > 0.004 ? this.maosK : 0;
     if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / this.mixT);
     const mk = smoothstep(0, 1, this.mix), PA = mk < 1 ? this.prev : null, mx = (k, i) => (PA ? lerp(PA[k][i], PO[k][i], mk) : PO[k][i]);
     const rest = (P) => (P.free && !P.olha ? 1 : 0), lying = this.pose ? (PA ? lerp(rest(PA), rest(PO), mk) : rest(PO)) : 0; // 1: a cabeça descansa com o corpo
@@ -601,6 +607,7 @@ export class Animator {
 
     // Monta hierarquia
     rig.t[B.hips].set(hx, hy, hz);
+    if (mo) bodyPitch += mo * (0.035 + 0.13 * (this.maosV.peso || 0)); // carga pesada: o corpo se joga para a frente
     rig.l[B.hips].setFromEuler(_e.set(hp + bodyPitch, hyaw, hr, 'YXZ'));
     rig.l[B.spine].setFromEuler(_e.set(sp * 0.45, sw * 0.42, sr * 0.45, 'YXZ'));
     const br = Math.sin(this.breath) * lerp(0.010, 0.026, this.effort);
@@ -786,6 +793,14 @@ export class Animator {
         const e = PO.elbow;
         A.pole.lerp((e ? _g.set(s * e[0], e[1], e[2]) : _g.set(s * 0.8, -0.4, -0.5)).applyQuaternion(_qc), pk);
       }
+      if (mo) {
+        const M = this.maosV;
+        target(s > 0 ? M.L : M.R, A, _qI, _v0, _b, _q2);
+        A.W.lerp(_b, mo);
+        A.Q.slerp(_q2, 1);
+        hw = Math.max(hw, mo);
+        A.pole.lerp(_g.set(s * 0.55, -0.25, -0.8).applyQuaternion(_qc), mo);
+      }
       if (c.climb) {
         const t = c.climb.t, wall = c.climb.to, X = wall.x - root.x, Z = wall.z - root.z, lz = X * sy + Z * cy, ty = wall.y - root.y, r = smoothstep(0, 0.16, t) * (1 - smoothstep(0.72, 0.95, t));
         _b.set(s * 0.2, ty + 0.03, Math.max(0.12, lz - 0.16));
@@ -877,6 +892,7 @@ export class Animator {
       let want = lerp(0.28, 0.72, run) + this.swimK * -0.1;
       if (pk > 0 && PO?.f !== undefined) want = lerp(want, PO.f, pk);
       if (pk > 0 && PO?.dedos) want = lerp(want, PO.dedos[s > 0 ? 'L' : 'R'], pk);
+      if (mo) want = lerp(want, this.maosV.f, mo);
       if (cw > 0.05 && C) {
         const v2 = buf[Rr ? CH.FR : CH.FL];
         if (v2 >= 0) want = lerp(want, v2, cw);

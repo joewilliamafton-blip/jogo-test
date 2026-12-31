@@ -8,6 +8,7 @@ import { ITEMS, BUILDS } from '../systems/items.js';
 import { VEIC } from './specs.js';
 import { Veiculo, parado } from './vehicle.js';
 import { pose } from './poses.js';
+import { Empurra } from './handcart.js';
 
 // Nome curto com o artigo certo: o jipe, a bicicleta
 const oCurto = (E) => `${E.fem ? 'a' : 'o'} ${E.curto.toLowerCase()}`, noCurto = (E) => `${E.fem ? 'na' : 'no'} ${E.curto.toLowerCase()}`;
@@ -20,6 +21,8 @@ export class Veiculos {
     this.g = g;
     this.list = [];
     this.dono = null; // veículo que o jogador está dirigindo
+    this.mao = null; // carrinho que ele empurra a pé
+    this.leva = new Empurra(this);
     this.n = 0;
     this.M = new Matrix4();
     this.M0 = new Matrix4();
@@ -32,7 +35,16 @@ export class Veiculos {
     g.phys.pre.push((dt) => {
       for (const v of this.list) if (!v.firme && !v.b.off) v.passo(dt);
     });
-    bus.on('die', () => this.dono && this.desce({ ja: true }));
+    bus.on('die', () => this.larga());
+  }
+  // O que o jogador está usando, montado ou empurrando
+  get usa() {
+    return this.dono || this.mao;
+  }
+  // Solta o que estiver usando, sem conversa
+  larga() {
+    if (this.dono) this.desce({ ja: true });
+    this.leva.larga({ ja: true });
   }
   cria(k, x, y, z, yaw = 0, o = {}) {
     const v = new Veiculo(this.g, k, { ...o, id: o.id ?? `${k}${++this.n}`, p: [x, y, z], yaw });
@@ -60,7 +72,7 @@ export class Veiculos {
     return null;
   }
   remove(v) {
-    if (this.dono === v) this.desce({ ja: true });
+    if (this.usa === v) this.larga();
     this.list.splice(this.list.indexOf(v), 1);
     v.remove();
   }
@@ -79,7 +91,7 @@ export class Veiculos {
   // ---- Subir e descer ----
   monta(v, ja) {
     const g = this.g, P = g.player, c = P.ctrl;
-    if (this.dono || g.dead || g.cine) return false;
+    if (this.usa || g.dead || g.cine) return false;
     if (v.tomba) return v.avisa('Está tombado. Desvire primeiro.');
     if (v.hp <= 0 && !v.E.motor) return v.avisa(`${v.E.nome} está quebrado. Conserte antes de usar.`);
     g.stand();
@@ -230,7 +242,7 @@ export class Veiculos {
   // ---- Quadro: roda entre a física e o personagem ----
   frame(dt) {
     const g = this.g, c = g.player.ctrl;
-    for (const v of this.list) v.frame(dt, this.dono === v ? 0 : Math.hypot(v.pos.x - c.pos.x, v.pos.z - c.pos.z));
+    for (const v of this.list) v.frame(dt, this.usa === v ? 0 : Math.hypot(v.pos.x - c.pos.x, v.pos.z - c.pos.z));
     this.farois();
     const v = this.dono;
     if (!v) return;
@@ -331,7 +343,7 @@ export class Veiculos {
   // ---- Oferta de ações em volta ----
   provide(p, add) {
     const g = this.g;
-    if (this.dono) return;
+    if (this.usa) return;
     for (const v of this.list) {
       const d = Math.hypot(v.pos.x - p.x, v.pos.z - p.z);
       if (d > 6) continue;
@@ -354,7 +366,8 @@ export class Veiculos {
         const tem = Object.keys(E.pecas).find((k) => (v.pe[k] || 0) < E.pecas[k].n && g.inv.count(k) > 0);
         add({ ...em(E.capo), text: tem ? `Instalar ${ITEMS[tem].name.toLowerCase()}` : `Consertar ${oCurto(E)} (faltam ${v.falta} peças)`, item: tem, pr: 0.25, fn: () => this.instala(v, tem) });
       } else if (v.hp < E.hp * 0.75) add({ ...em(E.capo || [0, 0.3, 0.8, 1.6]), text: v.hp <= 0 ? `Consertar ${E.curto.toLowerCase()}` : `Reparar (${Math.round((v.hp / E.hp) * 100)}%)`, pr: 0.12, fn: () => this.repara(v) });
-      if (!v.falta && (v.hp > 0 || E.motor)) add({ ...em(E.entra), text: E.motor ? `Dirigir ${oCurto(E)}` : `${E.em ? 'Subir' : 'Sentar'} ${noCurto(E)}`, pr: 0.2, fn: () => this.monta(v) });
+      if (E.comando === 'mao') v.hp > 0 && add({ ...em(E.entra), text: `Pegar ${oCurto(E)}`, pr: 0.2, fn: () => this.leva.chega(v) });
+      else if (!v.falta && (v.hp > 0 || E.motor)) add({ ...em(E.entra), text: E.motor ? `Dirigir ${oCurto(E)}` : `${E.em ? 'Subir' : 'Sentar'} ${noCurto(E)}`, pr: 0.2, fn: () => this.monta(v) });
       if (E.motor && E.bocal && v.S.gas < E.motor.tanque - 1 && !v.falta) {
         const tem = g.inv.count('gasolina') > 0;
         add({ ...em(E.bocal), text: tem ? 'Abastecer' : `Tanque: ${Math.round(v.S.gas)} L`, item: tem ? 'gasolina' : undefined, off: tem ? '' : 'Precisa de um galão de combustível', pr: 0.05, fn: () => this.abastece(v) });
@@ -474,7 +487,7 @@ export class Veiculos {
     return { n: this.n, l: this.list.map((v) => v.save()), m: this.dono?.id, pl: [...this.postos], di: [...this.sabe] };
   }
   load(d) {
-    if (this.dono) this.desce({ ja: true });
+    this.larga();
     for (const v of [...this.list]) this.remove(v);
     this.n = num(d?.n, 0, 0, 1e6);
     this.postos = new Set(list(d?.pl).filter((k) => typeof k === 'string'));

@@ -1,6 +1,6 @@
 // Ficha de cada veículo: medidas, física, assento e peças. Material e descrição ficam em BUILDS (items.js). Tudo no referencial do veículo: +z é a frente, +x a esquerda, origem no chão.
 import { JIPE, ROLIMA, TRENO } from './models-land.js';
-import { PATIN, BICI } from './models-prim.js';
+import { PATIN, BICI, CARRIN } from './models-prim.js';
 import { VELEJ } from './models-vela.js';
 
 // Chão: atrito e resistência a rolar (fração do peso)
@@ -80,6 +80,17 @@ export const VEIC = {
     assento: [0, 0.355, -0.25], saida: [[1.35, 0, -0.1], [-1.35, 0, -0.1], [0, 0, -1.7], [0, 0, 2.0]], entra: [0, 0.5, -0.2, 1.9], mala: [0, 0.6, -1.05, 1.1],
     rastro: { amassa: [[1.1, 0.4], [-0.75, 0.95]], passo: 0.3, marca: 8, fundo: 0.8, po: 0.6 },
     cam: { alt: 1.35, dist: 5.6, olho: -0.05 }, som: 'velejador',
+  },
+  carrinho: {
+    nome: 'Carrinho de mão', curto: 'Carrinho', tipo: 'terra', hud: 'carrinho', comando: 'mao',
+    massa: 17, piloto: 0, cm: [0, 0.30, 0.10], raio: [0.34, 0.50, 0.32], hp: 180, bate: 1.1, carga: 12, kg: 160,
+    caixas: [[0, 0.43, 0.10, 0.23, 0.12, 0.37], [0, 0.17, -0.26, 0.26, 0.15, 0.04]],
+    contatos: apoios(0.06, CARRIN.eixo, 0.25, CARRIN.pe - 0.045),
+    r: CARRIN.r, curso: 0.05, mola: 15000, amort: 560, kap: 0.6, resist: 2.2, extra: 0.02, giro: [0, 0, 10], vgiro: 1, freio: 5, arrasto: 0.3, macio: 0.3,
+    vau: 0.42, dica: 'Pegue pelos varais e empurre. Leva 160 quilos, e quanto mais cheio, mais devagar e mais difícil de virar.',
+    assento: [0, 0, 0], saida: [[0, 0, -1]], entra: [0, 0.55, -0.90, 1.35], mala: [0, 0.6, 0.20, 1.5],
+    rastro: { amassa: [[0.64, 0.24]], passo: 0.22, marca: 8, fundo: 0.8, po: 0.25 },
+    cam: { alt: 1.4, dist: 3.8 }, som: 'madeira',
   },
   jipe: {
     nome: 'Jipe da expedição', curto: 'Jipe', tipo: 'terra', hud: 'jipe',

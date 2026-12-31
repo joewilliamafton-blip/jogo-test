@@ -1,7 +1,7 @@
 // Peças que se mexem em cada veículo primitivo: pedais, freios, vela, cordas e descanso. Chamado a cada quadro depois das rodas.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { clamp, damp } from '../utils/math.js';
-import { BICI, CARRIN } from './models-prim.js';
+import { BICI } from './models-prim.js';
 import { VELEJ } from './models-vela.js';
 
 const _m = new Matrix4(), _q = new Quaternion(), _a = new Vector3(), _b = new Vector3(), _d = new Vector3(), _s = new Vector3(1, 1, 1), _Y = new Vector3(0, 1, 0);
@@ -77,4 +77,3 @@ export const ANIMA = {
     for (let i = 1; i <= 3; i++) mostra(V, V.partes['carga' + i], n === i);
   },
 };
-void CARRIN;

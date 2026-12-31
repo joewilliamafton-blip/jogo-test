@@ -6,7 +6,7 @@ import { clamp, damp, lerp } from '../utils/math.js';
 const RAD = Math.PI / 180, _w = new Vector3();
 // Vento de verdade, em m/s, no lugar do veículo. A mata fechada segura boa parte dele
 export function vento(g, x, z, out = _w) {
-  const w = U.uWind.value, s = (3.4 + 8.4 * clamp((g.weather.wind || 0) / 0.62, 0, 1.7)) * (1 - 0.6 * clamp(g.world.forestAt?.(x, z) || 0));
+  const w = U.uWind.value, s = (4.6 + 7.8 * clamp((g.weather.wind || 0) / 0.62, 0, 1.7)) * (1 - 0.6 * clamp(g.world.forestAt?.(x, z) || 0));
   return out.set(w.x * s, 0, w.y * s);
 }
 // Força para a frente conforme o ângulo entre a proa e a origem do vento (graus): de proa o pano só bate

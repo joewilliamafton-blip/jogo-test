@@ -19,6 +19,7 @@ const GUIA = {
   patinete: { attack: ['impulso', 'Dar impulso com o pé'], block: ['freio', 'Frear'], jump: ['pular', 'Pular'] },
   pedal: { attack: ['pedal', 'Pedalar com força'], block: ['freio', 'Frear'], jump: ['pular', 'Pular'], dodge: ['sino', 'Tocar a campainha'] },
   vela: { attack: ['vela', 'Subir ou baixar a vela'], block: ['freio', 'Frear'] },
+  mao: { block: ['caixa', 'Abrir a caçamba'], use: ['despejar', 'Despejar a carga'] },
 };
 const DEAD = 0.13;
 
@@ -336,12 +337,13 @@ export class Touch {
       this.fit();
     }
     if (touch) {
-      const D = g.veic.dono, V = D && GUIA[D.E.comando || (D.E.motor ? 'motor' : 'pe')];
+      const D = g.veic.usa, V = D && GUIA[D.E.comando || (D.E.motor ? 'motor' : 'pe')];
       if (this.dir !== V) {
         this.dir = V;
         for (const [a, , , , , l] of BT) this.b[a].setAttribute('aria-label', V?.[a]?.[1] || l);
       }
-      cls(this.b.sprint, 'nada', !!D);
+      cls(this.b.sprint, 'nada', !!g.veic.dono);
+      cls(this.b.sprint, 'on', g.run);
       if (V) {
         const S = D.S, on = { attack: D.E.vela && S.vela, use: D.E.motor ? S.farol : S.ancora, jump: D.e.mao };
         for (const [a] of BT) {
@@ -375,7 +377,7 @@ export class Touch {
       }
     }
     // Avisos de interação
-    const D = g.veic.dono, a = D ? { text: D.descer || 'Descer', off: !!D.preso } : g.sitting ? { text: 'Levantar' } : g.busy || B ? null : g.inter.cur, b = D || g.sitting || g.busy || B ? null : g.inter.alt;
+    const D = g.veic.usa, a = D ? { text: D.mao ? 'Soltar o carrinho' : D.descer || 'Descer', off: !!D.preso } : g.sitting ? { text: 'Levantar' } : g.busy || B ? null : g.inter.cur, b = D || g.sitting || g.busy || B ? null : g.inter.alt;
     this.show(this.p1, a, D ? 'descer' : 'mao', touch);
     this.show(this.p2, b, 'usar', touch);
     if (B) {

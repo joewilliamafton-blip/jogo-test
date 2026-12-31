@@ -160,7 +160,7 @@ export function restore(g, d) {
   g.dead = null;
   g.fish.stop(true);
   g.build.cancel(true);
-  if (g.veic.dono) g.veic.desce({ ja: true });
+  g.veic.larga();
   g.player.anim.setPose(null);
   g.free();
   const T = g.time, lost = [];

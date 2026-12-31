@@ -570,6 +570,8 @@ export class Casa {
     if (this.cxT !== g.t) {
       this.cxT = g.t;
       this.cxL = this.obra.list.filter((b) => b.inv && !b.leva && Math.hypot(b.x - p.x, b.z - p.z) < 12 && Math.abs(b.y - p.y) < 6);
+      // Bagagem de veículo parado por perto também serve: carrinho de mão, jipe
+      for (const v of g.veic.list) if (v.inv && Math.hypot(v.pos.x - p.x, v.pos.z - p.z) < 12 && Math.abs(v.pos.y - p.y) < 6) this.cxL.push(v);
     }
     return this.cxL;
   }

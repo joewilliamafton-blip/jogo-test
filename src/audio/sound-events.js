@@ -44,6 +44,10 @@ const VEICULO = {
     A.play('velaEnche', at(e, 5, 130, { v: 0.4 + 0.7 * e.f, rate: 1.18, cd: 0.6 }));
     A.play('tabua', at(e, 4, 80, { v: 0.5 + 0.5 * e.f, rate: 0.8, delay: 0.22 }));
   },
+  despeja: (e, A) => {
+    A.play('caiMadeira', at(e, 3.4, 80, { v: 0.9 }));
+    A.play('madeiraBate', at(e, 3.4, 80, { v: 0.5, rate: 1.1, delay: 0.12 }));
+  },
   desvira: (e, A, bate) => A.play(bate, at(e, 4, 90, { v: 0.6, delay: 0.25 })),
   peca: (e, A) => A.play('instala', at(e, 3, 50, { wait: 0.4 })),
   conserta: (e, A) => A.play('conserta', at(e, 4, 110, { wait: 0.4 })),
