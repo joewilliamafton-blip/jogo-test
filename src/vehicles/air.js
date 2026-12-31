@@ -2,7 +2,7 @@
 // Balão: ar quente levanta, o vento de cada altura leva. Ultraleve: a mesma asa com motor, hélice e rodas.
 import { Euler, Quaternion, Vector3 } from 'three';
 import { bus } from '../utils/events.js';
-import { clamp, damp, lerp } from '../utils/math.js';
+import { approach, clamp, damp, lerp } from '../utils/math.js';
 import { smoothstep } from '../utils/noise.js';
 import { GROUP } from '../physics/physics-world.js';
 import { ares, ventoAlto, GIRO } from './ares.js';
@@ -23,7 +23,11 @@ export function asas(V, modo) {
 // Alguém pegou o comando
 export function embarca(V) {
   const S = V.S;
-  if (V.E.comando !== 'balao') S.rumo = undefined;
+  if (V.E.comando === 'balao') {
+    if (!lenhaDe(V)) V.avisa('Sem lenha não há voo. Ponha lenha na bagagem do cesto ou leve na mochila.');
+    return;
+  }
+  S.rumo = undefined;
   S.quer = undefined;
   S.fi = S.deita = S.estol = S.semChao = S.demais = S.empina = S.ped = S.voaT = 0;
   S.carga = 1;
@@ -405,20 +409,53 @@ function ultraleve(V, dt) {
 }
 
 // ---- Balão ----
+// O que queima no fogareiro e quanto rende, em paus de lenha. Primeiro o que está no cesto, depois o da mochila
+const QUEIMA = [['madeira', 1], ['galhoG', 0.45], ['galho', 0.27]];
+export function lenhaDe(V) {
+  let n = V.S.gas;
+  for (const [id, k] of QUEIMA) n += (V.inv.count(id) + (V.dono ? V.g.inv.count(id) : 0)) * k;
+  return n;
+}
+function lenha(V) {
+  const S = V.S;
+  if (S.gas > 0) return true;
+  for (const [id, k] of QUEIMA) for (const I of [V.inv, V.g.inv]) if (I.take(id, 1)) {
+    S.gas = k;
+    return true;
+  }
+  return false;
+}
+// Quanto de ar cabe com este calor
+export const cheioDe = (q) => clamp((q - 0.05) / 0.30);
+// Ar quente: o fogo enche; o frio, a chuva, o rasgo e a tampa aberta esvaziam. Vale também estacionado
+export function calor(V, dt) {
+  const { S, e, g, E } = V, B = E.balao, dono = !!V.dono, quer = dono && e.forte, tem = quer && lenha(V);
+  if (quer && !tem && !S.semLenha) V.avisa('Acabou a lenha');
+  S.semLenha = quer && !tem;
+  S.fogo = damp(S.fogo, tem ? 1 : 0, tem ? 4 : 2.4, dt);
+  if (tem) S.gas = Math.max(0, S.gas - B.gasto * dt);
+  // Vazio e solto, o balão abre a tampa: desce e murcha onde está. Amarrado, só esfria devagar
+  S.abre = damp(S.abre, dono ? (e.freio ? 1 : 0) : S.ancora ? 0 : 1, 5, dt);
+  const perde = (0.35 + 0.65 * S.quente) * B.esfria * (1 + 0.8 * (g.weather.rain || 0)) * (1 + 1.6 * (1 - V.hp / E.hp));
+  S.quente = clamp(S.quente + (S.fogo * B.esquenta - perde - S.abre * B.solta) * dt);
+  // O pano leva um tempo para encher e para murchar. No ar ele nunca deita: na descida, o vento de baixo segura a forma
+  // como num paraquedas, e a queda de um balão frio machuca, mas não mata
+  const noAr = S.voa && S.empe > 0.5;
+  S.cheio = approach(S.cheio, Math.max(cheioDe(S.quente), noAr ? 0.80 : 0), 0.16 * dt);
+  S.empe = damp(S.empe, noAr ? 1 : smoothstep(0.62, 1, S.cheio), 1.3, dt);
+}
 function balao(V, dt) {
   const { rb, E, g, e, S } = V, B = E.balao, p = rb.translation(), lv = rb.linvel(), M = V.massa, dono = !!V.dono;
   S.ar3 ??= new Vector3();
-  S.quente = S.quente ?? 0;
+  if (S.rumo === undefined) {
+    const q = rb.rotation();
+    _f.set(0, 0, 1).applyQuaternion(_q.set(q.x, q.y, q.z, q.w));
+    S.rumo = Math.atan2(_f.x, _f.z);
+  }
   const H = chao(V, p, 0.6), alt = altura(V, p, H);
-  // Fogo: só queima com lenha e enquanto alguém alimenta
-  S.fogo = damp(S.fogo || 0, dono && e.forte && S.gas > 0 ? 1 : 0, 5, dt);
-  if (S.fogo > 0.05) S.gas = Math.max(0, S.gas - B.gasto * S.fogo * dt);
-  S.abre = damp(S.abre || 0, dono && e.freio ? 1 : 0, 6, dt);
-  S.quente = clamp(S.quente + (S.fogo * B.esquenta - (0.35 + 0.65 * S.quente) * B.esfria - S.abre * B.solta) * dt, 0, 1);
-  // Encher: deitado no chão, enche de lado e depois fica em pé
-  S.cheio = clamp((S.quente - 0.05) / 0.30);
-  S.empe = damp(S.empe ?? 0, smoothstep(0.62, 1, S.cheio), 1.3, dt);
-  const chega = clamp((S.quente - 0.36) / 0.10), acima = M * G * (S.quente / B.empata) * chega;
+  calor(V, dt);
+  V.bolha.setEnabled(S.empe > 0.9 && alt > 0.8);
+  const acima = M * G * (S.quente / B.empata) * S.empe;
   ventoAlto(g, p.x, p.z, alt, S.ar3);
   const solto = !S.ancora, pega = smoothstep(0.1, 1.6, alt) * S.empe, m2 = M * B.inercia;
   // Empuxo menos o peso; o ar em volta do balão também precisa ser empurrado, por isso ele responde devagar
@@ -426,7 +463,7 @@ function balao(V, dt) {
   im.x = im.z = 0;
   im.y = (fy * dt * M) / m2 + M * G * dt * (1 - M / m2) * S.empe;
   // Remos de pano: um empurrão pequeno para onde se olha
-  const rumo = S.rumo ??= 0, quer = dono ? clamp(Math.hypot(e.vira, e.acel)) : 0, cansa = quer > 0.2 && S.empe > 0.9 && alt > 0.5 && !g.surv.tired && g.surv.spend(B.custo * dt, 0.4);
+  const rumo = S.rumo, quer = dono ? clamp(Math.hypot(e.vira, e.acel)) : 0, cansa = quer > 0.2 && S.empe > 0.9 && alt > 0.5 && !g.surv.tired && g.surv.spend(B.custo * dt, 0.4);
   S.rema = damp(S.rema || 0, cansa ? quer : 0, 5, dt);
   const dir = dono ? S.mira ?? rumo : rumo, wx = S.ar3.x + Math.sin(dir) * B.rema * S.rema, wz = S.ar3.z + Math.cos(dir) * B.rema * S.rema, k = 1 - Math.exp(-0.42 * pega * dt);
   im.x += (wx - lv.x) * k * M;
@@ -442,6 +479,7 @@ function balao(V, dt) {
     S.estica = clamp((D - B.corda + 1.5) / 2);
   }
   rb.applyImpulse(im, true);
+  S.sacode = damp(S.sacode || 0, Math.hypot(wx - lv.x, wz - lv.z) * pega, 2, dt);
   // Balança para trás quando o vento puxa e volta ao prumo; gira devagar sozinho
   const ax = (wx - lv.x) * pega * 0.035, az = (wz - lv.z) * pega * 0.035, sr = Math.sin(rumo), cr = Math.cos(rumo);
   S.giraB = damp(S.giraB || 0, solto && alt > 1 ? Math.sin((V.tb = (V.tb || 0) + dt) * 0.11) * 0.07 : 0, 0.6, dt);
@@ -480,10 +518,11 @@ export function amarraBalao(V) {
     V.evento('ancora', { on: false });
     return true;
   }
-  const y = g.floorY(p.x, p.z), a = p.y - y;
-  if (nivel(g, p.x, p.z) > y + 0.1) return V.avisa('Não dá para amarrar em cima da água');
+  // A estaca entra no chão um passo atrás do cesto
+  const q = V.pt(0, 0, -1.25, _w), y = g.world.heightAt(q.x, q.z), a = p.y - y;
+  if (nivel(g, q.x, q.z) > y + 0.1) return V.avisa('Não dá para amarrar em cima da água');
   if (a > E.balao.corda - 1) return V.avisa(`Alto demais: a corda só alcança ${E.balao.corda} metros`);
-  S.ancora = { x: p.x, y, z: p.z };
+  S.ancora = { x: q.x, y, z: q.z };
   V.evento('ancora', { on: true });
   return true;
 }

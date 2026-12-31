@@ -158,7 +158,7 @@ export class Veiculos {
     if (!v) return false;
     const P = g.player, c = P.ctrl, vel = v.rb.linvel(), sp = Math.hypot(vel.x, vel.y, vel.z);
     if (!o.ja && !o.cai && sp > 9 && v.E.tipo === 'terra') return v.avisa('Rápido demais para descer. Freie primeiro.');
-    if (!o.ja && !o.cai && v.E.tipo === 'ar' && v.S.voa && v.S.alt > 1.4) return v.avisa(v.E.comando === 'balao' ? 'Alto demais para sair. Deixe esfriar e pouse primeiro.' : 'Alto demais para sair. Pouse primeiro.');
+    if (!o.ja && !o.cai && v.noAlto) return v.avisa(v.E.comando === 'balao' ? 'Alto demais para sair. Deixe esfriar e pouse primeiro.' : 'Alto demais para sair. Pouse primeiro.');
     const q = v.barco ? this.beira.desembarca(v) : this.saida(v, o);
     this.dono = null;
     v.dono = null;
@@ -316,17 +316,18 @@ export class Veiculos {
     this.farois();
     const v = this.dono;
     if (!v) return;
-    this.t = Math.min(1, this.t + dt / 0.5);
+    this.t = Math.min(1, this.t + dt / (v.E.pulo ? 0.8 : 0.5));
     const G = v.G, u = smoothstep(0, 1, this.t);
     pose(v);
     const A = v.lugar || v.E.assento; // pendurado na asa, o corpo se desloca para comandar
     // Assento: acompanha a inclinação inteira do veículo
     this.M.compose(G.position, G.quaternion, _one).multiply(_mt.makeTranslation(A[0], A[1], A[2]));
+    if (v.giroP) this.M.multiply(_mt.makeRotationY(v.giroP)); // no cesto, a pessoa se vira para onde olha
     if (u < 1) {
       this.M0.decompose(_p, _q, _s);
       this.M.decompose(_a, _q2, _s);
       _p.lerp(_a, u);
-      _p.y += Math.sin(u * Math.PI) * 0.22;
+      _p.y += Math.sin(u * Math.PI) * (v.E.pulo ?? 0.22);
       this.M.compose(_p, _q.slerp(_q2, u), _one);
     }
     const yaw = this.giro(v), l = v.rb.linvel();
@@ -336,7 +337,7 @@ export class Veiculos {
     c.view.copy(_p);
     c.vel.set(l.x, l.y, l.z);
     c.speed = 0;
-    c.yaw = c.yaw0 = c.viewYaw = yaw;
+    c.yaw = c.yaw0 = c.viewYaw = yaw + (v.giroP || 0);
     c.grounded = true;
     c.swim = c.under = c.low = false;
     c.depth = -9;
@@ -347,7 +348,7 @@ export class Veiculos {
     this.rumo = yaw;
     cam.yaw += dy;
     this.livre = cam.free > 0.84 ? 1.4 : Math.max(0, this.livre - dt);
-    if (!this.livre && Math.abs(v.S.v) > 1.2) {
+    if (!this.livre && Math.abs(v.S.v) > 1.2 && !v.E.balao) {
       const alvo = yaw + Math.PI + (v.S.v < -1.2 && !cam.first ? Math.PI : 0), k = 1 - Math.exp(-(cam.first ? 3.4 : 2.2) * dt);
       cam.yaw += angDiff(cam.yaw, alvo) * k;
       cam.pitch = lerp(cam.pitch, cam.first ? (v.E.cam.olho ?? -0.1) : -0.2, k * 0.7);
@@ -359,6 +360,10 @@ export class Veiculos {
     const L = this.luzes, g = this.g, c = g.player.ctrl.pos;
     L.length = 0;
     for (const v of this.list) {
+      if (v.E.balao && v.S.fogo > 0.03 && Math.hypot(v.pos.x - c.x, v.pos.z - c.z) < 90) {
+        const p = v.pt(0, 2.95, 0, _p), k = v.S.fogo * (0.86 + 0.14 * Math.sin(g.t * 13 + Math.sin(g.t * 7.3) * 2));
+        L.push({ x: p.x, y: p.y, z: p.z, r: 15, c: [3.4 * k, 1.62 * k, 0.58 * k] });
+      }
       if (!v.E.farol || !v.aceso || Math.hypot(v.pos.x - c.x, v.pos.z - c.z) > 60) continue;
       for (const [z, y, r, k] of v.E.farol) {
         const p = v.pt(0, 0.9, z, _p), s = p.y - g.floorY(p.x, p.z);
@@ -444,7 +449,7 @@ export class Veiculos {
         const tem = g.inv.count('gasolina') > 0;
         add({ ...em(E.bocal), text: tem ? 'Abastecer' : `Tanque: ${Math.round(v.S.gas)} L`, item: tem ? 'gasolina' : undefined, off: tem ? '' : 'Precisa de um galão de combustível', pr: 0.05, fn: () => this.abastece(v) });
       }
-      if (v.inv) add({ ...em(E.mala || [0, 0.5, -0.6, 1.3]), text: 'Abrir a bagagem', pr: E.mala ? 0.16 : -0.05, key: E.mala ? undefined : 'use', fn: () => this.abre(v) });
+      if (v.inv) add({ ...em(E.mala || [0, 0.5, -0.6, 1.3]), text: 'Abrir a bagagem', pr: E.mala ? 0.16 : -0.05, key: E.mala ? E.mala[4] : 'use', fn: () => this.abre(v) });
       if (E.leva) add({ ...em([0, 0.25, 0, 1.6]), text: `Guardar ${E.curto.toLowerCase()} na mochila`, key: 'use', item: E.leva, pr: 0, fn: () => this.pega(v) });
     }
   }
@@ -532,8 +537,8 @@ export class Veiculos {
     } });
   }
   repara(v) {
-    const g = this.g, id = v.E.conserto || (v.E.motor ? 'lingote' : 'corda');
-    if (!g.inv.count(id)) return v.avisa(`Precisa de 1 × ${ITEMS[id].name.toLowerCase()}`);
+    const g = this.g, L = (v.E.conserto || (v.E.motor ? 'lingote' : 'corda')).split('|'), id = L.find((q) => g.inv.count(q)) || L[0];
+    if (!g.inv.count(id)) return v.avisa(`Precisa de 1 × ${L.map((q) => ITEMS[q].name.toLowerCase()).join(' ou ')}`);
     g.act('monta', { aimY: v.pos.y + 0.6, hit: () => {
       if (!g.inv.take(id, 1)) return;
       v.hp = Math.min(v.E.hp, Math.max(0, v.hp) + v.E.hp * 0.4);
@@ -569,7 +574,7 @@ export class Veiculos {
     for (const s of Array.isArray(d?.l) ? d.l : []) {
       if (!VEIC[s?.k] || !Array.isArray(s.p) || s.p.length !== 3 || !s.p.every(Number.isFinite)) continue;
       const q = Array.isArray(s.q) && s.q.length === 4 && s.q.every(Number.isFinite) ? s.q : [0, 0, 0, 1];
-      this.cria(s.k, ...s.p, 0, { id: s.id, q, vela: !!s.ve, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), rec: num(s.rec, 0, 0, 1e6), ancora: list(s.an).length === 3 && s.an.every(Number.isFinite) ? s.an : null, c: s.c, meu: s.me ? 1 : 0, visto: s.vi ? 1 : 0, vel: list(s.vl).length === 3 && s.vl.every(Number.isFinite) ? s.vl : null });
+      this.cria(s.k, ...s.p, 0, { id: s.id, q, vela: !!s.ve, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), quente: num(s.qu, 0, 0, 1), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), rec: num(s.rec, 0, 0, 1e6), ancora: list(s.an).length === 3 && s.an.every(Number.isFinite) ? s.an : null, c: s.c, meu: s.me ? 1 : 0, visto: s.vi ? 1 : 0, vel: list(s.vl).length === 3 && s.vl.every(Number.isFinite) ? s.vl : null });
     }
     this.planta();
   }

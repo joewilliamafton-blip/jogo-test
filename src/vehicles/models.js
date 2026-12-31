@@ -4,10 +4,11 @@ import { JIPE, jipeCorpo, jipeCapo, jipeVolante, jipeRoda, jipeLuz, jipeVidro, R
 import { PATIN, patinCorpo, patinGuidao, patinRoda, patinFreio, descanso, BICI, biciCorpo, biciGuidao, biciRoda, biciPedivela, biciPedal, CARRIN, carrinCorpo, carrinRoda, carrinCarga } from './models-prim.js';
 import { VELEJ, velejCorpo, velejGarfo, velejPedal, velejFreio, velejRoda, velaTala, retranca, velaBaixa, fita, escota } from './models-vela.js';
 import { PLAN, naAsa, planadorCorpo, planadorPe } from './models-ar.js';
+import { BALAO, FURO, balaoCorpo, balaoPano, balaoTampa, balaoFole, balaoBrasa, balaoLenha, balaoLeque, balaoEstaca, balaoRolo } from './models-balao.js';
 import { JANG, canoaCorpo, canoaTampa, remo, caiaqueCorpo, caiaqueTampa, remoDuplo, jangadaCorpo, jangadaLeme, velaLatina, velaEnrolada, tranca, tauacu } from './models-agua.js';
 
 // fixo(st): o corpo. soltas: { nome: { f(st), p: [x, y, z], r: [rx, ry, rz], longe: aparece de longe, so: não entra na versão inteira, em: [[x, y, z]…] para peças repetidas } }
-// roda.liga: que contatos do chão mexem em cada roda. dir: eixo de direção inclinado. tampa: boca do casco, por onde a água não aparece
+// s: escala na versão inteira. alto: faz sombra de longe também. roda.liga: que contatos do chão mexem em cada roda. dir: eixo de direção inclinado. tampa: boca do casco, por onde a água não aparece
 export const PECAS = {
   jipe: {
     fixo: jipeCorpo,
@@ -71,6 +72,19 @@ export const PECAS = {
       alca: { f: escota, em: [[0, 0, 0], [0, 0, 0]], so: 1, sombra: false },
     },
   },
+  balao: {
+    fixo: balaoCorpo, luz: balaoBrasa,
+    soltas: {
+      pano: { f: balaoPano, p: [0, 0, 0], r: [0, 0, 0], longe: 1, alto: 1 },
+      tampa: { f: balaoTampa, p: [0, FURO[1], 0], r: [0, 0, 0], longe: 1, alto: 1 },
+      fole: { f: balaoFole, p: BALAO.fole, r: [0, 0, 0], s: [1, 0.17, 1] },
+      leque: { f: balaoLeque, p: [0.622, 0.82, 0.34], r: [Math.PI / 2, Math.PI / 2, 0] },
+      rolo: { f: balaoRolo, p: [0.02, 0.62, -0.592], r: [0, Math.PI, 0] },
+      estaca: { f: balaoEstaca, p: [0, 0, 0], r: [0, 0, 0], so: 1 },
+      lenha: { f: balaoLenha, em: Array.from({ length: 8 }, (_, i) => [0.425 - (i % 2) * 0.095, BALAO.piso + 0.046 + (i >> 1) * 0.086, -0.06 + ((i * 5) % 3) * 0.03]) },
+      corda: { f: escota, em: Array.from({ length: 8 }, () => [0, 0, 0]), so: 1, sombra: false },
+    },
+  },
   canoa: { fixo: canoaCorpo, tampa: canoaTampa, soltas: { remo: { f: remo, p: [0.11, 0.115, -0.44], r: [-1.672, 0, -0.03] } } },
   caiaque: { fixo: caiaqueCorpo, tampa: caiaqueTampa, soltas: { remo: { f: remoDuplo, p: [0, 0.345, 0.38], r: [0, 0.10, 0] } } },
   jangada: {
@@ -106,7 +120,7 @@ export function inteiro(k, st = {}) {
     const q = S.f(st);
     (S.em || [S.p]).forEach((p, i) => {
       if (n === 'roda' && st.semRoda?.includes(i)) return;
-      g.push(p[0], p[1], p[2], ...(S.r || [0, 0, 0])).add(q).pop();
+      g.push(p[0], p[1], p[2], ...(S.r || [0, 0, 0]), S.s).add(q).pop();
     });
   }
   return g;

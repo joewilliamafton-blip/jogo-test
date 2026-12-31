@@ -21,6 +21,7 @@ const GUIA = {
   vela: { attack: ['vela', 'Subir ou baixar a vela'], block: ['freio', 'Frear'] },
   remo: { attack: ['remo', 'Remar com força'], block: ['freio', 'Segurar o barco e remar de ré'] },
   jangada: { attack: ['vela', 'Subir ou baixar a vela'], block: ['vento', 'Soltar a corda da vela'], use: ['ancora', 'Jogar ou recolher a âncora'] },
+  balao: { attack: ['chama', 'Soprar o fogo e subir'], block: ['baixar', 'Abrir a tampa e descer'], use: ['ancora', 'Amarrar ou soltar a corda'] },
   planador: { attack: ['correr', 'Correr e, no ar, mergulhar'], block: ['freio', 'Segurar e, no ar, ir devagar'], jump: ['pular', 'Saltar'] },
   mao: { block: ['caixa', 'Abrir a caçamba'], use: ['despejar', 'Despejar a carga'] },
 };
@@ -380,7 +381,7 @@ export class Touch {
       }
     }
     // Avisos de interação
-    const D = g.veic.usa, a = D ? { text: D.mao ? 'Soltar o carrinho' : D.descer || 'Descer', off: !!D.preso } : g.sitting ? { text: 'Levantar' } : g.busy || B ? null : g.inter.cur, b = D || g.sitting || g.busy || B ? null : g.inter.alt;
+    const D = g.veic.usa, a = D?.noAlto ? null : D ? { text: D.mao ? 'Soltar o carrinho' : D.descer || 'Descer', off: !!D.preso } : g.sitting ? { text: 'Levantar' } : g.busy || B ? null : g.inter.cur, b = D || g.sitting || g.busy || B ? null : g.inter.alt;
     this.show(this.p1, a, D ? 'descer' : 'mao', touch);
     this.show(this.p2, b, 'usar', touch);
     if (B) {

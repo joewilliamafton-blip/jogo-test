@@ -20,6 +20,7 @@ const me = (A, h = 1.4, o) => {
 const VEICULO = {
   chute: (e, A) => A.play('passo_terra', at(e, 2.4, 40, { v: 1.1, delay: 0.2 })),
   decola: (e, A) => A.play('velaEnche', at(e, 4, 90, { v: 0.55, rate: 1.1 })),
+  fole: (e, A) => A.play('sopra', at(e, 2.2, 34, { v: 0.8, rate: 1.35, dr: 0.06, cd: 0.4 })),
   estol: (e, A) => A.play('velaEnche', at(e, 4, 90, { v: 0.8, rate: 0.72, cd: 0.8 })),
   pouso: (e, A, bate) => A.play(e.v2 > 3 ? bate : e.v?.E.tipo === 'ar' && !e.v.E.motor ? 'tralha' : 'cambio', at(e, 3, 80, { v: clamp(0.2 + e.v2 * 0.09, 0.2, 0.9), rate: 1.1 })),
   marcha: (e, A) => A.play('cambio', at(e, 2.4, 40, { v: 0.7 })),

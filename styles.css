@@ -197,6 +197,11 @@ body.dirigindo .atalhos { visibility: hidden; }
 .painelV .onda.on { stroke: var(--sal); }
 .painelV .fina { stroke-width: 2.600; }
 .painelV .pont.molha { fill: var(--sal); }
+.painelV .calor { fill: rgba(243, 107, 81, .55); }
+.painelV .calor.novo { fill: rgba(255, 201, 56, .78); }
+.painelV .cacamba.oco { fill: none; }
+.painelV .seta { fill: rgba(245, 244, 239, .75); }
+.painelV .seta.on { fill: var(--colete); }
 .painelV .nada { opacity: 0; }
 .painelV .punho { fill: none; stroke: var(--colete); stroke-width: 4.400; stroke-linecap: round; }
 .painelV .selo { fill: none; stroke: currentColor; color: rgba(245, 244, 239, .30); stroke-width: 1.900; stroke-linecap: round; stroke-linejoin: round; }

@@ -18,6 +18,7 @@ export const GROUP = {
   CORPO: grp(G.PLAYER, 0xffff),
   CASCO: grp(0xffff, 0xffff & ~G.PLAYER),
   ASA: grp(G.DYN, G.TREE | G.NOCAM), // asa carregada nos ombros: só árvore atrapalha
+  BOLHA: grp(G.DYN, G.STATIC | G.TREE | G.NOCAM), // pano do balão: encosta em paredão e em árvore
   FALL: grp(G.DYN, G.STATIC | G.DYN | G.PLAYER | G.ANIMAL), // tronco que escorrega entre as árvores vizinhas
   DEBRIS: grp(G.DEBRIS, G.STATIC),
   ANIMAL: grp(G.ANIMAL, G.STATIC | G.TREE | G.DYN | G.PLAYER),

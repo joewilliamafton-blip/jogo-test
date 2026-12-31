@@ -1,12 +1,16 @@
 // Peças que se mexem em cada veículo primitivo: pedais, freios, vela, cordas e descanso. Chamado a cada quadro depois das rodas.
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { clamp, damp } from '../utils/math.js';
+import { angDiff, clamp, damp } from '../utils/math.js';
 import { BICI } from './models-prim.js';
 import { VELEJ } from './models-vela.js';
 import { JANG, LEME } from './models-agua.js';
 import { nivel } from './water.js';
 import { remo } from './remos.js';
 import { PLAN } from './models-ar.js';
+import { BALAO, Pano, borda } from './models-balao.js';
+import { RAPIER, GROUP } from '../physics/physics-world.js';
+import { U } from '../render/uniforms.js';
+import { FX } from '../world/particles.js';
 
 const _X = new Vector3(), _Yv = new Vector3(), _Z = new Vector3(), _c = new Vector3(), _iq = new Quaternion();
 const _m = new Matrix4(), _q = new Quaternion(), _a = new Vector3(), _b = new Vector3(), _d = new Vector3(), _s = new Vector3(1, 1, 1), _Y = new Vector3(0, 1, 0);
@@ -64,7 +68,152 @@ function peso(V, dt, d) {
   L[0] = A[0] + S.px;
   L[2] = A[2] - 0.15 * d + S.pz;
 }
+// ---- Balão ----
+// Relevo em volta, no referencial do balão: o pano deitado acompanha o chão
+function relevo(V) {
+  const n = 9, d = 3, H = new Float32Array(n * n), w = V.g.world, uy = Math.max(0.5, _d.set(0, 1, 0).applyQuaternion(V.G.quaternion).y);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    V.pt((i - 4) * d, 0, (j - 4) * d, _d);
+    H[j * n + i] = clamp((w.heightAt(_d.x, _d.z) - _d.y) / uy, -5, 5);
+  }
+  return (x, z) => {
+    const a = clamp(x / d + 4, 0, n - 1.001), b = clamp(z / d + 4, 0, n - 1.001), i = a | 0, j = b | 0, u = a - i, v = b - j, o = j * n + i;
+    return (H[o] * (1 - u) + H[o + 1] * u) * (1 - v) + (H[o + n] * (1 - u) + H[o + n + 1] * u) * v;
+  };
+}
+// Para que lado o pano deita: a favor do vento, ou o primeiro lado sem árvore nem parede
+function deita(V) {
+  const g = V.g, w = U.uWind.value, a0 = Math.atan2(w.x, w.y) - g.veic.giro(V), caixa = new RAPIER.Cuboid(2.4, 0.9, 4.6);
+  for (const da of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, Math.PI]) {
+    const a = a0 + da;
+    V.pt(Math.sin(a) * 6.2, 2.1, Math.cos(a) * 6.2, _a);
+    _q.setFromAxisAngle(_Y, a).premultiply(V.G.quaternion);
+    if (!g.phys.rw.intersectionWithShape(_a, _q, caixa, undefined, GROUP.Q_SOLID, undefined, V.rb, (c) => g.phys.info.get(c.handle)?.type !== 'terrain')) return a + Math.PI;
+  }
+  return a0 + Math.PI;
+}
+const roda = (V, x, y, z, out) => {
+  // Ponto no referencial de quem está no cesto, levado para o do balão
+  const s = Math.sin(V.giroP || 0), c = Math.cos(V.giroP || 0), L = V.lugar;
+  return out.set(L[0] + x * c + z * s, L[1] + y, L[2] + z * c - x * s);
+};
+const ROLDANA = [0.60, 3.05, 0.48];
 export const ANIMA = {
+  balao(V, dt) {
+    const S = V.S, P = V.partes, g = V.g, B = BALAO, d = dt || 0, on = !!V.dono, e = V.e, F = B.fole;
+    V.tv = (V.tv || 0) + d;
+    if (V.pano?.malha !== P.pano) {
+      V.pano?.larga();
+      V.pano = new Pano(P.pano, P.tampa);
+    }
+    // Pano: em pé não há lado; ao começar a cair, escolhe para onde deita
+    if (S.empe > 0.996) V.ladoOk = false;
+    else if (!V.ladoOk && V.b) {
+      V.ladoOk = true;
+      S.vira = deita(V);
+    }
+    if (V.b && S.empe < 0.999) {
+      const p = V.G.position, k = p.x * 7.1 + p.y * 13.7 + p.z * 5.3 + V.G.quaternion.x * 31 + V.G.quaternion.z * 47 + V.G.quaternion.y * 23;
+      V.tR2 = (V.tR2 || 0) - d;
+      if (V.tR2 <= 0 && Math.abs(k - (V.kR ?? 1e9)) > 0.05) {
+        V.tR2 = 0.3;
+        V.kR = k;
+        V.chaoP = relevo(V);
+      }
+    }
+    V.pano.poe(S.cheio, S.empe, S.vira || 0, S.abre, V.chaoP || null);
+    // Onde a pessoa fica: junto da borda, virada para onde olha
+    if (on) {
+      const quer = g.player.cam.yaw + Math.PI - g.veic.giro(V);
+      V.giroP = V.giroP === undefined ? quer : V.giroP + angDiff(V.giroP, quer) * (1 - Math.exp(-7 * d));
+    }
+    const a = V.giroP || 0, fora = borda(a) - 0.465, L = (V.lugar ??= [0, B.piso, 0]);
+    L[0] = Math.sin(a) * fora;
+    L[2] = Math.cos(a) * fora;
+    // Fole: a mão puxa a corda, a tábua sobe e o ar vai para a brasa
+    const sopra = on && e.forte && !S.semLenha;
+    S.mF = damp(S.mF || 0, on && e.forte ? 1 : 0, 9, d);
+    S.mV = damp(S.mV || 0, on && e.freio && !e.forte ? 1 : 0, 9, d);
+    S.mR = damp(S.mR || 0, on && (S.rema || 0) > 0.05 && !e.forte && !e.freio ? 1 : 0, 6, d);
+    if (sopra) {
+      const n = Math.floor((S.ped || 0) / 6.2832);
+      S.ped = (S.ped || 0) + d * 6.9;
+      if (Math.floor(S.ped / 6.2832) !== n) V.evento('fole');
+    } else S.ped = 0;
+    S.sopro = damp(S.sopro || 0, sopra ? 0.5 - 0.5 * Math.cos(S.ped) : 0, 22, d);
+    const alto = 0.17 * (1 - 0.60 * S.sopro);
+    P.fole.scale.y = alto;
+    // Fogo, brilho no pano, fagulhas
+    const f = S.fogo * (0.86 + 0.14 * Math.sin(V.tv * 13 + Math.sin(V.tv * 7.3) * 2)) * (0.86 + 0.20 * S.sopro);
+    V.pano.mat.userData.u.uFogo.value = f;
+    if (f > 0.03 && V.b) {
+      const w = V.pt(...B.fogo, _a), D = w.distanceTo(g.camera.position);
+      g.flames.fire(w.x, w.y, w.z, 0.44 + 0.46 * f, f, D, { seed: 0.31, wind: 0 });
+      if (D < 40 && Math.random() < d * 7 * f) g.parts.spawn(w.x + (Math.random() - 0.5) * 0.2, w.y + 0.5, w.z + (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.5, 1.6 + Math.random(), (Math.random() - 0.5) * 0.5, FX.ember);
+    }
+    // Capim amassado debaixo do pano
+    if (V.b && S.empe < 0.8 && !V.longe && (V.tC = (V.tC || 0) - d) <= 0) {
+      V.tC = 0.35;
+      const v = (S.vira || 0) + Math.PI;
+      for (const [l, r] of [[2.4, 1.6], [4.8, 2.6], [7.4, 3.1], [9.8, 2.4]]) {
+        V.pt(Math.sin(v) * l, 0, Math.cos(v) * l, _a);
+        g.trample.press(_a.x, _a.z, r, 1, 0, 0);
+      }
+    }
+    // Lenha que ainda resta no cesto
+    const n = Math.min(8, Math.ceil(V.inv.count('madeira') + V.inv.count('galhoG') * 0.45 + V.inv.count('galho') * 0.27 - 0.01));
+    if (n !== V.nL) {
+      V.nL = n;
+      for (let i = 0; i < 8; i++) P.lenha.setMatrixAt(i, _m.compose(_a.set(0.425 - (i % 2) * 0.095, B.piso + 0.046 + (i >> 1) * 0.086, -0.06 + ((i * 5) % 3) * 0.03), _iq.identity(), _s.setScalar(i < n ? 1 : 0.0001)));
+      P.lenha.instanceMatrix.needsUpdate = true;
+    }
+    // Leque: pendurado do lado de fora até alguém remar
+    const r = S.mR, fr = (V.fR = (V.fR || 0) + d * 4.4 * r), q = Math.max(0, Math.sin(fr)), z = Math.cos(fr);
+    V.leq ??= { a: new Vector3(), b: new Vector3() };
+    V.leq.a.set(-0.43 - 0.03 * q, 1.13 + 0.10 * q, 0.33 + 0.17 * z);
+    V.leq.b.set(0.40, 0.33 + 0.16 * q, -0.10 - 0.20 * z).normalize();
+    if (P.leque.visible) {
+      const s = Math.sin(a), c = Math.cos(a), b = V.leq.b;
+      _Yv.set(b.x * c + b.z * s, b.y, b.z * c - b.x * s);
+      _Z.set(s, 0.12, c).addScaledVector(_Yv, -(_Yv.x * s + _Yv.y * 0.12 + _Yv.z * c)).normalize();
+      _X.crossVectors(_Yv, _Z);
+      _q.setFromRotationMatrix(_m.makeBasis(_X, _Yv, _Z));
+      roda(V, V.leq.a.x, V.leq.a.y, V.leq.a.z, _a);
+      P.leque.position.set(0.622, 0.82, 0.34).lerp(_a, r);
+      P.leque.position.y += Math.sin(r * Math.PI) * 0.35;
+      P.leque.quaternion.copy(P.leque.userData.q0).slerp(_q, r);
+    }
+    // Estaca e cordas
+    const A = S.ancora;
+    mostra(V, P.estaca, !!A);
+    mostra(V, P.rolo, !A);
+    if (P.corda.visible === V.longe) P.corda.visible = !V.longe;
+    if (V.longe) return;
+    // Corda da tampa: do topo à roldana do aro e dela à mão, ou amarrada na vara
+    const M = S.mV, T = P.tampa.position;
+    if (S.empe > 0.9) estica(P.corda, 0, _a.set(T.x, T.y + 0.25, T.z), _b.set(...ROLDANA), 1.1);
+    else P.corda.setMatrixAt(0, _m.makeScale(0.0001, 0.0001, 0.0001));
+    roda(V, 0.17, 1.62 - 0.26 * S.abre, 0.17, _b);
+    estica(P.corda, 6, _c.set(0.487, 1.42, 0.487).lerp(_b, M), _a.set(...ROLDANA), 1.1);
+    roda(V, -0.20, 1.60 - 0.17 * S.sopro, 0.17, _b);
+    estica(P.corda, 7, _c.set(F[0], 1.72, F[2]).lerp(_b, S.mF), _a.set(F[0], F[1] - alto - 0.07, F[2]), 1.1);
+    if (A) {
+      V.local(_a.set(A.x, A.y, A.z), P.estaca.position);
+      P.estaca.quaternion.copy(V.G.quaternion).invert();
+      _a.set(0.02, 0.60, -0.60);
+      _Z.copy(P.estaca.position);
+      _Z.y += 0.17;
+      const D = _a.distanceTo(_Z), folga = clamp((V.E.balao.corda - D) / V.E.balao.corda) * Math.min(2.2, D * 0.35), p0 = _Yv.copy(_a);
+      for (let i = 1; i <= 5; i++) {
+        const u = i / 5;
+        _X.copy(_a).lerp(_Z, u);
+        _X.y = Math.max(_X.y - Math.sin(u * Math.PI) * folga, _Z.y - 0.13);
+        estica(P.corda, i, p0, _X, 1.35);
+        p0.copy(_X);
+      }
+    } else for (let i = 1; i <= 5; i++) P.corda.setMatrixAt(i, _m.makeScale(0.0001, 0.0001, 0.0001));
+    P.corda.instanceMatrix.needsUpdate = true;
+  },
   planador(V, dt) {
     const S = V.S, P = V.partes, d = V.dono ? S.deita || 0 : 0;
     peso(V, dt || 1, d);

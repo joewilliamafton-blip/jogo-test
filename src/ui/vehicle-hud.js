@@ -5,6 +5,8 @@ import { clamp, damp } from '../utils/math.js';
 import { rumoDaVela, MORTO } from '../vehicles/vela.js';
 import { CHAO } from '../vehicles/specs.js';
 import { remo, pontaDaPa, mergulhada } from '../vehicles/remos.js';
+import { ventoAlto } from '../vehicles/ares.js';
+import { lenhaDe } from '../vehicles/air.js';
 import { $, el, txt, cls, glyph, G as DES } from './dom.js';
 
 const RAD = Math.PI / 180, KMH = 3.6;
@@ -31,6 +33,9 @@ const meia = (r, x, y, R, e, d, perigo) => `<path class="fino" d="${arco(x, y, R
 
 // Marchas como na alavanca do jipe: ré e segunda para a frente, primeira e terceira para trás
 const GRADE = { '-1': [20, 30], 1: [20, 62], 2: [44, 30], 3: [44, 62], 0: [32, 46] };
+
+// Escada de ventos do balão: altura em metros para a linha do painel
+const VENTOS = [6, 22, 40, 62, 90, 130], DEGRAU = (h) => +(101 - 86 * Math.min(1, (Math.max(0, h) / 150) ** 0.72)).toFixed(1);
 
 const PAINEIS = {
   jipe: {
@@ -292,6 +297,63 @@ const PAINEIS = {
       cls(H.prof, 'mal', d < 0.6);
     },
   },
+  // Calor dentro do pano, lenha, e a escada de ventos: em cada altura, a seta mostra para onde o ar leva
+  balao: {
+    w: 318, h: 118,
+    html: () => {
+      const B = 'M50 12C69 12 82 25.500 82 42C82 58 66 69 60 81H40C34 69 18 58 18 42C18 25.500 31 12 50 12z';
+      return `<path class="fundo" d="M14 6H304Q312 6 312 14V104Q312 112 304 112H14Q6 112 6 104V14Q6 6 14 6z"/>
+        <clipPath id="panoB"><path d="${B}"/></clipPath><g clip-path="url(#panoB)"><rect data-r="calor" class="calor" x="16" y="81" width="68" height="72"/></g>
+        <path class="risco forte" data-r="marca" d="M20 41.500H80" stroke-dasharray="4 3"/><path class="cacamba oco" d="${B}"/><path class="fino" d="M41 81L44 91M59 81L56 91"/><rect class="casco" x="43" y="91" width="14" height="10" rx="2"/>
+        <g data-r="fogo" class="nada"><path class="pont" d="M50 74Q55.500 80 53.500 85.500Q52.500 88.500 50 88.500Q47.500 88.500 46.500 85.500Q44.500 80 50 74z"/></g>
+        <text data-r="est" x="96" y="27" font-size="12" class="esq"></text><text data-r="dica" x="96" y="41" font-size="9.500" class="esq leve"></text>
+        <text data-r="vz" x="96" y="68" font-size="18" class="esq num">0,0</text><text x="96" y="80" font-size="8.500" class="esq leve">m/s para cima</text>
+        ${selo('lenI', 'fogueira', 95, 87, 15)}<text data-r="len" x="114" y="98.500" font-size="11" class="esq"></text>
+        <text data-r="alt" x="190" y="68" font-size="24" class="num">0</text>${letra(190, 80, 'metros', 8.5, 'leve')}
+        <path class="calha" d="M240 ${DEGRAU(0)}V${DEGRAU(150)}"/>${VENTOS.map((h, i) => `<g data-r="v${i}" transform="rotate(0 268 ${DEGRAU(h)})"><path data-r="s${i}" class="seta" d="M268 ${DEGRAU(h) - 7}L273 ${DEGRAU(h) + 5}L268 ${DEGRAU(h) + 2}L263 ${DEGRAU(h) + 5}z"/></g>${letra(297, DEGRAU(h) + 3, h, 8.5, 'leve')}`).join('')}
+        <path data-r="corda" class="linha nada" d="M240 ${DEGRAU(0)}V${DEGRAU(26)}"/><g data-r="aqui"><path class="pont" d="M243 ${DEGRAU(0)}L232 ${DEGRAU(0) - 5.500}V${DEGRAU(0) + 5.500}z"/></g>`;
+    },
+    up(H, v, dt, P, g) {
+      const S = v.S, B = v.E.balao, w = lenhaDe(v), voa = S.voa && S.empe > 0.9, z = voa ? S.vz || 0 : 0;
+      P.q = damp(P.q ?? 0, S.quente, 6, dt);
+      lugar(H.calor, 16, 81 - 69 * clamp(P.q));
+      cls(H.calor, 'novo', S.quente >= B.empata);
+      lugar2(H.marca, 81 - 69 * B.empata - 41.5);
+      cls(H.fogo, 'nada', S.fogo < 0.15);
+      const n = v.S.cheio;
+      txt(H.est, S.semLenha ? 'Sem lenha' : !voa ? (S.fogo > 0.2 ? (n < 0.99 ? `Enchendo ${Math.round(n * 100)}%` : S.empe < 0.9 ? 'Levantando o pano' : 'Quase no ar') : S.quente > 0.08 ? 'Esfriando' : 'Pano no chão') : z > 0.35 ? 'Subindo' : z < -0.35 ? 'Descendo' : 'Flutuando');
+      cls(H.est, 'mal', S.semLenha || z < -3);
+      cls(H.est, 'novo', voa && z > 0.35);
+      txt(H.dica, S.ancora ? 'Corda no chão' : !voa ? (S.quente < 0.08 ? 'Segure o fogo' : '') : S.alt < 9 && z < -2.4 ? 'Mais fogo: chão perto' : S.quente < B.empata ? 'Perdendo altura' : '');
+      txt(H.vz, `${z > 0.05 ? '+' : ''}${(Math.abs(z) < 0.05 ? 0 : z).toFixed(1).replace('.', ',')}`);
+      txt(H.alt, String(Math.max(0, Math.round(S.alt || 0))));
+      txt(H.len, w > 9.5 ? String(Math.round(w)) : w.toFixed(1).replace('.', ','));
+      cls(H.lenI, 'mal', w < 2);
+      cls(H.lenI, 'on', w >= 2);
+      P.a = damp(P.a ?? 0, voa ? S.alt : 0, 6, dt);
+      muda(H.aqui, 0, DEGRAU(P.a) - DEGRAU(0));
+      cls(H.corda, 'nada', !S.ancora);
+      // Ventos: recalculados aos poucos, girando com a vista
+      P.t = (P.t || 0) - dt;
+      if (P.t <= 0 || !P.V) {
+        P.t = 0.25;
+        P.V = VENTOS.map((h) => {
+          const o = ventoAlto(g, v.pos.x, v.pos.z, h, { x: 0, y: 0, z: 0, set(x, y, k) { this.x = x; this.y = y; this.z = k; return this; } });
+          return [Math.atan2(o.x, o.z), Math.hypot(o.x, o.z)];
+        });
+      }
+      const olha = g.player.cam.yaw + Math.PI;
+      let perto = 0;
+      VENTOS.forEach((h, i) => {
+        if (Math.abs(h - (S.alt || 0)) < Math.abs(VENTOS[perto] - (S.alt || 0))) perto = i;
+      });
+      P.V.forEach(([a, f], i) => {
+        gira(H['v' + i], ((olha - a) / RAD) % 360, 268, DEGRAU(VENTOS[i]));
+        cls(H['s' + i], 'on', voa && i === perto);
+        guarda(H['s' + i], 'o', Math.round((0.45 + 0.55 * clamp(f / 7)) * 20) / 20, (k) => H['s' + i].setAttribute('opacity', k));
+      });
+    },
+  },
   planador: {
     w: 306, h: 106,
     html: () => {
@@ -439,6 +501,7 @@ const lugar = (e, x, y) => guarda(e, 'l', `${x.toFixed(1)} ${y.toFixed(1)}`, () 
 });
 const linha = (e, x0, y0, x1, y1) => guarda(e, 'n', `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`, (v) => e.setAttribute('d', v));
 const escala = (e, k, y) => guarda(e, 's', Math.round(k * 50) / 50, (v) => e.setAttribute('transform', `translate(0 ${y}) scale(1 ${v}) translate(0 ${-y})`));
+const lugar2 = (e, y) => guarda(e, 'm', `translate(0 ${y.toFixed(1)})`, (v) => e.setAttribute('transform', v));
 const muda = (e, x, y) => guarda(e, 'm', `translate(${x.toFixed(1)} ${y.toFixed(1)})`, (v) => e.setAttribute('transform', v)), CALMO = { x: 0, y: 0, z: 0 };
 export const traco = (e, k) => guarda(e, 't', Math.round(k), (v) => e.setAttribute('stroke-dasharray', `${v} 200`));
 
@@ -451,6 +514,7 @@ const TECLAS = {
   mao: 'W, A, S e D empurram, puxam e viram, Shift corre, clique direito abre a caçamba, F despeja, E solta',
   vela: 'Clique sobe e baixa a vela, A e D viram, Espaço freia, W empurra com os pés, E desce',
   remo: 'W rema, Shift força, A e D viram, S segura o barco e rema de ré, E sai',
+  balao: 'Clique sopra o fogo e sobe, clique direito abre a tampa e desce, W, A, S e D remam para onde se olha, F amarra a corda no chão, E sai do cesto',
   planador: 'W corre, Shift corre mais, Espaço salta, E solta. No ar: A e D inclinam, W mergulha, S vai devagar e pousa macio',
   jangada: 'Clique sobe e baixa a vela, A e D viram, W e S balançam o remo de popa, clique direito solta a corda da vela, F joga a âncora, E larga o leme',
 };

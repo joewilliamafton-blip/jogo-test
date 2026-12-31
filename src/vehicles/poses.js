@@ -9,6 +9,7 @@ import { punhoDoLeme } from './anima.js';
 import { Vector3 } from 'three';
 import { VEIC } from './specs.js';
 import { PLAN } from './models-ar.js';
+import { BALAO } from './models-balao.js';
 
 const mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -148,6 +149,31 @@ const FAZ = {
       P.hip[2] = -38 + 4 * puxa;
       P.sp[0] = 6 + 14 * k * (1 - v) - 5 * puxa;
       P.sp[2] = -(S.vl || 1) * 7 * puxa * Math.min(1, (S.va || 0) / 9) + g * 6;
+    },
+  },
+  // De pé no cesto: mãos na borda; a direita puxa a corda do fole, a esquerda a da tampa, e as duas pegam o leque para remar
+  balao: {
+    P: nova({ hip: [0.945, -0.015, 3], sp: [4, 0, 0], knee: [0.10, 0.1, 1], elbow: [0.8, -0.7, -0.25], f: 0.9 }),
+    f(V, P) {
+      const S = V.S, F = S.mF || 0, A = S.mV || 0, R = S.mR || 0, y = BALAO.beira - BALAO.piso - 0.004, z = 0.452, t = V.tv || 0, w = Math.sin(t * 0.9) * 0.004, q = V.leq;
+      const h = (d, k, v) => {
+        for (let i = 0; i < 9; i++) d[i] = mix(d[i], v[i], k);
+      };
+      poe(P.hands.R, -0.25, y, z, 1, 0, 0, 0, -0.42, 1);
+      poe(P.hands.L, 0.25, y, z, -1, 0, 0, 0, -0.42, 1);
+      if (q && R > 0.001) {
+        const { a, b } = q;
+        h(P.hands.R, R, [a.x, a.y, a.z, b.x, b.y, b.z, 0.35, -0.5, 0.85]);
+        h(P.hands.L, R, [a.x + b.x * 0.47, a.y + b.y * 0.47, a.z + b.z * 0.47, b.x, b.y, b.z, -0.55, -0.35, 0.8]);
+      }
+      h(P.hands.R, F, [-0.20, 1.62 - 0.17 * (S.sopro || 0), 0.17, 0, 1, 0, 0.05, 0.62, 0.78]);
+      h(P.hands.L, A, [0.17, 1.64 - 0.26 * (S.abre || 0), 0.17, 0, 1, 0, -0.05, 0.62, 0.78]);
+      P.hip[0] = 0.945 + w - 0.03 * F * (S.sopro || 0) - 0.02 * R;
+      P.sp[0] = mix(4, 1, Math.max(F, A)) + R * 7;
+      P.sp[1] = -F * 5 + A * 5 + R * (8 + 9 * Math.cos(V.fR || 0));
+      P.sp[2] = F * (S.sopro || 0) * 3;
+      poe(P.legs.L, 0.125, 0.05, 9, 0, 0);
+      poe(P.legs.R, -0.125, -0.07, -10, 0, 0);
     },
   },
   planador: {

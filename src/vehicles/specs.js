@@ -4,6 +4,7 @@ import { PATIN, BICI, CARRIN } from './models-prim.js';
 import { VELEJ } from './models-vela.js';
 import { JANG, REMO, REMO2 } from './models-agua.js';
 import { PLAN } from './models-ar.js';
+import { BALAO } from './models-balao.js';
 
 // Chão: atrito e resistência a rolar (fração do peso)
 export const CHAO = {
@@ -144,6 +145,19 @@ export const VEIC = {
     vau: 0.5, dica: 'Vista a asa no alto, corra ladeira abaixo contra o vento e ela decola sozinha. Para trás freia e pousa macio.', conserto: 'corda',
     assento: [0, -0.42, -0.10], saida: [[0, 0, 2.3], [0.9, 0, 2.1], [-0.9, 0, 2.1], [0, 0, -2.7], [2.4, 0, 1.2], [-2.4, 0, 1.2]], entra: [0, 0.9, 0.1, 3],
     cam: { alt: 0.75, dist: 6.6, olho: -0.24 }, som: 'planador',
+  },
+  // balao: gasto (paus por segundo de fogo), esquenta, esfria e solta (calor por segundo), empata (calor em que ele nem sobe nem desce), inercia do ar em volta,
+  // area do pano, comprimento da corda, custo e força do remo, teto. bolha: por onde o pano encosta nas coisas
+  balao: {
+    nome: 'Balão de ar quente', curto: 'Balão', tipo: 'ar', hud: 'balao', comando: 'balao', sai: 'Sair do cesto', sobe: 'Entrar no cesto',
+    massa: 74, piloto: 68, cm: [0, 0.30, 0], raio: [2.4, 1.2, 2.4], hp: 260, bate: 0.7, adamp: 0.9, atrito: 0.95, carga: 8, kg: 90,
+    caixas: [[0, 0.045, 0, 0.53, 0.045, 0.53], [0.545, 0.55, 0, 0.03, 0.49, 0.54], [-0.545, 0.55, 0, 0.03, 0.49, 0.54], [0, 0.55, 0.545, 0.54, 0.49, 0.03], [0, 0.55, -0.545, 0.54, 0.49, 0.03]], bolha: [0, 9.1, 0, 3.2],
+    contatos: apoios(0.50, 0.50, 0.50, -0.50), tamanho: [[0, 1.55, 0], [0.62, 1.55, 0.62]], toca: [[0, 0.5, 0], [0.56, 0.5, 0.56]],
+    vaos: [[0, 8.5, 0, 3.0, 3.8, 3.0], [0, 1.85, 0, 0.70, 1.55, 0.70]],
+    balao: { gasto: 0.125, esquenta: 0.052, esfria: 0.0145, solta: 0.085, empata: 0.62, inercia: 3.2, area: 95, corda: 26, custo: 3.2, rema: 1.6, teto: 170 },
+    vau: 0.6, dica: 'Entre no cesto com lenha e segure o botão do fogo até o balão encher. Cada altura tem um vento: suba ou desça para mudar de rumo.', conserto: 'tecido|couro',
+    assento: [0, BALAO.piso, 0], pulo: 0.85, saida: [[0, 0, 1.15], [1.15, 0, 0], [-1.15, 0, 0], [0, 0, -1.15], [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1]], entra: [0, 0.9, 0, 2.7], mala: [0, 0.7, 0, 2.3, 'use'],
+    cam: { alt: 2.7, dist: 12.5, olho: -0.16, z: 0 }, som: 'balao',
   },
   jipe: {
     nome: 'Jipe da expedição', curto: 'Jipe', tipo: 'terra', hud: 'jipe',
