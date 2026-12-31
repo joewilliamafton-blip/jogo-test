@@ -1,5 +1,5 @@
 // Protagonista: une controlador físico, animação, câmera, modelo e item na mão.
-import { Vector3, Vector4, Mesh } from 'three';
+import { Quaternion, Vector3, Vector4, Mesh } from 'three';
 import { Rig, unpackModel, charMat } from '../render/rig.js';
 import { propMat } from '../render/materials.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
@@ -61,6 +61,7 @@ export class Player {
     this.wade = 0;
     this.effort = 0;
     this.lookAt = null;
+    this.dk = { v: null, p: new Vector3(), q: new Quaternion() }; // convés no quadro passado
   }
 
   // def: { model, carry, two } ou null
@@ -94,11 +95,19 @@ export class Player {
   frame(dt, alpha, o = {}) {
     const c = this.ctrl, cam = this.cam, an = this.anim;
     c.frame(alpha);
-    this.g.veic?.leva.segue(dt); // o carrinho vai para as mãos antes de o corpo ser posado
+    this.g.veic?.segue(dt); // o carrinho vai para as mãos antes de o corpo ser posado
     const showItem = this.item && !this.hideItem && !(an.clip && (an.clip.c.tool === 'hide')) && !c.climb && !(an.poseK > 0.5);
     const bow = this.g.bow, arco = this.item?.carry === 'bow';
     if (bow) this.arq.pose(dt, bow.estado(arco && showItem));
-    const V = c.monta ? this.g.veic : null;
+    const V = c.monta ? this.g.veic : null, D = c.conves, K = this.dk;
+    // No convés de um barco, os pés plantados e o olhar viram com ele
+    an.conves = !V && c.ground?.info?.type === 'veic' ? c.ground.info.v : null;
+    if (D && K.v === D) cam.yaw += an.carrega(K.p, K.q, D.G);
+    K.v = D;
+    if (D) {
+      K.p.copy(D.G.position);
+      K.q.copy(D.G.quaternion);
+    }
     an.update(dt, V ? V.corpo : c, { k1: cam.k1, lookYaw: (o.lookYaw ?? cam.yaw + Math.PI) - (V ? c.viewYaw : 0), lookPitch: cam.pitch, held: showItem ? this.item : null, effort: this.effort, lid: o.lid || 0, gripAny: !!this.item });
     if (V) V.assenta(an);
     const m = this.mesh;

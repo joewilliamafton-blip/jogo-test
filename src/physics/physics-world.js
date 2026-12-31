@@ -14,6 +14,9 @@ export const GROUP = {
   PLAYER: grp(G.PLAYER, G.STATIC | G.TREE | G.DYN | G.ANIMAL | G.NOCAM),
   DYN: grp(G.DYN, G.STATIC | G.TREE | G.DYN | G.PLAYER | G.ANIMAL | G.NOCAM),
   VEIC: grp(G.DYN, G.STATIC | G.TREE | G.DYN | G.PLAYER | G.NOCAM), // bicho não é parede: a pancada é por conta da frota
+  // Quem faz força em quem: o corpo do jogador esbarra num barco, mas não o arremessa
+  CORPO: grp(G.PLAYER, 0xffff),
+  CASCO: grp(0xffff, 0xffff & ~G.PLAYER),
   FALL: grp(G.DYN, G.STATIC | G.DYN | G.PLAYER | G.ANIMAL), // tronco que escorrega entre as árvores vizinhas
   DEBRIS: grp(G.DEBRIS, G.STATIC),
   ANIMAL: grp(G.ANIMAL, G.STATIC | G.TREE | G.DYN | G.PLAYER),
@@ -138,11 +141,12 @@ export class PhysicsWorld {
         if (!open(a, c, b)) ix.push(a, c, b);
         if (!open(b, c, e)) ix.push(b, c, e);
       }
-      d = RAPIER.ColliderDesc.trimesh(v, new Uint32Array(ix));
+      d = RAPIER.ColliderDesc.trimesh(v, new Uint32Array(ix), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
     } else {
       const h = new Float32Array(n * n);
       for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) h[x * n + z] = H[cl(z0 + z) * N + cl(x0 + x)];
-      d = RAPIER.ColliderDesc.heightfield(TILE, TILE, h, { x: TILE, y: 1, z: TILE });
+      // Sem esta opção, o que desliza no chão tropeça na emenda entre dois triângulos
+      d = RAPIER.ColliderDesc.heightfield(TILE, TILE, h, { x: TILE, y: 1, z: TILE }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES);
       d.setTranslation(x0 + TILE / 2 - HALF + 0.5, 0, z0 + TILE / 2 - HALF + 0.5);
     }
     d.setFriction(0.9).setRestitution(0.05).setCollisionGroups(GROUP.STATIC);

@@ -1,5 +1,5 @@
 // Um veículo no mundo: malhas, corpo físico, peças, combustível, carga, dano e o que se vê mexer.
-import { Group, Mesh, InstancedMesh, Matrix4, Quaternion, Vector3, Euler, Sphere, DynamicDrawUsage } from 'three';
+import { Group, Mesh, InstancedMesh, Matrix4, Quaternion, Vector3, Euler, Sphere, DynamicDrawUsage, BufferGeometry, BufferAttribute, MeshBasicMaterial, DoubleSide } from 'three';
 import { RAPIER, GROUP, FREEZE } from '../physics/physics-world.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { ORDER } from '../render/order.js';
@@ -11,18 +11,20 @@ import { Inventory } from '../systems/inventory.js';
 import { VEIC } from './specs.js';
 import { PECAS, malha } from './models.js';
 import { passoTerra } from './land.js';
+import { passoAgua, nivel } from './water.js';
 import { ANIMA } from './anima.js';
 import { FX } from '../world/particles.js';
+import { Wake } from '../world/beams.js';
 
 const _m = new Matrix4(), _q = new Quaternion(), _q2 = new Quaternion(), _qd = new Quaternion(), _e = new Euler(), _p = new Vector3(), _s = new Vector3(1, 1, 1), _v = new Vector3(), _u = new Vector3(), _Z = new Vector3(0, 0, 1);
 // Como anda cada tipo de veículo
-const PASSO = { terra: passoTerra };
+const PASSO = { terra: passoTerra, agua: passoAgua };
 // Comandos em repouso
 export const parado = (mao = false) => ({ acel: 0, freio: 0, vira: 0, mao, chuta: false, forte: false, pula: false, re: false });
 // Quanto cada chão guarda a marca
 const MACIO = { sand: 0.8, mud: 1, snow: 1, ash: 0.7, dirt: 0.45, grass: 0.32, forest: 0.4, gravel: 0.18 }, POEIRA_NEVE = { ...FX.dust, col: [0.86, 0.90, 0.96], life: 0.7 };
-let vidro = null;
-const leves = new Map();
+let vidro = null, fundo = null;
+const leves = new Map(), bocas = new Map();
 const leve = (geo) => {
   if (!leves.has(geo)) leves.set(geo, simplify(geo, 0.045));
   return leves.get(geo);
@@ -49,7 +51,9 @@ export class Veiculo {
     this.cresce = 1;
     this.imerso = 0; // quanto de água há acima do piso dele
     this.tomba = false;
-    this.S = { v: 0, giro: 0, volante: 0, solo: 0, N: 0, chute: 0, chutes: 0, ar: 0, vy: 0, rpm: 0, marcha: 1, troca: 0, gas: o.gas ?? 0, calor: 0.15, liga: false, farol: !!o.farol, freio: 0, inc: 0, lado: 0, desliza: 0, km: o.km ?? 0, recorde: o.rec ?? 0, solta: 0, ped: 0, cad: 0, pulo: 0, vela: !!o.vela, pano: o.vela ? 1 : 0 };
+    this.S = { v: 0, giro: 0, volante: 0, solo: 0, N: 0, chute: 0, chutes: 0, ar: 0, vy: 0, rpm: 0, marcha: 1, troca: 0, gas: o.gas ?? 0, calor: 0.15, liga: false, farol: !!o.farol, freio: 0, inc: 0, lado: 0, desliza: 0, km: o.km ?? 0, recorde: o.rec ?? 0, solta: 0, ped: 0, cad: 0, pulo: 0, vela: !!o.vela, pano: o.vela ? 1 : 0, ancora: o.ancora ? { x: o.ancora[0], y: o.ancora[1], z: o.ancora[2] } : null, boia: 0 };
+    this.conves = 0; // tempo que resta com alguém em pé em cima
+    this.pisa = new Vector3();
     this.e = parado();
     this.qb = new Quaternion(); // giro do corpo físico, sem a inclinação do desenho
     this.qv = new Quaternion(2, 0, 0, 0);
@@ -75,6 +79,13 @@ export class Veiculo {
   }
   get pos() {
     return this.G.position;
+  }
+  get barco() {
+    return this.E.tipo === 'agua';
+  }
+  // Palavra do botão de sair, quando não é "Descer"
+  get descer() {
+    return this.E.sai;
   }
   // O que muda no desenho conforme as peças instaladas
   estado() {
@@ -123,6 +134,18 @@ export class Veiculo {
       this.vidro.renderOrder = ORDER.VIDRO;
       this.G.add(this.vidro);
     }
+    // Boca do casco: tampa que só esconde a água de dentro
+    if (P.tampa) {
+      if (!bocas.has(this.k)) {
+        const l = P.tampa(), t = new BufferGeometry();
+        t.setAttribute('position', new BufferAttribute(new Float32Array(l.p), 3));
+        t.setIndex(l.i);
+        bocas.set(this.k, t);
+      }
+      const q = new Mesh(bocas.get(this.k), (fundo ??= new MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true, side: DoubleSide })));
+      q.renderOrder = ORDER.TAMPA;
+      this.G.add(q);
+    }
     this.semRoda = st.semRoda;
     this.gira(0);
   }
@@ -149,8 +172,23 @@ export class Veiculo {
       this.gonzo = this.b.cols[this.b.cols.length - 1];
       this.gonzo.setEnabled(false);
     }
+    if (this.barco) for (const c of this.b.cols) c.setSolverGroups(GROUP.CASCO);
     this.pesa(false);
-    this.fixa(true);
+    this.fixa(!this.barco || !this.boiaEm(...o.p));
+  }
+  // Num ponto assim, este barco boiaria?
+  // Quanto do casco vazio fica debaixo da água
+  get calado() {
+    return this.E.casco.calado * (this.E.massa / (this.E.massa + this.E.piloto));
+  }
+  // Alguém em pé no convés neste passo da física
+  pisada(p) {
+    this.conves = 0.3;
+    this.pisa.copy(p);
+    this.peso = true;
+  }
+  boiaEm(x, y, z) {
+    return nivel(this.g, x, z) - this.g.floorY(x, z) > this.calado + 0.09;
   }
   // Com alguém em cima a massa sobe e o centro de massa também
   pesa(com) {
@@ -223,7 +261,7 @@ export class Veiculo {
   }
   // ---- Passo fixo ----
   passo(dt) {
-    const rb = this.rb, lv = rb.linvel(), S = this.S;
+    const rb = this.rb, lv = rb.linvel(), S = this.S, g = this.g;
     if (this.firme) return;
     // Pancada: o que a velocidade mudou além do que a física de rodas pediu
     const dv = Math.hypot(lv.x - this.lv.x, lv.y - this.lv.y, lv.z - this.lv.z);
@@ -232,14 +270,15 @@ export class Veiculo {
       this.batida(dv);
     }
     this.bateu = Math.max(0, (this.bateu || 0) - dt);
-    this.agua(dt);
+    if (!this.barco) this.agua(dt);
+    else if (this.dono && (this.tomba || this.hp <= 0)) g.veic.desce({ ja: true });
     (PASSO[this.E.tipo] || passoTerra)(this, dt);
     const l2 = rb.linvel();
     this.lv.set(l2.x, l2.y - 9.81 * dt, l2.z);
     // Sem ninguém e quieto: estaciona
     const w = rb.angvel(), quieto = Math.hypot(l2.x, l2.y, l2.z) < 0.12 && Math.hypot(w.x, w.y, w.z) < 0.12;
     this.parado = this.dono || !quieto ? Math.min(0, this.parado + dt) : this.parado + dt;
-    if (this.parado > 0.6 && (S.solo || this.b.age > 3)) this.fixa(true);
+    if (this.parado > 0.6 && (this.barco ? S.solo > 1 && S.boia < 0.75 && !this.conves : S.solo || this.b.age > 3)) this.fixa(true);
   }
   // Veículo de terra dentro da água: a madeira boia, o ferro afunda e o motor afoga
   agua(dt) {
@@ -283,8 +322,15 @@ export class Veiculo {
     }
     if (!this.visto && perto < 13 && this.g.player.ctrl.grounded) this.acha();
     const f = perto > FREEZE + 4;
-    if (this.b.off !== f && (this.firme || !this.dono) && !this.mao) this.b.freeze(f);
-    if (f) return;
+    if (this.b.off !== f && (this.firme || !this.dono) && !this.mao) {
+      if (!f && this.barco && !this.firme) this.naOnda(true);
+      this.b.freeze(f);
+    }
+    if (f) {
+      // Longe, a física dorme e o barco só acompanha a altura da onda
+      if (this.barco && !this.firme && perto < 400) this.naOnda();
+      return;
+    }
     if (this.E.deita) this.inclina(dt);
     _v.set(0, 0, 1).applyQuaternion(G.quaternion);
     _u.set(1, 0, 0).applyQuaternion(G.quaternion);
@@ -308,12 +354,19 @@ export class Veiculo {
       }
     }
     this.gira(this.firme ? 0 : dt);
-    if (!this.firme && perto < 45) this.rastro(dt);
+    // Encalhado, volta a boiar se a água alcança o casco
+    if (this.barco && this.firme && (this.tR = (this.tR || 0) - dt) <= 0) {
+      this.tR = 0.5;
+      const p = G.position;
+      if (this.boiaEm(p.x, p.y, p.z) && nivel(this.g, p.x, p.z) > p.y) this.fixa(false);
+    }
+    if (this.barco) this.esteira(dt, perto);
+    else if (!this.firme && perto < 45) this.rastro(dt);
     if (!this.firme) {
       this.g.veic.atropela(this, dt);
       // Último lugar seco, para onde o reboque leva
       this.tS = (this.tS || 0) - dt;
-      if (this.tS <= 0 && !this.imerso && S.solo > 2 && !this.tomba) {
+      if (this.tS <= 0 && !this.barco && !this.imerso && S.solo > 2 && !this.tomba) {
         this.tS = 0.7;
         this.seco = [G.position.x, G.position.z, this.g.veic.giro(this)];
       }
@@ -332,6 +385,26 @@ export class Veiculo {
     const nivel = clamp(Math.atan2(_u.y, _v.y), -0.5, 0.5), alvo = this.dono ? clamp(Math.atan((S.v * S.v * Math.tan(S.giro)) / (D.eixos * 9.81)) * 1.05, -D.max, D.max) : D.parado;
     S.deita = dt ? damp(S.deita ?? alvo, alvo, 7, dt) : (S.deita ?? alvo);
     this.qv.copy(Q.copy(b).multiply(_q.setFromAxisAngle(_Z, -(nivel + S.deita))));
+  }
+  naOnda(poe) {
+    const g = this.g, p = this.b.p1, q = this.b.q1, y = Math.max(g.floorY(p[0], p[2]) + 0.02, nivel(g, p[0], p[2]) - this.calado);
+    if (poe) this.b.place([p[0], y, p[2]], [...q]);
+    else this.G.position.y = y;
+  }
+  // Rasto de espuma na popa e respingo na proa
+  esteira(dt, perto) {
+    const S = this.S, E = this.E, g = this.g, sp = Math.abs(S.v), F = E.esteira;
+    if (!this.espuma) {
+      if (sp < 0.7 || this.firme) return;
+      this.espuma = new Wake(g, F);
+    }
+    const w = this.pt(0, 0, S.v < 0 ? -F.z : F.z, _p);
+    this.espuma.update(dt, w.x, w.z, this.firme || S.boia < 0.3 ? 0 : sp);
+    if (g.lite || sp < F.jato || perto > 40 || S.boia < 0.3) return;
+    if (Math.random() < dt * 5 * (sp / F.v)) {
+      const s = Math.random() < 0.5 ? -1 : 1, q = this.pt(s * F.w0 * 0.7, E.casco.calado, (S.v < 0 ? 1 : -1) * F.z * 0.72, _p);
+      g.parts.splash(q.x, nivel(g, q.x, q.z), q.z, clamp(sp * 0.045, 0.1, 0.3));
+    }
   }
   // Primeira vez que se chega perto de um veículo abandonado
   acha() {
@@ -420,18 +493,31 @@ export class Veiculo {
       c.quaternion.copy(c.userData.q0).multiply(_q.setFromEuler(_e.set(-S.capo * 0.95, 0, 0)));
     }
   }
-  // Ponto do veículo no mundo
+  // Ponto do veículo no mundo, e o contrário
   pt(x, y, z, out = new Vector3()) {
     return out.set(x, y, z).applyQuaternion(this.G.quaternion).add(this.G.position);
   }
+  local(p, out = new Vector3()) {
+    return out.copy(p).sub(this.G.position).applyQuaternion(_q2.copy(this.G.quaternion).invert());
+  }
+  // Leva um ponto do mundo junto com o último passo do corpo; devolve quanto ele girou
+  carrega(p) {
+    const b = this.b;
+    _q.set(...b.q0).invert().premultiply(_q2.set(...b.q1));
+    _v.set(p.x - b.p0[0], p.y - b.p0[1], p.z - b.p0[2]).applyQuaternion(_q);
+    p.set(b.p1[0] + _v.x, b.p1[1] + _v.y, b.p1[2] + _v.z);
+    return 2 * Math.atan2(_q.y, _q.w);
+  }
   save() {
     const A = this.mao ? this.g.veic.apoia(this.k, this.b.p1[0], this.b.p1[2], this.g.veic.giro(this), this.b.p1[1] + 0.3) : null, p = A?.p || this.b.p1, q = A?.q || this.b.q1, r = (v) => +v.toFixed(3), S = this.S;
-    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, ve: S.vela ? 1 : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined, me: this.meu || undefined, vi: this.visto || undefined, vl: this.dono ? [this.lv.x, this.lv.y, this.lv.z].map(r) : undefined };
+    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, ve: S.vela ? 1 : undefined, an: S.ancora ? [S.ancora.x, S.ancora.y, S.ancora.z].map(r) : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined, me: this.meu || undefined, vi: this.visto || undefined, vl: this.dono ? [this.lv.x, this.lv.y, this.lv.z].map(r) : undefined };
   }
   remove() {
     this.desmonta3d();
     this.g.scene.remove(this.G);
     this.g.phys.removeBody(this.b);
+    this.espuma?.dispose();
+    this.espuma = null;
     this.fora = true;
   }
 }

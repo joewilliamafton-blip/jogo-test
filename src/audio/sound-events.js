@@ -53,6 +53,12 @@ const VEICULO = {
   conserta: (e, A) => A.play('conserta', at(e, 4, 110, { wait: 0.4 })),
   abastece: (e, A) => A.play('encher', at(e, 2.4, 36, { rate: 0.85, wait: 0.4 })),
   agua: (e, A) => A.play('mergulho', at(e, 4, 90, { v: 0.4 + 0.6 * e.f, cd: 0.4 })),
+  remada: (e, A) => A.play('remada', at(e, 3, 60, { v: 0.4 + 0.6 * e.f, dr: 0.07 })),
+  ancora: (e, A) => A.play('ancora', at(e, 4, 100, { v: e.on ? 1 : 0.7, rate: e.on ? 1 : 1.12, wait: 0.4 })),
+  empurra: (e, A) => {
+    A.play('arrasta', at(e, 3.4, 70, { v: 1.1 }));
+    A.play('tabua', at(e, 3, 50, { v: 0.4, rate: 0.8, delay: 0.1 }));
+  },
   recorde: (e, A) => A.play('ui_ok', { bus: 'ui', wait: 0.4 }),
   posto: (e, A, bate) => A.play(bate, at(e, 3, 60, { v: 0.45, rate: 1.15 })),
   achou: (e, A) => A.play('ui_aviso', { bus: 'ui', wait: 0.4 }),

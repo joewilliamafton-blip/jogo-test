@@ -187,6 +187,7 @@ export class Game {
     this.vai = { x, z, r, fn, t: 0, d: 1e9, p: 0 };
   }
   anda(dt, desiste) {
+    if (this.vai.faz) return this.vai.faz(dt, desiste); // gesto que anda junto com alguma coisa
     const v = this.vai, c = this.player.ctrl, dx = v.x - c.pos.x, dz = v.z - c.pos.z, d = Math.hypot(dx, dz);
     v.t += dt;
     if (desiste || this.busy || c.swim || v.t > 5) return void (this.vai = null);
@@ -530,6 +531,7 @@ export class Game {
     else if (!!H.block !== this.combat.blocking) this.combat.block(!!H.block);
     this.combat.update(dt, !!H.attack);
     this.bow.update(dt, !!H.attack);
+    if (this.vai?.faz) return; // o gesto decide para onde o corpo olha
     if (cam.first && !this.busy && !c.climb && !this.sitting) c.face = c.swim && m < 0.1 ? null : cam.yaw + Math.PI;
     else if (!cam.first && !this.busy && !this.sitting && c.face !== null) c.face = null;
   }

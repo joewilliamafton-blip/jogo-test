@@ -6,6 +6,7 @@ import { setupHand, grasp, poseFingers } from './hands.js';
 import { LADO } from './archer.js';
 import { clamp, lerp, smoothstep, damp, angDiff, rnd, TAU } from '../utils/math.js';
 import { bus } from '../utils/events.js';
+import { GROUP } from '../physics/physics-world.js';
 
 const D = Math.PI / 180, LEG = 0.8265;
 const S0 = new Vector3(0, 1.415, -0.014), HIPY = 0.955;
@@ -267,8 +268,19 @@ export class Animator {
     this.sqv -= clamp((v - 2) * 0.32, 0, 4.2);
   }
 
+  // Pés plantados num convés que anda: vão junto com ele. a, b: pose do barco antes e agora
+  carrega(p0, q0, G) {
+    const q = _q3.copy(q0).invert().premultiply(G.quaternion), a = 2 * Math.atan2(q.y, q.w);
+    for (const f of this.foot) {
+      for (const w of [f.p, f.from, f.to]) w.sub(p0).applyQuaternion(q).add(G.position);
+      f.gy += G.position.y - p0.y;
+      f.yaw += a;
+      f.yaw0 += a;
+    }
+    return a;
+  }
   gnd(x, z, y, out) {
-    const h = this.ph.floor(x, y + 0.75, z, 1.9), g = h ? h.y : Math.max(this.w.heightAt(x, z), y - 0.9);
+    const V = this.conves, h = V ? this.ph.cast(x, y + 0.75, z, 0, -1, 0, 1.9, GROUP.Q_ALL, undefined, (c) => this.ph.info.get(c.handle)?.type === 'veic') : this.ph.floor(x, y + 0.75, z, 1.9), g = h ? h.y : Math.max(this.w.heightAt(x, z), y - 0.9);
     if (out) h ? out.set(h.nx, h.ny, h.nz) : out.set(0, 1, 0);
     return g;
   }

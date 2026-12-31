@@ -2,6 +2,7 @@
 import { JIPE, ROLIMA, TRENO } from './models-land.js';
 import { PATIN, BICI, CARRIN } from './models-prim.js';
 import { VELEJ } from './models-vela.js';
+import { JANG, REMO, REMO2 } from './models-agua.js';
 
 // Chão: atrito e resistência a rolar (fração do peso)
 export const CHAO = {
@@ -91,6 +92,44 @@ export const VEIC = {
     assento: [0, 0, 0], saida: [[0, 0, -1]], entra: [0, 0.55, -0.90, 1.35], mala: [0, 0.6, 0.20, 1.5],
     rastro: { amassa: [[0.64, 0.24]], passo: 0.22, marca: 8, fundo: 0.8, po: 0.25 },
     cam: { alt: 1.4, dist: 3.8 }, som: 'madeira',
+  },
+  // Barcos. casco: calado com a pessoa dentro, pontos de empuxo [x, y, z, parte do peso], amortecimento e arrasto (linear, quadrático) de proa e de lado
+  // leme: giro parado, giro a mais em movimento (rad/s) e pressa. esteira: espuma na popa
+  canoa: {
+    nome: 'Canoa de tronco', curto: 'Canoa', fem: 1, tipo: 'agua', hud: 'canoa', comando: 'remo', sai: 'Sair da canoa', sobe: 'Entrar na canoa',
+    massa: 62, piloto: 68, cm: [0, 0.22, -0.26], raio: [1.05, 1.15, 0.36], hp: 420, bate: 1, carga: 10, kg: 90,
+    caixas: [[0, 0.06, 0, 0.23, 0.035, 1.55], [0.305, 0.22, 0, 0.026, 0.145, 1.35], [-0.305, 0.22, 0, 0.026, 0.145, 1.35], [0, 0.30, 1.86, 0.13, 0.20, 0.40], [0, 0.26, -1.86, 0.13, 0.18, 0.38]], corpo: [0, 0.66, -1.16, 0.20, 0.24],
+    contatos: apoios(0.16, 1.45, 0.16, -1.45), boca: 0.34, ponta: 2.42,
+    casco: { calado: 0.15, amort: 8, aderna: 0.45, frente: [0.08, 0.10], lado: [1.6, 2.5], pontos: [[0, 0.06, 1.75, 0.10], [0, 0.05, -1.75, 0.10], [0.27, 0, 0.95, 0.13], [-0.27, 0, 0.95, 0.13], [0.27, 0, -0.95, 0.13], [-0.27, 0, -0.95, 0.13], [0.31, 0, 0, 0.14], [-0.31, 0, 0, 0.14]] },
+    leme: [0.52, 0.34, 3.4], remo: { T: [1.15, 0.85], v: [2.9, 3.9], re: 1.5, custo: 6, c: REMO.c }, conserto: 'resina',
+    dica: 'Empurre até a água, entre e reme. Forçar a remada cansa. Leva 90 quilos no fundo.',
+    empurra: [1.0, 3.5, 0.07, 0.42], assento: [0, 0.05, -1.18], saida: [[0.95, 0, -1.0], [-0.95, 0, -1.0], [0.95, 0, 0.6], [-0.95, 0, 0.6], [0, 0, -2.9], [0, 0, 2.9]], entra: [0, 0.45, -0.7, 2.3], mala: [0, 0.35, 0.55, 1.5],
+    esteira: { w0: 0.24, open: 0.30, life: 4.5, step: 0.45, v: 3.6, z: -2.1, jato: 2 },
+    cam: { alt: 0.95, dist: 4.4, olho: -0.16, z: -0.5 }, som: 'barco',
+  },
+  caiaque: {
+    nome: 'Caiaque de couro', curto: 'Caiaque', tipo: 'agua', hud: 'caiaque', comando: 'remo', sai: 'Sair do caiaque', sobe: 'Entrar no caiaque',
+    massa: 18, piloto: 68, cm: [0, 0.16, -0.14], raio: [1.10, 1.20, 0.32], hp: 240, bate: 1.3, carga: 3, kg: 25,
+    caixas: [[0, 0.13, 0, 0.25, 0.10, 1.35], [0, 0.24, 1.82, 0.11, 0.09, 0.48], [0, 0.18, -1.80, 0.11, 0.08, 0.46]], corpo: [0, 0.60, -0.30, 0.19, 0.22],
+    contatos: apoios(0.14, 1.35, 0.14, -1.35), boca: 0.30, ponta: 2.5,
+    casco: { calado: 0.11, amort: 9, aderna: 0.4, frente: [0.05, 0.055], lado: [1.7, 2.7], pontos: [[0, 0.05, 1.85, 0.09], [0, 0.04, -1.85, 0.09], [0.22, 0, 1.0, 0.13], [-0.22, 0, 1.0, 0.13], [0.22, 0, -1.0, 0.13], [-0.22, 0, -1.0, 0.13], [0.265, 0, 0, 0.15], [-0.265, 0, 0, 0.15]] },
+    leme: [0.62, 0.40, 3.8], remo: { T: [0.74, 0.54], v: [3.7, 5.0], re: 1.8, custo: 6, c: REMO2.c, duplo: 1 }, conserto: 'resina',
+    dica: 'O mais rápido na água e o mais leve. Rema dos dois lados; pedra e batida furam o couro.',
+    empurra: [1.25, 2.5, 0.06, 0.32], assento: [0, 0.045, -0.30], saida: [[0.9, 0, -0.2], [-0.9, 0, -0.2], [0.9, 0, 1.0], [-0.9, 0, 1.0], [0, 0, -2.9], [0, 0, 2.9]], entra: [0, 0.4, -0.2, 2.3], mala: [0, 0.35, -1.15, 1.3],
+    esteira: { w0: 0.18, open: 0.26, life: 4, step: 0.45, v: 4.6, z: -2.1, jato: 2.8 },
+    cam: { alt: 0.85, dist: 4.3, olho: -0.16, z: -0.2 }, som: 'barco',
+  },
+  jangada: {
+    nome: 'Jangada', curto: 'Jangada', fem: 1, tipo: 'agua', hud: 'jangada', comando: 'jangada', sai: 'Largar o leme', sobe: 'Assumir o leme', conves: JANG.conves,
+    massa: 380, piloto: 68, cm: [0, 0.34, -0.20], raio: [1.60, 1.70, 0.80], hp: 700, bate: 0.8, carga: 16, kg: 200,
+    caixas: [[0, 0.168, -0.12, 0.97, 0.165, 2.40], [0, 0.22, 2.42, 0.85, 0.10, 0.16], [0.56, 0.51, 0.16, 0.31, 0.175, 0.22], [0, 0.78, JANG.mastro[2], 0.54, 0.035, 0.15], [0, 2.4, JANG.mastro[2], 0.055, 1.9, 0.055], [0, 0.73, JANG.banco[2], 0.46, 0.03, 0.14], [0.62, 0.47, -1.12, 0.20, 0.13, 0.19]], corpo: [0, 1.20, JANG.banco[2], 0.22, 0.30],
+    contatos: apoios(0.80, 2.1, 0.80, -2.1), boca: 1.0, ponta: 2.7,
+    casco: { calado: 0.165, amort: 8, aderna: 0.2, frente: [0.06, 0.07], lado: [1.3, 2.2], pontos: [[0.78, 0, 2.05, 0.11], [-0.78, 0, 2.05, 0.11], [0.78, 0, -2.05, 0.11], [-0.78, 0, -2.05, 0.11], [0.80, 0, 0, 0.16], [-0.80, 0, 0, 0.16], [0, 0, 1.1, 0.12], [0, 0, -1.1, 0.12]] },
+    leme: [0.17, 0.38, 1.9], vela: { area: 9, teto: 700, ica: 1.6, abre: 1.32 }, zinga: 1.15, ancora: JANG.ancora, conserto: 'corda',
+    dica: 'Suba a vela com o vento de lado ou por trás. Sem vento, o remo de popa leva devagar. Dá para andar e pescar em cima; jogue a âncora antes.',
+    empurra: [0.72, 7, 0.26, 0.36], assento: [0, JANG.conves, JANG.banco[2]], saida: [[0, 0, -1.25], [-0.45, 0, -0.6], [0, 0, 0.4]], entra: [0, 0.9, -1.7, 1.7], mala: [0.56, 0.75, 0.16, 1.2],
+    esteira: { w0: 0.85, open: 0.34, life: 6, step: 0.7, v: 3.4, z: -2.5, jato: 1.6 },
+    cam: { alt: 1.55, dist: 6.6, olho: -0.04, z: -0.6 }, som: 'jangada',
   },
   jipe: {
     nome: 'Jipe da expedição', curto: 'Jipe', tipo: 'terra', hud: 'jipe',

@@ -303,6 +303,12 @@ export class Ambient {
         // Pano batendo quando o vento não enche a vela
         toca('velaPano', (S.pano || 0) * clamp((S.bate || 0) * 1.1) * clamp((S.va || 0) / 7, 0.2, 1), 0.85 + (S.va || 0) * 0.02, 4, 110);
       }
+      if (v.barco) {
+        // Água correndo no casco e, parado, o marulho de quem bate nele
+        const boia = clamp(S.boia || 0);
+        toca('cascoAgua', boia * (0.10 + 0.75 * clamp(sp / 3.6)), 0.72 + sp * (som === 'jangada' ? 0.10 : 0.07), 2.6, 46, 0.15);
+        if (som === 'jangada') toca('velaPano', (S.pano || 0) * clamp(Math.max(S.bate || 0, S.folga || 0) * 1.1) * clamp((S.va || 0) / 7, 0.2, 1), 0.78 + (S.va || 0) * 0.02, 4, 120);
+      }
       // Vento no rosto de quem vai depressa
       toca('asaVento', v === V.dono ? clamp((sp - 6) / 16) * 0.7 : 0, 0.7 + sp * 0.02, 6, 60, 0.3);
     }

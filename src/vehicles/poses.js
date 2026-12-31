@@ -3,6 +3,10 @@
 import { JIPE, ROLIMA } from './models-land.js';
 import { PATIN, BICI } from './models-prim.js';
 import { VELEJ } from './models-vela.js';
+import { JANG } from './models-agua.js';
+import { remo, MAO, PEGA } from './remos.js';
+import { punhoDoLeme } from './anima.js';
+import { Vector3 } from 'three';
 import { VEIC } from './specs.js';
 
 const mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => {
@@ -34,7 +38,61 @@ function guidao(V, P, D, p, u, f) {
     poe(P.hands[k], q[0] - A[0], q[1] - A[1], q[2] - A[2], ...vira(D, g, [u[0] * s, u[1], u[2]]), ...vira(D, g, [f[0] * s, f[1], f[2]]));
   }
 }
+// Mão fechada num cabo: ponto, sentido do polegar e para onde vão os dedos
+const _t = new Vector3();
 const FAZ = {
+  canoa: {
+    P: nova({ hip: [0.282, -0.03, -6], sp: [6, 0, 0], knee: [0.34, 0.95, 0.5], elbow: [0.8, -0.5, -0.2], f: 0.95 }),
+    f(V, P) {
+      const A = V.E.assento, o = remo(V), R = V.S.remo, s = o.x < 0 ? -1 : 1, c = 1 - Math.abs(o.x), k = o.k, f = mix(R.dir < 0 ? 1 - R.f : R.f, 0.40, R.freia), d = o.d, n = o.n;
+      // De cima, no punho em cruz; de baixo, no cabo perto da pá. Trocando de lado, as mãos trocam de lugar no cabo
+      const g = [o.p[0] - A[0], o.p[1] - A[1], o.p[2] - A[2]], X = [d[2] * n[1] - d[1] * n[2], d[0] * n[2] - d[2] * n[0], d[1] * n[0] - d[0] * n[1]];
+      const baixo = (H, l, m) => {
+        const q = m * MAO + (1 - m) * 0.02, w = 1 - m, sx = X[0] * l < 0 ? 1 : -1;
+        // Polegar para cima no cabo; em cima, a mão cobre a cruz do punho
+        poe(H, g[0] + d[0] * q, g[1] + d[1] * q + 0.012 * w, g[2] + d[2] * q, mix(X[0] * sx, -d[0], m), mix(X[1] * sx, -d[1], m), mix(X[2] * sx, -d[2], m), mix(0, -l * 0.55, m), mix(-0.55, -0.15, m), mix(0.85, 0.8, m));
+      };
+      const troca = ss(0, 1, c) * 0.5, eL = s > 0 ? 1 - troca : troca;
+      baixo(P.hands.L, 1, eL);
+      baixo(P.hands.R, -1, 1 - eL);
+      for (const [q, l] of [['L', 1], ['R', -1]]) poe(P.legs[q], l * 0.125, 0.56, l * 5, -14, 0.012);
+      // O tronco vai à frente buscar a água e volta girando na puxada
+      const busca = k * (1 - ss(0.12, 0.58, f) + ss(0.80, 1, f)), forte = V.S.ritmo || 0;
+      P.sp[0] = mix(5, 9 + 15 * busca + 6 * forte * busca, k) + Math.max(-8, Math.min(8, V.S.inc * 20));
+      P.sp[1] = -s * (1 - c) * k * (24 * busca - 12 * (1 - busca));
+      P.sp[2] = -s * (1 - c) * k * 5 + V.S.lado * 6;
+      P.hip[2] = -6 + 7 * busca;
+    },
+  },
+  caiaque: {
+    P: nova({ hip: [0.118, -0.02, -16], sp: [4, 0, 0], knee: [0.22, 1, 0.15], elbow: [0.85, -0.55, -0.1], f: 0.95 }),
+    f(V, P) {
+      const A = V.E.assento, o = remo(V), d = o.d, k = o.k, y = Math.atan2(d[2], d[0]);
+      for (const [q, l] of [['L', 1], ['R', -1]]) {
+        poe(P.hands[q], o.p[0] - A[0] + d[0] * l * PEGA, o.p[1] - A[1] + d[1] * l * PEGA + 0.004, o.p[2] - A[2] + d[2] * l * PEGA, -d[0] * l, -d[1] * l, -d[2] * l, -Math.sin(y) * 0.9, -0.42, Math.cos(y) * 0.9);
+        poe(P.legs[q], l * 0.10, 0.86, l * 7, -34, 0.055);
+      }
+      P.sp[0] = 5 + 4 * k + 4 * (V.S.ritmo || 0) + Math.max(-6, Math.min(6, V.S.inc * 16));
+      P.sp[1] = -y * 34 * k;
+      P.sp[2] = -Math.asin(Math.max(-1, Math.min(1, d[1]))) * 7 * k + V.S.lado * 7;
+    },
+  },
+  jangada: {
+    P: nova({ hip: [0.492, -0.02, -4], sp: [6, 0, 0], knee: [0.24, 0.6, 0.9], elbow: [0.8, -0.7, -0.2], f: 0.95 }),
+    f(V, P) {
+      const S = V.S, A = V.E.assento, h = punhoDoLeme(V, _t), dx = h.x - JANG.leme[0], dz = h.z - JANG.leme[2], l = Math.hypot(dx, dz) || 1, puxa = (S.cheia || 0) * (S.pano || 0) * (1 - (S.folga || 0)), z = S.zinga || 0, w = Math.sin(S.ped);
+      poe(P.hands.R, h.x - A[0], h.y - A[1] + 0.008, h.z - A[2], (dx / l) * 0.95, 0.27, (dz / l) * 0.95, 0.30, -0.70, 0.45);
+      // A esquerda cuida da corda da vela; sem vela, ajuda no remo ou descansa no joelho
+      const a = Math.min(1, (S.pano || 0) * 1.6), M = JANG.mao, t = Math.sin((V.tv || 0) * 5) * 0.006 * puxa;
+      poe(P.hands.L, mix(mix(0.19, h.x + 0.07, z), M[0], a), mix(mix(0.50, h.y - A[1] + 0.035, z), M[1] - A[1] + t, a), mix(mix(0.36, h.z - A[2] + 0.02, z), M[2] - A[2] - 0.05 * puxa, a), mix(mix(-0.5, dx / l, z), -0.12, a), mix(0.1, 0.9, a), mix(mix(0.8, dz / l, z), 0.3, a), mix(-0.25, -0.4, a), mix(-0.8, 0.05, a), mix(0.5, 0.85, a));
+      poe(P.legs.L, 0.17, 0.42, 10, 0, 0);
+      poe(P.legs.R, -0.15, 0.36, -8, 0, 0);
+      P.sp[0] = 7 + 6 * z - 5 * puxa;
+      P.sp[1] = 9 - S.giro * 14 + w * 14 * z;
+      P.sp[2] = -(S.vl || 1) * 5 * puxa * Math.min(1, (S.va || 0) / 9) + w * 5 * z - S.lado * 5;
+      P.hip[2] = -4 + 4 * puxa;
+    },
+  },
   patinete: {
     P: nova({ hip: [0.90, -0.05, 5], sp: [10, 0, 0], knee: [0.12, 0.1, 1], elbow: [0.85, -0.6, -0.15], f: 0.9 }),
     f(V, P) {

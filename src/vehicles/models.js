@@ -3,9 +3,10 @@ import { Geo } from '../utils/geo.js';
 import { JIPE, jipeCorpo, jipeCapo, jipeVolante, jipeRoda, jipeLuz, jipeVidro, ROLIMA, rolimaCorpo, rolimaEixo, trenoCorpo } from './models-land.js';
 import { PATIN, patinCorpo, patinGuidao, patinRoda, patinFreio, descanso, BICI, biciCorpo, biciGuidao, biciRoda, biciPedivela, biciPedal, CARRIN, carrinCorpo, carrinRoda, carrinCarga } from './models-prim.js';
 import { VELEJ, velejCorpo, velejGarfo, velejPedal, velejFreio, velejRoda, velaTala, retranca, velaBaixa, fita, escota } from './models-vela.js';
+import { JANG, canoaCorpo, canoaTampa, remo, caiaqueCorpo, caiaqueTampa, remoDuplo, jangadaCorpo, jangadaLeme, velaLatina, velaEnrolada, tranca, tauacu } from './models-agua.js';
 
 // fixo(st): o corpo. soltas: { nome: { f(st), p: [x, y, z], r: [rx, ry, rz], longe: aparece de longe, so: não entra na versão inteira, em: [[x, y, z]…] para peças repetidas } }
-// roda.liga: que contatos do chão mexem em cada roda. dir: eixo de direção inclinado
+// roda.liga: que contatos do chão mexem em cada roda. dir: eixo de direção inclinado. tampa: boca do casco, por onde a água não aparece
 export const PECAS = {
   jipe: {
     fixo: jipeCorpo,
@@ -60,6 +61,21 @@ export const PECAS = {
       carga2: { f: () => carrinCarga(2), p: [0, 0, 0], r: [0, 0, 0], so: 1 },
       carga3: { f: () => carrinCarga(3), p: [0, 0, 0], r: [0, 0, 0], so: 1 },
       roda: { f: carrinRoda, em: [[0, CARRIN.r, CARRIN.eixo]], liga: [[0, 1]] },
+    },
+  },
+  canoa: { fixo: canoaCorpo, tampa: canoaTampa, soltas: { remo: { f: remo, p: [0.11, 0.115, -0.44], r: [-1.672, 0, -0.03] } } },
+  caiaque: { fixo: caiaqueCorpo, tampa: caiaqueTampa, soltas: { remo: { f: remoDuplo, p: [0, 0.345, 0.38], r: [0, 0.10, 0] } } },
+  jangada: {
+    fixo: jangadaCorpo,
+    soltas: {
+      leme: { f: jangadaLeme, p: JANG.leme, r: [0, 0, 0] },
+      tranca: { f: () => tranca(JANG.vela), p: [0, JANG.boca, JANG.mastro[2]], r: [0, 0, 0], longe: 1 },
+      vela: { f: () => velaLatina(JANG.vela), p: [0, JANG.boca, JANG.mastro[2]], r: [0, 0, 0], longe: 1 },
+      velaBaixa: { f: () => velaEnrolada(JANG.vela), p: [0, JANG.boca, JANG.mastro[2]], r: [0, 0, 0], longe: 1, so: 1 },
+      fita: { f: fita, p: [0, JANG.topo - 0.02, JANG.mastro[2]], r: [0, Math.PI, 0], longe: 1, sombra: false },
+      ancora: { f: tauacu, p: JANG.ancora, r: [0, 0, 0] },
+      escota: { f: escota, em: [[0, 0, 0], [0, 0, 0]], so: 1, sombra: false },
+      cabo: { f: escota, em: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], so: 1, sombra: false },
     },
   },
 };

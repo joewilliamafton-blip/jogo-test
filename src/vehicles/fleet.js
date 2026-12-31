@@ -9,6 +9,8 @@ import { VEIC } from './specs.js';
 import { Veiculo, parado } from './vehicle.js';
 import { pose } from './poses.js';
 import { Empurra } from './handcart.js';
+import { nivel, rumoDaAgua } from './water.js';
+import { Beira } from './beira.js';
 
 // Nome curto com o artigo certo: o jipe, a bicicleta
 const oCurto = (E) => `${E.fem ? 'a' : 'o'} ${E.curto.toLowerCase()}`, noCurto = (E) => `${E.fem ? 'na' : 'no'} ${E.curto.toLowerCase()}`;
@@ -23,6 +25,7 @@ export class Veiculos {
     this.dono = null; // veículo que o jogador está dirigindo
     this.mao = null; // carrinho que ele empurra a pé
     this.leva = new Empurra(this);
+    this.beira = new Beira(this);
     this.n = 0;
     this.M = new Matrix4();
     this.M0 = new Matrix4();
@@ -33,9 +36,24 @@ export class Veiculos {
     this.sabe = new Set(); // dicas já mostradas
     this.postos = new Set(); // veículos da ilha que já apareceram neste jogo
     g.phys.pre.push((dt) => {
-      for (const v of this.list) if (!v.firme && !v.b.off) v.passo(dt);
+      const c = g.player.ctrl;
+      c.barco = false;
+      for (const v of this.list) if (!v.firme && !v.b.off) {
+        v.passo(dt);
+        if (v.barco && Math.abs(v.pos.x - c.pos.x) < 5 && Math.abs(v.pos.z - c.pos.z) < 5) {
+          c.barco = true;
+          this.beira.afasta(v, dt);
+        }
+      }
     });
+    // Nadando contra a borda de uma jangada, ou pulando ao lado dela, sobe no convés
+    g.player.ctrl.borda = () => this.beira.agarra();
     bus.on('die', () => this.larga());
+  }
+  // Depois de o corpo andar e antes de ser posado: o que ele leva nas mãos ou empurra vai junto
+  segue(dt) {
+    this.leva.segue(dt);
+    this.beira.segue(dt);
   }
   // O que o jogador está usando, montado ou empurrando
   get usa() {
@@ -43,6 +61,7 @@ export class Veiculos {
   }
   // Solta o que estiver usando, sem conversa
   larga() {
+    this.beira.solta();
     if (this.dono) this.desce({ ja: true });
     this.leva.larga({ ja: true });
   }
@@ -51,11 +70,11 @@ export class Veiculos {
     this.list.push(v);
     return v;
   }
-  // Altura e inclinação para nascer apoiado nas rodas, no chão ou em cima de uma obra
+  // Altura e inclinação para nascer apoiado nas rodas, no chão ou em cima de uma obra; barco, boiando se houver água
   apoia(k, x, z, yaw, y0) {
-    const g = this.g, W = VEIC[k].contatos, s = Math.sin(yaw), c = Math.cos(yaw), X = W[0].x, X2 = W[2].x, F = W[0].z, T = W[2].z, at = (a, b) => {
+    const g = this.g, E = VEIC[k], W = E.contatos, boia = E.casco ? E.casco.calado * (E.massa / (E.massa + E.piloto)) : 0, s = Math.sin(yaw), c = Math.cos(yaw), X = W[0].x, X2 = W[2].x, F = W[0].z, T = W[2].z, at = (a, b) => {
       const px = x + c * a + s * b, pz = z - s * a + c * b, h = g.world.heightAt(px, pz);
-      return Math.max(h, y0 === undefined ? -99 : (g.phys.floor(px, y0 + 0.8, pz, 3)?.y ?? -99));
+      return Math.max(h, y0 === undefined ? -99 : (g.phys.floor(px, y0 + 0.8, pz, 3)?.y ?? -99), boia ? nivel(g, px, pz) - boia : -99);
     }, a = at(X, F), b = at(-X, F), d = at(X2, T), e = at(-X2, T);
     _e.set(-Math.atan2((a + b - d - e) / 2, F - T), yaw, Math.atan2(a + d - b - e, 2 * (X + X2)), 'YXZ');
     _q.setFromEuler(_e);
@@ -68,8 +87,14 @@ export class Veiculos {
     return this.cria(k, ...A.p, yaw, { ...o, q: A.q });
   }
   // Motivo para não poder montar o veículo aqui, além do espaço livre
-  recusa() {
-    return null;
+  recusa(k, x, y, z, yaw) {
+    const E = VEIC[k], g = this.g;
+    if (E.tipo !== 'agua') return null;
+    const L = g.world.meta.lakes.find((l) => (l.frozen || l.hot) && Math.hypot(x - l.x, z - l.z) < l.r + 16);
+    if (L) return L.frozen ? 'O lago está coberto de gelo' : 'A água ferve aqui: estragaria o casco';
+    if (!rumoDaAgua(g, x, z, E.casco.calado + 0.12, 9)) return `Monte ${oCurto(E)} na beira da água`;
+    _e.set(0, yaw, 0, 'YXZ');
+    return _f.set(0, 1, 0).applyQuaternion(_q.set(...this.apoia(k, x, z, yaw, y).q)).y < 0.86 ? 'Inclinado demais: escolha uma beira mais plana' : null;
   }
   remove(v) {
     if (this.usa === v) this.larga();
@@ -92,8 +117,8 @@ export class Veiculos {
   monta(v, ja) {
     const g = this.g, P = g.player, c = P.ctrl;
     if (this.usa || g.dead || g.cine) return false;
-    if (v.tomba) return v.avisa('Está tombado. Desvire primeiro.');
-    if (v.hp <= 0 && !v.E.motor) return v.avisa(`${v.E.nome} está quebrado. Conserte antes de usar.`);
+    if (v.tomba) return v.avisa(v.barco ? 'Está de casco para cima. Desvire primeiro.' : 'Está tombado. Desvire primeiro.');
+    if (v.hp <= 0 && !v.E.motor) return v.avisa(`${v.E.nome} está ${v.E.fem ? 'quebrada' : 'quebrado'}. Conserte antes de usar.`);
     g.stand();
     g.stopAct();
     if (g.build.mode) g.build.cancel();
@@ -131,7 +156,7 @@ export class Veiculos {
     if (!v) return false;
     const P = g.player, c = P.ctrl, vel = v.rb.linvel(), sp = Math.hypot(vel.x, vel.y, vel.z);
     if (!o.ja && !o.cai && sp > 9 && v.E.tipo === 'terra') return v.avisa('Rápido demais para descer. Freie primeiro.');
-    const q = this.saida(v, o);
+    const q = v.barco ? this.beira.desembarca(v) : this.saida(v, o);
     this.dono = null;
     v.dono = null;
     v.gonzo?.setEnabled(false);
@@ -202,11 +227,11 @@ export class Veiculos {
       if (P.dodge) v.evento('buzina');
       if (Math.abs(e.acel) > 0.1 && !v.S.liga && v.S.gas > 0 && v.hp > 0 && !v.falta) v.liga();
     } else if (E.comando) {
-      const tras = y < -0.4;
+      const rema = E.comando === 'remo', tras = y < -0.4 || (rema && !!H.block);
       e.mao = false;
       e.acel = 0;
       e.re = tras && v.S.v < 0.4;
-      e.freio = H.block || (tras && !e.re) ? 1 : 0;
+      e.freio = (H.block && !rema) || (tras && !e.re) ? 1 : 0;
       if (E.comando === 'pedal') {
         // Direcional pedala; o botão de ação ou a corrida força
         e.forte = !!H.attack || !!H.sprint;
@@ -223,6 +248,21 @@ export class Veiculos {
         if (H.jump) e.freio = 1;
         // Sem vento que chegue, os pés ajudam a sair do lugar
         e.chuta = y > 0.4 && v.S.v < 1.7;
+      } else if (E.comando === 'remo') {
+        // O direcional rema; o botão de ação ou a corrida força; para trás, segura a água e depois rema de ré
+        e.forte = !!H.attack || !!H.sprint;
+        e.acel = tras ? 0 : e.forte ? 1 : Math.max(0, y);
+        if (H.jump) e.freio = 1;
+      } else if (E.comando === 'jangada') {
+        if (P.attack) {
+          v.S.vela = !v.S.vela;
+          v.evento('vela', { on: v.S.vela });
+        }
+        if (P.use) this.beira.ancora(v);
+        // Para a frente e para trás balança o remo de popa; frear solta a corda da vela
+        e.acel = Math.abs(y) > 0.4 ? Math.sign(y) : 0;
+        e.re = false;
+        e.freio = H.block ? 1 : 0;
       } else e.chuta = !!H.attack || (toque ? y > 0.7 : y > 0.3);
       if (E.pula && P.jump) e.pula = true;
     } else if (E.tipo === 'terra') {
@@ -361,7 +401,7 @@ export class Veiculos {
         continue;
       }
       if (v.tomba) {
-        add({ ...em([0, 0.3, 0, 2.8]), text: `Desvirar ${N}`, pr: 0.3, fn: () => this.desvira(v) });
+        add({ ...(v.barco ? this.beira.casco(v, p, 2.2) : em([0, 0.3, 0, 2.8])), text: `Desvirar ${N}`, pr: 0.3, fn: () => this.desvira(v) });
         continue;
       }
       if (v.meu && !v.velho && BUILDS[v.k] && g.held?.tool?.kind === 'hammer') add({ ...em([0, 0.4, 0, 2.2]), text: `Desmontar ${N}`, key: 'use', pr: 0.3, item: 'martelo', fn: () => this.desmancha(v) });
@@ -369,7 +409,8 @@ export class Veiculos {
         const tem = Object.keys(E.pecas).find((k) => (v.pe[k] || 0) < E.pecas[k].n && g.inv.count(k) > 0);
         add({ ...em(E.capo), text: tem ? `Instalar ${ITEMS[tem].name.toLowerCase()}` : `Consertar ${oCurto(E)} (faltam ${v.falta} peças)`, item: tem, pr: 0.25, fn: () => this.instala(v, tem) });
       } else if (v.hp < E.hp * 0.75) add({ ...em(E.capo || [0, 0.3, 0.8, 1.6]), text: v.hp <= 0 ? `Consertar ${E.curto.toLowerCase()}` : `Reparar (${Math.round((v.hp / E.hp) * 100)}%)`, pr: 0.12, fn: () => this.repara(v) });
-      if (E.comando === 'mao') v.hp > 0 && add({ ...em(E.entra), text: `Pegar ${oCurto(E)}`, pr: 0.2, fn: () => this.leva.chega(v) });
+      if (v.barco) this.beira.ofertas(v, p, add);
+      else if (E.comando === 'mao') v.hp > 0 && add({ ...em(E.entra), text: `Pegar ${oCurto(E)}`, pr: 0.2, fn: () => this.leva.chega(v) });
       else if (!v.falta && (v.hp > 0 || E.motor)) add({ ...em(E.entra), text: E.motor ? `Dirigir ${oCurto(E)}` : `${E.em ? 'Subir' : 'Sentar'} ${noCurto(E)}`, pr: 0.2, fn: () => this.monta(v) });
       if (E.motor && E.bocal && v.S.gas < E.motor.tanque - 1 && !v.falta) {
         const tem = g.inv.count('gasolina') > 0;
@@ -437,8 +478,9 @@ export class Veiculos {
     const g = this.g;
     v.fixa(false);
     v.parado = -1;
-    const yaw = this.giro(v), y = g.world.heightAt(v.pos.x, v.pos.z);
-    v.b.place([v.pos.x, Math.max(v.pos.y, y) + 0.45, v.pos.z], this.apoia(v.k, v.pos.x, v.pos.z, yaw, v.pos.y).q);
+    const yaw = this.giro(v), y = g.world.heightAt(v.pos.x, v.pos.z), A = this.apoia(v.k, v.pos.x, v.pos.z, yaw, v.pos.y);
+    v.b.place([v.pos.x, v.barco ? A.p[1] + 0.12 : Math.max(v.pos.y, y) + 0.45, v.pos.z], A.q);
+    v.flut = null;
     v.lv.set(0, 0, 0);
     v.bateu = 0.6;
     v.tomba = false;
@@ -499,7 +541,7 @@ export class Veiculos {
     for (const s of Array.isArray(d?.l) ? d.l : []) {
       if (!VEIC[s?.k] || !Array.isArray(s.p) || s.p.length !== 3 || !s.p.every(Number.isFinite)) continue;
       const q = Array.isArray(s.q) && s.q.length === 4 && s.q.every(Number.isFinite) ? s.q : [0, 0, 0, 1];
-      this.cria(s.k, ...s.p, 0, { id: s.id, q, vela: !!s.ve, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), rec: num(s.rec, 0, 0, 1e6), c: s.c, meu: s.me ? 1 : 0, visto: s.vi ? 1 : 0, vel: list(s.vl).length === 3 && s.vl.every(Number.isFinite) ? s.vl : null });
+      this.cria(s.k, ...s.p, 0, { id: s.id, q, vela: !!s.ve, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), rec: num(s.rec, 0, 0, 1e6), ancora: list(s.an).length === 3 && s.an.every(Number.isFinite) ? s.an : null, c: s.c, meu: s.me ? 1 : 0, visto: s.vi ? 1 : 0, vel: list(s.vl).length === 3 && s.vl.every(Number.isFinite) ? s.vl : null });
     }
     this.planta();
   }

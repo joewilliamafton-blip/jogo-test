@@ -247,6 +247,9 @@ export const BUILDS = {
   bicicleta: { veic: 1, name: 'Bicicleta de bambu', desc: 'Quadro de bambu amarrado com fibra e resina, transmissão de couro. É o jeito mais rápido de andar sem motor. O cesto leva 6 pilhas.', need: [['bambu', 8], ['couro', 4], ['corda', 4], ['resina', 4], ['rolamento', 4], ['correia', 1]], r: 0.9, slope: 1, hp: 220 },
   carrinho: { veic: 1, name: 'Carrinho de mão', desc: 'Leva 160 quilos em 12 pilhas, empurrado a pé. Serve de caixa durante a obra e despeja tudo de uma vez.', need: [['tabua', 5], ['galhoG', 4], ['corda', 2], ['lingote', 1]], r: 0.8, slope: 1, hp: 180 },
   velejador: { veic: 1, name: 'Carro a vela', desc: 'Três rodas de tábua e uma vela de retalhos. Com vento de lado voa na praia e no deserto. O cesto leva 8 pilhas.', need: [['bambu', 12], ['tabua', 6], ['corda', 8], ['tecido|couro', 8], ['rolamento', 4]], r: 1.5, slope: 1, hp: 320 },
+  canoa: { veic: 1, name: 'Canoa de tronco', desc: 'Um tronco só, cavado a fogo. Firme, leva 90 quilos em 10 pilhas e aguenta batida. Monte na beira da água.', need: [['madeira', 12], ['resina', 3], ['corda', 1]], r: 1.3, slope: 1, hp: 420 },
+  caiaque: { veic: 1, name: 'Caiaque de couro', desc: 'Varas amarradas e couro esticado com resina. O mais rápido a remo e o mais leve; pedra e batida furam o couro.', need: [['galhoG', 8], ['couro|tecido', 5], ['corda', 4], ['resina', 4]], r: 1.3, slope: 1, hp: 240 },
+  jangada: { veic: 1, name: 'Jangada', desc: 'Seis paus, vela de retalhos e remo de popa. Leva 200 quilos em 16 pilhas, tem âncora, e dá para andar e pescar em cima dela.', need: [['madeira', 14], ['tabua', 3], ['corda', 10], ['bambu', 3], ['tecido|couro', 6], ['pedra', 2]], r: 1.8, slope: 1, hp: 700 },
 };
 for (const k in BUILDS) BUILDS[k].id = k;
 

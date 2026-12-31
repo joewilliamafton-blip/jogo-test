@@ -50,9 +50,13 @@ export class Controller {
     this.ground = null;
     this.fly = false;
     this.monta = null; // veículo que o jogador dirige
+    this.conves = null; // barco em cujo convés ele pisa
+    this.leva = { x: 0, z: 0 }; // embalo do convés, que continua valendo durante o pulo
+    this.empurra = true;
+    this.barco = false; // há um barco ao alcance: o empurrão genérico do corpo o viraria
     const rw = phys.rw;
     this.rb = rw.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-    this.col = rw.createCollider(RAPIER.ColliderDesc.capsule(TALL / 2 - RAD, RAD).setCollisionGroups(GROUP.PLAYER).setFriction(0.3), this.rb);
+    this.col = rw.createCollider(RAPIER.ColliderDesc.capsule(TALL / 2 - RAD, RAD).setCollisionGroups(GROUP.PLAYER).setSolverGroups(GROUP.CORPO).setFriction(0.3), this.rb);
     phys.info.set(this.col.handle, { type: 'player' });
     const k = (this.kcc = rw.createCharacterController(0.025));
     k.setUp({ x: 0, y: 1, z: 0 });
@@ -133,7 +137,9 @@ export class Controller {
   }
 
   tryClimb() {
-    if (this.climb || this.swim && this.depth > 3) return false;
+    if (this.climb) return false;
+    if (this.swim && this.borda?.()) return true;
+    if (this.swim && this.depth > 3) return false;
     const p = this.pos, dx = Math.sin(this.yaw), dz = Math.cos(this.yaw), ph = this.ph;
     let hit = null;
     for (const y of [0.5, 0.95, 1.35]) {
@@ -177,8 +183,23 @@ export class Controller {
       this.rb.setNextKinematicTranslation({ x: p.x, y: p.y + this.h / 2, z: p.z });
       return;
     }
+    // Em pé num barco que flutua: vai junto com o convés
+    const chao = this.ground?.info, D = (this.conves = this.grounded && !this.climb && chao?.type === 'veic' && chao.v.E.conves && !chao.v.firme && !chao.v.fora ? chao.v : null);
+    const B = this.leva;
+    if (D) {
+      this.yaw += D.carrega(p);
+      this.rb.setTranslation({ x: p.x, y: p.y + this.h / 2, z: p.z }, false);
+      ph.rw.propagateModifiedBodyPositionsToColliders();
+      D.pisada(p);
+      const l = D.rb.linvel();
+      B.x = l.x;
+      B.z = l.z;
+    } else if (this.grounded || this.swim || this.climb) B.x = B.z = 0;
+    // O corpo de quem anda, pula ou nada junto de um barco não tem a força sem fim que a física daria a ele
+    if (this.empurra === this.barco) this.kcc.setApplyImpulsesToDynamicBodies((this.empurra = !this.barco));
     if (this.climb) {
       const c = this.climb;
+      if (c.v) c.v.pt(...c.o, c.to); // a borda de um barco não fica parada
       c.t += dt / c.T;
       const t = Math.min(1, c.t), u = smoothstep(0, 0.62, t), f = smoothstep(0.42, 1, t);
       p.set(c.from.x + (c.to.x - c.from.x) * f, c.from.y + (c.to.y - c.from.y) * u, c.from.z + (c.to.z - c.from.z) * f);
@@ -301,6 +322,10 @@ export class Controller {
         if (this.coyote > 0 && !this.slide) {
           if (this.low && this.headroom(TALL)) this.crouch = false;
           v.y = 4.75 * this.jumpMul * (1 - wade * 0.4);
+          if (D) {
+            v.y += Math.max(0, D.rb.linvel().y);
+            this.conves = null;
+          }
           this.grounded = false;
           this.coyote = 0;
           this.jumpBuf = 0;
@@ -331,9 +356,10 @@ export class Controller {
     // No chão o passo acompanha o plano pisado: subir partindo do repouso não trava e descer não vira queda
     let sy = 0;
     if (was && v.y <= 0 && !this.swim && !this.slide) sy = clamp(-(this.normal.x * v.x + this.normal.z * v.z) / Math.max(0.55, this.normal.y), -9, 9);
-    _d.x = v.x * dt;
+    const ar = !was && !this.swim, bx = ar ? B.x : 0, bz = ar ? B.z : 0;
+    _d.x = (v.x + bx) * dt;
     _d.y = (v.y + sy) * dt;
-    _d.z = v.z * dt;
+    _d.z = (v.z + bz) * dt;
     this.kcc.computeColliderMovement(this.col, _d, undefined, GROUP.PLAYER, (c) => c.handle !== this.col.handle);
     const mv = this.kcc.computedMovement();
     this.grounded = this.kcc.computedGrounded() && v.y <= 0.01;
@@ -362,7 +388,7 @@ export class Controller {
     this.rb.setNextKinematicTranslation({ x: p.x, y: p.y + this.h / 2, z: p.z });
 
     // Parede: a velocidade real vira a nova velocidade
-    const rx = mv.x / dt, rz = mv.z / dt;
+    const rx = mv.x / dt - bx, rz = mv.z / dt - bz;
     // Barrado no chão por um degrau que a perna alcança
     if (was && m > 0.1 && !this.swim && !this.slide && !this.dash && sp > 0.3 && rx * ax + rz * az < Math.min(sp, Math.hypot(v.x, v.z)) * 0.5) {
       const h = this.stepAhead(ax, az), q = Math.max(1.5, Math.min(sp, 4));
@@ -394,6 +420,12 @@ export class Controller {
     } else if (!this.grounded) this.normal.lerp(_n.set(0, 1, 0), 0.1);
     if (this.grounded) {
       if (!was) {
+        // Quem vem de fora chega com a velocidade do mundo; quem só pulou no convés já está na dele
+        if (!bx && !bz && g?.info?.type === 'veic' && g.info.v.E.conves && !g.info.v.firme) {
+          const l = g.info.v.rb.linvel();
+          v.x -= l.x;
+          v.z -= l.z;
+        }
         if (this.air > 0.12 || fallV < -4) bus.emit('land', { v: -fallV, surface: this.surface, factor: S[3], air: this.air });
         v.y = 0;
         this.jumped = false;
@@ -429,6 +461,7 @@ export class Controller {
     if (!i || i.type === 'terrain') return this.depth > 0.12 && this.depth < 1.3 ? 'water' : this.w.surfaceAt(this.pos.x, this.pos.z);
     if (i.surface) return i.surface;
     if (i.type === 'rock') return 'rock';
+    if (i.type === 'veic') return i.v.E.motor ? 'metal' : 'wood';
     if (i.type === 'tree' || i.type === 'stump' || i.type === 'plant' || i.type === 'log') return 'wood';
     return 'dirt';
   }
@@ -436,8 +469,10 @@ export class Controller {
   frame(alpha) {
     if (this.monta) return;
     this.view.lerpVectors(this.prev, this.pos, alpha);
-    this.view.y += this.off;
     this.viewYaw = this.yaw0 + angDiff(this.yaw0, this.yaw) * alpha;
+    // O barco já deu o passo que o corpo só vai acompanhar no próximo
+    if (this.conves && !this.conves.fora) this.viewYaw += this.conves.carrega(this.view);
+    this.view.y += this.off;
   }
 }
 const _d = { x: 0, y: 0, z: 0 }, _f = { x: 0, z: 0 }, _n = new Vector3();

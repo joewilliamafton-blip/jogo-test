@@ -19,6 +19,8 @@ const GUIA = {
   patinete: { attack: ['impulso', 'Dar impulso com o pé'], block: ['freio', 'Frear'], jump: ['pular', 'Pular'] },
   pedal: { attack: ['pedal', 'Pedalar com força'], block: ['freio', 'Frear'], jump: ['pular', 'Pular'], dodge: ['sino', 'Tocar a campainha'] },
   vela: { attack: ['vela', 'Subir ou baixar a vela'], block: ['freio', 'Frear'] },
+  remo: { attack: ['remo', 'Remar com força'], block: ['freio', 'Segurar o barco e remar de ré'] },
+  jangada: { attack: ['vela', 'Subir ou baixar a vela'], block: ['vento', 'Soltar a corda da vela'], use: ['ancora', 'Jogar ou recolher a âncora'] },
   mao: { block: ['caixa', 'Abrir a caçamba'], use: ['despejar', 'Despejar a carga'] },
 };
 const DEAD = 0.13;
