@@ -1,10 +1,10 @@
 // Passos do jogador e dos bichos: cada superfície tem seu som, tocado no instante em que o pé encosta.
 import { clamp, lerp } from '../utils/math.js';
 import { bus } from '../utils/events.js';
+import { FAUNA } from '../wildlife/species.js';
 
 const SOLO = { sand: 'areia', grass: 'grama', forest: 'mata', leaves: 'mata', dirt: 'terra', mud: 'lama', snow: 'neve', ice: 'gelo', ash: 'cinza', rock: 'pedra', gravel: 'cascalho', wood: 'madeira', metal: 'metal', water: 'raso' };
 const SOFT = new Set(['sand', 'grass', 'forest', 'leaves', 'dirt', 'gravel', 'ash']);
-const HOOF = new Set(['veado', 'cabra', 'javali']);
 
 export class Steps {
   constructor(A) {
@@ -45,7 +45,7 @@ export class Steps {
   beast(e) {
     const A = this.A, w = clamp(e.w / 0.5, 0.35, 1.5), at = { x: e.x, y: e.y, z: e.z, near: 1.8 + w * 2, far: 46, dr: 0.09 }, v = w * clamp(0.45 + e.v * 0.16, 0.4, 1.4);
     if (e.surface === 'water') return A.play('passo_raso', { ...at, v: v * 0.9 });
-    if (HOOF.has(e.sp)) {
+    if (FAUNA[e.sp]?.casco) {
       A.play('casco', { ...at, v: v * (['rock', 'wood', 'metal', 'ice', 'gravel'].includes(e.surface) ? 1.5 : 0.8), rate: lerp(1.25, 0.85, clamp(w - 0.4)) });
       A.play(this.ground(e.surface), { ...at, v: v * 0.5, rate: 1.12 });
     } else {

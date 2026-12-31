@@ -25,9 +25,10 @@ export class Animal {
     this.male = this.lead || r.next() < 0.35;
     const [a, b] = D.big || [0.92, 1.1];
     this.scale = this.young ? r.range(0.56, 0.68) : r.range(a, b);
-    this.horn = this.young ? 0 : sp === 'cabra' ? (this.male ? 1 : 0.62) : this.male ? r.range(0.85, 1.1) : 0;
+    this.horn = this.young ? 0 : D.chifre ? D.chifre[this.male ? 0 : 1] : this.male ? r.range(0.85, 1.1) : 0;
     const k = r.range(0, 0.16);
-    this.tintC = sp === 'onca' ? [0, 0, 0, 0] : [r.range(0.1, 0.5), r.range(0.08, 0.34), r.range(0.05, 0.2), k];
+    this.tintC = D.tinta === 0 || sp === 'onca' ? [0, 0, 0, 0] : [r.range(0.1, 0.5), r.range(0.08, 0.34), r.range(0.05, 0.2), k];
+    if (D.pelagens) this.tintC = r.pick(D.pelagens);
     this.maxHp = Math.round(D.hp * (this.young ? 0.5 : 1));
     this.x = grp.x + r.range(-5, 5);
     this.z = grp.z + r.range(-5, 5);
@@ -39,12 +40,12 @@ export class Animal {
     this.clear();
   }
   clear() {
-    Object.assign(this, { v: 0, w_: 0, want: 0, hd: this.yaw, aw: 0, st: 'idle', t: 0, T: rnd(1, 4), gx: this.x, gz: this.z, kx: 0, kz: 0, obs: [], obT: 0, th: rnd(0.2), last: 0, los: 1, losT: 0, dead: -1, stuck: 0, rounds: 0, cool: 0, carry: null, step: 0, hitP: false, ph: 0, seenT: 0, swim: 0 });
+    Object.assign(this, { v: 0, w_: 0, want: 0, hd: this.yaw, aw: 0, st: 'idle', t: 0, T: rnd(1, 4), gx: this.x, gz: this.z, kx: 0, kz: 0, obs: [], obT: 0, th: rnd(0.2), last: 0, los: 1, losT: 0, dead: -1, stuck: 0, rounds: 0, cool: 0, carry: null, step: 0, hitP: false, ph: 0, seenT: 0, swim: 0, boia: 0, fundo: 0, giro: 0, atrito: 6, ground: null, alvo: null, bote: 0 });
     this.pose();
   }
   pose(o) {
     this.look = null;
-    this.graze = this.lie = this.sit = this.alert = this.low = this.back = this.tail = this.head = this.air = this.leap = this.tilt = this.jaw = this.tuck = 0;
+    this.graze = this.lie = this.sit = this.alert = this.low = this.back = this.tail = this.head = this.air = this.leap = this.tilt = this.jaw = this.tuck = this.ergue = this.sono = this.bola = 0;
     this.chew = false;
     this.act = null;
     if (o) Object.assign(this, o);
@@ -132,7 +133,7 @@ export class Animal {
   bad(x, z, h0) {
     const W = this.g.world, h = W.heightAt(x, z), l = W.waterLevel(x, z);
     if (this.D.shore) return h > 2.6 || h < -7 ? 4 : 0;
-    if (l > h + 0.10 + this.D.h * 0.28) return 5;
+    if (l > h + 0.10 + this.D.h * 0.28) return this.D.nada && l > 0.5 && l - h < 6 ? 0 : 5;
     if (h < 0.25) return 4;
     if (W.lavaLevel(x, z) > h - 0.4) return 9;
     if (h0 !== undefined && Math.abs(h - h0) > this.D.slope * 1.6) return 3;
@@ -254,7 +255,13 @@ export class Animal {
     this.pose();
     this.want = 0;
     if (D.mind === 'tartaruga') return this.turtle();
-    if (!this.awake || (W.rain > 0.65 && r < 0.6)) return r < 0.8 ? this.rest() : this.idle();
+    if (this.boia) return this.nada();
+    if (!this.awake || (W.rain > 0.65 && r < 0.6)) {
+      if (r > 0.8) return this.idle();
+      this.rest();
+      this.sono = !this.awake && this.i % 4 ? 1 : 0; // sempre sobra um de vigia
+      return;
+    }
     if (home > D.range * 1.1) return this.roam(this.grp.x + rnd(-8, 8), this.grp.z + rnd(-8, 8), D.trot * 0.8);
     if (!this.lead) {
       // Segue o líder da manada
@@ -279,6 +286,15 @@ export class Animal {
         this.roam(q.x, q.z, D.walk * 1.15);
         this.st = 'thirst';
         this.wt = q;
+        return;
+      }
+    }
+    if (D.caca && this.cacar()) return;
+    if (D.banho && h > D.banho[0] && h < D.banho[1] && r < 0.6) {
+      const q = this.w.shore(this.x, this.z, 60);
+      if (q) {
+        this.roam(q.x + Math.sin(q.yaw) * 7, q.z + Math.cos(q.yaw) * 7, D.walk * 1.2);
+        this.st = 'banho';
         return;
       }
     }
@@ -316,6 +332,62 @@ export class Animal {
   roam(x, z, v) {
     this.set('roam', clamp((Math.hypot(x - this.x, z - this.z) / v) * 1.8 + 3, 4, 40));
     this.go(x, z, v);
+  }
+  // Boiando: fica parado com o focinho de fora, muda de lugar, e uma hora volta para a margem
+  nada() {
+    const q = this.w.shore(this.x, this.z, 90), h = this.g.time.h, D = this.D, quer = D.banho && h > D.banho[0] && h < D.banho[1];
+    if (!q || (quer && Math.random() < 0.75) || this.aw > 0.3) {
+      this.set('boia', rnd(6, 16));
+      if (Math.random() < 0.6) this.go(this.x + rnd(-6, 6), this.z + rnd(-6, 6), D.walk * 0.7);
+      return;
+    }
+    this.roam(q.x - Math.sin(q.yaw) * 5, q.z - Math.cos(q.yaw) * 5, D.walk * 1.2);
+  }
+  // Predador com fome escolhe uma presa que esteja solta por perto
+  cacar() {
+    if (this.g.t < (this.farto || 0) || this.young) return false;
+    let b = null, bd = 55;
+    for (const a of this.w.active) if (a !== this && a.st !== 'dead' && !a.boia && !a.dono && this.D.caca.includes(a.sp)) {
+      const d = Math.hypot(a.x - this.x, a.z - this.z);
+      if (d < bd) {
+        bd = d;
+        b = a;
+      }
+    }
+    if (!b) return false;
+    this.alvo = b;
+    this.bote = 0;
+    this.set('caca', 24);
+    this.low = 0.9;
+    return true;
+  }
+  persegue() {
+    const a = this.alvo, D = this.D, d = a ? Math.hypot(a.x - this.x, a.z - this.z) : 99;
+    if (!a?.body || a.st === 'dead' || this.t > this.T || d > 80 || a.bola || a.boia) {
+      this.farto = this.g.t + rnd(40, 90);
+      return this.decide();
+    }
+    if (!this.bote && d > 13 && a.st !== 'flee') return this.go(a.x, a.z, D.walk * 1.7);
+    if (!this.bote) {
+      this.bote = 1;
+      this.pose({ back: 0.6 });
+      this.emit('pounce');
+      a.flee(this.x, this.z, 14);
+      a.escape();
+    }
+    a.fx = this.x;
+    a.fz = this.z;
+    this.go(a.x, a.z, D.run * 0.94);
+    if (d < 0.75 + (D.len + a.D.len) * 0.9) {
+      this.kx = this.kz = 0;
+      a.die(1, this);
+      this.pose({ graze: 1, chew: true });
+      this.set('come', rnd(26, 44));
+      this.go(a.x, a.z, 0);
+      this.want = 0;
+      this.hd = Math.atan2(a.x - this.x, a.z - this.z);
+      this.farto = this.g.t + rnd(500, 900);
+    }
   }
   // Comida largada perto de um acampamento é um convite
   steal() {
@@ -406,12 +478,14 @@ export class Animal {
     let best = away, bs = 1e9;
     for (const o of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
       const a = away + o, x = this.x + Math.sin(a) * 24, z = this.z + Math.cos(a) * 24;
-      let c = Math.abs(o) + (this.bad(x, z) ? 4 : 0) + (this.bad(this.x + Math.sin(a) * 11, this.z + Math.cos(a) * 11) ? 5 : 0) + Math.hypot(x - this.grp.x, z - this.grp.z) * 0.006;
+      let c = Math.abs(o) - (D.nada && this.g.world.waterLevel(x, z) > this.g.world.heightAt(x, z) + 0.6 ? 1.6 : 0) + (this.bad(x, z) ? 4 : 0) + (this.bad(this.x + Math.sin(a) * 11, this.z + Math.cos(a) * 11) ? 5 : 0) + Math.hypot(x - this.grp.x, z - this.grp.z) * 0.006;
       if (c < bs) {
         bs = c;
         best = a;
       }
     }
+    const q = D.nada && !this.boia && this.w.shore(this.x, this.z, 46), P = this.w.pl;
+    if (q && Math.hypot(q.x - P.x, q.z - P.z) > this.dp * 0.7) best = Math.atan2(q.x + Math.sin(q.yaw) * 9 - this.x, q.z + Math.cos(q.yaw) * 9 - this.z);
     this.go(this.x + Math.sin(best) * 30, this.z + Math.cos(best) * 30, D.run * (this.hp < this.maxHp * 0.5 ? 0.66 : 1) * (this.young ? 0.86 : 1));
     this.rf = D.zig ? rnd(0.35, 0.8) : rnd(1.0, 1.7);
   }
@@ -420,7 +494,7 @@ export class Animal {
     this.set('alert', rnd(3, 5));
     this.want = 0;
     this.gaze();
-    if (this.sp === 'coelho') this.sit = 1;
+    if (this.D.hop) this.sit = 1;
     if (Math.random() < 0.6) this.emit('alarm');
   }
 
@@ -434,7 +508,16 @@ export class Animal {
       if (this.st !== 'flee' && !this.hostile) this.flee(P.x, P.z, 12, false);
     }
     if (++this.obT % 2 === 0) this.around();
-    this['mind_' + D.mind](dt, P);
+    if (this.st === 'caca' && (this.dp > 14 || P.hidden || this.aw < 0.5)) this.persegue();
+    else if (this.st === 'come' && this.t > this.T) {
+      // Terminou a refeição: não sobra nada da presa
+      if (this.alvo?.st === 'dead') {
+        this.alvo.loot = null;
+        this.alvo.fadeTo = 1.01;
+      }
+      this.alvo = null;
+      this.rest(rnd(20, 40));
+    } else this['mind_' + D.mind](dt, P);
     if (this.want > 0.05) this.steer();
   }
   // Estados calmos comuns; devolve true se cuidou de tudo
@@ -488,6 +571,18 @@ export class Animal {
   react() {
     // Comum às presas: congela, depois dispara
     const D = this.D;
+    if (this.boia && D.nada) {
+      // Já está na água: afunda quando alguém chega perto e fica de olho
+      if (this.dp < 11 && this.fundo <= 0 && this.aw > 0.5) {
+        this.fundo = rnd(3, 5.5);
+        this.emit('mergulha');
+      }
+      if (this.st === 'flee' && this.t > 1.5 && this.dp > 8) return this.nada(), true;
+      if (this.st !== 'flee') {
+        if (this.dp < 9 && this.aw > 0.6) return this.flee(), this.escape(), true;
+        return false;
+      }
+    }
     if (this.st === 'flee') {
       this.rf -= this.dtk;
       if (this.rf <= 0) this.escape();
@@ -508,7 +603,7 @@ export class Animal {
     }
     if (this.st === 'alert') {
       this.gaze();
-      this.hd = this.sp === 'coelho' ? this.yaw : turnTo(this.yaw, Math.atan2(this.w.pl.x - this.x, this.w.pl.z - this.z) + 0.6, 0.4);
+      this.hd = this.D.hop ? this.yaw : turnTo(this.yaw, Math.atan2(this.w.pl.x - this.x, this.w.pl.z - this.z) + 0.6, 0.4);
       if (this.aw < 0.22 && this.t > 2.2) this.decide();
       return true;
     }
@@ -532,7 +627,7 @@ export class Animal {
         const nm = ITEMS[d.id].name;
         this.abocanha(d);
         this.emit('steal');
-        if (this.dp < 45) bus.emit('toast', { t: `Um graxaim levou: ${nm}. Acerte antes que suma ou guarde comida em caixas.`, k: 'warn' });
+        if (this.dp < 45) bus.emit('toast', { t: `${this.D.name} levou: ${nm}. Acerte antes que suma ou guarde comida em caixas.`, k: 'warn' });
         this.flee(P.x, P.z, 9);
         return this.escape();
       }
@@ -573,7 +668,7 @@ export class Animal {
   mind_javali(dt, P) {
     this.dtk = dt;
     const D = this.D, d = this.dp;
-    if (this.young) return this.mind_presa(dt);
+    if (this.young || (D.soMacho && !this.male)) return this.mind_presa(dt);
     switch (this.st) {
       case 'threat':
         this.want = 0;
@@ -713,13 +808,13 @@ export class Animal {
             return this.escape();
           }
         } else this.fear = Math.max(0, (this.fear || 0) - dt * 0.5);
-        const ring = fire ? 19 : lerp(19, 9, clamp(this.t / 20)), look = seen > 0.72 && d < 26 && this.los;
+        const ring = fire ? 19 : lerp(19, 9, clamp(this.t / 20)), look = !D.bando && seen > 0.72 && d < 26 && this.los;
         if (look && d > 8) this.want = 0; // parada quando encarada
         else if (d > ring + 2) this.go(P.x, P.z, look ? 0 : d > 34 ? D.trot : D.walk * 1.25);
         else {
           // Rodeia fora do campo de visão
-          const a = Math.atan2(this.x - P.x, this.z - P.z) + this.dir * 0.6;
-          this.go(P.x + Math.sin(a) * ring, P.z + Math.cos(a) * ring, D.walk);
+          const a = D.bando ? this.lado() : Math.atan2(this.x - P.x, this.z - P.z) + this.dir * 0.6;
+          this.go(P.x + Math.sin(a) * ring, P.z + Math.cos(a) * ring, D.bando ? D.trot : D.walk);
         }
         if (!fire && (this.t > this.T || d < 7)) this.growl();
         return;
@@ -734,7 +829,8 @@ export class Animal {
             this.set('stalk', 14);
             return;
           }
-          this.close();
+          if (this.vez()) this.close();
+          else this.circle();
         }
         return;
       case 'close':
@@ -746,7 +842,7 @@ export class Animal {
         if (this.t > 7) this.circle();
         return;
       case 'circle': {
-        const a = Math.atan2(this.x - P.x, this.z - P.z) + this.dir * 0.8;
+        const a = D.bando ? this.lado() : Math.atan2(this.x - P.x, this.z - P.z) + this.dir * 0.8;
         this.pose({ low: 0.5, back: 0.8 });
         this.gaze();
         this.go(P.x + Math.sin(a) * 9.5, P.z + Math.cos(a) * 9.5, D.trot * 1.4);
@@ -775,10 +871,142 @@ export class Animal {
         this.set('stalk', rnd(10, 20));
         this.dir = Math.random() < 0.5 ? 1 : -1;
         this.emit('stalk');
+        if (D.bando) for (const m of this.grp.l) if (m !== this && m.body && m.st !== 'dead' && !m.hostile && m.cool <= 0) {
+          m.set('stalk', rnd(10, 20));
+          m.dir = 1;
+          m.aw = Math.max(m.aw, 0.6);
+        }
         return;
       }
     }
     this.calm(dt);
+  }
+  // Alcateia: cada um tem o seu lado do cerco, que gira devagar, e só um ataca por vez
+  lado() {
+    const L = this.grp.l.filter((m) => m.deadAt === null);
+    return (Math.max(0, L.indexOf(this)) / Math.max(1, L.length)) * TAU + this.g.t * 0.16 + (this.grp.x % 6);
+  }
+  vez() {
+    return !this.D.bando || !this.grp.l.some((m) => m !== this && m.body && (m.st === 'close' || m.st === 'pounce' || m.st === 'swipe'));
+  }
+  // ---- Urso e tamanduá: ficam em pé, avisam, e só então usam as garras ----
+  mind_urso(dt, P) {
+    this.dtk = dt;
+    const D = this.D, d = this.dp, face = Math.atan2(P.x - this.x, P.z - this.z);
+    switch (this.st) {
+      case 'threat':
+        this.want = 0;
+        this.hd = face;
+        this.gaze();
+        this.ergue = this.t > 0.15 && this.t < this.T ? 1 : 0;
+        if ((this.snT = (this.snT || 0) - dt) < 0) {
+          this.snT = rnd(1.0, 1.6);
+          this.emit('growl');
+        }
+        this.jaw = Math.max(0, Math.sin(this.t * 3.4)) * 0.9;
+        if (P.hidden || d > D.bravo * 1.7) {
+          this.aw = 0.3;
+          this.cool = 5;
+          return this.decide();
+        }
+        if (d < 2.1 && this.t > 0.6) return this.swipe();
+        if (this.t > this.T) {
+          if (D.persegue && d < D.bravo * 1.25) return this.close();
+          // Quem só se defende espera um pouco e vai embora
+          this.cool = 3;
+          this.flee(P.x, P.z, 8, false);
+          this.escape();
+        }
+        return;
+      case 'close':
+        this.gaze();
+        if (P.hidden || d > 26) return this.leaveAlone();
+        this.go(P.x, P.z, D.run * (this.hp < this.maxHp * 0.4 ? 0.8 : 0.95));
+        if (d < 1.9 + D.len * 0.5 && Math.abs(angDiff(this.yaw, face)) < 0.7) return this.swipe();
+        if (this.t > 6) return ++this.rounds > 3 ? this.leaveAlone() : this.brada(1.6);
+        return;
+      case 'swipe':
+        this.hd = face;
+        this.want = this.t < 0.2 && d > 1.2 ? D.trot : 0;
+        if (this.t > 0.62) {
+          if (!D.persegue) return this.recover(0.9);
+          if (d < 2.4 && this.seq < 2) {
+            this.seq++;
+            return this.swipe(true);
+          }
+          return this.recover(1.3);
+        }
+        return;
+      case 'recover':
+        this.want = 0;
+        this.hd = face;
+        if (this.t < this.T) return;
+        if (!D.persegue || ++this.rounds > 4 || this.hp < this.maxHp * 0.22) {
+          this.rounds = 0;
+          return this.leaveAlone();
+        }
+        return d < 12 ? this.close() : this.brada(1.4);
+      case 'stun':
+        this.want = 0;
+        if (this.t > this.T) this.recover(0.8);
+        return;
+      default:
+    }
+    if (this.st === 'flee') return void this.react();
+    if (!P.hidden && this.cool <= 0 && d < D.bravo && (this.aw > 0.5 || d < D.bravo * 0.5)) return this.brada(D.persegue ? 2.6 : 2.2);
+    if (!D.persegue) {
+      if (!this.react()) this.calm(dt);
+      return;
+    }
+    if (this.aw > 0.5 && this.st !== 'alert' && d < 30) return this.wary();
+    if (this.st === 'alert') {
+      this.gaze();
+      this.hd = face;
+      if (this.aw < 0.3 && this.t > 2) this.decide();
+      return;
+    }
+    this.calm(dt);
+  }
+  // Ergue-se e ronca
+  brada(T) {
+    this.pose({ back: 0.6 });
+    this.set('threat', T);
+    this.want = 0;
+    this.snT = 0;
+    this.seq = 0;
+    this.w.warn(this);
+  }
+  // ---- Tatu-bola: corre pouco e fecha ----
+  mind_tatu(dt, P) {
+    this.dtk = dt;
+    if (this.st === 'bola') {
+      this.bola = 1;
+      this.want = 0;
+      if (this.dp < 4 && !P.hidden && this.t > this.T - 1.5) this.T = this.t + 1.6; // só abre quando sossega
+      if (this.t > this.T) {
+        this.pose();
+        this.aw = 0.5;
+        this.set('idle', rnd(1.2, 2.4));
+        this.alert = 0.6;
+        this.emit('abre');
+      }
+      return;
+    }
+    if (!P.hidden && this.dp < 3.4 && this.aw > 0.5) return this.fecha();
+    if (!this.react()) this.calm(dt);
+  }
+  fecha() {
+    const v = this.v;
+    this.pose({ bola: 1 });
+    this.set('bola', rnd(5, 9));
+    this.want = 0;
+    // Embalado na corrida, sai rolando
+    if (v > 1.5) {
+      this.kx += Math.sin(this.yaw) * v * 1.2;
+      this.kz += Math.cos(this.yaw) * v * 1.2;
+    }
+    this.v = 0;
+    this.emit('tuck');
   }
   growl(T = 1.9) {
     this.pose({ low: 0.6, back: 1, jaw: 0.7, tail: 0.2 });
@@ -803,8 +1031,9 @@ export class Animal {
     this.flee(this.w.pl.x, this.w.pl.z, 10);
     this.escape();
   }
-  swipe() {
-    this.pose({ back: 1, jaw: 0.8, act: { k: 'swipe', t: 0 } });
+  swipe(seg) {
+    this.pose({ back: 1, jaw: 0.8, ergue: this.D.pe ? 0.55 : 0, act: { k: 'swipe', t: 0, e: seg && this.seq % 2 ? 1 : 0 } });
+    if (!seg) this.seq = 0;
     this.set('swipe');
     this.cool = 1.2;
     this.hitP = false;
@@ -853,7 +1082,7 @@ export class Animal {
     if (this.act) this.act.t += dt;
     if (this.st === 'pounce') return this.fly(dt);
     const y0 = this.yaw, want = this.want, sp = this.v;
-    let v = approach(sp, want, (want > sp ? D.acc : D.acc * 1.1) * dt);
+    let v = approach(sp, this.boia ? Math.min(want, D.trot * 0.8) : want, (want > sp ? D.acc : D.acc * 1.1) * dt);
     if (D.hop && v > 0.05 && this.body) v = Math.max(0.3, v); // saltita, não desliza
     this.v = v;
     const rate = D.turn * lerp(1.25, 0.55, clamp(v / D.run)) * (this.st === 'charge' ? 0.55 : 1), e = angDiff(this.yaw, this.hd);
@@ -901,6 +1130,9 @@ export class Animal {
       else if (this.st === 'charge') this.recover(0.5);
     }
     const h = W.heightAt(this.x, this.z);
+    if (D.nada) this.flutua(h, dt);
+    if (this.boia) return this.contact();
+    if (this.bola) this.rola(dt);
     if (D.mind === 'tartaruga' && this.swim) {
       // Nada a meia água e sobe para respirar
       const dp = -h, t = this.g.t * 0.12 + this.i, up = smoothstep(0.82, 1, Math.sin(t)), ty = lerp(-Math.min(dp - 0.45, 0.9 + dp * 0.35), -0.12, up);
@@ -908,6 +1140,50 @@ export class Animal {
       this.yy = lerp(this.yy, ty, 1 - Math.exp(-0.8 * dt));
     } else this.yy = h;
     this.contact();
+  }
+  // Onde o fundo some debaixo das patas, boia com o lombo de fora
+  flutua(h, dt) {
+    const D = this.D, S = this.scale, l = this.g.world.waterLevel(this.x, this.z), f = D.nada * D.h * S;
+    if (l < h + f || l < 0.3) {
+      if (this.boia) {
+        this.boia = this.fundo = 0;
+        this.ground = null;
+        this.body.fresh = true;
+      }
+      return;
+    }
+    if (!this.boia) {
+      this.boia = 1;
+      this.ground = this.chaoAgua ??= () => this.yy;
+      this.yy = h;
+      if (this.v > 2) this.g.parts.splash(this.x, l, this.z, 0.7 + D.r);
+      if (this.lie) this.pose();
+    }
+    this.fundo -= dt;
+    // De mergulho só sobram os anéis na superfície
+    const alvo = l - f - (this.fundo > 0 ? D.h * S * (1.05 - D.nada) + 0.10 : 0) + Math.sin(this.g.t * 1.7 + this.i) * 0.02;
+    this.yy += (Math.max(h, alvo) - this.yy) * (1 - Math.exp(-3.2 * dt));
+    if (this.v > D.trot * 0.8) this.v = Math.max(D.trot * 0.8, this.v - 14 * dt);
+    if ((this.anel = (this.anel || 0) - dt * (0.6 + this.v)) < 0) {
+      this.anel = 0.9;
+      this.g.parts.spawn(this.x, l + 0.02, this.z, 0, 0, 0, FX.ring);
+    }
+  }
+  // Bola: rola com o empurrão e com a ladeira
+  rola(dt) {
+    const W = this.g.world, e = 0.35, gx = (W.heightAt(this.x + e, this.z) - W.heightAt(this.x - e, this.z)) / (2 * e), gz = (W.heightAt(this.x, this.z + e) - W.heightAt(this.x, this.z - e)) / (2 * e), k = Math.exp(4.4 * dt);
+    this.kx = this.kx * k - gx * 5 * dt;
+    this.kz = this.kz * k - gz * 5 * dt;
+    const v = Math.hypot(this.kx, this.kz), P = this.w.pl;
+    if (v > 6) (this.kx *= 6 / v), (this.kz *= 6 / v);
+    this.giro += (v * dt) / (0.108 * this.scale);
+    if (v > 0.4) this.yaw = this.hd = Math.atan2(this.kx, this.kz);
+    else if (Math.hypot(gx, gz) < 0.12) (this.kx *= 0.9), (this.kz *= 0.9);
+    // Um esbarrão de quem passa correndo é um chute
+    if (this.dp < 0.75 && P.v > 1.5) {
+      this.kx += P.vx * 0.55;
+      this.kz += P.vz * 0.55;
+    }
   }
   // Salto da onça: arco balístico até onde o jogador estava indo
   fly(dt) {
@@ -973,20 +1249,35 @@ export class Animal {
       bus.emit('clank', { x: this.x, y: this.yy + 0.2, z: this.z, mat: 'madeira' });
       return;
     }
+    if (this.bola) {
+      // Fechado, quase nada atravessa
+      n *= 0.12;
+      this.kx += Math.sin(a) * 3.4;
+      this.kz += Math.cos(a) * 3.4;
+      this.T = this.t + rnd(5, 8);
+      bus.emit('clank', { x: this.x, y: this.yy + 0.12, z: this.z, mat: 'madeira' });
+    }
     this.hp -= n;
     this.larga();
     const k = clamp(n / this.maxHp, 0.15, 1), f = (o.heavy ? 5.2 : 2.6) / Math.sqrt(0.5 + this.D.r * 3);
     this.kx = Math.sin(a) * f;
     this.kz = Math.cos(a) * f;
     this.body.flinch?.(side, k);
-    const c = FUR[this.sp], y = this.yy + this.D.h * this.scale * 0.6;
+    const c = this.D.cor || FUR[this.sp], y = this.yy + this.D.h * this.scale * 0.6;
     for (let i = 0; i < 5; i++) g.parts.spawn(this.x + rnd(-0.12, 0.12) - Math.sin(a) * this.D.r, y + rnd(-0.1, 0.15), this.z + rnd(-0.12, 0.12) - Math.cos(a) * this.D.r, Math.sin(a) * rnd(0.3, 1.4), rnd(0.2, 1.1), Math.cos(a) * rnd(0.3, 1.4), { ...FX.fur, col: c });
     if (this.hp <= 0) return this.die(side);
     this.emit('hurt', { n });
     this.aw = 1.6;
     this.jt = 0;
     this.air = this.leap = this.tilt = 0;
-    if (this.D.mind === 'javali' && !this.young && this.hp > this.maxHp * 0.3) {
+    if (this.D.mind === 'tatu') return this.bola ? undefined : this.fecha();
+    if (this.D.mind === 'urso') {
+      if (this.hostile || this.st === 'swipe' || this.st === 'recover') return;
+      if (this.hp < this.maxHp * 0.2 || (!this.D.persegue && this.dp > 6)) return this.flee(fx, fz, 16), this.escape();
+      this.cool = 0;
+      return this.brada(0.8);
+    }
+    if (this.D.mind === 'javali' && !this.young && (!this.D.soMacho || this.male) && this.hp > this.maxHp * 0.3) {
       if (this.st === 'charge' || this.st === 'recover') return;
       this.cool = 0;
       return this.menace(0.55);
@@ -1008,17 +1299,27 @@ export class Animal {
     this.flee(fx, fz, 18);
     this.escape();
   }
-  die(side = 1) {
+  // por: outro bicho que o caçou
+  die(side = 1, por) {
     this.hp = 0;
+    // O jeito de cair depende do corpo e do que ele fazia
+    const D = this.D, v = this.v, peso = D.r * this.scale;
+    this.queda = this.boia ? 'lado' : v > D.run * 0.42 ? 'tropeca' : D.pe && this.ergue ? 'tomba' : peso < 0.19 ? (Math.random() < 0.6 ? 'salta' : 'lado') : Math.random() < (peso > 0.3 ? 0.75 : 0.4) ? 'joelhos' : 'lado';
     this.pose({ dead: 0 });
     this.dead = 0;
     this.side = side;
     this.set('dead');
     this.want = this.v = 0;
+    if (this.queda === 'tropeca') {
+      // Caiu correndo: o embalo leva o corpo
+      this.kx = this.kx * 0.4 + Math.sin(this.yaw) * v;
+      this.kz = this.kz * 0.4 + Math.cos(this.yaw) * v;
+      this.atrito = 2.6;
+    } else this.atrito = 6;
     this.corte = false;
     this.deadAt = this.g.time.total;
-    this.loot = this.D.loot.map(([id, n]) => [id, Math.max(1, Math.round(n * (this.young ? 0.5 : 1)))]);
-    this.g.stats.hunted++;
+    this.loot = this.D.loot.map(([id, n]) => [id, Math.max(1, Math.round(n * (this.young || por ? 0.5 : 1)))]);
+    if (!por) this.g.stats.hunted++;
     this.collide(false);
     this.emit('die');
     if (this.lead) {
@@ -1044,7 +1345,7 @@ export class Animal {
       g.res.give(l[0], 1, this.x, this.yy + 0.4, this.z);
     }
     n -= take;
-    const c = FUR[this.sp];
+    const c = this.D.cor || FUR[this.sp];
     for (let i = 0; i < 4; i++) g.parts.spawn(this.x + rnd(-0.2, 0.2), this.yy + 0.25, this.z + rnd(-0.2, 0.2), rnd(-0.4, 0.4), rnd(0.2, 0.6), rnd(-0.4, 0.4), { ...FX.fur, col: c });
     this.emit('skin');
     if (n <= 0) {
@@ -1061,10 +1362,13 @@ export class Animal {
       if (this.v > 0) this.v = 0;
       this.x += this.kx * dt;
       this.z += this.kz * dt;
-      const k = Math.exp(-6 * dt);
+      const k = Math.exp(-this.atrito * dt), h = this.g.world.heightAt(this.x, this.z);
       this.kx *= k;
       this.kz *= k;
-      this.yy = this.g.world.heightAt(this.x, this.z);
+      if (this.atrito < 4 && this.dead < 0.9 && Math.hypot(this.kx, this.kz) > 1.6) this.g.parts.dust(this.x + rnd(-0.3, 0.3), h + 0.05, this.z + rnd(-0.3, 0.3), this.g.soil(this.x, this.z), 0.5);
+      // Na água o corpo boia
+      if (this.boia) this.yy = Math.max(h, this.g.world.waterLevel(this.x, this.z) - this.D.r * this.scale * 1.2);
+      else this.yy = h;
     } else {
       this.th -= dt;
       this.last += dt;

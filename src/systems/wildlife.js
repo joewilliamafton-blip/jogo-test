@@ -102,7 +102,8 @@ export class Wildlife {
             if ((near ? !p : r.next() > p) || h < 1 || W.slopeAt(x, z, 2) > D.slope * 0.55 || W.waterLevel(x, z) > h || W.lavaLevel(x, z) > h - 1) continue;
           }
           const q = S.queda;
-          if (Math.hypot(x - q.x, z - q.z) < (D.mind === 'onca' ? 330 : D.mind === 'javali' ? 150 : 45)) continue;
+          if (Math.hypot(x - q.x, z - q.z) < (D.perigo || 45)) continue;
+          if (D.margem && !this.shore(x, z, 16)) continue; // só na beira da água
           if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < (s.sp === sp ? 120 : 26))) continue;
           const grp = { x, z, sp, l: [] };
           spots.push(grp);
@@ -125,10 +126,10 @@ export class Wildlife {
     for (const [e, r, k] of [['chop', 34, 0.45], ['treeImpact', 90, 1.1], ['mine', 34, 0.45], ['rockBreak', 48, 0.8], ['clank', 24, 0.5], ['logCut', 26, 0.4], ['built', 18, 0.5], ['collapse', 40, 1]]) bus.on(e, at(r, k));
     bus.on('land', (e) => e.v > 4.5 && this.noise(P.x, P.z, 12, 0.4));
     bus.on('swing', () => this.noise(P.x, P.z, 9, 0.25));
-    bus.on('hurt', (e) => ['onca', 'javali', 'cabra'].includes(e.cause) && this.noise(P.x, P.z, 24, 0.6));
+    bus.on('hurt', (e) => FAUNA[e.cause]?.dmg && this.noise(P.x, P.z, 24, 0.6));
     // Rosnado espanta as presas
     bus.on('animal', (e) => {
-      if (e.sp === 'onca' && (e.k === 'growl' || e.k === 'pounce')) for (const a of this.active) if (a.D.mind !== 'onca' && a.D.mind !== 'tartaruga' && a.st !== 'dead' && Math.hypot(a.x - e.x, a.z - e.z) < 42) a.flee(e.x, e.z, 14);
+      if (FAUNA[e.sp].pred && (e.k === 'growl' || e.k === 'pounce')) for (const a of this.active) if (!a.D.pred && a.D.mind !== 'tartaruga' && a.D.mind !== 'javali' && !a.dono && a.st !== 'dead' && a.st !== 'flee' && Math.hypot(a.x - e.x, a.z - e.z) < 42) a.flee(e.x, e.z, 14);
       if (e.k === 'die') this.birds.startle(e.x, e.z, 40);
     });
   }

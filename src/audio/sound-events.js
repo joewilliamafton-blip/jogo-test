@@ -75,9 +75,30 @@ const BEAST = {
   cabra: { alarm: 'cabra', flee: ['cabra', 0.8, 1.08], hurt: ['cabra', 1.3, 1.16], die: ['cabra', 1.2, 0.84], eat: 'pasta', drink: 'lambe', threat: 'cabra', charge: ['cabra', 1.2, 0.95] },
   onca: { alarm: 'oncaRosna', growl: 'oncaRosna', threat: 'oncaRosna', stalk: ['oncaRosna', 0.35, 0.86], swipe: ['oncaEsturra', 0.8, 1.12], pounce: 'oncaEsturra', charge: 'oncaEsturra', hurt: ['oncaEsturra', 0.7, 1.2], die: ['oncaRosna', 1, 0.78], flee: ['oncaRosna', 0.6, 1.1], eat: 'mastiga', drink: 'lambe' },
   tartaruga: { alarm: 'tartaruga', tuck: 'tartaruga', landed: 'casca', hurt: 'casca', die: 'tartaruga', eat: 'pasta', drink: 'lambe', flee: null },
+  // Bichos novos
+  cavalo: { alarm: 'relincho', flee: ['relincho', 0.8, 1.05], hurt: ['relincho', 1.2, 1.18], die: ['relincho', 1.1, 0.8], eat: 'pasta', drink: 'lambe', feliz: ['bufa', 1, 1] },
+  guara: { alarm: 'guaraLate', flee: ['guaraLate', 0.5], hurt: ['graxaimGane', 1, 0.86], die: ['graxaimGane', 1, 0.72], eat: 'mastiga', drink: 'lambe', pounce: 'guaraLate' },
+  tamandua: { alarm: 'bufa', flee: ['bufa', 0.6, 1.2], growl: ['ursoRonca', 0.7, 1.45], swipe: ['vento1', 1.3], hurt: ['ursoRonca', 1, 1.6], die: ['ursoRonca', 0.9, 1.2], eat: 'lambe', drink: 'lambe' },
+  bufalo: { alarm: 'mugido', flee: ['mugido', 0.7, 1.1], threat: ['bufa', 1.4, 0.7], growl: 'mugido', charge: ['mugido', 1.3, 0.84], hurt: ['mugido', 1.2, 1.2], die: ['mugido', 1.2, 0.74], eat: 'pasta', drink: 'lambe' },
+  anta: { alarm: 'antaAssobia', flee: ['antaAssobia', 0.8, 1.06], hurt: ['antaAssobia', 1.3, 1.2], die: ['antaAssobia', 1, 0.8], eat: 'pasta', drink: 'lambe', mergulha: ['mergulho', 0.5] },
+  quati: { alarm: 'quatiChia', flee: ['quatiChia', 0.7, 1.1], steal: 'quatiChia', hurt: ['quatiChia', 1.3, 1.25], die: ['quatiChia', 1, 0.8], eat: 'mastiga', drink: 'lambe', feliz: ['quatiChia', 0.8, 0.9] },
+  cutia: { alarm: 'coelhoBate', flee: ['quatiChia', 0.5, 1.35], hurt: ['coelho', 1, 0.86], die: ['coelho', 1, 0.76], eat: ['mastiga', 0.6, 1.3], drink: 'lambe' },
+  capivara: { alarm: 'capivaraLate', flee: ['capivaraLate', 0.8, 1.06], hurt: ['capivaraLate', 1.3, 1.24], die: ['capivaraLate', 1, 0.74], eat: 'pasta', drink: 'lambe', mergulha: ['mergulho', 0.4, 1.1], feliz: ['capivaraLate', 0.5, 1.35] },
+  macaco: { alarm: 'macacoGrita', flee: ['macacoGrita', 0.8, 1.08], steal: 'macacoGrita', hurt: ['macacoGrita', 1.3, 1.2], die: ['macacoGrita', 1, 0.8], eat: 'mastiga', drink: 'lambe', feliz: ['macacoGrita', 0.6, 0.9] },
+  urso: { alarm: ['ursoRonca', 0.6], flee: ['ursoRonca', 0.6, 1.1], growl: 'ursoRonca', threat: 'ursoRonca', swipe: ['ursoRonca', 0.8, 1.18], pounce: 'ursoRonca', hurt: ['ursoRonca', 1.1, 1.24], die: ['ursoRonca', 1.1, 0.74], eat: 'mastiga', drink: 'lambe' },
+  lobo: { alarm: ['graxaimLate', 1, 0.72], growl: ['graxaimRosna', 1.2, 0.76], stalk: ['loboUiva', 0.9], swipe: ['graxaimRosna', 1.1, 0.9], pounce: ['graxaimLate', 1.2, 0.68], hurt: ['graxaimGane', 1, 0.74], die: ['graxaimGane', 1, 0.62], flee: ['graxaimGane', 0.6, 0.8], eat: 'mastiga', drink: 'lambe', feliz: ['graxaimLate', 0.8, 0.8] },
+  raposa: { alarm: ['graxaimLate', 0.8, 1.2], flee: ['graxaimGane', 0.5, 1.15], steal: ['graxaimLate', 0.8, 1.2], hurt: ['graxaimGane', 1, 1.12], die: ['graxaimGane', 1, 0.95], eat: 'mastiga', drink: 'lambe', pounce: ['graxaimLate', 0.8, 1.2], feliz: ['graxaimGane', 0.5, 1.3] },
+  lebre: { alarm: 'coelhoBate', flee: ['coelhoBate', 0.4], hurt: ['coelho', 1, 0.9], die: ['coelho', 1, 0.8], eat: ['pasta', 0.6, 1.2], drink: 'lambe' },
+  leopardo: { alarm: ['oncaRosna', 0.8, 1.16], growl: ['oncaRosna', 0.9, 1.16], stalk: ['oncaRosna', 0.3, 1], swipe: ['oncaEsturra', 0.7, 1.3], pounce: ['oncaEsturra', 0.9, 1.2], hurt: ['oncaEsturra', 0.7, 1.35], die: ['oncaRosna', 1, 0.9], flee: ['oncaRosna', 0.6, 1.2], eat: 'mastiga', drink: 'lambe' },
+  lhama: { alarm: 'lhamaGeme', flee: ['lhamaGeme', 0.8, 1.12], hurt: ['lhamaGeme', 1.3, 1.3], die: ['lhamaGeme', 1.1, 0.8], eat: 'pasta', drink: 'lambe', cospe: ['vento1', 1.4, 1.4], feliz: ['lhamaGeme', 0.7, 0.92] },
+  camelo: { alarm: 'cameloRonca', flee: ['cameloRonca', 0.8, 1.1], hurt: ['cameloRonca', 1.2, 1.2], die: ['cameloRonca', 1.1, 0.78], eat: 'pasta', drink: 'lambe', feliz: ['bufa', 1, 0.86] },
+  feneco: { alarm: ['graxaimLate', 0.6, 1.5], flee: ['graxaimGane', 0.4, 1.4], steal: ['graxaimLate', 0.6, 1.5], hurt: ['graxaimGane', 0.8, 1.45], die: ['graxaimGane', 0.8, 1.2], eat: ['mastiga', 0.6, 1.3], drink: 'lambe', feliz: ['graxaimGane', 0.4, 1.6] },
+  tatu: { alarm: ['quatiChia', 0.4, 0.8], flee: null, tuck: 'casca', abre: ['casca', 0.4, 1.3], hurt: 'casca', die: ['quatiChia', 0.6, 0.7], eat: ['mastiga', 0.6, 1.2], drink: 'lambe' },
+  sucuarana: { alarm: ['oncaRosna', 0.8, 1.1], growl: ['oncaRosna', 0.9, 1.1], stalk: ['oncaRosna', 0.3, 0.95], swipe: ['oncaEsturra', 0.7, 1.24], pounce: ['oncaEsturra', 0.9, 1.16], hurt: ['oncaEsturra', 0.7, 1.3], die: ['oncaRosna', 1, 0.86], flee: ['oncaRosna', 0.6, 1.16], eat: 'mastiga', drink: 'lambe' },
+  cervo: { alarm: 'cervoBrama', flee: ['cervoBrama', 0.6, 1.1], hurt: ['veadoDor', 1, 0.84], die: ['cervoBrama', 1, 0.78], eat: 'pasta', drink: 'lambe' },
   iguana: { alarm: 'chiado', threat: 'chiado', growl: 'chiado', swipe: ['vento1', 1.4], hurt: 'chiado', die: ['chiado', 0.8, 0.8], flee: ['folhagem', 0.4, 1.3], eat: ['pasta', 0.6, 1.2], drink: 'lambe' },
 };
-const VOICE = { onca: [9, 190], javali: [5, 120], veado: [5, 120], graxaim: [5, 130], cabra: [6, 140], coelho: [3, 60], tartaruga: [2.5, 40], iguana: [2.5, 40] };
+const VOICE = { cavalo: [9, 210], bufalo: [8, 170], urso: [9, 190], lobo: [8, 230], anta: [7, 150], camelo: [7, 150], lhama: [6, 130], cervo: [7, 180], macaco: [7, 160], leopardo: [8, 170], sucuarana: [8, 170], tatu: [2.5, 40], feneco: [3, 70], lebre: [3, 60], cutia: [3, 60], onca: [9, 190], javali: [5, 120], veado: [5, 120], graxaim: [5, 130], cabra: [6, 140], coelho: [3, 60], tartaruga: [2.5, 40], iguana: [2.5, 40] };
 const BIRD = {
   gaivota: { call: 'gaivota', alarm: 'gaivota', wing: 'asa', die: 'gaivota' },
   arara: { call: 'arara', alarm: 'arara', wing: 'asa', die: 'arara' },

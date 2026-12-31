@@ -34,3 +34,13 @@ export const veiculo = (id) => {
   const [a, peca] = id.split('#'), [k, st] = a.split('@'), E = st === 'velho' ? { velho: 1, semRoda: [1, 2] } : { bateria: 1, correia: 1, vela: 1 };
   return peca ? malha(k, peca, E) : inteiro(k, E).build();
 };
+
+// Bichos: a malha vem esculpida do Node (tools/vitrine/bichos.mjs); `lobo@1` = versão de longe
+import { BufferAttribute, BufferGeometry } from 'three';
+const lista = (t, T) => new T(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)).buffer);
+export const bicho = (id) => {
+  const d = window.BICHOS[id], g = new BufferGeometry();
+  for (const [k, n, t] of [['position', 'p', 3], ['normal', 'n', 3], ['uv', 'u', 2], ['color', 'c', 4], ['aMat', 'm', 4]]) g.setAttribute(k, new BufferAttribute(lista(d[n], Float32Array), t));
+  g.setIndex(new BufferAttribute(lista(d.i, Uint32Array), 1));
+  return g;
+};

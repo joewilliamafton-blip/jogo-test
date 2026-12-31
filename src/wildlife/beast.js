@@ -11,6 +11,9 @@ const _e = new Euler(), _q = new Quaternion(), _q2 = new Quaternion(), _v = new 
 const frac = (x) => x - Math.floor(x), ease = (t) => t * t * (3 - 2 * t);
 const bump = (t, a, b, c) => smoothstep(a, b, t) * smoothstep(c, b, t);
 // Fases em que cada pata toca o chão [mão E, mão D, pé E, pé D]
+const LADO4 = ['a', 'b', 'c', 'd'];
+// Dobra das juntas ao ajoelhar: mão, mão varrida no tropeço, pé
+const JOELHO = { f: [-0.35, 0.15, 1.75, 0.3], t: [1.0, 0.25, 0.7, 0.3], h: [-0.55, 1.1, -1.0, 0.2] };
 const WALK = [0.25, 0.75, 0, 0.5], TROT = [0.5, 1, 0, 0.5], RUN = [0.52, 0.64, 0, 0.12], HOP = [0.50, 0.58, 0.02, 0];
 
 class Foot {
@@ -76,7 +79,7 @@ class Body {
     this.S = o.scale;
     this.ph = Math.random();
     this.t = rnd(50);
-    this.p = { graze: 0, lie: 0, sit: 0, alert: 0, low: 0, back: 0, tail: 0, look: 0, yaw: 0, pitch: 0, limp: 0, chew: 0, tuck: 0 };
+    this.p = { graze: 0, lie: 0, sit: 0, alert: 0, low: 0, back: 0, tail: 0, look: 0, yaw: 0, pitch: 0, limp: 0, chew: 0, tuck: 0, ergue: 0, sono: 0, bola: 0 };
     this.sl = 0;
     this.rl = 0;
     this.turn = 0;
@@ -89,6 +92,14 @@ class Body {
     if (o.tint) this.tint.set(...o.tint);
     const h = this.rig.id.horn;
     if (h !== undefined) this.rig.s[h] = o.horn ?? 1;
+    this.esfera(0);
+  }
+  // Tatu: ou o corpo, ou a bola (osso à parte, com a malha fechada)
+  esfera(on) {
+    const r = this.rig, b = r.id.bola;
+    if (b === undefined) return;
+    r.s[b] = on ? 1 : 0.001;
+    r.s[r.id.hips] = on ? 0.001 : 1;
   }
   rot(b, x = 0, y = 0, z = 0) {
     const i = this.rig.id[b];
@@ -208,6 +219,9 @@ export class Beast extends Body {
     to('tail', A.tail || 0, 7);
     to('look', dead || !A.look ? 0 : 1, 5);
     to('chew', A.chew ? 1 : 0, 5);
+    to('ergue', dead ? 0 : A.ergue || 0, dead ? 2.2 : 5.5);
+    to('sono', dead ? 0 : A.sono || 0, 1.4);
+    to('bola', dead ? 0 : A.bola || 0, 15);
     this.turn = damp(this.turn, clamp(A.w_, -3, 3), 6, dt);
     this.hurt = Math.max(0, this.hurt - dt * 2.6);
     const G = A.ground || ((x, z) => W.heightAt(x, z));
@@ -232,11 +246,14 @@ export class Beast extends Body {
     const pit = kr * -amp * cw(0.10) + kw * 0.012 * s1, flex = kr * (D.flex || 0.24) * cw(0.92), leap = A.leap || 0;
     const br = Math.sin(T * (1.7 + run * 5)) * 0.006 * (1 + P.back);
     const tw = this.turn * 0.09, sway = kw * 0.05 * s1;
+    const er = P.ergue * 1.12, so = P.sono * P.lie;
+    this.esfera(P.bola > 0.5);
     const drop = P.lie * (this.belly - this.cy * 0.03) + P.sit * this.hip * 0.42 + P.low * this.hip * 0.17 + P.graze * this.hip * 0.02;
     const id = r.id;
-    r.t[id.hips].set(0, bob - drop + br * this.hip, 0);
+    r.t[id.hips].set(0, bob - drop + br * this.hip + P.ergue * this.hip * 0.05, 0);
+    if (id.bola !== undefined) this.rot('bola', A.giro || 0);
     const hx = this.hurt * Math.sin(this.hurt * 9) * 0.16 * this.hs;
-    r.l[id.hips].setFromEuler(_e.set(pit - flex * 0.6 - P.sit * 0.62 + P.graze * this.gz.p + (A.tilt || 0), sway * 0.6 - tw * 0.4, lean * 0.4 + sway * 0.4 + hx, 'YXZ'));
+    r.l[id.hips].setFromEuler(_e.set(pit - flex * 0.6 - P.sit * 0.62 - er + P.graze * this.gz.p + (A.tilt || 0), sway * 0.6 - tw * 0.4, lean * 0.4 + sway * 0.4 + hx, 'YXZ'));
     this.rot('spine', flex + P.sit * 0.10, -sway * 0.6 + tw * 0.8, hx);
     // Olhar
     let ly = 0, lp = 0;
@@ -255,9 +272,9 @@ export class Beast extends Body {
     }
     nx += toss;
     this.rot('chest', Z.c * gz - flex * 0.2 + keep * 0.12 + (leap ? -0.12 : 0), tw * 0.8 - sway * 0.4, 0);
-    this.rot('neck', Z.n * gz + nx * 0.6 + P.pitch * 0.3 + keep * 0.35, P.yaw * 0.36, 0);
-    this.rot('neck2', Z.m * gz + nx * 0.4 + P.pitch * 0.3 + keep * 0.3, P.yaw * 0.32, 0);
-    this.rot('head', Z.h * gz - nx * 0.72 + P.pitch * 0.4 + keep * 0.3 + P.lie * 0.04, P.yaw * 0.32, Math.sin(T * 0.6) * 0.05 * (1 - mv));
+    this.rot('neck', Z.n * gz + nx * 0.6 + P.pitch * 0.3 + keep * 0.35 + er * 0.42 + so * 0.62, P.yaw * 0.36, 0);
+    this.rot('neck2', Z.m * gz + nx * 0.4 + P.pitch * 0.3 + keep * 0.3 + er * 0.33 + so * 0.5, P.yaw * 0.32, 0);
+    this.rot('head', Z.h * gz - nx * 0.72 + P.pitch * 0.4 + keep * 0.3 + P.lie * 0.04 + er * 0.24 - so * 0.35, P.yaw * 0.32, Math.sin(T * 0.6) * 0.05 * (1 - mv));
     const open = Math.max(A.jaw || 0, P.chew * Math.max(0, Math.sin(T * 13)) * 0.16);
     this.rot('jaw', open * 0.55, P.chew * Math.sin(T * 6.5) * 0.05, 0);
     // Orelhas: giram para o som, tremem à toa, deitam na raiva
@@ -303,7 +320,18 @@ export class Beast extends Body {
         _h.lerp(_f, leap);
         fx *= 1 - leap;
       }
-      if (at) {
+      if (er > 0.05 && l.front) {
+        // Em pé: os braços sobem com o peito e ficam soltos na frente
+        const H = this.hip, c = Math.cos(er), n = Math.sin(er), hp = r.rest[id.hips], y = l.hoof.y + H * 0.30 - hp.y, z = l.hoof.z - hp.z + H * 0.10;
+        _f.set(l.hoof.x * (1 + P.ergue * 1.1), hp.y + y * c + z * n, hp.z - y * n + z * c);
+        if (at?.k === 'swipe' && i === (at.e ? 0 : 1)) {
+          const t = at.t / 0.5, up = bump(t, 0, 0.28, 0.6), go = smoothstep(0.26, 0.55, t) * smoothstep(1.1, 0.75, t);
+          _f.x += l.s * H * (0.34 * up - 0.5 * go);
+          _f.y += H * (0.42 * up - 0.35 * go);
+          _f.z += H * (0.42 * go - 0.12 * up);
+        }
+        _h.lerp(_f, clamp(P.ergue * 1.7));
+      } else if (at) {
         if (at.k === 'paw' && i === 0) {
           // Raspa o chão antes de investir
           const t = frac(at.t / 0.52), up = bump(t, 0, 0.3, 0.62);
@@ -348,31 +376,61 @@ export class Beast extends Body {
     r.gp[l.d].copy(r.off[l.d]).applyQuaternion(_q).add(r.gp[l.c]);
     r.setG(l.d, _q2);
   }
-  // Queda de lado, com o corpo assentando no terreno
+  // Mortes: de lado, tropeçando na corrida, de joelhos (os pesados), num salto (os pequenos) ou tombando de pé
   fall(dt, A) {
-    const r = this.rig, t = A.dead, k = clamp(t / 0.62), e = k * k * (3 - 2 * k), b = t > 0.62 ? Math.exp(-(t - 0.62) * 7) * Math.sin((t - 0.62) * 22) * 0.05 : 0, s = A.side || 1, S = this.S;
-    const ang = s * (e * 1.52 - b), lm = (this.p.limp = damp(this.p.limp, 1, 5, dt));
+    const r = this.rig, P = this.p, t = A.dead, q = A.queda || 'lado', s = A.side || 1, S = this.S, H = this.hip, W = clamp((this.D.r * S) / 0.32, 0.75, 1.35);
+    let e, kf = 0, kb = 0, ar = 0, gi = 0, nz = 0, F = JOELHO.f, Tf = 0.62;
+    if (q === 'tropeca') {
+      kf = smoothstep(0, 0.15, t);
+      kb = 0.55 * bump(t, 0.05, 0.30, 0.8);
+      e = smoothstep(0.17, 0.78, t);
+      gi = s * 0.75 * smoothstep(0.12, 1.0, t);
+      nz = -0.75 * bump(t, 0.02, 0.17, 0.6);
+      ar = 0.10 * bump(t, 0.08, 0.24, 0.5);
+      F = JOELHO.t;
+      Tf = 0.85;
+    } else if (q === 'joelhos') {
+      const u = t / W;
+      kf = smoothstep(0, 0.42, u);
+      kb = smoothstep(0.50, 0.95, u);
+      e = smoothstep(0.98, 1.62, u) ** 1.4;
+      nz = 0.55 * smoothstep(0.1, 0.9, u) * (1 - e);
+      Tf = 1.62 * W;
+    } else if (q === 'salta') {
+      const k = clamp(t / 0.46);
+      ar = 4 * k * (1 - k) * 0.30;
+      e = smoothstep(0.06, 0.50, t);
+      nz = -0.5 * bump(t, 0, 0.16, 0.46);
+      gi = s * 1.1 * smoothstep(0, 0.5, t);
+      Tf = 0.5;
+    } else e = smoothstep(q === 'tomba' ? 0.18 : 0, q === 'tomba' ? 1.05 : 0.62, t);
+    if (q === 'tomba') Tf = 1.05;
+    const d = t - Tf, b = d > 0 ? Math.exp(-d * 7) * Math.sin(d * 22) * 0.05 : 0, tr = d > 0 ? Math.exp(-d * 2.4) * Math.sin(t * 27) * 0.13 : 0, ang = s * (e * 1.52 - b), lm = (P.limp = damp(P.limp, 1, 5, dt)), er = P.ergue * 1.12;
+    this.esfera(0);
+    this.rot('hips', -er, 0, 0);
     this.rot('spine', 0.05, 0, 0);
-    this.rot('neck', 0.25 * lm, -s * 0.30 * lm, 0);
-    this.rot('neck2', 0.15 * lm, -s * 0.22 * lm, 0);
-    this.rot('head', -0.1 * lm, -s * 0.10 * lm, 0);
+    this.rot('neck', 0.25 * lm + nz * 0.6 + er * 0.4, -s * 0.30 * lm * e, 0);
+    this.rot('neck2', 0.15 * lm + nz * 0.4 + er * 0.3, -s * 0.22 * lm * e, 0);
+    this.rot('head', -0.1 * lm - nz * 0.4, -s * 0.10 * lm * e, 0);
     this.rot('jaw', 0.14 * lm, 0, 0);
     for (let i = 0; i < 3; i++) this.rot(i ? 'tail' + (i + 1) : 'tail', -0.1, -s * 0.12 * lm, 0);
     for (const l of this.legs) {
-      const u = l.s === s ? 1 : 0.5, n = ['a', 'b', 'c', 'd'], f = l.front ? 1 : -1, w = [-0.28 * f * u, 0.42 * f, -0.5 * f * u, 0.55];
-      n.forEach((q, i) => r.l[l[q]].setFromEuler(_e.set(w[i] * lm, 0, i ? 0 : -s * 0.10 * lm * (l.s === s ? -1 : 1))));
+      const u = l.s === s ? 1 : 0.5, f = l.front ? 1 : -1, k = l.front ? kf : kb, J = l.front ? F : JOELHO.h, w = [-0.28 * f * u, 0.42 * f, -0.5 * f * u, 0.55];
+      LADO4.forEach((n, i) => r.l[l[n]].setFromEuler(_e.set(lerp(J[i] * k, w[i] * lm, e) + tr * u * (i % 2 ? -1 : 1), 0, i ? 0 : -s * 0.10 * lm * e * (l.s === s ? -1 : 1))));
     }
     r.t[r.id.hips].y = 0;
     r.fk();
-    _q.setFromEuler(_e.set(this.sl, A.yaw, 0, 'YXZ'));
+    // Joelhos dobrados baixam a frente, depois a garupa
+    const zf = this.feet[0].r.z, zh = this.feet[2].r.z, df = kf * H * (q === 'tropeca' ? 0.62 : 0.40) * (1 - e), dh = kb * H * 0.44 * (1 - e);
+    _q.setFromEuler(_e.set(this.sl + Math.atan2(df - dh, zf - zh), A.yaw + gi, 0, 'YXZ'));
     _m.makeRotationFromQuaternion(_q);
     _m2.makeRotationZ(ang + this.rl * e);
     _m.multiply(_m2);
     // Centro do corpo desce até meia largura acima do chão
     _v.set(0, this.cy * S, 0).applyMatrix4(_m);
-    const y = lerp(this.cy, this.bw * 0.86, e) * S;
+    const y = lerp(this.cy - (df + dh) / 2, this.bw * 0.86, e) * S, g0 = A.boia ? A.yy : this.gy;
     _q.setFromRotationMatrix(_m);
-    this.root.compose(_w.set(A.x - _v.x * 0.62, this.gy + y - _v.y, A.z - _v.z * 0.62), _q, _f.setScalar(S));
+    this.root.compose(_w.set(A.x - _v.x * 0.62, g0 + y - _v.y + ar, A.z - _v.z * 0.62), _q, _f.setScalar(S));
     r.upload();
     this.place();
   }

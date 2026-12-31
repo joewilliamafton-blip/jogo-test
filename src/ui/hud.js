@@ -1,6 +1,7 @@
 // HUD: barras vitais, bússola, atalhos, avisos, ganhos, alvo, pescaria e legendas.
 import { Vector3 } from 'three';
 import { ITEMS } from '../systems/items.js';
+import { FAUNA } from '../wildlife/species.js';
 import { HOT } from '../systems/inventory.js';
 import { bus } from '../utils/events.js';
 import { clamp, angDiff } from '../utils/math.js';
@@ -113,7 +114,7 @@ export class Hud {
       this.perT = 2.4;
       if ((this.seenDanger ??= {})[e.sp] >= 2) return;
       this.seenDanger[e.sp] = (this.seenDanger[e.sp] || 0) + 1;
-      this.toast({ javali: 'Um javali vai investir. Saia da linha dele, bloqueie ou ponha um tronco no meio.', onca: 'Uma onça está à espreita. Fogo aceso a mantém longe; não dê as costas.', cabra: 'A cabra está protegendo o território. Afaste-se.' }[e.sp], 'warn');
+      if (FAUNA[e.sp]?.aviso) this.toast(FAUNA[e.sp].aviso, 'warn');
     });
     on('species', (e) => this.toast(`Nova espécie no diário: ${e.name}`, 'good'));
     on('stealth', () => this.toast('Golpe furtivo: o animal não percebeu você.', 'good'));

@@ -1,5 +1,5 @@
 // Vitrine: fotografa modelos do jogo lado a lado, sem abrir o jogo inteiro. Serve para conferir a forma de cada peça.
-// uso: node tools/vitrine.mjs saida.png id[:vista],id[:vista]... [--px=420] [--cols=4] [--fonte=item|obra|leve|aviao]
+// uso: node tools/vitrine.mjs saida.png id[:vista],id[:vista]... [--px=420] [--cols=4] [--fonte=item|obra|leve|aviao|casa|veiculo|bicho]
 // Na fonte `aviao`, `peça@nome` usa uma câmera pronta de tools/vitrine/aviao.js
 // vistas: inteiro (padrão), cabeca (30 cm do alto), lado, frente, topo, perto
 import { createRequire } from 'node:module';
@@ -7,6 +7,7 @@ import { writeFileSync, readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
+import { bichos } from './vitrine/bichos.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url).pathname;
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -107,6 +108,7 @@ p.on('console', (m) => m.type() !== 'log' && console.log('[' + m.type() + ']', m
 p.on('pageerror', (e) => console.log('[erro]', String(e.stack || e).slice(0, 900)));
 await p.goto('file://' + join(dir, 'v.html'));
 const ids = list === '-' ? JSON.parse(readFileSync(0, 'utf8')) : list.split(',');
+if (arg('fonte') === 'bicho') await p.evaluate((d) => void (window.BICHOS = d), await bichos(ids.map((q) => q.split(':')[0])));
 const o = await p.evaluate(([a, q, c, f, g, s, k]) => window.foto(a, q, c, f, g, s, k), [ids, px, cols, arg('fonte', 'item'), giro, sobe, process.argv.includes('--barro')]);
 writeFileSync(out, Buffer.from(o.d.split(',')[1], 'base64'));
 console.log(o.info.join('\n'));

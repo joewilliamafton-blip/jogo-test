@@ -8,9 +8,9 @@ export default [
       if (!D.shore && !D.start && !D.bio[b]) fora.push([a.sp, b]);
       if (!D.shore && g.world.waterLevel(a.x, a.z) > g.world.heightAt(a.x, a.z) + 0.6) fora.push([a.sp, 'água']);
     }
-    H.ok('as 8 espécies vivem na ilha', Object.keys(__FA).every((k) => n[k] >= 1), n);
+    H.ok('as 28 espécies vivem na ilha', Object.keys(__FA).length >= 28 && Object.keys(__FA).every((k) => n[k] >= 1), n);
     H.ok('cada uma no seu habitat', !fora.length, fora.slice(0, 5));
-    const perigo = W.list.filter((a) => ['onca', 'javali'].includes(a.sp)).map((a) => Math.hypot(a.x - q.x, a.z - q.z));
+    const perigo = W.list.filter((a) => __FA[a.sp].perigo > 100).map((a) => Math.hypot(a.x - q.x, a.z - q.z));
     H.ok('nada perigoso ao lado dos destroços', Math.min(...perigo) > 110, `mais próximo a ${Math.min(...perigo).toFixed(0)} m`);
     H.ok('há margens para beber', W.water.length > 40, W.water.length);
     H.at(-600, 215, 0);
@@ -357,5 +357,117 @@ export default [
     const n = g.inv.count('isca'), t = H.use(/[Ss]iri/, 120);
     H.ok('pegar um siri rende isca', !!t && g.inv.count('isca') > n, `${t}: ${g.inv.count('isca')}`);
     g.wild.blind = false;
+  }],
+  ['bichos novos: água, bola, bando e mansidão de cada um', async (H, g) => {
+    const W = g.wild, p = g.player.ctrl.pos, P = H.plano(-600, 215, 9);
+    H.hora(10);
+    // Tatu fecha quando alguém chega e quase não sente a pancada
+    H.at(P.x, P.z, 0);
+    let a = H.traz('tatu', 2.6, 0, { sozinho: 1 });
+    a.aw = 1.2;
+    H.ok('tatu vira bola', H.estados(a, 300, (q) => q.st === 'bola').includes('bola'), a.st);
+    H.run(30);
+    const h0 = a.hp;
+    a.hurt(20, p.x, p.z);
+    H.run(20);
+    H.ok('a couraça segura o golpe', a.hp > h0 - 4 && a.body.rig.s[a.body.rig.id.bola] === 1, [h0, a.hp]);
+    H.at(P.x, P.z - 40, 0);
+    H.ok('sossegado, abre de novo', H.estados(a, 1500, (q) => q.st !== 'bola').some((s) => s !== 'bola'), a.st);
+    // Tamanduá e urso ficam em pé antes de usar as garras
+    for (const [sp, d] of [['tamandua', 2.6], ['urso', 7]]) {
+      H.at(P.x, P.z, 0);
+      g.surv.hp = 100;
+      a = H.traz(sp, d, 0, { sozinho: 1 });
+      a.aw = 1.4;
+      const pe = [], L = H.estados(a, 700, (q) => (pe.push(q.body?.p.ergue || 0), q.st === 'swipe' || g.surv.hp < 95));
+      H.ok(`${sp} avisa em pé`, L.includes('threat') && Math.max(...pe) > 0.8, [L.slice(0, 6), Math.max(...pe).toFixed(2)]);
+    }
+    g.surv.hp = 100;
+    if (g.dead) g.revive?.();
+    // Capivara foge para a água, boia e mergulha
+    const m = W.water.find((q) => {
+      const x = q.x + Math.sin(q.yaw) * 9, z = q.z + Math.cos(q.yaw) * 9;
+      return g.world.waterLevel(x, z) > g.world.heightAt(x, z) + 1.4;
+    });
+    H.at(m.x - Math.sin(m.yaw) * 14, m.z - Math.cos(m.yaw) * 14, 0);
+    a = H.traz('capivara', 1, 0, { sozinho: 1 });
+    a.x = m.x - Math.sin(m.yaw) * 5;
+    a.z = m.z - Math.cos(m.yaw) * 5;
+    a.aw = 1.6;
+    a.px = p.x;
+    a.pz = p.z;
+    let boiou = 0, topo = -9;
+    for (let i = 0; i < 1200 && !boiou; i++) {
+      H.run(1);
+      if (a.boia && a.v < 3) boiou = 1;
+    }
+    for (let i = 0; i < 120; i++) H.run(1), (topo = Math.max(topo, a.yy + a.D.h * a.scale - g.world.waterLevel(a.x, a.z)));
+    H.ok('capivara foge para a água e boia', boiou && topo > 0.05 && topo < 0.5, { st: a.st, topo: +topo.toFixed(2), dp: +a.dp.toFixed(1) });
+    H.at(a.x - Math.sin(m.yaw) * 7, a.z - Math.cos(m.yaw) * 7, 0);
+    a.aw = 1.6;
+    a.fundo = 0;
+    let fundo = 9;
+    for (let i = 0; i < 240; i++) H.run(1), (fundo = Math.min(fundo, a.yy + a.D.h * a.scale - g.world.waterLevel(a.x, a.z)));
+    H.ok('some num mergulho quando alguém chega', fundo < 0.02, fundo.toFixed(2));
+    // Alcateia: todos cercam, um ataca por vez
+    H.at(P.x, P.z, 0);
+    H.hora(22);
+    a = H.traz('lobo', 24, 0);
+    const B = a.grp.l;
+    for (const q of B) q.aw = 1;
+    let juntos = 0, vez = 0, lados = 0;
+    for (let i = 0; i < 1500 && g.surv.hp > 40; i++) {
+      H.run(1);
+      juntos = Math.max(juntos, B.filter((q) => q.hostile).length);
+      vez = Math.max(vez, B.filter((q) => ['close', 'pounce'].includes(q.st)).length);
+      const an = B.filter((q) => q.hostile && q.dp < 24).map((q) => Math.atan2(q.x - p.x, q.z - p.z)).sort((x, y) => x - y);
+      if (an.length > 2) lados = Math.max(lados, an[an.length - 1] - an[0]);
+    }
+    H.ok('os lobos cercam juntos', juntos >= Math.min(3, B.length) && lados > 1.6, { juntos, lados: +lados.toFixed(1) });
+    H.ok('e atacam um de cada vez', vez <= 1, vez);
+    if (g.dead) g.revive?.();
+    g.surv.hp = 100;
+  }],
+  ['predador caça a presa e cada morte tem seu jeito', async (H, g) => {
+    const W = g.wild, P = H.plano(-600, 215, 9), p = g.player.ctrl.pos;
+    H.hora(6.5);
+    H.at(P.x, P.z, 0);
+    W.blind = true;
+    const c = H.traz('coelho', 30, 0, { sozinho: 1 }), a = H.todos.find((q) => q.sp === 'graxaim');
+    a.x = c.x + 14;
+    a.z = c.z + 3;
+    a.hp = a.maxHp;
+    a.deadAt = null;
+    a.farto = 0;
+    W.list = [c, a];
+    W.scan = 0;
+    H.run(3);
+    const n0 = g.stats.hunted;
+    let ok = 0;
+    for (let k = 0; k < 6 && !ok; k++) {
+      a.farto = 0;
+      if (a.st !== 'caca' && c.st !== 'dead') a.cacar();
+      H.estados(a, 1500, () => c.st === 'dead');
+      ok = c.st === 'dead';
+    }
+    H.ok('o graxaim caça o coelho', ok && a.st === 'come', [a.st, c.st]);
+    H.ok('caça de bicho não conta como sua', g.stats.hunted === n0);
+    for (const [sp, v, q] of [['cavalo', 9, 'tropeca'], ['bufalo', 0, null], ['cutia', 0, null], ['camelo', 0, null]]) {
+      H.at(P.x, P.z, 0);
+      const b = H.traz(sp, 9, 0, { sozinho: 1 });
+      H.run(20);
+      b.v = v;
+      b.body.fresh = true;
+      b.hurt(9999, p.x, p.z);
+      const ff = [];
+      for (let i = 0; i < 190; i++) {
+        H.run(1);
+        const y = b.body.root.elements[13];
+        if (!Number.isFinite(y)) ff.push(i);
+      }
+      const e = b.body.root.elements, up = e[5] / Math.hypot(e[4], e[5], e[6]);
+      H.ok(`${sp} termina deitado no chão`, !ff.length && Math.abs(up) < 0.45 && (!q || b.queda === q), { queda: b.queda, up: +up.toFixed(2) });
+    }
+    W.blind = false;
   }],
 ];
