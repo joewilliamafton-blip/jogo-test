@@ -8,6 +8,7 @@ const SETS = {
   axe: { l: ['swing1', 'swing2'], h: 'smashHold', H: 'smash', arc: 0.95 },
   pick: { l: ['swing1', 'swing2'], h: 'smashHold', H: 'smash', arc: 0.95 },
   hoe: { l: ['swing1', 'swing2'], h: 'smashHold', H: 'smash', arc: 0.95 },
+  shovel: { l: ['swing1', 'swing2'], h: 'smashHold', H: 'smash', arc: 1.0 },
   hammer: { l: ['swing1', 'swing2'], h: 'smashHold', H: 'smash', arc: 0.95 },
   club: { l: ['swing1', 'swing2'], h: 'smashHold', H: 'smash', arc: 1.05 },
   torch: { l: ['swing1', 'swing2'], h: null, arc: 0.95 },

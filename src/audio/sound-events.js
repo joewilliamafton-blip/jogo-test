@@ -5,6 +5,8 @@ import { clamp, lerp, rnd } from '../utils/math.js';
 
 const SOFTWOOD = new Set(['bananeira', 'coqueiro', 'acai', 'tamareira', 'lumina']);
 const GLASS = new Set(['cristal', 'cristalG', 'obsidiana']);
+// Som do material assentado na obra
+const BATE = { barro: 'enxada', adobe: 'caiPedra', pedra: 'caiPedra', tijolo: 'caiPedra', cristal: 'vidro', ferro: 'chapa' };
 const ORE = new Set(['ferro', 'cobre', 'enxofre', 'carvao']);
 const FALL = { pedra: 'caiPedra', madeira: 'caiMadeira', metal: 'caiMetal', cristal: 'vidro', mole: 'caiMole' };
 const at = (e, near, far, o) => ({ x: e.x, y: e.y ?? 0, z: e.z, near, far, ...o });
@@ -217,9 +219,9 @@ export const SOUNDS = {
     // Peça de casa: duas marteladas no ritmo da mão, com o som do material
     if (e.mat) {
       // Obra rápida: uma batida por peça, sem encobrir a seguinte
-      if (e.rapido) return void A.play({ pedra: 'caiPedra', ferro: 'chapa' }[e.mat] || 'martelo', at(e, 4, 110, { v: 0.62, cd: 0.1, wait: 0.3 }));
-      A.play('montar', at(e, 5, 110, { pri: 2, wait: 0.4, v: 0.8, rate: { palha: 1.25, bambu: 1.12, pedra: 0.82, ferro: 0.92 }[e.mat] || 1 }));
-      return void A.play({ pedra: 'caiPedra', ferro: 'chapa' }[e.mat] || 'martelo', at(e, 4, 130, { v: 0.8, wait: 0.5 }));
+      if (e.rapido) return void A.play(BATE[e.mat] || 'martelo', at(e, 4, 110, { v: 0.62, cd: 0.1, wait: 0.3 }));
+      A.play('montar', at(e, 5, 110, { pri: 2, wait: 0.4, v: 0.8, rate: { palha: 1.25, bambu: 1.12, barro: 0.9, tora: 0.85, adobe: 0.86, pedra: 0.82, tijolo: 0.94, cristal: 1.3, ferro: 0.92 }[e.mat] || 1 }));
+      return void A.play(BATE[e.mat] || 'martelo', at(e, 4, 130, { v: 0.8, wait: 0.5 }));
     }
     A.play('montar', at(e, 5, 110, { pri: 2, wait: 0.4 }));
     if (!['fogueira', 'cama'].includes(e.k)) for (let i = 0; i < 3; i++) A.play('martelo', at(e, 4, 130, { delay: 0.35 + i * 0.24, v: 0.75, cd: 0, wait: 0.5 }));
@@ -243,6 +245,10 @@ export const SOUNDS = {
   torchOff: (e, A) => A.play('apaga', me(A, 1.6, { v: e.wet ? 0.8 : 0.35, rate: 1.3 })),
 
   // ---- Roça e pesca ----
+  dig: (e, A) => {
+    A.play('enxada', at(e, 3.5, 60, { pri: 2, v: e.pow ? 1 : 0.6, rate: { barro: 0.84, areia: 1.18, pedra: 1.06 }[e.k] || 0.95 }));
+    A.play({ barro: 'passo_lama', areia: 'passo_areia', pedra: 'passo_cascalho' }[e.k] || 'passo_terra', at(e, 3, 40, { v: 1.6, delay: e.pow ? 0.5 : 0.12, rate: 0.8 }));
+  },
   till: (e, A) => A.play('enxada', at(e, 3.5, 60, { pri: 2 })),
   sow: (e, A) => A.play('planta', at(e, 3, 40)),
   water: (e, A) => A.play('rega', at(e, 3, 50, { wait: 0.4 })),

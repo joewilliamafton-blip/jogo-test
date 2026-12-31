@@ -13,13 +13,13 @@ import { Watch } from './watch.js';
 import { U } from '../render/uniforms.js';
 import { damp, clamp } from '../utils/math.js';
 
-// Ponta de trabalho da ferramenta no espaço dela: os vértices mais avançados na direção do fio (+z)
-function tipOf(geo) {
+// Ponta de trabalho da ferramenta no espaço dela: os vértices mais avançados na direção do fio (+z), ou na ponta do cabo (+y) para a pá
+function tipOf(geo, eixo = 'z') {
   return (geo.userData.tip ??= (() => {
-    const p = geo.attributes.position, o = new Vector3();
+    const p = geo.attributes.position, o = new Vector3(), v = (i) => (eixo === 'y' ? p.getY(i) : p.getZ(i));
     let m = -9, n = 0;
-    for (let i = 0; i < p.count; i++) m = Math.max(m, p.getZ(i));
-    for (let i = 0; i < p.count; i++) if (p.getZ(i) > m - 0.012) {
+    for (let i = 0; i < p.count; i++) m = Math.max(m, v(i));
+    for (let i = 0; i < p.count; i++) if (v(i) > m - 0.012) {
       o.x += p.getX(i);
       o.y += p.getY(i);
       o.z += p.getZ(i);
@@ -75,7 +75,7 @@ export class Player {
       this.itemMesh = null;
     }
     this.item = def;
-    this.tip = def ? tipOf(itemGeo(def.model)) : null;
+    this.tip = def ? tipOf(itemGeo(def.model), def.item?.tool?.kind === 'shovel' ? 'y' : 'z') : null;
     if (!def) return;
     this.anim.hold(gripOf(itemGeo(def.model)) * (def.s || 1));
     // O arco na mão tem forma própria, que verga com a corda

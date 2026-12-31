@@ -4,7 +4,7 @@ import { Mesh, Matrix4, Vector3, Quaternion } from 'three';
 import { RAPIER, GROUP } from '../physics/physics-world.js';
 import { ORDER } from '../render/order.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
-import { G, H, LAJE, SOBE, casaGeo, junta, lugar, arremates, solidos, POSE } from './house-models.js';
+import { G, H, LAJE, SOBE, casaGeo, junta, lugar, arremates, solidos, variacao, POSE, ESTEIO } from './house-models.js';
 import { caixas, encosta, carga } from './house-contact.js';
 import { CASA, MATS, ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
@@ -42,13 +42,15 @@ const PTS = {
 };
 const pts = (p) => (TIPO[p.k] === 'w' ? PTS['w' + ALT[p.k]] : PTS[TIPO[p.k]]);
 // Quanto de luz passa por cada parede, na metade de baixo e na de cima
-const PASSA = { parede: [0, 0], janela: [0.30, 0.42], porta: [0.40, 0.34], mureta: [0], empena: [0.05] }, FRESTA = { palha: 0.10, bambu: 0.12, madeira: 0.03, pedra: 0, ferro: 0 };
-const SOM = { palha: 'madeira', bambu: 'madeira', madeira: 'madeira', pedra: 'pedra', ferro: 'metal' }, PISA = { palha: 'leaves', bambu: 'wood', madeira: 'wood', pedra: 'rock', ferro: 'metal' };
-const COR = { palha: [0.5, 0.42, 0.22], bambu: [0.45, 0.42, 0.2], madeira: [0.4, 0.3, 0.2], pedra: [0.42, 0.41, 0.38], ferro: [0.4, 0.42, 0.44] };
+const PASSA = { parede: [0, 0], janela: [0.30, 0.42], porta: [0.40, 0.34], mureta: [0], empena: [0.05] }, FRESTA = { palha: 0.10, bambu: 0.12, barro: 0, madeira: 0.03, tora: 0, adobe: 0, pedra: 0, tijolo: 0, cristal: 0.20, ferro: 0 };
+const SOM = { palha: 'madeira', bambu: 'madeira', barro: 'madeira', madeira: 'madeira', tora: 'madeira', adobe: 'pedra', pedra: 'pedra', tijolo: 'pedra', cristal: 'cristal', ferro: 'metal' };
+const PISA = { palha: 'leaves', bambu: 'wood', barro: 'dirt', madeira: 'wood', tora: 'wood', adobe: 'rock', pedra: 'rock', tijolo: 'rock', cristal: 'rock', ferro: 'metal' };
+const COR = { palha: [0.5, 0.42, 0.22], bambu: [0.45, 0.42, 0.2], barro: [0.42, 0.26, 0.15], madeira: [0.4, 0.3, 0.2], tora: [0.38, 0.26, 0.16], adobe: [0.52, 0.38, 0.24], pedra: [0.42, 0.41, 0.38], tijolo: [0.5, 0.24, 0.15], cristal: [0.55, 0.35, 0.8], ferro: [0.4, 0.42, 0.44] };
+const QUEIMA = { palha: 7, bambu: 2.2 }, DERRETE = { barro: 5, adobe: 2.4 }; // vida perdida por hora no vendaval; e na chuva, sem telhado por cima
 const NADA = { casa: 1 };
 // Peça solta: ponto dela que fica embaixo do olhar, dentro da própria malha
 const ANCORA = { f: [0, 0], r: [0, 0], s: [0, 0], w: [0, -M], v: [0, -M], p: [-M, -M] };
-const LEVE = new Set(['plant', 'root', 'stump', 'player']), GROSSO = { palha: 0.085, bambu: 0.1, madeira: 0.085, pedra: 0.17, ferro: 0.085 }; // o que o olhar atravessa; meia grossura de viga e pilar
+const LEVE = new Set(['plant', 'root', 'stump', 'player']); // o que o olhar atravessa
 export const custo = (k, t) => CASA[k].need[t];
 
 export class Casa {
@@ -476,7 +478,7 @@ export class Casa {
     if (c === 's' || c === 'p') return y - this.pe(b, p) <= (c === 's' ? 0.4 : p.n < 2 ? PERNA : 1);
     const F = this.faixa(b, p);
     if (c === 'w') return y - F.a <= 1 && y - F.z <= 1.6;
-    return y - F.a <= (c === 'r' ? 0.4 : 0.25 + GROSSO[p.t]);
+    return y - F.a <= (c === 'r' ? 0.4 : 0.25 + ESTEIO[p.t]);
   }
   // Altura do terreno onde pisa a escada ou o pilar
   pe(b, p) {
@@ -740,7 +742,7 @@ export class Casa {
     if (c === 'p') return w.heightAt(x, z) - 0.02;
     if (c === 's') return linha(0, -M);
     if (c === 'r') return linha(0, -M) + 0.12;
-    if (c === 'v') return linha(0, 0) + 0.09 + GROSSO[this.t];
+    if (c === 'v') return linha(0, 0) + 0.09 + ESTEIO[this.t];
     const y = c === 'w' ? linha(0, 0) + 0.02 : area(0, 0) + 0.09, l = c === 'f' ? w.waterLevel(x, z) : -1e9;
     let a = y;
     if (!this.solta) for (const [i, j] of c === 'w' ? [[0, 0.5], [0, -0.5]] : LADO) a = Math.max(a, area(i * G, j * G) + 0.08);
@@ -749,7 +751,7 @@ export class Casa {
   }
   // Para onde vai a peça solta: a superfície para onde se olha, ou a altura das peças de perto que podem segurá-la
   destino(m, A) {
-    const g = this.g, ph = g.phys, P = g.player.ctrl.pos, k = this.peca, o = m.k === 'pilar' ? 0 : m.o, c = classe({ k, o }), gr = GROSSO[this.t], { hit, t, agua, ox, oy, oz } = A;
+    const g = this.g, ph = g.phys, P = g.player.ctrl.pos, k = this.peca, o = m.k === 'pilar' ? 0 : m.o, c = classe({ k, o }), gr = ESTEIO[this.t], { hit, t, agua, ox, oy, oz } = A;
     let { x, y, z } = A, Y;
     // Com uma construção por perto a peça já sai no esquadro dela; longe de tudo, cada toque gira 15 graus
     const olhar = g.player.cam.yaw + Math.PI, ref = hit?.info?.p?.b || this.bases.reduce((a, b) => { const d = Math.hypot(b.x - x, b.z - z) - b.r; return d < a[1] ? [b, d] : a; }, [null, 3])[0], passo = this.solta || !ref ? Math.PI / 12 : M90;
@@ -1004,7 +1006,7 @@ export class Casa {
     this.colide(p);
     if (p.k === 'porta' && !p.o) this.folha(p);
     if (novo) {
-      const m = new Mesh(casaGeo(p.k, p.t), this.g.itemMat);
+      const m = new Mesh(casaGeo(p.k, p.t, 0, variacao(p)), this.g.itemMat);
       m.matrixAutoUpdate = false;
       cast(m, true, false);
       this.g.scene.add(m);
@@ -1069,7 +1071,7 @@ export class Casa {
     const g = this.g;
     this.devolve(p, 0.4);
     if (this.caem.length < 30) {
-      const m = new Mesh(casaGeo(p.k, p.t), g.itemMat);
+      const m = new Mesh(casaGeo(p.k, p.t, 0, variacao(p)), g.itemMat);
       m.matrixAutoUpdate = false;
       g.scene.add(m);
       this.caem.push({ m, W: new Matrix4().multiplyMatrices(p.b.M, p.ML), c: new Vector3(...pts(p)[0]), y: 0, v: 0, t: -rnd(0, 0.35), a: rnd(-1, 1), e: rnd(-1, 1), chao: g.world.heightAt(p.w.x, p.w.z) - p.w.y, w: p.w, cor: COR[p.t] });
@@ -1158,10 +1160,10 @@ export class Casa {
       o.L.push(q);
       o.s += s + this.brilho(b, e[12], e[13], e[14]);
     };
-    for (const p of b.L) if (!p.novo) poe({ k: p.k, t: p.t, M: p.ML }, p.id + p.t);
+    for (const p of b.L) if (!p.novo) poe({ k: p.k, t: p.t, M: p.ML, v: variacao(p) }, p.id + p.t);
     for (const a of [...arremates([...b.L].filter((p) => !p.novo)), ...this.estacas(b), ...this.alicerce(b), ...this.degraus(b)]) {
       const e = a.M.elements;
-      poe({ k: a.k, t: a.t, M: a.M }, `${a.k}${a.t}${e[12].toFixed(1)},${e[13].toFixed(2)},${e[14].toFixed(1)},${e[0].toFixed(1)}`);
+      poe({ k: a.k, t: a.t, M: a.M, v: a.v }, `${a.k}${a.t}${e[12].toFixed(1)},${e[13].toFixed(2)},${e[14].toFixed(1)},${e[0].toFixed(1)}`);
     }
     for (const [k, q] of B) {
       if (b.B.get(k)?.s === q.s) continue;
@@ -1209,7 +1211,7 @@ export class Casa {
     const o = [];
     for (const p of b.L) {
       if (p.novo || !p.chao || p.fx || p.o === 1 || classe(p) !== 'w' || b.S.has(vaga('w', p.i, p.j, p.n - 1, p.d)) || lados(p.i, p.j, p.d).some(([i, j]) => b.S.has(vaga('f', i, j, p.n)))) continue;
-      const y = p.n * SOBE - LAJE, e = GROSSO[p.t] * 2, n = Math.min(10, Math.ceil((b.y + y - this.faixa(b, p).z - 0.02) / e));
+      const y = p.n * SOBE - LAJE, e = ESTEIO[p.t] * 2, n = Math.min(10, Math.ceil((b.y + y - this.faixa(b, p).z - 0.02) / e));
       for (let k = 0; k < n; k++) {
         const L = lugar('viga', p.i, p.j, 0, p.d);
         o.push({ k: 'viga', t: p.t, M: L.setPosition(L.elements[12], y - (k + 0.5) * e, L.elements[14]) });
@@ -1344,7 +1346,7 @@ export class Casa {
     for (const [b, q] of o.por) {
       // De ponto do bloco para ponto da casa, e das outras casas que fazem sombra aqui
       const I = [b, ...this.bases.filter((e) => e !== b && e.L3 && Math.hypot(e.x - o.x, e.z - o.z) < e.r + BLOCO)].filter((e) => e.L3).map((e) => ({ b: e, e: new Matrix4().multiplyMatrices(e.inv, O).elements })), W = new Matrix4().multiplyMatrices(Oi, b.M);
-      for (const p of q.L) L.push({ k: p.k, t: p.t, M: new Matrix4().multiplyMatrices(W, p.M), I });
+      for (const p of q.L) L.push({ k: p.k, t: p.t, v: p.v, M: new Matrix4().multiplyMatrices(W, p.M), I });
     }
     const luz = (x, y, z, nx, ny, nz, q) => {
       if (ny > 0.1 && (q.k === 'telhado' || q.k === 'aba' || q.k === 'cumeeira')) return ABERTO;
@@ -1461,19 +1463,31 @@ export class Casa {
       q.m.matrix.copy(_m.makeTranslation(0, q.y, 0)).multiply(q.W).multiply(_a.makeTranslation(q.c.x, q.c.y, q.c.z)).multiply(_m.makeRotationX(q.a * q.t * 1.6)).multiply(_m.makeRotationZ(q.e * q.t * 1.2)).multiply(_a.makeTranslation(-q.c.x, -q.c.y, -q.c.z));
       q.m.matrixWorld.copy(q.m.matrix);
     }
-    // Vento de tempestade desgasta palha e bambu
-    const vento = clamp((W.wind - 0.6) / 0.25);
-    if (vento > 0 && hours > 0) for (const b of [...this.bases]) for (const p of [...b.L]) {
-      const k = { palha: 7, bambu: 2.2 }[p.t];
-      if (!k) continue;
+    // Tempo ruim desgasta a casa: conta uma vez a cada dois segundos
+    this.mau = (this.mau || 0) + hours;
+    this.tm = (this.tm || 0) + dt;
+    if (this.tm > 2) this.desgasta(W, this.mau), (this.tm = this.mau = 0);
+  }
+  // Vento de tempestade leva palha e bambu; chuva derrete barro que não tem telhado por cima
+  desgasta(W, h) {
+    const g = this.g, vento = clamp((W.wind - 0.6) / 0.25), chuva = clamp((W.rain - 0.25) / 0.5);
+    if (!(h > 0) || (vento <= 0 && chuva <= 0)) return;
+    for (const b of [...this.bases]) for (const p of [...b.L]) {
+      const v = vento * (QUEIMA[p.t] || 0) * (classe(p) === 'r' ? 1.4 : 1), a = chuva && DERRETE[p.t] && classe(p) !== 'r' && !this.seca(p) ? chuva * DERRETE[p.t] : 0;
+      if (!v && !a) continue;
       const max = MATS[p.t].hp, antes = p.hp / max;
-      p.hp -= hours * vento * k * (classe(p) === 'r' ? 1.4 : 1);
+      p.hp -= h * (v + a);
       if (antes >= 0.35 && p.hp / max < 0.35 && (this.aviso || -1e9) < g.t - 90) {
         this.aviso = g.t;
-        bus.emit('toast', { t: 'A tempestade está desfazendo a casa. Conserte com o martelo ou reforce o material.', k: 'warn' });
+        bus.emit('toast', { t: a > v ? 'A chuva está derretendo o barro. Cubra com telhado ou reforce o material.' : 'A tempestade está desfazendo a casa. Conserte com o martelo ou reforce o material.', k: 'warn' });
       }
       if (p.hp <= 0) this.fere(p, 0.1);
     }
+  }
+  // Peça protegida da chuva: coberta por cima, de um dos lados ou pela aba do telhado
+  seca(p) {
+    const y = p.w.y + (classe(p) === 'f' ? 0.5 : 0.2);
+    return [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([x, z]) => this.teto(p.w.x + x, y, p.w.z + z));
   }
 
   // ---- Perguntas de outros sistemas ----

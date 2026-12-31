@@ -1,103 +1,15 @@
-// Casa por módulos: cada peça existe em cinco materiais (palha, bambu, madeira, pedra e ferro), nas mesmas medidas,
-// para uma encaixar na outra e para o reforço trocar o material sem sair do lugar.
+// Casa por módulos: cada peça existe em dez materiais, nas mesmas medidas, para uma encaixar na outra e para o reforço
+// trocar o material sem sair do lugar. Aqui ficam palha, bambu, madeira, pedra e ferro; os outros cinco vêm de house-mats.js.
 import { BufferGeometry, BufferAttribute, Matrix4 } from 'three';
 import { Geo, srgb } from '../utils/geo.js';
-import { hash2 } from '../utils/noise.js';
 import { LAYER as L } from '../render/layers.js';
+import { G, H, LAJE, AP, SOBE, RAMPA, INCL, M, h01, COR, varia, sombra, corta, ret, placa, tora, bambu, amarra, caibro, viga, rebite, topo } from './house-kit.js';
+import { PANOS, NOVO, PELES, LENHO, CORPO, COBRE, MACICO, FUNDO, ESTEIO, VARIAS, verga, vez } from './house-mats.js';
 
-export const G = 2.4, H = 2.4, LAJE = 0.14, AP = H - LAJE, SOBE = 1.2; // célula, andar, espessura do piso, altura da parede, subida do telhado
-const RAMPA = Math.hypot(G, SOBE), INCL = -Math.PI / 2 + Math.atan2(SOBE, G), M = G / 2;
-const h01 = (a, b, c = 0) => hash2(Math.round(a * 131) | 0, Math.round(b * 137) | 0, c) / 4294967296;
-const COR = { casca: srgb(0x7a5f45), palha: srgb(0xab9468), corda: srgb(0xb59a68), bambu: srgb(0xbca574), bambuV: srgb(0x9c9a62), tabua: srgb(0xa07c58), tabuaE: srgb(0x7d5836), pedra: [srgb(0x9a968d), srgb(0x858079), srgb(0xa9a294), srgb(0x75736f)], reboco: srgb(0x6b655b), aco: srgb(0x8d9397), acoE: srgb(0x5c6266), ferrugem: srgb(0xa39c96) };
-const varia = (c, k) => c.map((v) => v * k);
-const sombra = (y) => 0.60 + 0.40 * Math.min(1, Math.max(0, y / 0.45));
-
-// Recorta um polígono convexo (x, y) pelo lado a·x + b·y <= c
-function corta(P, [a, b, c]) {
-  const o = [];
-  P.forEach((p, i) => {
-    const q = P[(i + 1) % P.length], dp = a * p[0] + b * p[1] - c, dq = a * q[0] + b * q[1] - c;
-    if (dp <= 0) o.push(p);
-    if (dp * dq < 0) {
-      const t = dp / (dp - dq);
-      o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
-    }
-  });
-  return o;
-}
-const ret = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-// Placa: polígono com espessura de z0 a z1. ch: chanfro das quinas. deita: desenho do material corre em y
-function placa(g, P, z0, z1, o = {}) {
-  if (P.length < 3) return g;
-  const n = P.length, us = o.us ?? 1.2, ul = o.ul ?? us, ou = o.ou ?? 0, ov = o.ov ?? 0, uv = o.deita ? (x, y) => [y * us + ou, x * ul + ov] : (x, y) => [x * us + ou, y * ul + ov], ao = o.ao || (() => 1), c = o.ch || 0;
-  const cx = P.reduce((s, p) => s + p[0], 0) / n, cy = P.reduce((s, p) => s + p[1], 0) / n;
-  const In = c ? P.map(([x, y]) => {
-    const dx = cx - x, dy = cy - y, l = Math.hypot(dx, dy) || 1, k = Math.min(0.45, (c * 1.4) / l);
-    return [x + dx * k, y + dy * k];
-  }) : P;
-  for (const s of o.so === 1 ? [1] : [1, -1]) {
-    const z = s > 0 ? z1 : z0, f = In.map(([x, y]) => g.v(x, y, z, 0, 0, s, ...uv(x, y), ao(y)));
-    for (let i = 1; i < n - 1; i++) s > 0 ? g.tri(f[0], f[i], f[i + 1]) : g.tri(f[0], f[i + 1], f[i]);
-  }
-  for (let i = 0; i < n; i++) {
-    const p = P[i], q = P[(i + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy);
-    if (l < 1e-4) continue;
-    const nx = dy / l, ny = -dx / l, A = [...uv(...p)], B = [...uv(...q)], e = (x, y, z, nz, t, d) => g.v(x, y, z, nx * Math.sqrt(1 - nz * nz), ny * Math.sqrt(1 - nz * nz), nz, t[0] + d * nx * us, t[1] + d * ny * us, ao(y) * 0.86);
-    const a = e(...p, z0 + c, 0, A, c), b = e(...q, z0 + c, 0, B, c), d = e(...q, z1 - c, 0, B, z1 - z0), f = e(...p, z1 - c, 0, A, z1 - z0);
-    g.tri(a, b, d);
-    g.tri(a, d, f);
-    if (!c) continue;
-    const pi = In[i], qi = In[(i + 1) % n], u = e(...p, z1 - c, 0.6, A, 0), v = e(...q, z1 - c, 0.6, B, 0), w = e(...qi, z1, 0.8, B, -c), x = e(...pi, z1, 0.8, A, -c);
-    g.tri(u, v, w);
-    g.tri(u, w, x);
-    if (o.so === 1) continue;
-    const u2 = e(...p, z0 + c, -0.6, A, 0), v2 = e(...q, z0 + c, -0.6, B, 0), w2 = e(...qi, z0, -0.8, B, -c), x2 = e(...pi, z0, -0.8, A, -c);
-    g.tri(u2, w2, v2);
-    g.tri(u2, x2, w2);
-  }
-  return g;
-}
-const vara = (g, a, b, r, seg = 6, o = {}) => g.tube([a, b], r, seg, { us: 1, vs: o.vs ?? 1.1, cap0: o.cap0 ?? true, cap1: true, v0: o.v0 ?? 0, capMat: o.cap || [srgb(0xe0cf98), L.SMOOTH, 1] });
-const tora = (g, a, b, r, k = 0) => {
-  g.set(varia(COR.casca, 0.85 + 0.3 * h01(a[0] + a[2], a[1], 3 + k)), L.BARK, 1);
-  const m = [0, 1, 2].map((i) => (a[i] + b[i]) / 2 + (h01(a[i], b[i], 9 + i) - 0.5) * r * 0.5);
-  return g.tube([a, m, b], (t) => r * (1 - 0.1 * t), 7, { us: 0.8, vs: 1.4, cap0: true, cap1: true, capMat: [srgb(0xb58a58), L.RINGS, 1] });
-};
-const bambu = (g, a, b, r, k = 0, seg = 6) => {
-  const q = h01(a[0] * 3 + b[1], a[2] * 5 + a[1], 21 + k);
-  g.set(varia(q > 0.86 ? COR.bambuV : COR.bambu, 0.74 + 0.40 * h01(a[0], a[2] + a[1], 22 + k)), L.CANA, 0.95);
-  return vara(g, a, b, r * (0.92 + 0.16 * q), seg, { vs: 2.5 + q * 0.5, v0: h01(a[2] + b[0], a[0], 23 + k) });
-};
-// Amarração: duas voltas de corda cruzadas em torno de um miolo de meia altura hy e meia espessura hz, com o eixo em x
-const amarra = (g, x, y, z, hy, hz, w = 0.05) => {
-  g.set(COR.corda, L.ROPE, 1);
-  for (const s of [1, -1]) {
-    const id = Array.from({ length: 9 }, (_, i) => {
-      const a = (i / 8) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), k = 1 / Math.max(Math.abs(c), Math.abs(q)) ** 0.62, d = s * 0.022 * c;
-      return [-0.5, 0.5].map((e) => g.v(x + d + e * w * 0.5, y + c * hy * k, z + q * hz * k, e * 0.5, c, q, e * 0.4, (i / 8) * 5, i % 2 ? 1 : 0.8));
-    });
-    for (let i = 0; i < 8; i++) g.quad(id[i][0], id[i + 1][0], id[i + 1][1], id[i][1]);
-  }
-};
-// Caibro: o veio da madeira corre no lado mais comprido
-const caibro = (g, x, y, z, w, h, d, k = 1, rx = 0, rz = 0) => {
-  g.set(varia(COR.tabuaE, 0.85 + 0.35 * h01(x + z, y, 31)), L.GRAIN, 1).push(x, y, z, rx, 0, rz);
-  if (w > h && w >= d) g.push(0, 0, 0, 0, 0, Math.PI / 2), [w, h] = [h, w];
-  else if (d > h) g.push(0, 0, 0, Math.PI / 2, 0, 0), [d, h] = [h, d];
-  else g.push(0, 0, 0);
-  const b = Math.min(0.008, w * 0.2, d * 0.2), n = g.count;
-  g.box(w, h, d, { bevel: b, us: 1, ou: h01(x, y), ov: h01(z, y) * 3, ao: k }).pop().pop();
-  for (let i = n; i < g.count; i++) g.u[i * 2] *= 1.9, g.u[i * 2 + 1] *= 0.42;
-  return g;
-};
-const viga = (g, x, y, z, w, h, d, k = 1) => g.set(COR.acoE, L.STEEL, 1, 0.75).push(x, y, z).box(w, h, d, { bevel: 0, us: 1.4, ao: k }).pop();
-const rebite = (g, x, y, z, s = 1) => {
-  const r = 0.017, b = [[r, 0], [0, r], [-r, 0], [0, -r]].map(([a, c]) => g.v(x + a, y + c, z, a / r * 0.8, c / r * 0.8, 0.6 * s, 0.1, 0.1, 0.8)), t = g.v(x, y, z + 0.011 * s, 0, 0, s, 0.12, 0.12, 1);
-  for (let i = 0; i < 4; i++) s > 0 ? g.tri(b[i], b[(i + 1) % 4], t) : g.tri(b[(i + 1) % 4], b[i], t);
-};
-
+export { G, H, LAJE, AP, SOBE, ESTEIO };
 // Preenche um retângulo do plano (x, y) com o material. o.corte: meia-plano que corta a peça (empena)
 const PANO = {
+  ...PANOS,
   palha(g, x0, x1, y0, y1, o) {
     const h = 0.36, n = Math.max(1, Math.round((y1 - y0) / h)), hh = (y1 - y0) / n, nx = Math.max(2, Math.round((x1 - x0) / 0.20));
     g.set(COR.palha, L.THATCH, 1.1);
@@ -184,9 +96,9 @@ const PANO = {
     }
   },
 };
-const topo = ([a, b, c], x) => (c - a * x) / b;
-// Armação em pé: montantes nas pontas e, se for o caso, travessas
+// Armação em pé: montantes nas pontas e, se for o caso, travessas. A do barro é de tora fina
 function armacao(g, t, h, o = {}) {
+  if (t === 'barro') t = 'palha';
   const X = o.x || [-M + 0.045, M - 0.045], hs = o.hs || X.map(() => h);
   X.forEach((x, i) => {
     const y = hs[i];
@@ -212,57 +124,62 @@ function moldura(g, t, x, y0, y1, base) {
     if (t === 'palha') tora(g, [x0, a, 0], [x1, b, 0], 0.040);
     else if (t === 'bambu') bambu(g, [x0, a, 0], [x1, b, 0], 0.050, 3, 8);
     else if (t === 'ferro') viga(g, ...m, 0, w + 0.06, h + 0.06, 0.10);
-    else caibro(g, ...m, 0, w + 0.085, h + 0.085, t === 'pedra' ? 0.24 : 0.13);
+    else if (t === 'cristal') viga(g, ...m, 0, w + 0.07, h + 0.07, 0.22);
+    else caibro(g, ...m, 0, w + 0.085, h + 0.085, FUNDO[t]);
   };
   p(-x, y0, -x, y1);
   p(x, y0, x, y1);
   p(-x, y1, x, y1);
   if (base) p(-x, y0, x, y0);
+  verga(g, t, x, y0, y1, base);
 }
 
 const JAN = [0.55, 0.92, 1.78], POR = [0.50, 0, 2.02];
+const TAMPO = { pedra: [COR.pedra[2], L.ROCK, 1], adobe: [srgb(0x9a5a3a), L.ARGILA, 0.9], tijolo: [srgb(0x9b958a), L.CONCRETE, 1], cristal: [srgb(0x9563d2), L.CRYSTAL, 0.8, 0.1, 0.08] };
 const PECA = {
   parede(g, t) {
-    PANO[t](g, -M + (t === 'pedra' ? 0 : 0.09), M - (t === 'pedra' ? 0 : 0.09), -LAJE, AP, {});
-    armacao(g, t, AP, { t: t === 'ferro' ? [[0.03, -M, M], [AP - 0.03, -M, M]] : t === 'madeira' ? [[AP - 0.045, -M, M]] : [[0.42, -M, M], [AP - 0.22, -M, M]] });
+    const e = MACICO.has(t) ? 0 : 0.09;
+    PANO[t](g, -M + e, M - e, -LAJE, AP, {});
+    armacao(g, t, AP, { t: t === 'ferro' ? [[0.03, -M, M], [AP - 0.03, -M, M]] : t === 'madeira' ? [[AP - 0.045, -M, M]] : t === 'barro' ? [[AP - 0.05, -M, M]] : [[0.42, -M, M], [AP - 0.22, -M, M]] });
   },
   janela(g, t) {
-    const e = t === 'pedra' ? 0 : 0.09, [x, a, b] = JAN;
+    const e = MACICO.has(t) ? 0 : 0.09, [x, a, b] = JAN;
     PANO[t](g, -M + e, -x, -LAJE, AP, {});
     PANO[t](g, x, M - e, -LAJE, AP, {});
     PANO[t](g, -x, x, -LAJE, a, {});
     PANO[t](g, -x, x, b, AP, {});
     moldura(g, t, x, a, b, true);
-    armacao(g, t, AP, { t: t === 'pedra' ? [] : [[AP - 0.045, -M, M]] });
+    armacao(g, t, AP, { t: [[AP - 0.045, -M, M]] });
   },
   porta(g, t) {
-    const e = t === 'pedra' ? 0 : 0.09, [x, , b] = POR;
+    const e = MACICO.has(t) ? 0 : 0.09, [x, , b] = POR;
     PANO[t](g, -M + e, -x, -LAJE, AP, {});
     PANO[t](g, x, M - e, -LAJE, AP, {});
     PANO[t](g, -x, x, b, AP, {});
     if (t === 'palha' || t === 'bambu') (t === 'palha' ? tora : bambu)(g, [-x, -0.055, 0], [x, -0.055, 0], 0.052);
     else PANO[t](g, -x, x, -LAJE, 0, {});
     moldura(g, t, x, 0, b);
-    armacao(g, t, AP, { t: t === 'pedra' ? [] : [[AP - 0.045, -M, M]] });
+    armacao(g, t, AP, { t: [[AP - 0.045, -M, M]] });
   },
   mureta(g, t) {
-    const e = t === 'pedra' ? 0 : 0.09;
-    PANO[t](g, -M + e, M - e, -LAJE, SOBE - 0.06 - LAJE, {});
+    const e = MACICO.has(t) ? 0 : 0.09;
+    PANO[t](g, -M + e, M - e, -LAJE, SOBE - (t === 'tora' ? 0 : 0.06) - LAJE, {});
     armacao(g, t, SOBE - LAJE, { t: [[SOBE - LAJE - 0.04, -M, M]] });
-    if (t === 'pedra') g.set(COR.pedra[2], L.ROCK, 1), g.push(0, SOBE - LAJE - 0.035, 0).box(G, 0.07, 0.26, { bevel: 0.012, us: 0.8 }).pop();
+    // Capa em cima da mureta de alvenaria
+    if (TAMPO[t]) g.set(...TAMPO[t]), g.push(0, SOBE - LAJE - 0.035, 0).box(G, 0.07, FUNDO[t] ? FUNDO[t] + 0.02 : 0.24, { bevel: 0.012, us: 0.8 }).pop();
   },
   // Triângulo que fecha a lateral do telhado: sobe de x = -1,2 até x = +1,2
   empena(g, t) {
     const c = [-SOBE / G, 1, SOBE / 2];
-    PANO[t](g, -M + 0.02, M - (t === 'pedra' ? 0 : 0.09), -LAJE, SOBE, { corte: c });
+    PANO[t](g, -M + 0.02, M - (MACICO.has(t) ? 0 : 0.09), -LAJE, SOBE, { corte: c });
     armacao(g, t, SOBE, { x: [M - 0.045], hs: [SOBE - 0.02] });
     const a = [-M, 0.02, 0], b = [M, SOBE + 0.02, 0];
-    if (t === 'palha') tora(g, a, b, 0.045);
+    if (t === 'palha' || t === 'barro') tora(g, a, b, t === 'barro' ? 0.062 : 0.045);
     else if (t === 'bambu') bambu(g, a, b, 0.055, 1, 8);
     else {
       g.push(0, SOBE / 2 + 0.01, 0, 0, 0, Math.atan2(SOBE, G));
-      if (t === 'ferro') viga(g, 0, 0, 0, RAMPA, 0.06, 0.08);
-      else caibro(g, 0, 0, 0, RAMPA, 0.08, t === 'pedra' ? 0.24 : 0.12);
+      if (t === 'ferro' || t === 'cristal') viga(g, 0, 0, 0, RAMPA, 0.06, t === 'ferro' ? 0.08 : 0.21);
+      else caibro(g, 0, 0, 0, RAMPA, 0.08, t === 'madeira' ? 0.12 : FUNDO[t]);
       g.pop();
     }
   },
@@ -575,15 +492,26 @@ const PECA = {
   },
 };
 export const PECAS = Object.keys(PECA);
+// Material novo: usa a peça própria, a de outro material ou a comum
+for (const k of PECAS) {
+  const f = PECA[k];
+  PECA[k] = (g, t, ...a) => {
+    const c = NOVO[t]?.[k];
+    return typeof c === 'function' ? c(g, ...a) : f(g, c || t, ...a);
+  };
+}
 
 // ---- Versão de longe: poucas faces, com a mesma textura. Também é ela que faz a sombra ----
 const PELE = {
   palha: [COR.palha, L.THATCH, 0, 1, 0.45, 0.05], bambu: [varia(COR.bambu, 0.86), L.PLANK, 0, 2.17, 0.5, 0.045], madeira: [varia(COR.tabua, 0.95), L.PLANK, 1, 1.06, 0.5, 0.024],
-  pedra: [COR.pedra[1], L.BRICK, 0, 0.5, 0.5, 0.095], ferro: [varia(COR.aco, 0.92), L.STEEL, 0, 0.6, 0.6, 0.017],
+  pedra: [COR.pedra[1], L.BRICK, 0, 0.5, 0.5, 0.095], ferro: [varia(COR.aco, 0.92), L.STEEL, 0, 0.6, 0.6, 0.017], ...PELES,
 };
+const metal = (t) => (t === 'ferro' ? 0.7 : 0);
+// Tinta do que é maciço por dentro: degraus, pilares e cumeeira
+const corpo = (g, t, l = LENHO[t]) => g.set(CORPO[t] || PELE[t][0], l, 1, metal(t), PELE[t][6] || 0);
 const chapa = (g, t, P, o = {}) => {
-  const [c, l, d, us, ul, e] = PELE[t];
-  g.set(c, l, 1, t === 'ferro' ? 0.7 : 0);
+  const [c, l, d, us, ul, e, luz = 0] = PELE[t];
+  g.set(c, l, 1, metal(t), luz);
   return placa(g, P, o.z0 ?? -e, o.z1 ?? e, { us, ul, deita: !!d !== !!o.gira, ao: o.ao || sombra });
 };
 const furo = (g, t, x, a, b) => {
@@ -601,21 +529,21 @@ const LONGE = {
   piso: (g, t) => chapa(g.push(0, 0, 0, -Math.PI / 2, 0, 0), t, ret(-M, M, -M, M), { z0: -LAJE, z1: -0.004, gira: 1, ao: () => 1 }).pop(),
   teto: (g, t) => chapa(g.push(0, 0, 0, -Math.PI / 2, 0, 0), t, ret(-M, M, -M, M), { z0: -0.12, z1: -0.004, gira: 1, ao: () => 1 }).pop(),
   telhado(g, t, x0 = -M, x1 = M) {
-    if (t === 'pedra') g.set(srgb(0x5d6266), L.ROCK, 0.9);
+    if (COBRE[t]) g.set(...COBRE[t], 0.9);
     g.push(0, 0.02, M, INCL, 0, 0);
-    if (t === 'pedra') placa(g, ret(x0, x1, -0.30, RAMPA), 0.01, 0.055, { us: 0.8 });
-    else chapa(g, t, ret(x0, x1, -0.30, RAMPA), { z0: 0.005, z1: 0.055, ao: () => 1 });
+    if (COBRE[t]) placa(g, ret(x0, x1, -0.30, RAMPA), 0.01, t === 'pedra' ? 0.055 : 0.095, { us: 0.8 });
+    else chapa(g, t === 'barro' ? 'palha' : t, ret(x0, x1, -0.30, RAMPA), { z0: 0.005, z1: 0.055, ao: () => 1 });
     g.pop();
   },
   escada(g, t) {
-    const [c, , , us, ul] = PELE[t], n = 5;
-    g.set(c, t === 'pedra' ? L.ROCK : t === 'ferro' ? L.STEEL : t === 'palha' ? L.BARK : L.GRAIN, 1, t === 'ferro' ? 0.7 : 0);
-    for (let i = 0; i < n; i++) g.push(0, ((i + 0.5) / n) * H, M - ((i + 0.5) / n) * G).box(2.2, t === 'pedra' ? 0.5 : 0.10, 0.44, { bevel: 0, us }).pop();
-    if (t !== 'pedra') for (const s of [-1, 1]) g.push(s * 1.08, H / 2 - 0.09, 0, -Math.PI / 4, 0, 0).box(0.07, Math.hypot(H, G) - 0.1, 0.16, { bevel: 0, us: ul }).pop();
+    const [, , , us, ul] = PELE[t], n = 5, cheia = t === 'pedra' || t === 'adobe' || t === 'tijolo';
+    corpo(g, t);
+    for (let i = 0; i < n; i++) g.push(0, ((i + 0.5) / n) * H, M - ((i + 0.5) / n) * G).box(2.2, cheia ? 0.5 : t === 'barro' ? 0.3 : 0.10, 0.44, { bevel: 0, us }).pop();
+    if (!cheia) for (const s of [-1, 1]) g.push(s * 1.08, H / 2 - 0.09, 0, -Math.PI / 4, 0, 0).box(0.07, Math.hypot(H, G) - 0.1, 0.16, { bevel: 0, us: ul }).pop();
   },
   pilar(g, t, h = H - 0.012) {
-    const [c, , , us] = PELE[t], w = t === 'pedra' ? 0.33 : 0.16;
-    g.set(c, t === 'pedra' ? L.ROCK : t === 'ferro' ? L.STEEL : t === 'palha' ? L.BARK : L.GRAIN, 1, t === 'ferro' ? 0.7 : 0).push(0, h / 2, 0).box(w, h, w, { bevel: 0, us }).pop();
+    const w = (ESTEIO[t] - 0.005) * 2;
+    corpo(g, t).push(0, h / 2, 0).box(w, h, w, { bevel: 0, us: PELE[t][3] }).pop();
   },
   viga(g, t) {
     g.push(M, 0, 0, 0, 0, Math.PI / 2);
@@ -626,24 +554,35 @@ const LONGE = {
 };
 LONGE.pe = (g, t) => LONGE.pilar(g, t, 1);
 LONGE.degrau = (g, t) => {
-  const [c, , , us] = PELE[t];
-  g.set(c, t === 'pedra' ? L.ROCK : t === 'ferro' ? L.STEEL : t === 'palha' ? L.BARK : L.GRAIN, 1, t === 'ferro' ? 0.7 : 0).push(0, -0.45, 0).box(1.1, 0.9, 0.30, { bevel: 0, us }).pop();
+  corpo(g, t).push(0, -0.45, 0).box(1.1, 0.9, 0.30, { bevel: 0, us: PELE[t][3] }).pop();
 };
 LONGE.aba = (g, t) => LONGE.telhado(g, t, M, M + 0.277);
 LONGE.quina = (g, t) => LONGE.pilar(g.push(0, -LAJE, 0), t, H) || g.pop();
 LONGE.quininha = (g, t) => LONGE.pilar(g.push(0, -LAJE, 0), t, SOBE) || g.pop();
 LONGE.cumeeira = (g, t) => {
-  const [c, , , us] = PELE[t];
-  g.set(t === 'pedra' ? srgb(0x5d6266) : c, t === 'pedra' ? L.ROCK : t === 'ferro' ? L.STEEL : L.GRAIN, 1, t === 'ferro' ? 0.7 : 0).push(0, 0.10, 0).box(G, 0.09, 0.24, { bevel: 0, us }).pop();
+  if (COBRE[t]) g.set(...COBRE[t], 0.9);
+  else corpo(g, t === 'barro' ? 'palha' : t, t === 'palha' || t === 'barro' ? L.GRAIN : undefined);
+  g.push(0, 0.10, 0).box(G, 0.09, 0.24, { bevel: 0, us: PELE[t][3] }).pop();
 };
 
 const cache = {};
-// lod 0: de perto; 1: de longe e sombra
-export const casaGeo = (k, t, lod = 0) => (cache[k + t + lod] ??= (() => {
-  const g = new Geo();
-  (lod ? LONGE : PECA)[k](g, t);
-  return g.build();
-})());
+// lod 0: de perto; 1: de longe e sombra. v: desenho da parede (barro vizinho não sai igual), mais 10 do segundo andar para cima
+export const casaGeo = (k, t, lod = 0, v = 0) => {
+  if (lod || !VARIAS[t] || !(BORDA.has(k) || k === 'quina' || k === 'quininha')) v = 0;
+  return (cache[k + t + lod + (v || '')] ??= (() => {
+    const g = new Geo();
+    vez.v = v % 10;
+    vez.alto = v >= 10;
+    (lod ? LONGE : PECA)[k](g, t);
+    vez.v = 0;
+    vez.alto = false;
+    return g.build();
+  })());
+};
+export const variacao = (p) => {
+  const n = VARIAS[p.t];
+  return n ? ((((p.i * 7 + p.j * 13 + p.n * 5 + (p.d || 0) * 3) % n) + n) % n) + (p.n > 0 ? 10 : 0) : 0;
+};
 
 // Junta várias peças numa malha só. Cada item traz { k, t, M } (matriz sem escala negativa); luz(x, y, z, nx, ny, nz) devolve
 // [claridade, abrigo] do ponto: por dentro da casa a luz do céu entra menos e a chuva não molha.
@@ -652,7 +591,7 @@ const F16 = typeof Float16Array === 'undefined' ? Float32Array : Float16Array, b
 export function junta(L0, lod = 0, luz = null) {
   let nv = 0, ni = 0;
   const S = L0.map((q) => {
-    const g = casaGeo(q.k, q.t, lod);
+    const g = casaGeo(q.k, q.t, lod, q.v);
     nv += g.attributes.position.count;
     ni += g.index.count;
     return g;
@@ -701,7 +640,7 @@ export const lugar = (k, i, j, n, d = 0, q = 0) => {
 // Arremates de uma lista de peças { k, t, i, j, n, d, q }: cantos, abas e cumeeiras que ninguém precisa colocar à mão
 export function arremates(L) {
   const o = [], C = new Map(), T = new Map(), P = new Set();
-  const poe = (k, t, M) => o.push({ k, t, M });
+  const poe = (k, t, M, v = 0) => o.push({ k, t, M, v });
   for (const p of L) {
     if (p.o === 2) continue;
     if (p.k === 'pilar') P.add(`${p.i},${p.j},${p.n}`);
@@ -715,7 +654,7 @@ export function arremates(L) {
       C.set(k, c);
     }
   }
-  for (const [k, c] of C) if (c.d === 3 && !P.has(k)) poe(c.h ? 'quina' : 'quininha', c.t, lugar('pilar', c.i, c.j, c.n));
+  for (const [k, c] of C) if (c.d === 3 && !P.has(k)) poe(c.h ? 'quina' : 'quininha', c.t, lugar('pilar', c.i, c.j, c.n), c.n > 0 && VARIAS[c.t] ? 10 : 0);
   for (const p of T.values()) {
     const q = p.q & 3, [ax, az] = [[1, 0], [0, -1], [-1, 0], [0, 1]][q], at = (x, z) => T.get(`${p.i + x},${p.j + z},${p.n}`), M0 = lugar('telhado', p.i, p.j, p.n, 0, q);
     // Aba nas pontas, para a chuva cair longe da empena
@@ -735,11 +674,11 @@ export const POSE = [null,
 ];
 // ---- Colisão ----
 // Caixas { c, h } alinhadas à peça ou cascos { P } de pontos, no espaço da própria peça
-export const GROSSO = { palha: 0.07, bambu: 0.055, madeira: 0.05, pedra: 0.10, ferro: 0.045 };
+export const GROSSO = { palha: 0.07, bambu: 0.055, barro: 0.075, madeira: 0.05, tora: 0.122, adobe: 0.118, pedra: 0.10, tijolo: 0.10, cristal: 0.092, ferro: 0.045 };
 const cx = (x0, x1, y0, y1, e) => ({ c: [(x0 + x1) / 2, (y0 + y1) / 2, 0], h: [(x1 - x0) / 2, (y1 - y0) / 2, e] });
 const casco = (P, w) => ({ P: P.flatMap(([y, z]) => [[-w, y, z], [w, y, z]]) });
 export function solidos(k, t) {
-  const e = GROSSO[t], r = t === 'pedra' ? 0.17 : 0.09;
+  const e = GROSSO[t], r = ESTEIO[t];
   if (k === 'parede') return [cx(-M, M, -LAJE, AP, e)];
   if (k === 'janela' || k === 'porta') {
     const [x, a, b] = k === 'porta' ? POR : JAN;

@@ -10,7 +10,7 @@ import { FX } from '../world/particles.js';
 import { FIRE, FLARE } from '../world/flames.js';
 
 // Distância do corpo ao ponto de contato em que cada golpe rende melhor
-const REACH = { axe: 0.82, pick: 0.84, log: 0.80, hoe: 0.94 };
+const REACH = { axe: 0.82, pick: 0.84, log: 0.80, hoe: 0.94, shovel: 0.92 };
 
 export class Equipment {
   constructor(g) {
@@ -76,6 +76,7 @@ export class Equipment {
     if (k === 'axe') return this.tgt ? (this.tgt.type === 'log' ? 'tronco' : 'machado') : 'golpe';
     if (k === 'pick') return this.tgt ? 'picareta' : 'golpe';
     if (k === 'hoe') return 'enxada';
+    if (k === 'shovel') return 'cavar';
     if (k === 'rod') return 'pesca';
     if (k === 'water') return g.farm.near ? 'regar' : 'beber';
     if (k === 'spear') return 'estocada';
@@ -94,6 +95,7 @@ export class Equipment {
       if (t) return this.work(k, t);
     }
     if (k === 'hoe' && !g.wild?.nearest(c.pos, 3.2, g.player.cam.yaw + Math.PI, 0.8)) return this.till();
+    if (k === 'shovel' && !g.wild?.nearest(c.pos, 3.2, g.player.cam.yaw + Math.PI, 0.8)) return this.cava();
     if (k === 'rod') return g.fish.cast();
     if (k === 'water') return this.pour();
     if (k === 'flare') return this.toggle();
@@ -226,6 +228,28 @@ export class Equipment {
       g.farm.till(spot);
       g.inv.use(i, 1);
       return 0.05;
+    } });
+  }
+  // Pá: uma cavada por golpe. Com o botão preso segue cavando até o buraco esgotar
+  cava() {
+    const g = this.g, c = g.player.ctrl;
+    if (g.busy) {
+      this.again = g.busy === 'work';
+      return;
+    }
+    const o = g.cava.lugar();
+    if (o.err) return bus.emit('toast', { t: o.err, k: 'warn' });
+    if (!g.surv.spend(g.held.tool.stam, 4)) return;
+    this.again = false;
+    const i = g.inv.sel, tool = g.held.tool, p = Object.assign(new Vector3(o.x, o.y - 0.09, o.z), { up: 1 });
+    this.near(p, REACH.shovel);
+    g.act('cava', { tag: 'work', faceYaw: Math.atan2(o.x - c.pos.x, o.z - c.pos.z), speed: g.surv.tired ? 0.75 : 1, touch: p, hit: () => {
+      g.cava.cava(o, tool.pow);
+      g.inv.use(i, 1);
+      g.player.cam.kick = -0.008;
+      return 0.06;
+    }, end: () => {
+      if ((this.again || this.holdAtk) && g.held?.tool?.kind === 'shovel' && !g.cava.lugar().err) this.cava();
     } });
   }
   plant() {

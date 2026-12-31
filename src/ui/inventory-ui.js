@@ -10,7 +10,7 @@ import { px, py } from '../utils/view.js';
 
 const WEAR = { cabeca: ['Cabeça', 'olho'], pescoco: ['Pescoço', 'vestir'], costas: ['Costas', 'mochila'] };
 const kg = (v) => `${v.toFixed(v < 10 ? 1 : 0).replace('.', ',')} kg`;
-const TK = { axe: 'Corta madeira', pick: 'Quebra pedra e minério', hoe: 'Prepara a terra', rod: 'Pesca', hammer: 'Constrói e conserta', torch: 'Ilumina e afasta animais', water: 'Guarda água', club: 'Golpe pesado', spear: 'Golpe longo', flare: 'Luz de emergência' };
+const TK = { axe: 'Corta madeira', pick: 'Quebra pedra e minério', hoe: 'Prepara a terra', shovel: 'Cava barro e areia', rod: 'Pesca', hammer: 'Constrói e conserta', torch: 'Ilumina e afasta animais', water: 'Guarda água', club: 'Golpe pesado', spear: 'Golpe longo', flare: 'Luz de emergência' };
 
 export class InventoryUI {
   constructor(g, ui) {

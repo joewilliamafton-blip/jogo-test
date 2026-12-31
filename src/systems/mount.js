@@ -1,21 +1,20 @@
 // Objetos presos numa superfície: parede, pilar, escada, rocha, ruína ou tronco. Na casa o ímã escolhe o lugar e a altura.
 // O apoio fica guardado: quando a parede cai, a árvore tomba ou a pedra quebra, o que estava preso solta junto.
 import { Matrix4, Vector3 } from 'three';
-import { G, H, SOBE, VAO, GROSSO } from './house-models.js';
+import { G, H, SOBE, VAO, GROSSO, ESTEIO } from './house-models.js';
 import { clamp } from '../utils/math.js';
 
 const M = G / 2, ALTURAS = [0.7, 1.1, 1.5, 1.9];
 const perto = (L, v) => L.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 // Parede com vão só aceita coisa dos lados dele
 const COLUNAS = { porta: [-(VAO.porta[0] + M) / 2, (VAO.porta[0] + M) / 2], janela: [-(VAO.janela[0] + M) / 2, (VAO.janela[0] + M) / 2] };
-const pilar = (t) => (t === 'pedra' ? 0.17 : 0.09);
 
 // Lugar numa peça da casa, no espaço dela: x, y, z e a direção para fora. l: ponto olhado, n: lado olhado
 function naPeca(p, l, n, solto, alt) {
   const k = p.k;
   if (p.o === 2) return null;
   if (k === 'pilar' && !p.o) {
-    const r = pilar(p.t), lx = Math.abs(n.x) > Math.abs(n.z), s = Math.sign(lx ? n.x || l.x : n.z || l.z) || 1;
+    const r = ESTEIO[p.t], lx = Math.abs(n.x) > Math.abs(n.z), s = Math.sign(lx ? n.x || l.x : n.z || l.z) || 1;
     return { x: lx ? r * s : 0, y: solto ? clamp(l.y, 0.4, H - 0.4) : perto(ALTURAS, l.y + 0.1), z: lx ? 0 : r * s, nx: lx ? s : 0, nz: lx ? 0 : s };
   }
   if (k === 'escada') {
@@ -72,7 +71,7 @@ export function assenta(p, b) {
   const l = local(p, b.x, b.y, b.z);
   if (p.k === 'escada') return;
   if (p.k === 'pilar') {
-    const r = pilar(p.t);
+    const r = ESTEIO[p.t];
     Math.abs(l.x) > Math.abs(l.z) ? (l.x = Math.sign(l.x) * r) : (l.z = Math.sign(l.z) * r);
   } else l.z = Math.sign(l.z) * GROSSO[p.t];
   l.applyMatrix4(_W);

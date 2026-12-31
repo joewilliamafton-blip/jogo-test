@@ -148,7 +148,7 @@ export function collect(g) {
   const c = g.player.ctrl, m = g.player.cam;
   return {
     v: VERSION, p: { x: r2(c.pos.x), y: r2(c.pos.y), z: r2(c.pos.z), yaw: r2(c.yaw), cy: r2(m.yaw), cp: r2(m.pitch), first: m.first ? 1 : 0, zoom: r2(m.zoom), cave: c.inCave ? 1 : 0, low: c.low ? 1 : 0 },
-    t: +g.time.total.toFixed(4), s: g.surv.save(), inv: g.inv.save(), w: g.weather.save(), tr: g.trees.save(), mi: g.mining.save(), dr: g.drops.save(), fl: g.bow.save(), fa: g.farm.save(), bu: g.build.save(), ve: g.veg.saveTaken(),
+    t: +g.time.total.toFixed(4), s: g.surv.save(), inv: g.inv.save(), w: g.weather.save(), tr: g.trees.save(), mi: g.mining.save(), dr: g.drops.save(), fl: g.bow.save(), fa: g.farm.save(), cv: g.cava.save(), bu: g.build.save(), ve: g.veg.saveTaken(),
     ex: g.explore.save(), st: g.story?.save(), wi: g.wild?.save?.(), po: g.pois?.save?.(), stats: g.stats, played: Math.round(g.played || 0), spawn: g.spawn, bed: g.bed || null,
   };
 }
@@ -188,6 +188,7 @@ export function restore(g, d) {
   part('caixas da ilha', g.pois, d?.po);
   part('construções', g.build, d?.bu);
   part('plantação', g.farm, d?.fa);
+  part('buracos', g.cava, d?.cv);
   part('itens no chão', g.drops, d?.dr);
   part('flechas', g.bow, d?.fl);
   g.inv.clear();

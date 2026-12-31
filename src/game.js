@@ -31,6 +31,7 @@ import { Crafting } from './systems/crafting.js';
 import { FishLife } from './systems/fish-life.js';
 import { Fishing } from './systems/fishing.js';
 import { Farming } from './systems/farming.js';
+import { Cava } from './systems/digging.js';
 import { Construction } from './systems/construction.js';
 import { Explore } from './systems/explore.js';
 import { Wildlife } from './systems/wildlife.js';
@@ -96,6 +97,7 @@ export class Game {
     this.res = new Resources(this);
     this.craft = new Crafting(this);
     this.farm = new Farming(this);
+    this.cava = new Cava(this);
     this.fishes = new FishLife(this);
     this.fish = new Fishing(this);
     this.build = new Construction(this);
@@ -106,7 +108,7 @@ export class Game {
     this.explore = new Explore(this);
     this.lights = new Lights(this);
     this.amb = new Ambience(this);
-    this.inter.register(this.drops, this.bow, this.trees, this.res, this.farm, this.build);
+    this.inter.register(this.drops, this.bow, this.trees, this.res, this.farm, this.cava, this.build);
     // Cratera: ponto mais alto da lava
     let c = null;
     for (const p of this.water.lavaPts) if (!c || p.y > c.y) c = p;
@@ -770,6 +772,7 @@ export class Game {
     this.fish.update(dt);
     this.fishes.update(dt);
     this.farm.update(dt, hours);
+    this.cava.update(dt, hours);
     this.trees.update(dt);
     this.mining.update(dt);
     this.drops.update(dt);
