@@ -65,7 +65,8 @@ export default [
       H.ok(`${b.id}: apoiado no chão`, f && Math.abs(f.y - b.y) < 0.16, f && [f.y, b.y, f.info?.type]);
       const s = { x: b.x, y: b.y + 0.3, z: b.z };
       let t = null;
-      for (const d of [1.5, 1.25, 1.75, 2]) if (!t) t = H.ir(s, [d]);
+      // Forno se usa pela boca; pela janela da estação daria para vê-lo, mas não para acender
+      for (const d of [1.5, 1.25, 1.75, 2]) if (!t) t = H.ir(s, [d], b.k === 'forno' ? b.yaw : 0);
       H.ok(`${b.id}: oferece uso`, t && { cama: /Dormir|Deitar/, forno: /lenha|forno/i, bancada: /bancada/, fogueira: /lenha|Acender/, caixa: /Abrir caixa/ }[b.k].test(txt()), [site, txt()]);
       if (b.k === 'fogueira' || b.k === 'forno') {
         g.inv.clear();

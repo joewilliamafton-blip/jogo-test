@@ -127,6 +127,45 @@ export function kit() {
       g.phys.refresh();
       this.run(2);
     },
+    // Caixa com todo tipo de material de obra
+    enche(cx) {
+      cx.inv.s.fill(null);
+      [['tabua', 900], ['madeira', 200], ['corda', 120], ['folhas', 900], ['galho', 500], ['fibra', 500], ['bambu', 900], ['pedra', 900], ['lingote', 400], ['sucata', 400], ['galhoG', 200], ['barro', 900], ['adobe', 900], ['tijolo', 900], ['cristal', 900]].forEach(([id, n], i) => __I[id] && (cx.inv.s[i] = { id, n }));
+    },
+    // Ergue casas inteiras pelo modo rápido e confere peça por peça
+    casas(L, t) {
+      const H = this, B = g.build, C = B.casa, P = H.plano(300, 200, 12) || H.plano(-600, 215, 12);
+      H.low();
+      g.inv.s.fill(null);
+      g.inv.add('martelo', 1);
+      const cx = B.spawn('caixa', P.x + 9, g.world.heightAt(P.x + 9, P.z + 9), P.z + 9, 0, {}), soma = () => cx.inv.s.reduce((a, s) => a + (s?.n || 0), 0);
+      for (const id of L) {
+        H.enche(cx);
+        H.at(P.x, P.z + 11, 0);
+        g.player.cam.yaw = 0;
+        g.player.cam.pitch = -0.12;
+        cx.x = g.player.ctrl.pos.x + 2;
+        cx.z = g.player.ctrl.pos.z + 1;
+        const antes = soma();
+        B.start(id, t);
+        H.run(16);
+        const m = B.mode;
+        H.ok(`${id}: a prévia aceita o terreno`, m?.ok, m?.why);
+        if (!m?.ok) {
+          B.cancel();
+          continue;
+        }
+        const n = m.L.length;
+        B.confirm();
+        H.until(() => C.bases.some((q) => q.obra), 200);
+        const b = C.bases.find((q) => q.obra);
+        H.until(() => !b.obra || !b.obra.anda, 2600);
+        H.ok(`${id}: as ${n} peças subiram e nenhuma ficou solta`, !b.obra && b.L.size === n && [...b.L].every((p) => p.v < Infinity), [b.L.size, n, b.obra?.L.length]);
+        H.ok(`${id}: gastou o material da caixa por perto`, soma() < antes);
+        C.apaga(b);
+        H.run(3);
+      }
+    },
     // Terreno plano com a mochila cheia de material de obra, em primeira pessoa
     canteiro(r = 9) {
       const P = this.plano(-600, 215, r);

@@ -312,7 +312,7 @@ export class Rapida {
   }
   ergue(b, dt) {
     const g = this.g, o = b.obra, C = this.casa, c = g.player.ctrl;
-    if (g.dead || g.sleeping || Math.hypot(b.x - c.pos.x, b.z - c.pos.z) > b.r + PERTO) return this.para(b, 'Volte para perto dela para continuar.');
+    if (g.dead || g.sleeping || Math.hypot(b.x - c.pos.x, b.z - c.pos.z) > Math.max(b.r, raio(PLANTAS[o.id])) + PERTO) return this.para(b, 'Volte para perto dela para continuar.');
     if ((o.s -= dt) > 0) return;
     o.s = PASSO;
     let why = null;
@@ -390,4 +390,6 @@ export class Rapida {
     this.fantasma(b);
   }
 }
+// Do canto de origem até o ponto mais longe da planta: é a distância que conta como "perto da obra"
+const raio = (P) => Math.hypot(Math.abs(P.cx) + P.w / 2, Math.abs(P.cz) + P.d / 2) * G + 1;
 const _v = new Vector3(), _w = new Vector3(), _q = new Quaternion();

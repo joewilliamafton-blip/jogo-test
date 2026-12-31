@@ -298,7 +298,11 @@ export class Construction {
     if (g.inv.add(id, 1, { d })) return bus.emit('toast', { t: 'Mochila cheia.', k: 'warn' });
     this.remove(b);
     const i = g.inv.s.findIndex((s) => s?.id === id && s.d === d);
-    if (i >= 0 && i < 6) g.select(i);
+    if (i >= 0 && i < 6 && g.inv.sel !== i) {
+      g.inv.sel = i;
+      g.inv.changed();
+      bus.emit('select', { i });
+    }
     if (on && g.inv.held?.id === id) g.equip.passa = 'torch';
   }
   // A peça da casa, a árvore ou a pedra que segurava sumiu
@@ -504,6 +508,17 @@ export class Construction {
   }
 
   // ---- Interação ----
+  // Uma parede de casa ou de um lugar da ilha separa o jogador do móvel
+  atras(b, p, dx, dz) {
+    // livre: do centro até a beira do móvel, na direção de quem olha
+    const D = Math.hypot(dx, dz), s = Math.sin(b.yaw), k = Math.cos(b.yaw), H = DEF[b.k].half, livre = Math.min(H[0] / Math.max(1e-3, Math.abs((dx * k - dz * s) / D)), H[2] / Math.max(1e-3, Math.abs((dx * s + dz * k) / D))) + 0.05;
+    if (D < livre + 0.1) return false;
+    const h = this.g.phys.cast(p.x, p.y + 1.3, p.z, dx / D, (b.y + 0.9 - p.y - 1.3) / D, dz / D, D, GROUP.Q_SOLID, null, (c) => {
+      const i = this.g.phys.info.get(c.handle);
+      return i?.type === 'site' || (i?.type === 'build' && !!i.p);
+    });
+    return !!h && h.d < D - livre;
+  }
   provide(p, add) {
     const g = this.g, h = g.held, ham = h?.tool?.kind === 'hammer', s = g.inv.held;
     this.casa.provide(p, add);
@@ -512,6 +527,7 @@ export class Construction {
     for (const b of this.list) {
       const dx = b.x - p.x, dz = b.z - p.z;
       if (dx * dx + dz * dz > 14 || Math.abs(b.y - p.y - (b.em ? 1.1 : 0)) > 1.9) continue;
+      if (!b.em && this.atras(b, p, dx, dz)) continue;
       const d = DEF[b.k], N = BUILDS[b.k].name, base = { x: b.x, y: b.y + (b.em ? 0.1 : Math.min(0.7, d.half[1])), z: b.z, r: Math.max(d.half[0], d.half[2]) + 1.55 };
       if (ham && !b.fixed) {
         if (b.hp < BUILDS[b.k].hp * 0.9) add({ ...base, text: `Consertar ${N.toLowerCase()}`, item: 'martelo', clip: 'build', pr: 0.3, fn: () => this.repair(b) });

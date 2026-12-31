@@ -1,8 +1,4 @@
 // Fogo feito com a mão, tochas presas nas superfícies e construção rápida de casas inteiras.
-const encheCaixa = (H, g, cx) => {
-  cx.inv.s.fill(null);
-  [['tabua', 900], ['madeira', 200], ['corda', 120], ['folhas', 900], ['galho', 500], ['fibra', 500], ['bambu', 900], ['pedra', 900], ['lingote', 400], ['sucata', 400], ['galhoG', 200], ['barro', 900], ['adobe', 900], ['tijolo', 900], ['palhaS', 900], ['vidro', 200]].forEach(([id, n], i) => __I[id] && (cx.inv.s[i] = { id, n }));
-};
 export default [
   ['fogueira acesa com a mão: graveto, brasa, sopro e chama que cresce', async (H, g) => {
     const P = H.plano(), b = g.build.spawn('fogueira', P.x, P.y, P.z, 0, { fuel: 200 });
@@ -55,8 +51,8 @@ export default [
     g.inv.s.fill(null);
     H.give('galho', 1, false);
     H.give('fibra', 1, false);
-    g.weather.set('tempestade', 20);
-    H.run(400);
+    g.weather.set('tempestade', 60);
+    H.until(() => g.weather.rain > 0.5, 3000);
     H.pop();
     g.fogo.acende(b);
     H.run(30);
@@ -85,11 +81,11 @@ export default [
       H.run(12);
       const m = B.mode, q = m?.preso;
       H.ok(`${n}: aceita e encosta na peça certa`, m?.ok && q?.em === 'p' && k.split('|').includes(q.p.k), [m?.why, q?.p?.k]);
-      const antes = B.list.length;
+      const antes = B.list.length, x = m?.x, z = m?.z;
       B.confirm();
       H.until(() => !g.busy, 200);
       H.run(4);
-      H.ok(`${n}: a tocha ficou lá`, B.list.length === antes + 1 && Math.hypot(B.list.at(-1).x - m.x, B.list.at(-1).z - m.z) < 0.01);
+      H.ok(`${n}: a tocha ficou lá`, B.list.length === antes + 1 && Math.hypot(B.list.at(-1).x - x, B.list.at(-1).z - z) < 0.01);
     }
     B.cancel();
     const T = B.list.filter((q) => q.k === 'tochaP');
@@ -134,39 +130,8 @@ export default [
     H.run(20);
     H.ok('volta para a mão ainda acesa', !B.list.includes(q) && I.count('tocha') === n + 1 && g.held?.id === 'tocha' && g.equip.lit === 'torch', [I.count('tocha'), n, g.held?.id, g.equip.lit]);
   }],
-  ...[['madeira', ['cabana', 'casa', 'sobrado', 'galpao']], ['bambu', ['palafita', 'mirante', 'forte']]].map(([t, L]) => [`construção rápida: ${L.join(', ')}`, async (H, g) => {
-    const B = g.build, C = B.casa, P = H.plano(300, 200, 12) || H.plano(-600, 215, 12);
-    H.low();
-    g.inv.s.fill(null);
-    g.inv.add('martelo', 1);
-    const cx = B.spawn('caixa', P.x + 9, g.world.heightAt(P.x + 9, P.z + 9), P.z + 9, 0, {});
-    for (const id of L) {
-      encheCaixa(H, g, cx);
-      H.at(P.x, P.z + 11, 0);
-      g.player.cam.yaw = 0;
-      g.player.cam.pitch = -0.12;
-      cx.x = g.player.ctrl.pos.x + 2;
-      cx.z = g.player.ctrl.pos.z + 1;
-      const tab = cx.inv.count('tabua') + cx.inv.count('bambu');
-      B.start(id, t);
-      H.run(16);
-      const m = B.mode;
-      H.ok(`${id}: a prévia aceita o terreno`, m?.ok, m?.why);
-      if (!m?.ok) {
-        B.cancel();
-        continue;
-      }
-      const n = m.L.length;
-      B.confirm();
-      H.until(() => C.bases.some((q) => q.obra), 200);
-      const b = C.bases.find((q) => q.obra);
-      H.until(() => !b.obra || !b.obra.anda, 2600);
-      H.ok(`${id}: as ${n} peças subiram e nenhuma ficou solta`, !b.obra && b.L.size === n && [...b.L].every((p) => p.v < Infinity), [b.L.size, n, b.obra?.L.length]);
-      H.ok(`${id}: gastou o material da caixa por perto`, cx.inv.count('tabua') + cx.inv.count('bambu') < tab);
-      C.apaga(b);
-      H.run(3);
-    }
-  }]),
+  ['construção rápida: cabana, casa, sobrado e galpão', async (H, g) => H.casas(['cabana', 'casa', 'sobrado', 'galpao'], 'madeira')],
+  ['construção rápida: palafita, mirante e forte', async (H, g) => H.casas(['palafita', 'mirante', 'forte'], 'bambu')],
   ['construção rápida: para sem material, salva, continua, desiste', async (H, g) => {
     const B = g.build, C = B.casa, I = g.inv, P = H.plano(-600, 215, 12) || H.plano();
     H.low();

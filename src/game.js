@@ -192,6 +192,7 @@ export class Game {
     if (d <= v.r || v.p > 0.5) {
       this.vai = null;
       if (d <= v.r + 0.8) v.fn();
+      else bus.emit('toast', { t: 'Não dá para chegar daqui. Tente por outro lado.', k: 'warn' });
       return;
     }
     c.wish.x = dx / d;
@@ -312,6 +313,7 @@ export class Game {
   }
   goto(x, z, yaw = 0, y) {
     const c = this.player.ctrl;
+    this.vai = null;
     c.inCave = false;
     this.caves?.reset?.();
     c.teleport(x, (y ?? Math.max(this.world.heightAt(x, z), this.world.waterLevel(x, z) - 1.3)) + 0.03, z, yaw);
