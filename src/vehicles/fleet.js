@@ -157,7 +157,7 @@ export class Veiculos {
     const v = this.dono, g = this.g;
     if (!v) return false;
     const P = g.player, c = P.ctrl, vel = v.rb.linvel(), sp = Math.hypot(vel.x, vel.y, vel.z);
-    if (!o.ja && !o.cai && sp > 9 && v.E.tipo === 'terra') return v.avisa('Rápido demais para descer. Freie primeiro.');
+    if (!o.ja && !o.cai && sp > 9 && (v.E.tipo === 'terra' || (v.E.motor && !v.noAlto))) return v.avisa('Rápido demais para descer. Freie primeiro.');
     if (!o.ja && !o.cai && v.noAlto) return v.avisa(v.E.comando === 'balao' ? 'Alto demais para sair. Deixe esfriar e pouse primeiro.' : 'Alto demais para sair. Pouse primeiro.');
     const q = v.barco ? this.beira.desembarca(v) : this.saida(v, o);
     this.dono = null;
@@ -440,7 +440,7 @@ export class Veiculos {
       if (v.meu && !v.velho && BUILDS[v.k] && g.held?.tool?.kind === 'hammer') add({ ...em([0, 0.4, 0, 2.2]), text: `Desmontar ${N}`, key: 'use', pr: 0.3, item: 'martelo', fn: () => this.desmancha(v) });
       if (v.falta) {
         const tem = Object.keys(E.pecas).find((k) => (v.pe[k] || 0) < E.pecas[k].n && g.inv.count(k) > 0);
-        add({ ...em(E.capo), text: tem ? `Instalar ${ITEMS[tem].name.toLowerCase()}` : `Consertar ${oCurto(E)} (faltam ${v.falta} peças)`, item: tem, pr: 0.25, fn: () => this.instala(v, tem) });
+        add({ ...em(E.capo), text: tem ? E.pecas[tem].faz || `Instalar ${ITEMS[tem].name.toLowerCase()}` : `Consertar ${oCurto(E)} (faltam ${v.falta} peças)`, item: tem, pr: 0.25, fn: () => this.instala(v, tem) });
       } else if (v.hp < E.hp * 0.75) add({ ...em(E.capo || [0, 0.3, 0.8, 1.6]), text: v.hp <= 0 ? `Consertar ${E.curto.toLowerCase()}` : `Reparar (${Math.round((v.hp / E.hp) * 100)}%)`, pr: 0.12, fn: () => this.repara(v) });
       if (v.barco) this.beira.ofertas(v, p, add);
       else if (E.comando === 'mao') v.hp > 0 && add({ ...em(E.entra), text: `Pegar ${oCurto(E)}`, pr: 0.2, fn: () => this.leva.chega(v) });
@@ -532,7 +532,8 @@ export class Veiculos {
         v.hp = v.E.hp;
       }
       v.redesenha();
-      bus.emit('toast', { t: falta ? `${ITEMS[k].name} no lugar. Faltam: ${v.lista()}` : `${v.E.nome} pronto para rodar!`, k: 'good' });
+      const E = v.E, pronto = `${E.nome} ${E.fem ? 'pronta' : 'pronto'} para ${{ agua: 'navegar', ar: 'voar' }[E.tipo] || 'rodar'}!`;
+      bus.emit('toast', { t: falta ? `${E.pecas[k].nome} no lugar. Faltam: ${v.lista()}` : pronto, k: 'good' });
       if (!falta) bus.emit('veiculoPronto', { k: v.k });
     } });
   }
@@ -574,7 +575,7 @@ export class Veiculos {
     for (const s of Array.isArray(d?.l) ? d.l : []) {
       if (!VEIC[s?.k] || !Array.isArray(s.p) || s.p.length !== 3 || !s.p.every(Number.isFinite)) continue;
       const q = Array.isArray(s.q) && s.q.length === 4 && s.q.every(Number.isFinite) ? s.q : [0, 0, 0, 1];
-      this.cria(s.k, ...s.p, 0, { id: s.id, q, vela: !!s.ve, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), quente: num(s.qu, 0, 0, 1), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), rec: num(s.rec, 0, 0, 1e6), ancora: list(s.an).length === 3 && s.an.every(Number.isFinite) ? s.an : null, c: s.c, meu: s.me ? 1 : 0, visto: s.vi ? 1 : 0, vel: list(s.vl).length === 3 && s.vl.every(Number.isFinite) ? s.vl : null });
+      this.cria(s.k, ...s.p, 0, { id: s.id, q, vela: !!s.ve, hp: num(s.hp, VEIC[s.k].hp, 0, VEIC[s.k].hp), gas: num(s.gas, 0, 0, 200), gasA: num(s.ga, 0, 0, 1), quente: num(s.qu, 0, 0, 1), pe: s.pe && typeof s.pe === 'object' ? s.pe : undefined, velho: !!s.velho, farol: !!s.farol, km: num(s.km, 0, 0, 1e9), rec: num(s.rec, 0, 0, 1e6), ancora: list(s.an).length === 3 && s.an.every(Number.isFinite) ? s.an : null, c: s.c, meu: s.me ? 1 : 0, visto: s.vi ? 1 : 0, vel: list(s.vl).length === 3 && s.vl.every(Number.isFinite) ? s.vl : null });
     }
     this.planta();
   }

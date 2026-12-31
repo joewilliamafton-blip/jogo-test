@@ -1,4 +1,4 @@
-// Aeronaves da ilha: a asa delta de bambu e pano, o balão de retalhos com cesto de vime e fogareiro, e o ultraleve abandonado no deserto.
+// Asa delta de bambu e pano: o planador inteiro, aberto e dobrado, e a asa que o ultraleve também usa.
 import { Geo } from '../utils/geo.js';
 import { L, COR, FIBRA, CLARA, TAU, HALF, srgb, mix, cl, ss, cx, barra, tubo, eixo, amarra, corda, vara, junta, rolo } from './kit.js';
 
@@ -14,7 +14,7 @@ export const naAsa = (A, p) => {
 };
 const borda = (A, x) => A.nariz - Math.abs(x) * A.flecha;
 // Pano: u do meio à ponta, w da borda da frente à de trás
-function pano(A, u, w, s) {
+export function pontoDoPano(A, u, w, s) {
   const x = u * A.B, c = mix(A.raiz, A.ponta, u ** 0.9), z = borda(A, x) - w * c * (1 - 0.035 * Math.abs(Math.sin(u * TAU * 3)) * ss(0.7, 1, w));
   return [s * x, A.bojo * Math.sin(Math.PI * u ** 0.86) * (0.22 + 0.78 * w ** 0.8) + 0.045 * c * Math.sin(Math.PI * w ** 0.65) + 0.10 * u * u * w + 0.012, z];
 }
@@ -25,9 +25,11 @@ export function asaDelta(A, o = {}) {
     for (let i = 0; i < n; i++) {
       const u0 = i / n, u1 = (i + 1) / n;
       for (let j = 0; j < 2; j++) {
-        const w0 = j ? 0.46 + 0.1 * ((i * 7) % 3) * 0.33 : 0, w1 = j ? 1 : 0.46 + 0.1 * ((i * 7) % 3) * 0.33, c = o.cor ? o.cor(i, j) : i === 4 ? RUBRO : PANO[(i * 2 + j * 3 + (s > 0 ? 1 : 0)) % PANO.length];
-        g.set(c, o.layer ?? L.CANVAS, o.rug ?? 1).sheet(4, j ? 5 : 5, (a, b) => {
-          const u = mix(u0, u1, s > 0 ? a : 1 - a), w = mix(w0, w1, b), p = pano(A, u, w, s);
+        const w0 = j ? 0.46 + 0.1 * ((i * 7) % 3) * 0.33 : 0, w1 = j ? 1 : 0.46 + 0.1 * ((i * 7) % 3) * 0.33, c = o.cor ? o.cor(i, j) : i === 4 ? RUBRO : PANO[(i * 2 + j * 3 + (s > 0 ? 1 : 0)) % PANO.length], rota = o.rasga?.(i, j, s);
+        g.set(c, o.layer ?? L.CANVAS, o.rug ?? 1).sheet(rota ? 9 : 4, 5, (a, b) => {
+          // Pano rasgado: sobra só a parte presa na costura, com a beira em farrapos
+          const u = mix(u0, u1, s > 0 ? a : 1 - a), w = mix(w0, rota ? mix(w0, w1, 0.10 + 0.42 * Math.abs(Math.sin(a * 23 + i * 3.1)) + 0.45 * (2 * a - 1) ** 6) : w1, b), p = pontoDoPano(A, u, w, s);
+          if (rota) p[1] -= 0.10 * b * b * (0.4 + 0.6 * Math.sin(Math.PI * a));
           // Entre as talas o pano infla um pouco mais
           p[1] += 0.022 * Math.sin(Math.PI * a) * (0.3 + 0.7 * w);
           return p;
@@ -36,7 +38,7 @@ export function asaDelta(A, o = {}) {
       // Tala que dá forma ao pano, por baixo dele
       if (i) {
         const P = Array.from({ length: 9 }, (_, k) => {
-          const p = pano(A, u0, 0.01 + (k / 8) * 0.985, s);
+          const p = pontoDoPano(A, u0, 0.01 + (k / 8) * 0.985, s);
           p[1] -= 0.011;
           return p;
         });
@@ -52,10 +54,10 @@ export function asaDelta(A, o = {}) {
     // Bainha de corda na borda de trás
     if (!alum) g.set(COR.corda, L.ROPE, 1);
     else g.set(srgb(0x33363a), L.CLOTH, 1);
-    g.tube(Array.from({ length: 25 }, (_, i) => pano(A, i / 24, 1, s)), 0.0065, 5, { us: 0.5, vs: 7 });
+    g.tube(Array.from({ length: 25 }, (_, i) => pontoDoPano(A, i / 24, 1, s)), 0.0065, 5, { us: 0.5, vs: 7 });
     // Remendo costurado
     if (!alum) g.set(s > 0 ? ANIL : srgb(0x7d7a58), L.CLOTH, 1).sheet(4, 4, (a, b) => {
-      const u = (s > 0 ? 0.36 : 0.20) + (s > 0 ? a : 1 - a) * 0.085, w = 0.56 + b * 0.16, p = pano(A, u, w, s);
+      const u = (s > 0 ? 0.36 : 0.20) + (s > 0 ? a : 1 - a) * 0.085, w = 0.56 + b * 0.16, p = pontoDoPano(A, u, w, s);
       p[1] += 0.026;
       return p;
     }, { two: true, rect: [0, 0, 1, 1] });

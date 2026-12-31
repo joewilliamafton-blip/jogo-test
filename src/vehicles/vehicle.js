@@ -52,7 +52,7 @@ export class Veiculo {
     this.cresce = 1;
     this.imerso = 0; // quanto de água há acima do piso dele
     this.tomba = false;
-    this.S = { v: 0, giro: 0, volante: 0, solo: 0, N: 0, chute: 0, chutes: 0, ar: 0, vy: 0, rpm: 0, marcha: 1, troca: 0, gas: o.gas ?? 0, calor: 0.15, liga: false, farol: !!o.farol, freio: 0, inc: 0, lado: 0, desliza: 0, km: o.km ?? 0, recorde: o.rec ?? 0, solta: 0, ped: 0, cad: 0, pulo: 0, vela: !!o.vela, pano: o.vela ? 1 : 0, ancora: o.ancora ? { x: o.ancora[0], y: o.ancora[1], z: o.ancora[2] } : null, boia: 0, quente: o.quente ?? 0, fogo: 0, abre: 0, cheio: cheioDe(o.quente ?? 0), empe: cheioDe(o.quente ?? 0) >= 1 ? 1 : 0 };
+    this.S = { v: 0, giro: 0, volante: 0, solo: 0, N: 0, chute: 0, chutes: 0, ar: 0, vy: 0, rpm: 0, gasA: o.gasA ?? 0, marcha: 1, troca: 0, gas: o.gas ?? 0, calor: 0.15, liga: false, farol: !!o.farol, freio: 0, inc: 0, lado: 0, desliza: 0, km: o.km ?? 0, recorde: o.rec ?? 0, solta: 0, ped: 0, cad: 0, pulo: 0, vela: !!o.vela, pano: o.vela ? 1 : 0, ancora: o.ancora ? { x: o.ancora[0], y: o.ancora[1], z: o.ancora[2] } : null, boia: 0, quente: o.quente ?? 0, fogo: 0, abre: 0, cheio: cheioDe(o.quente ?? 0), empe: cheioDe(o.quente ?? 0) >= 1 ? 1 : 0 };
     this.conves = 0; // tempo que resta com alguém em pé em cima
     this.pisa = new Vector3();
     this.e = parado();
@@ -74,11 +74,11 @@ export class Veiculo {
     for (const k in this.E.pecas) n += this.E.pecas[k].n - (this.pe[k] || 0);
     return n;
   }
-  // Luz ligada e com bateria
   // Voando alto demais para sair
   get noAlto() {
     return this.E.tipo === 'ar' && this.S.voa && this.S.alt > 1.4;
   }
+  // Luz ligada e com bateria
   get aceso() {
     if (this.E.balao) return !!this.brilho && (this.S.fogo > 0.02 || this.S.quente > 0.1);
     return !!this.brilho && this.S.farol && (this.S.liga || this.S.gas > 0) && !this.falta;
@@ -95,8 +95,9 @@ export class Veiculo {
   }
   // O que muda no desenho conforme as peças instaladas
   estado() {
+    const p = this.pe, n = p?.pneu || 0;
+    if (this.k === 'ultraleve') return { velho: this.velho ? 1 : 0, vela: p.vela >= 2 ? 1 : 0, correia: p.correia ? 1 : 0, pano: p.couro >= 3 ? 1 : 0 };
     if (this.k !== 'jipe') return {};
-    const p = this.pe, n = p.pneu || 0;
     return { velho: this.velho ? 1 : 0, bateria: p.batCarro ? 1 : 0, vela: p.vela >= 4 ? 1 : 0, correia: p.correia ? 1 : 0, semRoda: n >= 2 ? undefined : n === 1 ? [2] : [1, 2] };
   }
   monta3d() {
@@ -111,7 +112,7 @@ export class Veiculo {
     this.partes = {};
     this.corpo3d = novo(malha(this.k, 'fixo', st));
     for (const n in P.soltas) {
-      const S = P.soltas[n], sr = st.velho ? { velho: 1 } : {};
+      const S = P.soltas[n], sr = S.st ? S.st(st) : st.velho ? { velho: 1 } : {};
       if (S.em) {
         const geo = malha(this.k, n, sr), m = new InstancedMesh(geo, g.itemMat, S.em.length);
         m.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -530,7 +531,7 @@ export class Veiculo {
   }
   save() {
     const A = this.mao ? this.g.veic.apoia(this.k, this.b.p1[0], this.b.p1[2], this.g.veic.giro(this), this.b.p1[1] + 0.3) : null, p = A?.p || this.b.p1, q = A?.q || this.b.q1, r = (v) => +v.toFixed(3), S = this.S;
-    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), qu: S.quente > 0.01 ? r(S.quente) : undefined, pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, ve: S.vela ? 1 : undefined, an: S.ancora ? [S.ancora.x, S.ancora.y, S.ancora.z].map(r) : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined, me: this.meu || undefined, vi: this.visto || undefined, vl: this.dono ? [this.lv.x, this.lv.y, this.lv.z].map(r) : undefined };
+    return { k: this.k, id: this.id, p: p.map(r), q: q.map((v) => +v.toFixed(4)), hp: Math.round(this.hp), gas: r(S.gas), qu: S.quente > 0.01 ? r(S.quente) : undefined, pe: this.pe || undefined, velho: this.velho ? 1 : undefined, farol: S.farol ? 1 : undefined, ve: S.vela ? 1 : undefined, an: S.ancora ? [S.ancora.x, S.ancora.y, S.ancora.z].map(r) : undefined, km: Math.round(S.km), rec: Math.round(S.recorde) || undefined, c: this.inv ? this.inv.save() : undefined, me: this.meu || undefined, vi: this.visto || undefined, vl: this.dono ? [this.lv.x, this.lv.y, this.lv.z].map(r) : undefined, ga: this.dono && S.gasA > 0.01 ? r(S.gasA) : undefined };
   }
   remove() {
     this.desmonta3d();

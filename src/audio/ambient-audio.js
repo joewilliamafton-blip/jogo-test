@@ -316,6 +316,13 @@ export class Ambient {
       }
       // Pano da asa: treme ao correr com ela, bate forte no estol e quase cala no planeio
       if (som === 'planador') toca('velaPano', (S.voa ? 0.10 + 0.8 * (S.estol || 0) : 0.4) * clamp((S.va || 0) / 7), 0.95 + (S.va || 0) * 0.02, 3.4, 90);
+      if (som === 'ultraleve') {
+        const r = S.rpm, ac = S.gasA || 0;
+        toca('doisTempos', (S.liga ? 0.42 + 0.58 * ac : 0.3 * clamp(r / 900)) * clamp(r / 500), clamp(r / 4300, 0.24, 1.45), 6, 300, 0.07);
+        if (chao) toca('rolagem', clamp((sp - 0.6) / 11) * 0.55, 1.05 + sp * 0.03, 3, 60);
+        // Sem motor, ouve-se o pano
+        if (S.voa) toca('velaPano', (0.06 + 0.8 * (S.estol || 0) + (S.liga ? 0 : 0.10)) * clamp((S.va || 0) / 9), 0.8 + (S.va || 0) * 0.015, 3.4, 90);
+      }
       // Vento no rosto de quem vai depressa
       toca('asaVento', v === V.dono ? (som === 'balao' ? 0 : v.E.tipo === 'ar' ? clamp(((S.va || 0) - 4) / 13) * 0.85 : clamp((sp - 6) / 16) * 0.7) : 0, 0.7 + (v.E.tipo === 'ar' ? S.va || 0 : sp) * 0.02, 6, 60, 0.3);
     }

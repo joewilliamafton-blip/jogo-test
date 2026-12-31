@@ -22,6 +22,7 @@ const GUIA = {
   remo: { attack: ['remo', 'Remar com força'], block: ['freio', 'Segurar o barco e remar de ré'] },
   jangada: { attack: ['vela', 'Subir ou baixar a vela'], block: ['vento', 'Soltar a corda da vela'], use: ['ancora', 'Jogar ou recolher a âncora'] },
   balao: { attack: ['chama', 'Soprar o fogo e subir'], block: ['baixar', 'Abrir a tampa e descer'], use: ['ancora', 'Amarrar ou soltar a corda'] },
+  ultraleve: { attack: ['acelerar', 'Mais motor'], block: ['freio', 'Menos motor e, no chão, frear'] },
   planador: { attack: ['correr', 'Correr e, no ar, mergulhar'], block: ['freio', 'Segurar e, no ar, ir devagar'], jump: ['pular', 'Saltar'] },
   mao: { block: ['caixa', 'Abrir a caçamba'], use: ['despejar', 'Despejar a carga'] },
 };

@@ -298,6 +298,56 @@ const PAINEIS = {
     },
   },
   // Calor dentro do pano, lenha, e a escada de ventos: em cada altura, a seta mostra para onde o ar leva
+  ultraleve: {
+    w: 326, h: 112,
+    html: () => {
+      const X = 52, Y = 53, a0 = -125, a1 = 125, L = [0, 20, 40, 60, 80, 100];
+      return `<path class="fundo" d="M14 6H312Q320 6 320 14V98Q320 106 312 106H14Q6 106 6 98V14Q6 6 14 6z"/>
+        <path class="perigo" d="${arco(X, Y, 40, a0, a0 + (250 * 38) / 100)}"/><path class="fino" d="${arco(X, Y, 40, a0, a1)}"/><path class="risco" d="${tiques(X, Y, 36, 40, a0, a1, 10)}"/>
+        ${L.map((v) => letra(...pol(X, Y, 27.5, a0 + (250 * v) / 100).map((q, i) => q + i * 3), v, 8, 'leve')).join('')}${ponteiro('vel', X, Y, 35, 3)}<circle class="cubo" cx="${X}" cy="${Y}" r="4"/>
+        <text data-r="num" x="${X}" y="87" font-size="15" class="num">0</text>${letra(X, 97, 'km/h', 7.5, 'leve')}
+        <clipPath id="bolaU"><circle cx="141" cy="42" r="27"/></clipPath><g clip-path="url(#bolaU)"><g data-r="rola" transform="rotate(0 141 42)"><g data-r="hor"><rect class="casco" x="95" y="42" width="92" height="70"/><path class="risco" d="M131 32H151M131 52H151M135 37H147"/></g></g></g>
+        <circle class="fino" cx="141" cy="42" r="27"/><path class="punho fina" d="M121 42H132L136.500 46.500M161 42H150L145.500 46.500"/><circle class="pont" cx="141" cy="42" r="2.200"/>
+        <text data-r="est" x="141" y="85" font-size="11"></text><text data-r="dica" x="141" y="98" font-size="9" class="leve"></text>
+        <text data-r="alt" x="212" y="38" font-size="24" class="num">0</text>${letra(212, 50, 'metros', 8.5, 'leve')}
+        <text data-r="sobe" x="212" y="69" font-size="11">0,0 m/s</text>
+        <path class="calha" d="M250 20V80"/><path data-r="gas" class="medida" d="M250 80V20" pathLength="100" stroke-dasharray="0 200"/><g data-r="mao"><path class="punho" d="M242 80H258"/></g>${letra(250, 97, 'motor', 8.5, 'leve')}
+        <g>${meia('tan', 290, 48, 22, 'V', 'C', [-62, -34])}${selo('tanI', 'bomba', 283, 52, 14)}<text data-r="lit" x="290" y="78" font-size="9.500" class="leve">0 L</text></g>
+        ${selo('mot', 'motor', 266, 86, 13)}<text data-r="rpm" x="315" y="96.500" font-size="9" class="dir leve">0</text>`;
+    },
+    up(H, v, dt, P) {
+      const S = v.S, T = v.E.asa, M = v.E.motor, k = (S.voa ? S.va || 0 : Math.abs(S.v)) * KMH;
+      P.va = damp(P.va ?? 0, k, 8, dt);
+      gira(H.vel, -125 + 250 * clamp(P.va / 100), 52, 53);
+      txt(H.num, String(Math.round(k)));
+      cls(H.num, 'mal', S.voa && S.va < T.v[0]);
+      // Horizonte: inclina ao contrário da asa e desce quando o nariz sobe
+      gira(H.rola, (S.voa ? S.fi || 0 : S.lado * 0.8) / RAD, 141, 42);
+      P.h = damp(P.h ?? 0, clamp((S.inc || 0) * 52, -22, 22), 8, dt);
+      muda(H.hor, 0, P.h);
+      txt(H.alt, String(Math.max(0, Math.round(S.voa ? S.alt || 0 : 0))));
+      const z = S.voa ? S.vz || 0 : 0, para = !S.liga, tomba = S.voa && S.estol > 0.5;
+      txt(H.sobe, `${z > 0.05 ? '+' : ''}${(Math.abs(z) < 0.05 ? 0 : z).toFixed(1).replace('.', ',')} m/s`);
+      cls(H.sobe, 'novo', z > 0.25);
+      cls(H.sobe, 'mal', z < -3.2 && S.alt < 30);
+      P.g = damp(P.g ?? 0, S.gasA || 0, 12, dt);
+      traco(H.gas, P.g * 100);
+      muda(H.mao, 0, -60 * P.g);
+      P.t = damp(P.t ?? 0, S.gas / M.tanque, 3, dt);
+      gira(H.tan, -62 + 124 * clamp(P.t), 290, 48);
+      txt(H.lit, `${Math.ceil(S.gas)} L`);
+      cls(H.tanI, 'mal', S.gas < 2.5);
+      const h = v.hp / v.E.hp;
+      cls(H.mot, 'on', S.liga && h >= 0.3);
+      cls(H.mot, 'mal', para || h < 0.3);
+      txt(H.rpm, `${Math.round(S.rpm / 50) * 50} rpm`);
+      const vm = T.v[0];
+      txt(H.est, tomba ? 'Abaixe o nariz' : S.voa ? (para ? 'Sem motor: plane' : S.alt < 9 && z < -0.4 ? 'Prepare o pouso' : z > 0.6 ? 'Subindo' : z < -0.6 ? 'Descendo' : 'Voo nivelado') : para ? 'Motor parado' : (S.v > vm * 0.9 ? 'Puxe para trás' : S.gasA > 0.6 ? 'Correndo a pista' : 'Dê motor'));
+      cls(H.est, 'mal', tomba || (S.voa && para));
+      cls(H.est, 'novo', !S.voa && !para && S.v > vm * 0.9);
+      txt(H.dica, tomba ? 'Asa sem ar' : S.voa ? (para || S.gasA < 0.2 ? `chega a ${metros(S.alcance || 0)}` : S.gas < 2.5 ? 'Combustível no fim' : '') : para ? (S.gas > 0 ? '' : 'Tanque vazio') : S.v > 1 ? `decola a ${Math.round(vm * 1.12 * KMH)}` : S.recorde ? `melhor ${metros(S.recorde)}` : '');
+    },
+  },
   balao: {
     w: 318, h: 118,
     html: () => {
@@ -515,6 +565,7 @@ const TECLAS = {
   vela: 'Clique sobe e baixa a vela, A e D viram, Espaço freia, W empurra com os pés, E desce',
   remo: 'W rema, Shift força, A e D viram, S segura o barco e rema de ré, E sai',
   balao: 'Clique sopra o fogo e sobe, clique direito abre a tampa e desce, W, A, S e D remam para onde se olha, F amarra a corda no chão, E sai do cesto',
+  ultraleve: 'Shift ou clique dá motor, clique direito reduz e freia, A e D inclinam, S levanta o nariz, W abaixa, E desce',
   planador: 'W corre, Shift corre mais, Espaço salta, E solta. No ar: A e D inclinam, W mergulha, S vai devagar e pousa macio',
   jangada: 'Clique sobe e baixa a vela, A e D viram, W e S balançam o remo de popa, clique direito solta a corda da vela, F joga a âncora, E larga o leme',
 };

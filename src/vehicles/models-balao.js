@@ -143,12 +143,12 @@ export function balaoPano() {
 }
 // Tampa do topo: puxada pela corda, desce e deixa o ar quente sair
 export function balaoTampa() {
-  const g = new Geo(), y0 = perfil(BALAO.furo)[1], n = 5, R = perfil(BALAO.furo - 0.018);
+  const g = new Geo(), y0 = perfil(BALAO.furo)[1], n = 5, R = perfil(BALAO.furo - 0.010);
   for (let k = 0; k < BALAO.gomos; k++) {
     g.set(k % 2 ? CREME : RUBRO, L.CANVAS, 1);
     g.sheet(4, n, (a, b) => {
-      const q = b ? perfil(mix(BALAO.furo - 0.018, 1, b)) : R, f = ((k + a) / BALAO.gomos) * TAU;
-      return [Math.sin(f) * q[0] * 0.985, q[1] - y0 - 0.05, Math.cos(f) * q[0] * 0.985];
+      const q = b ? perfil(mix(BALAO.furo - 0.010, 1, b)) : R, f = ((k + a) / BALAO.gomos) * TAU;
+      return [Math.sin(f) * q[0] * 0.978, q[1] - y0 - 0.06, Math.cos(f) * q[0] * 0.978];
     }, { rect: [k, 0, k + 1, 2.4], ao: (a) => 0.78 + 0.22 * Math.sin(Math.PI * a) ** 0.5 });
   }
   return g;
@@ -200,7 +200,7 @@ export class Pano {
     const F = this.F, T = this.tampa, d = abre * 0.62;
     T.rotation.set(-(HALF - F.a), vira, 0, 'YXZ');
     T.position.set(F.x, F.y, F.z);
-    T.translateY(-d);
+    T.translateY(-d - (1 - c) * 0.14); // murcho, as costuras afundam e a tampa vai junto
     T.scale.set(F.r / FURO[0], Math.max(0.15, c), Math.max(0.05, F.b / FURO[0]));
   }
   costura() {

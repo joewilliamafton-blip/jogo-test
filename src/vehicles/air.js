@@ -2,7 +2,7 @@
 // Balão: ar quente levanta, o vento de cada altura leva. Ultraleve: a mesma asa com motor, hélice e rodas.
 import { Euler, Quaternion, Vector3 } from 'three';
 import { bus } from '../utils/events.js';
-import { approach, clamp, damp, lerp } from '../utils/math.js';
+import { angDiff, approach, clamp, damp, lerp } from '../utils/math.js';
 import { smoothstep } from '../utils/noise.js';
 import { GROUP } from '../physics/physics-world.js';
 import { ares, ventoAlto, GIRO } from './ares.js';
@@ -35,6 +35,10 @@ export function embarca(V) {
   if (V.E.comando === 'planador') {
     asas(V, 1);
     V.gonzo?.setEnabled(false);
+  }
+  if (V.E.motor && !V.falta && !V.g.veic.sabe.has(V.k)) {
+    V.g.veic.sabe.add(V.k);
+    V.avisa('Segure o motor até o fim, corra em linha reta e puxe para trás para subir', 'info');
   }
 }
 export function passoAr(V, dt) {
@@ -248,19 +252,23 @@ function pousa(V, lv, H) {
     V.avisa('Pouso duro: puxe para trás antes de tocar o chão', 'warn');
   }
   if (S.voaT > 0.6) V.evento('pouso', { v2: Math.max(0.6, cai) });
-  // Voo que conta: guarda o mais longo
   if (S.voaT > 4 && D > 40) {
-    if (D > (S.recorde || 0) + 5) {
-      S.recorde = D;
-      V.evento('recorde', { m: D });
-      V.avisa(`Voo mais longo: ${Math.round(D)} metros`, 'good');
-    } else V.avisa(`Pouso feito: ${Math.round(D)} metros de voo`, 'good');
+    conta(V, D);
     if (!g.veic.sabe.has('termica')) {
       g.veic.sabe.add('termica');
       V.avisa('Urubus girando no céu mostram onde o ar quente sobe', 'info');
     }
   }
   return false;
+}
+// Voo que conta: guarda o mais longo
+function conta(V, D) {
+  const S = V.S;
+  if (D > (S.recorde || 0) + 5) {
+    S.recorde = D;
+    V.evento('recorde', { m: D });
+    V.avisa(`Voo mais longo: ${Math.round(D)} metros`, 'good');
+  } else V.avisa(`Pouso feito: ${Math.round(D)} metros de voo`, 'good');
 }
 // Correndo com a asa nos ombros: a perna empurra só enquanto o peso está nela, e a ladeira ajuda
 function corre(V, dt, p, lv, H, alt, mais, menos) {
@@ -341,6 +349,8 @@ function ultraleve(V, dt) {
     if (S.gas <= 0) V.apaga('O combustível acabou: plane e procure onde pousar');
   }
   V.helice = ((V.helice || 0) + (S.rpm / 60) * 2 * Math.PI * dt * 0.42) % (Math.PI * 2);
+  // Hélice ainda girando: espera parar antes de estacionar
+  if (S.rpm > 60) V.parado = Math.min(V.parado, 0);
   const vira = e.vira;
   if (S.voa) e.vira = 0;
   const freio = e.freio;
@@ -358,9 +368,19 @@ function ultraleve(V, dt) {
     S.rumo = Math.atan2(_f.x, _f.z);
     S.arfa = Math.asin(clamp(_f.y, -1, 1));
   }
-  if (!dono && !S.voa) return;
+  if (!dono && !S.voa) {
+    S.va = S.vz = S.alt = 0;
+    return;
+  }
+  // Pousou na água: respinga e afunda até o assento
+  if (V.imerso > 0.1 && S.voa) {
+    V.evento('agua', { f: 1 });
+    g.parts.splash(p.x, p.y + V.imerso, p.z, 1.2);
+    S.voa = false;
+  }
   const empuxo = m.empuxo * (S.rpm / m.corta) ** 2 * clamp(1 - Math.max(0, S.va || 0) / m.passo, 0.05, 1);
-  const pitch = e.pitch || 0, mais = Math.max(0, pitch), menos = Math.max(0, -pitch);
+  // Barra puxada (direcional para a frente) mergulha e acelera; empurrada, levanta o nariz e freia
+  const mais = Math.max(0, -(e.sobe || 0)), menos = Math.max(0, e.sobe || 0);
   if (!S.voa) {
     // Corrida: puxando a barra a frente levanta quando já dá para voar
     const v = S.va || 0, pode = smoothstep(A.v[0] * 0.8, A.v[0] * 1.02, v), cl = lerp(0.42, menos ? A.cmax * 0.95 : 0.82, pode * (menos ? 1 : clamp((v - A.v[0] * 1.12) / 3)));
@@ -383,7 +403,8 @@ function ultraleve(V, dt) {
     const cl = pilota(V, lv, S.quer / Math.sqrt(Math.cos(S.fi)), S.fi, dt);
     S.estol = damp(S.estol || 0, cl > A.cmax * 1.02 && S.va < vmin ? 1 : 0, 5, dt);
     sustenta(V, dt, lv, S.estol > 0.5 ? A.cmax * 0.82 : cl, S.fi, (S.estol || 0) * 0.08);
-    if (S.va > 2) S.rumo = Math.atan2(_d.x, _d.z);
+    // Com vento de lado, o nariz procura o ar aos poucos depois de sair do chão
+    if (S.va > 2) S.rumo += angDiff(S.rumo, Math.atan2(_d.x, _d.z)) * (1 - Math.exp(-(S.voaT < 2 ? 1.8 : 14) * dt));
     _f.copy(_d).multiplyScalar(empuxo * dt);
     rb.applyImpulse({ x: _f.x, y: _f.y, z: _f.z }, true);
     S.voaT += dt;
@@ -394,16 +415,23 @@ function ultraleve(V, dt) {
       V.evento('estol');
     } else if (S.estol < 0.2) S.avisou = false;
     if (S.solo >= 2 && S.voaT > 0.5 && lv.y < 0.5) {
-      const cai = Math.max(0, -S.vy0);
+      const cai = Math.max(0, -S.vy0), D = Math.hypot(p.x - (S.saiuX ?? p.x), p.z - (S.saiuZ ?? p.z));
       S.voa = false;
       S.semChao = 0;
-      V.evento('pouso', { v2: Math.max(0.6, cai) });
-      if (cai > 3.4) V.machuca((cai - 3) * 60, 'queda');
       S.empina = 0;
+      V.evento('pouso', { v2: Math.max(0.6, cai) });
+      if (cai > 3.4) {
+        V.machuca((cai - 3) * 60, 'queda');
+        if (dono) {
+          g.surv.damage((cai - 3) * 9, 'veiculo');
+          g.player.cam.shake(clamp(cai / 7, 0.3, 1));
+          V.avisa('Pouso duro: levante o nariz antes de tocar o chão');
+        }
+      } else if (dono && S.voaT > 6 && D > 40) conta(V, D);
     }
   }
   S.vy0 = lv.y;
-  S.v = S.va || 0;
+  if (S.voa) S.v = S.va || 0;
   S.sobe = damp(S.sobe ?? 0, S.ar3.y, 4, dt);
   mede(V, dt, p, alt, lv);
 }

@@ -5,10 +5,11 @@ import { PATIN, patinCorpo, patinGuidao, patinRoda, patinFreio, descanso, BICI, 
 import { VELEJ, velejCorpo, velejGarfo, velejPedal, velejFreio, velejRoda, velaTala, retranca, velaBaixa, fita, escota } from './models-vela.js';
 import { PLAN, naAsa, planadorCorpo, planadorPe } from './models-ar.js';
 import { BALAO, FURO, balaoCorpo, balaoPano, balaoTampa, balaoFole, balaoBrasa, balaoLenha, balaoLeque, balaoEstaca, balaoRolo } from './models-balao.js';
+import { ULTRA, ultraCorpo, ultraGarfo, ultraAsa, ultraHelice, ultraDisco, ultraRoda } from './models-ultra.js';
 import { JANG, canoaCorpo, canoaTampa, remo, caiaqueCorpo, caiaqueTampa, remoDuplo, jangadaCorpo, jangadaLeme, velaLatina, velaEnrolada, tranca, tauacu } from './models-agua.js';
 
 // fixo(st): o corpo. soltas: { nome: { f(st), p: [x, y, z], r: [rx, ry, rz], longe: aparece de longe, so: não entra na versão inteira, em: [[x, y, z]…] para peças repetidas } }
-// s: escala na versão inteira. alto: faz sombra de longe também. roda.liga: que contatos do chão mexem em cada roda. dir: eixo de direção inclinado. tampa: boca do casco, por onde a água não aparece
+// st: que parte do estado do veículo muda aquela peça. s: escala na versão inteira. alto: faz sombra de longe também. roda.liga: que contatos do chão mexem em cada roda. dir: eixo de direção inclinado. tampa: boca do casco, por onde a água não aparece
 export const PECAS = {
   jipe: {
     fixo: jipeCorpo,
@@ -70,6 +71,15 @@ export const PECAS = {
     soltas: {
       pe: { f: planadorPe, p: naAsa(PLAN, [0, -0.04, PLAN.apoio]), r: [0, 0, 0] },
       alca: { f: escota, em: [[0, 0, 0], [0, 0, 0]], so: 1, sombra: false },
+    },
+  },
+  ultraleve: {
+    fixo: ultraCorpo, vidro: ultraDisco,
+    soltas: {
+      asa: { f: ultraAsa, p: [0, ULTRA.alto, 0], r: [0, 0, 0], longe: 1, alto: 1, st: (s) => ({ velho: s.velho, pano: s.pano }) },
+      garfo: { f: ultraGarfo, p: ULTRA.garfo, r: [0, 0, 0], longe: 1 },
+      helice: { f: ultraHelice, p: ULTRA.helice, r: [0, 0, 0], longe: 1 },
+      roda: { f: ultraRoda, em: [[0, ULTRA.r, ULTRA.f], [ULTRA.bit, ULTRA.r, ULTRA.t], [-ULTRA.bit, ULTRA.r, ULTRA.t]], liga: [[0, 1], [2], [3]] },
     },
   },
   balao: {

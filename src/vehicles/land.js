@@ -69,7 +69,7 @@ export function passoTerra(V, dt) {
     S.solo++;
   }
   S.N = soma;
-  const mot = E.motor ? motor(V, dt, vf) : null;
+  const mot = E.motor?.marchas ? motor(V, dt, vf) : null;
   // Freio de mão puxado sozinho quando não há ninguém
   const mao = e.mao || !V.dono, tr = mot ? mot.F : E.pedal ? pedala(V, dt, vf) : 0;
   let desl = 0;

@@ -227,6 +227,24 @@ export const ANIMA = {
     const L = V.lugar, y = L[1] + 1.36 - 0.42 * d, z = L[2] - 0.12 - 0.10 * d;
     for (const s of [1, -1]) estica(P.alca, s > 0 ? 0 : 1, _a.set(L[0] + s * (0.13 - 0.05 * d), y, z + 0.16 * d * s), _b.set(s * 0.03, PLAN.H - 0.08, -0.02), 1.5);
   },
+  ultraleve(V, dt) {
+    const S = V.S, P = V.partes, d = dt || 1, A = V.E.asa.v, q = S.quer ?? A[1], f = q > A[1] ? (q - A[1]) / (A[2] - A[1]) : (q - A[1]) / (A[1] - A[0]), ok = !V.falta || (V.pe?.helice || 0) > 0;
+    // Asa solta em cima do triciclo: barra puxada contra o peito abaixa o nariz dela, empurrada levanta, e para o lado ela deita antes do resto
+    S.aP = damp(S.aP ?? 0.17, !V.dono ? 0.17 : S.voa ? f * (f > 0 ? 0.10 : 0.09) + S.estol * 0.05 : 0.04 - 0.12 * Math.max(0, V.e.sobe || 0), 6, d);
+    S.aR = damp(S.aR ?? 0, V.dono ? -(V.e.vira || 0) * (S.voa ? 0.15 : 0.05) + Math.sin((V.tv = (V.tv || 0) + dt) * 2.3) * 0.006 : 0, 6, d);
+    P.asa.rotation.set(S.aP, 0, S.aR, 'YXZ');
+    P.garfo.rotation.y = S.giro;
+    // Girando depressa, a hélice vira um disco
+    P.helice.rotation.z = V.helice || 0;
+    P.helice.visible = ok && S.rpm < 2100;
+    V.vidro.visible = ok && S.rpm > 700;
+    if (S.liga && dt && !V.longe && (V.tf = (V.tf || 0) - dt) <= 0) {
+      // Fumaça fina do escapamento, mais grossa quando acaba de pegar
+      V.tf = 0.10;
+      const p = V.pt(-0.23, 0.66, -1.26, _a), v = V.lv, frio = S.rpm < 900 ? 1 : 0;
+      V.g.parts.spawn(p.x, p.y, p.z, v.x * 0.35, 0.25 + v.y * 0.35, v.z * 0.35, { ...FX.smoke, col: [0.62, 0.64, 0.70], s0: 0.06, s1: 0.34 + 0.4 * frio, life: 0.9 + frio, a: 0.10 + 0.14 * frio });
+    }
+  },
   canoa(V, dt) {
     remando(V, dt, [0.11, 0.115, -0.44]);
   },

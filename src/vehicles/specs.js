@@ -5,6 +5,7 @@ import { VELEJ } from './models-vela.js';
 import { JANG, REMO, REMO2 } from './models-agua.js';
 import { PLAN } from './models-ar.js';
 import { BALAO } from './models-balao.js';
+import { ULTRA } from './models-ultra.js';
 
 // Chão: atrito e resistência a rolar (fração do peso)
 export const CHAO = {
@@ -158,6 +159,21 @@ export const VEIC = {
     vau: 0.6, dica: 'Entre no cesto com lenha e segure o botão do fogo até o balão encher. Cada altura tem um vento: suba ou desça para mudar de rumo.', conserto: 'tecido|couro',
     assento: [0, BALAO.piso, 0], pulo: 0.85, saida: [[0, 0, 1.15], [1.15, 0, 0], [-1.15, 0, 0], [0, 0, -1.15], [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1]], entra: [0, 0.9, 0, 2.7], mala: [0, 0.7, 0, 2.3, 'use'],
     cam: { alt: 2.7, dist: 12.5, olho: -0.16, z: 0 }, som: 'balao',
+  },
+  // motor do ar: empuxo parado (N), velocidade em que a hélice para de puxar, litros por segundo no máximo
+  ultraleve: {
+    nome: 'Ultraleve da expedição', curto: 'Ultraleve', tipo: 'ar', hud: 'ultraleve', comando: 'ultraleve', sobe: 'Pilotar o ultraleve',
+    massa: 118, piloto: 68, cm: [0, 0.58, -0.32], raio: [0.95, 1.2, 1.1], hp: 340, bate: 0.9, adamp: 0.5,
+    caixas: [[0, 0.42, 0.10, 0.10, 0.06, 0.86], [0, 0.31, -0.79, 0.72, 0.08, 0.05], [0, 0.95, -0.86, 0.17, 0.33, 0.22], [0, 1.72, -0.28, 0.05, 0.58, 0.14], [0, 2.52, -0.25, 1.9, 0.06, 1.05], [3.25, 2.48, -0.72, 1.35, 0.06, 0.75], [-3.25, 2.48, -0.72, 1.35, 0.06, 0.75]], corpo: [0, 0.95, -0.12, 0.20, 0.22],
+    contatos: apoios(0.06, ULTRA.f, ULTRA.bit, ULTRA.t), toca: [[0, 0.6, 0.05], [0.8, 0.6, 1.1]],
+    r: ULTRA.r, curso: 0.13, mola: 21000, amort: 1250, kap: 0.7, resist: 0.8, extra: 0.002, giro: [0.55, 0.06, 13], vgiro: 2.2, freio: 4.4, arrasto: 0.05, macio: 0.3,
+    chao: { sand: 0.7, grass: 0.9, snow: 0.8 },
+    asa: { area: 17, cd0: 0.11, k: 0.07, cmax: 1.6, v: [10.5, 15, 22], vira: 0.62, inc: 0.16 },
+    motor: { lenta: 1100, corta: 6200, empuxo: 1300, passo: 34, gasto: 0.012, tanque: 20 }, conserto: 'lingote|couro',
+    pecas: { helice: { n: 1, nome: 'Hélice' }, vela: { n: 2, nome: 'Vela de ignição' }, correia: { n: 1, nome: 'Correia' }, couro: { n: 3, nome: 'Remendo de couro', faz: 'Remendar a asa com couro' } },
+    assento: [0, 0, -0.06], saida: [[1.3, 0, 0.35], [-1.3, 0, 0.35], [0, 0, 2.0], [0, 0, -2.4]], entra: [0, 0.8, 0.25, 2.3], capo: [0, 1.0, -0.95, 2.1], bocal: [0.1, 0.75, -0.95, 1.5],
+    rastro: { amassa: [[0.9, 0.35], [-0.8, 0.9]], passo: 0.3, marca: 7, fundo: 0.5, po: 0.6 },
+    vau: 0.35, cam: { alt: 1.25, dist: 8, olho: -0.08 }, som: 'ultraleve', pega: 'puxaPartida',
   },
   jipe: {
     nome: 'Jipe da expedição', curto: 'Jipe', tipo: 'terra', hud: 'jipe',

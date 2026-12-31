@@ -10,6 +10,7 @@ import { Vector3 } from 'three';
 import { VEIC } from './specs.js';
 import { PLAN } from './models-ar.js';
 import { BALAO } from './models-balao.js';
+import { ULTRA, ASA } from './models-ultra.js';
 
 const mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -204,6 +205,23 @@ const FAZ = {
       P.knee[1] = mix(0.1, -0.5, d);
       P.knee[2] = mix(1, 0.3, d);
       P.elbow[1] = mix(-0.6, -0.25, d);
+    },
+  },
+  ultraleve: {
+    P: nova({ hip: [0.555, 0, -20], sp: [10, 0, 0], knee: [0.16, 0.9, 0.45], elbow: [0.75, -0.7, -0.15], f: 0.95 }),
+    f(V, P) {
+      const S = V.S, A = V.E.assento, q = V.partes.asa.quaternion, g = S.giro, c = Math.cos(g), s = Math.sin(g), a = S.aP || 0;
+      for (const [k, l] of [['L', 1], ['R', -1]]) {
+        // Mãos na barra da asa, que se mexe com ela; pés na barra do garfo, que vira no chão
+        _t.set(l * ASA.pega, ASA.barra[1], ASA.barra[2]).applyQuaternion(q);
+        poe(P.hands[k], _t.x - A[0], _t.y + ULTRA.alto - A[1] + 0.004, _t.z - A[2], -l, 0, 0, 0, -0.42, 0.90);
+        const x = l * (ULTRA.pedal[0] - 0.01), z = ULTRA.pedal[2] - ULTRA.f - 0.105;
+        poe(P.legs[k], x * c + z * s - A[0], ULTRA.f - x * s + z * c - A[2], g * 57 + l * 4, -52, ULTRA.pedal[1] - 0.145);
+      }
+      P.sp[0] = 9 - a * 75;
+      P.sp[1] = 0;
+      P.sp[2] = -(V.e.vira || 0) * (S.voa ? 6 : 3);
+      P.hip[2] = -20 - a * 14;
     },
   },
   jipe: {
