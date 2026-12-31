@@ -146,9 +146,11 @@ export function beast(s) {
     return s.head ? s.head(d, x, y, z) : d;
   };
   const ear = (x, y, z) => {
-    const [a, b, w, U, N] = s.ear;
-    let d = leaf(x, y, z, a, add(b, sub(b, a), 0.12), U, w, w * 0.34);
-    d = smax(d, -leaf(x - N[0] * w * 0.42, y - N[1] * w * 0.42, z - N[2] * w * 0.42, add(a, sub(b, a), 0.05), b, U, w * 0.74, w * 0.36), w * 0.12);
+    const [a, b, w, U, N] = s.ear, e = s.earE || 0.34, o = 0.42 + (e - 0.34) * 0.9;
+    // Orelha em banana: as pontas se curvam uma para a outra
+    if (s.earC) x += s.earC * Math.max(0, (y - a[1]) / (b[1] - a[1])) ** 2;
+    let d = leaf(x, y, z, a, add(b, sub(b, a), 0.12), U, w, w * e);
+    d = smax(d, -leaf(x - N[0] * w * o, y - N[1] * w * o, z - N[2] * w * o, add(a, sub(b, a), 0.05), b, U, w * 0.74, w * 0.36), w * 0.12);
     return d;
   };
   const tail = (x, y, z) => chain(x, y, z, T, s.trs, k * 0.4) + (s.bush ? gnoise3(x * 60, y * 40, z * 60) * s.bush : 0);
@@ -183,7 +185,7 @@ export function beast(s) {
   };
   M.sdf({ f, bb: E, h: s.cell, tris: s.tris, bones, uv: s.uv, err: s.err ?? 0.025, keepColor: true, paint: coat, name: 'corpo' });
   M.sdf({ f: (X, y, z) => foot(abs(X), y, z), bb: [E[0], -0.01, mn(H[3][2], H[4][2]) - Q[4] * 3, E[3], F[3][1] + R[3] * 1.5, F[4][2] + R[4] * 3], h: s.cell * 0.8, tris: s.ftris || [420, 90], bones: ([x, , z]) => (z > zM ? [x >= 0 ? 'fdL' : 'fdR', x >= 0 ? 'fcL' : 'fcR'] : [x >= 0 ? 'hdL' : 'hdR', x >= 0 ? 'hcL' : 'hcR']), uv: s.uv, bury: 0.004 * s.S, err: 0.06, paint: (p, n) => (s.paw ? [mul(s.coat(p, n), 1 + gnoise3(p[0] * 40, p[1] * 40, p[2] * 40) * 0.1), L.FUR, 1] : [mul(s.corCasco ?? srgb(0x231c18), 1 + gnoise3(p[0] * 50, p[1] * 20, p[2] * 50) * 0.3), L.SMOOTH, 0.7]), name: 'patas' });
-  M.sdf({ f: (X, y, z) => ear(abs(X), y, z), bb: [-mx(s.ear[0][0], s.ear[1][0]) - s.ear[2] * 1.4, mn(s.ear[0][1], s.ear[1][1]) - s.ear[2] * 1.3, mn(s.ear[0][2], s.ear[1][2]) - s.ear[2] * 1.5, mx(s.ear[0][0], s.ear[1][0]) + s.ear[2] * 1.4, mx(s.ear[0][1], s.ear[1][1]) + s.ear[2] * 1.6, mx(s.ear[0][2], s.ear[1][2]) + s.ear[2] * 1.5], h: s.cell * 0.55, tris: s.etris || [260, 60], bones: ([x]) => [x >= 0 ? 'earL' : 'earR'], uv: s.uv, bury: 0.006 * s.S, err: 0.08, paint: (p, n) => {
+  M.sdf({ f: (X, y, z) => ear(abs(X), y, z), bb: [-mx(s.ear[0][0], s.ear[1][0]) - s.ear[2] * 1.4, mn(s.ear[0][1], s.ear[1][1]) - s.ear[2] * 1.3, mn(s.ear[0][2], s.ear[1][2]) - s.ear[2] * 1.5, mx(s.ear[0][0], s.ear[1][0]) + s.ear[2] * 1.4, mx(s.ear[0][1], s.ear[1][1]) + s.ear[2] * 1.6, mx(s.ear[0][2], s.ear[1][2]) + s.ear[2] * 1.5], h: s.cell * (s.earH || 0.55), tris: s.etris || [260, 60], bones: ([x]) => [x >= 0 ? 'earL' : 'earR'], uv: s.uv, bury: 0.006 * s.S, err: 0.08, paint: (p, n) => {
     const N = s.ear[4], q = (p[0] < 0 ? -N[0] : N[0]) * n[0] + N[1] * n[1] + N[2] * n[2];
     return [mc(s.coat(p, n), s.earIn ?? srgb(0xd2a690), ss(0.15, 0.6, q) * 0.75), L.FUR, 1];
   }, name: 'orelhas' });
