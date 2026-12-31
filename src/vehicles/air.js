@@ -27,8 +27,11 @@ export function embarca(V) {
   S.quer = undefined;
   S.fi = S.deita = S.estol = S.semChao = S.demais = S.empina = S.ped = S.voaT = 0;
   S.carga = 1;
-  S.voa = false;
-  if (V.E.comando === 'planador') asas(V, 1);
+  S.voa = S.corpoOn = false;
+  if (V.E.comando === 'planador') {
+    asas(V, 1);
+    V.gonzo?.setEnabled(false);
+  }
 }
 export function passoAr(V, dt) {
   if (V.E.comando === 'balao') return balao(V, dt);
@@ -147,8 +150,26 @@ function planador(V, dt) {
   S.semChao = perto ? 0 : (S.semChao || 0) + dt;
   if (!voava && S.semChao > 0.22 && S.va > 5.2) decola(V);
   if (voava && perto && pousa(V, lv, H)) return;
-  asas(V, S.voa ? 2 : 1); // a asa só encosta em parede e relevo quando está voando
-  const mais = Math.max(0, e.acel, e.forte ? 1 : 0), menos = Math.max(0, -e.acel, e.freio);
+  // A asa só encosta em parede e relevo quando já ganhou altura: na corrida e no pouso a ponta passa por cima do barranco
+  asas(V, S.voa && (alt > 2.4 || (V.modoA === 2 && alt > 1.5)) ? 2 : 1);
+  // Presa num paredão, sem ar e sem chão: a pessoa se solta
+  S.preso = S.voa && S.va < A.v[0] * 0.8 && Math.hypot(lv.x, lv.y, lv.z) < 2 ? (S.preso || 0) + dt : 0;
+  if (S.preso > 1.1) {
+    S.preso = 0;
+    V.avisa('A asa enroscou no paredão');
+    g.veic.desce({ cai: true });
+    return;
+  }
+  let mais = Math.max(0, e.acel, e.forte ? 1 : 0);
+  const menos = Math.max(0, -e.acel, e.freio);
+  // Quem decola ainda está com o botão de correr apertado: só mergulha depois de soltar
+  if (S.voa && !S.solta) {
+    if (mais < 0.1 || S.voaT > 5) S.solta = true;
+    else mais = 0;
+  }
+  // O corpo só esbarra no chão depois que a asa subiu para os ombros
+  const firme = alt > -0.14;
+  if (V.gonzo && firme !== S.corpoOn) V.gonzo.setEnabled(S.corpoOn = firme);
   if (S.voa) {
     // ---- Voando ----
     const baixo = 1 - smoothstep(2.5, 7, alt), vmin = A.v[0], calmo = A.v[1];
@@ -188,12 +209,13 @@ function assenta(V, dt, p) {
 function decola(V) {
   const S = V.S;
   S.voa = true;
+  S.solta = false;
   S.voaT = 0;
   S.carga = 1;
   S.topo = S.nivel ?? 0;
   S.saiuX = V.pos.x;
   S.saiuZ = V.pos.z;
-  S.quer = V.E.asa.v[1];
+  S.quer = lerp(V.E.asa.v[0], V.E.asa.v[1], 0.25);
   V.evento('decola');
 }
 // Tocou o chão: corre para parar, ou tropeça se chegou rápido demais. Devolve true se largou o planador
@@ -207,13 +229,19 @@ function pousa(V, lv, H) {
   S.deita = Math.min(S.deita || 0, 0.5);
   S.tempo = S.voaT;
   const D = Math.hypot(V.pos.x - (S.saiuX ?? V.pos.x), V.pos.z - (S.saiuZ ?? V.pos.z));
-  if (cai > 4.6 || v > 13) {
-    V.machuca(6 + cai * 9 + Math.max(0, v - 9) * 4, 'queda');
+  const duro = Math.max(0, cai - 3.6), veloz = Math.max(0, v - 12.5);
+  if (duro + veloz > 0) {
+    // Pouso duro machuca um pouco; forte demais, embola e larga a asa
+    const cai2 = cai > 6.2 || v > 15.5;
+    V.machuca(4 + duro * 12 + veloz * 6, 'queda');
     V.evento('batida', { f: Math.max(cai, v * 0.6) });
     g.player.cam.shake(clamp(cai / 7, 0.3, 1));
-    g.surv.damage(Math.max(4, (cai - 3.4) * 11 + Math.max(0, v - 11) * 2), 'veiculo');
-    g.veic.desce({ cai: true });
-    return true;
+    g.surv.damage(2 + duro * (cai2 ? 10 : 5) + veloz * 3, 'veiculo');
+    if (cai2) {
+      g.veic.desce({ cai: true });
+      return true;
+    }
+    V.avisa('Pouso duro: puxe para trás antes de tocar o chão', 'warn');
   }
   if (S.voaT > 0.6) V.evento('pouso', { v2: Math.max(0.6, cai) });
   // Voo que conta: guarda o mais longo

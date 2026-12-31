@@ -44,10 +44,10 @@ export function termica(g, x, z, r = 1e9) {
 export function ares(g, x, y, z, out) {
   const w = g.world, chao = Math.max(w.heightAt(x, z), 0), h = Math.max(0, y - chao);
   vento(g, x, z, out);
-  const k = lerp(0.42, 1.12, smoothstep(0, 60, h)), ux = out.x * k, uz = out.z * k;
+  const k = lerp(0.45, 0.74, smoothstep(0, 60, h)), ux = out.x * k, uz = out.z * k;
   // Encosta: o ar acompanha o relevo que está debaixo e um pouco adiante
   const s = Math.hypot(ux, uz) || 1, X = x + (ux / s) * 14, Z = z + (uz / s) * 14, D = 14, sobe = (ux * (w.heightAt(X + D, Z) - w.heightAt(X - D, Z)) + uz * (w.heightAt(X, Z + D) - w.heightAt(X, Z - D))) / (2 * D);
-  let v = clamp(sobe * 0.95, -2.6, 4.2) * Math.exp(-h / 75) * smoothstep(0, 5, h);
+  let v = clamp(sobe > 0 ? sobe * 0.95 : sobe * 0.42, -1.3, 4.2) * Math.exp(-h / 75) * smoothstep(0, 5, h);
   const T = termica(g, x, z, 130), q = T ? T.f * sol(g) : 0;
   if (q > 0.05) {
     // Miolo que sobe e, em volta, um anel que desce; some perto do chão e lá no alto

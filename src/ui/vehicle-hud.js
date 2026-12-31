@@ -329,7 +329,7 @@ const PAINEIS = {
       txt(H.sobe, `${z > 0.05 ? '+' : ''}${(Math.abs(z) < 0.05 ? 0 : z).toFixed(1).replace('.', ',')} m/s`);
       cls(H.sobe, 'novo', z > 0.25);
       txt(H.vai, S.voa ? `chega a ${metros(S.alcance || 0)}` : S.recorde ? `melhor ${metros(S.recorde)}` : '');
-      txt(H.est, S.voa ? (S.estol > 0.5 ? 'Estol: ganhe velocidade' : S.alt < 7 && S.vz < 0 ? 'Prepare o pouso' : S.sobe > 0.6 ? 'Ar subindo' : S.sobe < -0.8 ? 'Ar descendo' : 'Planando')
+      txt(H.est, S.voa ? (S.estol > 0.5 ? 'Estol: mergulhe' : S.alt < 7 && S.vz < 0 ? 'Prepare o pouso' : S.sobe > 0.6 ? 'Ar subindo' : S.sobe < -0.8 ? 'Ar descendo' : 'Planando')
         : costas > 2.4 ? 'Vento pelas costas' : S.va > 5.4 ? 'Não pare de correr' : (S.gama || 0) > -0.09 ? 'Procure uma ladeira' : 'Corra ladeira abaixo');
       cls(H.est, 'mal', S.estol > 0.5 || (!S.voa && costas > 2.4));
       cls(H.est, 'novo', S.voa && S.sobe > 0.6 && S.estol < 0.5);
