@@ -348,7 +348,7 @@ export class Touch {
     this.show(this.p1, a, 'mao', touch);
     this.show(this.p2, b, 'usar', touch);
     if (B) {
-      const K = B.casa && g.build.casa, sim = !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
+      const K = B.casa && g.build.casa, sim = B.planta ? `Erguer aqui: ${B.planta.name.toLowerCase()}` : !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
       this.show(this.p1, { text: B.ok ? sim : B.why || 'Olhe para onde a peça vai', off: !B.ok }, 'construir', touch);
       if (!touch) this.show(this.p2, { text: !K ? 'Girar com R, cancelar com B' : B.tool ? 'Sair com B' : `R gira${K.pose() ? ', F vira' : ''}, ${B.livre ? 'roda sobe e desce' : 'Q troca o material'}, G ${K.solta ? 'liga' : 'desliga'} o encaixe`, off: 1 }, 'girar', true);
     }

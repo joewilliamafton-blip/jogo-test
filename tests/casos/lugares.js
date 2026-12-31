@@ -71,9 +71,9 @@ export default [
         g.inv.clear();
         H.give('madeira', 4);
         H.give('fibra', 3);
-        H.give('galho', 1);
         H.run(10);
         H.use(/lenha/);
+        H.give('galho', 2, false);
         H.run(10);
         H.use(/Acender/);
         H.run(20);

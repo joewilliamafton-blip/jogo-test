@@ -8,7 +8,7 @@ import { G, H, LAJE, SOBE, casaGeo, junta, lugar, arremates, solidos, POSE } fro
 import { caixas, encosta, carga } from './house-contact.js';
 import { CASA, MATS, ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
-import { clamp, damp, list, rnd } from '../utils/math.js';
+import { clamp, damp, list, plural, rnd } from '../utils/math.js';
 
 const M = G / 2, BLOCO = G * 3, MAX = 420, PERNA = 3.2, ALCANCE = 3.6; // meia célula, lado do bloco de desenho, limite de peças, estaca mais comprida, células em volta da casa que seguem a malha dela
 export const ORDEM = Object.keys(MATS);
@@ -20,6 +20,7 @@ const POSES = { parede: ['Em pé', 'De lado', 'Deitada'], janela: ['Em pé', 'De
 export const FAMILIA = [['piso'], ['parede', 'janela', 'porta', 'mureta', 'empena'], ['telhado', 'teto'], ['escada'], ['pilar']];
 
 const classe = (p) => (p.o === 2 ? 'f' : TIPO[p.k]);
+export const classeDe = (k) => TIPO[k], AGUENTA = MAX;
 const vaga = (c, i, j, n, d = 0) => (c === 'w' || c === 'v' ? `${c}${i},${j},${n},${d}` : `${c}${i},${j},${n}`);
 const altura = (p) => { const c = classe(p); return c === 'f' || c === 'r' || c === 'v' ? 1 : ALT[p.k]; };
 const vagas = (p) => Array.from({ length: altura(p) }, (_, e) => vaga(classe(p), p.i, p.j, p.n + e, p.d));
@@ -85,7 +86,7 @@ export class Casa {
     this.obra.cancel(true);
     this.solta = false; // o ímã sempre começa ligado
     if (t) this.t = t;
-    else if (!this.t || !this.g.inv.has(custo(k, this.t))) this.t = [...ORDEM].reverse().find((m) => this.g.inv.has(custo(k, m))) || this.t || 'palha';
+    else if (!this.t || !this.tem(custo(k, this.t))) this.t = [...ORDEM].reverse().find((m) => this.tem(custo(k, m))) || this.t || 'palha';
     this.k = k;
     this.obra.mode = { ...NADA, k, rot: 0, alt: 0, o: 0, ok: false, why: null, tool: null, m: [] };
     this.mt = 0;
@@ -561,9 +562,30 @@ export class Casa {
     const i = c === 'r' || c === 's' ? 2 : 0, a = p.cx[0].u[i], e = q.cx[0].u[i];
     return c === 'f' || c === 'p' || Math.abs(a[0] * e[0] + a[1] * e[1] + a[2] * e[2]) > 0.94;
   }
+  // ---- Material: o da mochila e o das caixas em volta de quem constrói ----
+  caixas() {
+    const g = this.g, p = g.player.ctrl.pos;
+    if (this.cxT !== g.t) {
+      this.cxT = g.t;
+      this.cxL = this.obra.list.filter((b) => b.inv && !b.leva && Math.hypot(b.x - p.x, b.z - p.z) < 12 && Math.abs(b.y - p.y) < 6);
+    }
+    return this.cxL;
+  }
+  conta(id) {
+    return this.caixas().reduce((a, b) => a + b.inv.count(id), Math.floor(this.g.inv.count(id)));
+  }
+  tem(need) {
+    return need.every(([id, n]) => this.conta(id) >= n);
+  }
+  gasta(need) {
+    for (let [id, n] of need) for (const v of [this.g.inv, ...this.caixas().map((b) => b.inv)]) {
+      const k = Math.min(n, Math.floor(v.count(id)));
+      if (k > 0) v.take(id, k), n -= k;
+    }
+  }
   falta(need) {
-    const L = need.map(([id, n]) => [id, n - Math.floor(this.g.inv.count(id))]).filter(([, n]) => n > 0);
-    return L.length ? `Falta ${L.map(([id, n]) => `${n} ${ITEMS[id.split('|')[0]].name.toLowerCase()}`).join(' e ')}` : null;
+    const L = need.map(([id, n]) => [id, n - this.conta(id)]).filter(([, n]) => n > 0);
+    return L.length ? `Falta${L[0][1] > 1 ? 'm' : ''} ${L.map(([id, n]) => `${n} ${plural(ITEMS[id.split('|')[0]].name.toLowerCase(), n)}`).join(' e ')}` : null;
   }
   // Móveis no lugar da peça; com o encaixe ligado, também árvores, rochas e ruínas. A peça solta pode abraçar um tronco ou uma pedra
   obstaculo(b, p) {
@@ -872,14 +894,14 @@ export class Casa {
       faceYaw: Math.atan2(W.x - c.x, W.z - c.z), aimY: clamp(W.y - c.y, 0.3, 2.1),
       hit: () => {
         const need = custo(p.k, p.t);
-        if (!g.inv.has(need) || (!nova && !this.bases.includes(b))) return;
-        for (const [id, n] of need) g.inv.take(id, n);
+        if (!this.tem(need) || (!nova && !this.bases.includes(b))) return;
+        this.gasta(need);
         const B = nova ? this.base(...base) : b, q = this.poe(B, p, true);
         this.muda(B);
         this.empurra(q);
         // A próxima parede volta a ficar de frente para quem olha
         if (!nova && 'wv'.includes(classe(p))) m.rot -= m.rot & 1;
-        for (let i = 0; i < 4; i++) g.parts.dust(q.w.x + rnd(-0.9, 0.9), q.w.y - 0.3 + rnd(-0.4, 0.4), q.w.z + rnd(-0.9, 0.9), COR[p.t], 0.7);
+        this.poeira(q, 4);
         g.stats.built++;
         bus.emit('built', { x: q.w.x, y: q.w.y, z: q.w.z, k: p.k, mat: p.t });
         this.mt = 0;
@@ -901,8 +923,8 @@ export class Casa {
           bus.emit('dismantle', p.w);
           this.tira(p, 0.6);
         } else {
-          if (!g.inv.has(a.need)) return;
-          for (const [id, n] of a.need) g.inv.take(id, n);
+          if (!this.tem(a.need)) return;
+          this.gasta(a.need);
           if (a.reforco) this.reforca(p, t);
           else p.hp = MATS[p.t].hp;
           bus.emit('repair', p.w);
@@ -911,6 +933,9 @@ export class Casa {
         m.alvo = null;
       },
     });
+  }
+  poeira(q, n) {
+    for (let i = 0; i < n; i++) this.g.parts.dust(q.w.x + rnd(-0.9, 0.9), q.w.y - 0.3 + rnd(-0.4, 0.4), q.w.z + rnd(-0.9, 0.9), COR[q.t], 0.7);
   }
   // Troca o material sem sair do lugar; metade do antigo volta
   reforca(p, t) {
@@ -959,6 +984,11 @@ export class Casa {
     b.inv = b.M.clone().invert();
     this.bases.push(b);
     return b;
+  }
+  // Peça de mentira numa malha que não existe: só para conferir uma planta antes de erguer
+  ensaia(b, p) {
+    for (const v of vagas(p)) b.S.set(v, p);
+    b.L.add(p);
   }
   poe(b, o, novo) {
     const p = { id: 'P' + ++this.pid, b, k: o.k, t: o.t, i: o.i, j: o.j, n: o.n, d: o.d || 0, q: (o.q || 0) & 3, o: o.o || 0, hp: o.hp ?? MATS[o.t].hp, a: o.a || 0 };
@@ -1191,8 +1221,12 @@ export class Casa {
   degraus(b) {
     const o = [], w = this.g.world, ph = this.g.phys;
     let sig = '';
-    for (const p of b.L) {
-      if (p.k !== 'porta' || p.o || p.novo) continue;
+    // Entrada de varanda, sem porta, ganha degraus do mesmo jeito enquanto o piso dela existir
+    const E = (b.en || []).map(([i, j, n, d]) => {
+      const f = lados(i, j, d).map(([x, z]) => b.S.get(vaga('f', x, z, n))).find((q) => q && !q.novo);
+      return f && !b.S.has(vaga('w', i, j, n, d)) && { i, j, n, d, t: f.t, dono: f };
+    }).filter(Boolean);
+    for (const p of [...[...b.L].filter((q) => q.k === 'porta' && !q.o && !q.novo), ...E]) {
       lados(p.i, p.j, p.d).forEach(([i, j], s) => {
         if ([0, -1].some((n) => b.S.has(vaga('f', i, j, p.n + n)) || b.S.has(vaga('s', i, j, p.n + n)))) return;
         // Para fora: da borda para dentro da célula sem piso
@@ -1204,7 +1238,7 @@ export class Casa {
         if (!m || alto > 0.36) return;
         for (let k = 1; k <= m; k++) {
           const d = 0.10 + (k - 0.5) * 0.3;
-          o.push({ k: 'degrau', t: p.t, p, M: new Matrix4().makeRotationY(p.d ? Math.PI / 2 : 0).setPosition(cx + nx * d, y - k * alto, cz + nz * d) });
+          o.push({ k: 'degrau', t: p.t, p: p.dono || p, M: new Matrix4().makeRotationY(p.d ? Math.PI / 2 : 0).setPosition(cx + nx * d, y - k * alto, cz + nz * d) });
         }
       });
     }
@@ -1368,6 +1402,7 @@ export class Casa {
   }
   update(dt, hours) {
     const g = this.g, W = g.weather;
+    const prontas = this.nasce.filter((q) => q.fim).length, cheio = prontas > 9, mudou = new Set();
     for (let i = this.nasce.length - 1; i >= 0; i--) {
       const q = this.nasce[i];
       q.t += dt * 4;
@@ -1375,13 +1410,19 @@ export class Casa {
         this.cresce(q.p, q.t);
         continue;
       }
+      // Na obra rápida as peças prontas esperam as próximas, para o bloco não ser refeito a cada uma
+      if (q.p.b.obra?.anda && !cheio) {
+        if (!q.fim) q.fim = 1, this.cresce(q.p, 1);
+        continue;
+      }
       // Pronta: passa a fazer parte do bloco, sem piscar entre um desenho e outro
       this.nasce.splice(i, 1);
       uncast(q.m);
       g.scene.remove(q.m);
       q.p.novo = null;
-      this.muda(q.p.b, true);
+      mudou.add(q.p.b);
     }
+    for (const b of mudou) if (this.bases.includes(b)) this.muda(b, true);
     for (const o of this.fila) {
       this.desenha(o);
       break;
@@ -1503,6 +1544,8 @@ export class Casa {
 
   // ---- Persistência ----
   apaga(b) {
+    b.obra = null;
+    this.obra.rapida.fantasma(b);
     for (const p of [...b.L]) this.some(p);
     for (const k of b.B.keys()) this.saiDoBloco(b, k);
     b.B.clear();
@@ -1513,7 +1556,7 @@ export class Casa {
   }
   save() {
     const r = (v) => +v.toFixed(3);
-    return this.bases.map((b) => [r(b.x), r(b.y), r(b.z), r(b.yaw), [...b.L].map((p) => [p.k, p.t, p.i, p.j, p.n, p.d, p.q, p.o, Math.round(p.hp), p.a, ...(p.fx ? [p.fx] : [])]), ...(b.pe === 0 ? [0] : [])]);
+    return this.bases.map((b) => [r(b.x), r(b.y), r(b.z), r(b.yaw), [...b.L].map((p) => [p.k, p.t, p.i, p.j, p.n, p.d, p.q, p.o, Math.round(p.hp), p.a, ...(p.fx ? [p.fx] : [])]), ...(b.obra || b.en?.length ? [b.pe, this.obra.rapida.save(b)] : b.pe === 0 ? [0] : [])]);
   }
   load(d) {
     for (const b of [...this.bases]) this.apaga(b);
@@ -1526,6 +1569,7 @@ export class Casa {
         const [k, t, i, j, n, e, g, o, hp, a] = q, p = { k, t, i, j, n, d: e ? 1 : 0, q: g & 3, o: POSES[k]?.[o] && k !== 'pilar' ? o : 0, hp: clamp(hp, 1, MATS[t].hp), a: Math.sign(a || 0), fx: Number.isInteger(q[10]) ? q[10] : 0 };
         if (!vagas(p).some((v) => b.S.has(v))) this.poe(b, p);
       }
+      if (s[6]) this.obra.rapida.load(b, s[6]);
     }
     // Só depois de todas no lugar: uma peça pode estar apoiada em outra que vem adiante
     const L = [...this.bases];

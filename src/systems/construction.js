@@ -8,6 +8,7 @@ import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
 import { buildGeo } from './build-models.js';
 import { BUILDS, CASA, ITEMS, RECIPES } from './items.js';
 import { Casa } from './house.js';
+import { PLANTAS, Rapida } from './house-plans.js';
 import { encaixa, muros, tampa } from './furniture.js';
 import { CRESCE } from './fire.js';
 import { prende, pecaDe, assenta } from './mount.js';
@@ -40,6 +41,13 @@ const inBox = (dx, dy, dz, yaw, hx, hz, h) => {
 const FUEL = ['madeira', 'galho', 'galhoG', 'carvao', 'casca', 'tabua', 'folhas', 'resina'], ESTOPA = ['resina', 'casca', 'fibra', 'folhas'];
 
 const FUMES = { ...FX.smoke, s0: 0.13, s1: 1.25, a: 0.13, life: 4.2, col: [0.22, 0.21, 0.21] }, STEAMY = { ...FX.smoke, s0: 0.2, s1: 1.7, a: 0.24, life: 4.2, col: [0.62, 0.62, 0.64] };
+// Peça desenhada em luz: a prévia do que se vai colocar e a marca do que falta
+const previa = (uniforms) => makeMat({
+  name: 'previa', transparent: true, depthWrite: true, unlit: true, side: DoubleSide, uniforms,
+  varyings: 'varying vec2 vUv;\nvarying vec4 vMat;\n', vpars: 'attribute vec4 aMat;', vert: 'vUv = uv; vMat = aMat; wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);',
+  fpars: 'uniform vec3 uGhost; uniform sampler2D uFA;',
+  frag: 'if (vMat.x < -0.5 && texture2D(uFA, vUv).a < 0.42) discard; float rm = pow(1.0 - abs(dot(ng, V)), 2.0), ln = 0.75 + 0.25 * sin(vWP.y * 60.0 - uTime * 5.0); s.emis = uGhost * (ambient(vec3(0.0, 1.0, 0.0)) * uAmbK * 1.1 + 0.03) * (0.6 + rm * 1.6) * ln; s.alpha = 0.40 + rm * 0.35;',
+});
 export class Construction {
   constructor(g) {
     this.g = g;
@@ -55,13 +63,12 @@ export class Construction {
       frag: 'float eb = texture2D(uNoise, vWP.xz * 1.7 + vec2(0.0, vWP.y * 2.1)).r; float ek = smoothstep(0.30, 0.02, vLy + (eb - 0.5) * 0.22); s.alb *= mix(1.0, 0.18, ek); s.emis += vec3(5.5, 1.25, 0.16) * ek * smoothstep(0.42, 0.75, eb + 0.12 * sin(uTime * 2.3 + vWP.x * 19.0)) * 1.6;',
     });
     this.ghostU = { uGhost: { value: new Vector3() }, uFA: vegU.uFA };
-    this.ghostMat = makeMat({
-      name: 'previa', transparent: true, depthWrite: true, unlit: true, side: DoubleSide, uniforms: this.ghostU,
-      varyings: 'varying vec2 vUv;\nvarying vec4 vMat;\n', vpars: 'attribute vec4 aMat;', vert: 'vUv = uv; vMat = aMat; wp = (M * vec4(pos, 1.0)).xyz; wn = nmul(M, nor);',
-      fpars: 'uniform vec3 uGhost; uniform sampler2D uFA;',
-      frag: 'if (vMat.x < -0.5 && texture2D(uFA, vUv).a < 0.42) discard; float rm = pow(1.0 - abs(dot(ng, V)), 2.0), ln = 0.75 + 0.25 * sin(vWP.y * 60.0 - uTime * 5.0); s.emis = uGhost * (ambient(vec3(0.0, 1.0, 0.0)) * uAmbK * 1.1 + 0.03) * (0.6 + rm * 1.6) * ln; s.alpha = 0.40 + rm * 0.35;',
-    });
+    this.ghostMat = previa(this.ghostU);
     this.casa = new Casa(g, this);
+    // Marca do que falta numa obra parada: a mesma luz da prévia, com cor própria
+    this.faltaU = { uGhost: { value: new Vector3() }, uFA: vegU.uFA };
+    this.faltaMat = previa(this.faltaU);
+    this.rapida = new Rapida(g, this);
     bus.on('treeFall', (e) => this.despenca((b) => b.em === 'a' + e.t));
     bus.on('rockBreak', (e) => this.despenca((b) => b.em === 'r' && Math.hypot(b.x - e.x, b.z - e.z) < 2.4));
   }
@@ -70,6 +77,7 @@ export class Construction {
   // leva: objeto que já existe e está mudando de lugar
   start(k, t, leva = null) {
     if (CASA[k]) return this.casa.start(k, t);
+    if (PLANTAS[k]) return this.rapida.start(k, t);
     this.cancel(true);
     const d = DEF[k];
     this.mode = { k, rot: 0, quarto: 0, ok: false, why: null, x: 0, y: 0, z: 0, yaw: 0, onde: null, V: null, M: new Matrix4(), T: new Matrix4(), m: [], leva };
@@ -89,6 +97,7 @@ export class Construction {
   rotate(s = 1) {
     const m = this.mode;
     if (m?.casa) return this.casa.gira(s);
+    if (m?.planta) return void (m.rot = (m.rot + s) & 3);
     if (m && !DEF[m.k].mural) m.onde ? (m.quarto = (m.quarto + s) & 3) : (m.rot += s * 0.2618), m.t = 0;
   }
   cancel(quiet) {
@@ -201,6 +210,7 @@ export class Construction {
   }
   preview(dt) {
     if (this.mode.casa) return this.casa.preview(dt);
+    if (this.mode.planta) return this.rapida.preview(dt);
     const m = this.mode;
     if (this.g.dead || this.g.player.ctrl.swim) return this.cancel();
     this.mira(m);
@@ -305,6 +315,7 @@ export class Construction {
   confirm() {
     const m = this.mode, g = this.g;
     if (m?.casa) return this.casa.confirm();
+    if (m?.planta) return this.rapida.confirm();
     if (!m || g.busy) return;
     this.mira(m);
     m.why = this.check(m);
@@ -496,6 +507,7 @@ export class Construction {
   provide(p, add) {
     const g = this.g, h = g.held, ham = h?.tool?.kind === 'hammer', s = g.inv.held;
     this.casa.provide(p, add);
+    this.rapida.provide(p, add);
     this.ofereceMural(p, add);
     for (const b of this.list) {
       const dx = b.x - p.x, dz = b.z - p.z;
@@ -644,6 +656,7 @@ export class Construction {
       // Encostar no fogo queima
       if (!f.inner && b.k === 'fogueira' && D < 0.42 && Math.abs(p.y - b.y) < 0.6 && !g.dead) g.surv.tick('burn', dt, 0.6, () => g.surv.damage(4, 'fogo'));
     }
+    this.rapida.update(dt);
     this.casa.update(dt, hours);
   }
   refreshCover() {

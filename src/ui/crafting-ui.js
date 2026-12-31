@@ -1,6 +1,7 @@
 // Criação e construção: lista filtrável, materiais disponíveis e motivo claro quando falta algo.
 import { RECIPES, BUILDS, CASA, MATS, ITEMS, STATION } from '../systems/items.js';
 import { FAMILIA, ORDEM } from '../systems/house.js';
+import { PLANTAS, soma } from '../systems/house-plans.js';
 import { bus } from '../utils/events.js';
 import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { ico } from './icons.js';
@@ -52,10 +53,10 @@ class ListUI {
       el('div', 'cab', `<div class="palco">${ico(id)}</div><div><h3>${esc(name)}</h3><p>${esc(desc)}</p></div>`, D).of = of;
     }
   }
-  mats(list, at) {
+  mats(list, at, conta = (sp) => this.g.inv.count(sp)) {
     const u = el('ul', 'precisa', '', at);
     for (const [sp, n] of list) {
-      const k = need(sp), h = this.g.inv.count(sp), li = el('li', h < n ? 'falta' : '', `<div class="casa">${ico(k.id)}</div><span>${esc(k.n)}</span><b>${Math.floor(h)} de ${n}</b>`, u);
+      const k = need(sp), h = conta(sp), li = el('li', h < n ? 'falta' : '', `<div class="casa">${ico(k.id)}</div><span>${esc(k.n)}</span><b>${Math.floor(h)} de ${n}</b>`, u);
       li.setAttribute('aria-label', `${k.n}: tem ${h}, precisa de ${n}`);
     }
   }
@@ -150,25 +151,30 @@ export class CraftUI extends ListUI {
   }
 }
 
+// Três jeitos de construir: peça por peça, a casa inteira de uma vez, e os objetos do acampamento
+const MODOS = ['Livre', 'Rápida', 'Acampamento'];
 export class BuildUI extends ListUI {
   mount(at, head) {
     this.cat = null;
-    this.base(at, head, 'Construir', ['Casa', 'Acampamento']);
-    if (this.cur && !this.cur.casa) $$('button', at)[1].click();
+    this.base(at, head, 'Construir', MODOS);
+    if (this.cur && !this.cur.casa) $$('.fichas button', at)[this.cur.planta ? 1 : 2].click();
     this.draw();
     this.enter();
   }
   // Material da casa: o último usado, ou o melhor que dá para pagar
   get mat() {
     const C = this.g.build.casa;
-    return (this.t ??= C.t || [...ORDEM].reverse().find((t) => this.g.inv.has(CASA.parede.need[t])) || 'palha');
+    return (this.t ??= C.t || [...ORDEM].reverse().find((t) => C.tem(CASA.parede.need[t])) || 'palha');
   }
   draw() {
-    const g = this.g, casa = this.cat !== 'Acampamento', t = this.mat, L = casa ? FAMILIA.flat().map((k) => ({ casa: 1, id: k, name: CASA[k].name, desc: CASA[k].desc, need: CASA[k].need[t] })) : Object.values(BUILDS);
+    const g = this.g, C = g.build.casa, modo = this.cat || MODOS[0], t = this.mat;
+    const L = modo === 'Livre' ? FAMILIA.flat().map((k) => ({ casa: 1, id: k, name: CASA[k].name, desc: CASA[k].desc, need: CASA[k].need[t] }))
+      : modo === 'Rápida' ? Object.values(PLANTAS).map((P) => ({ planta: P, id: P.id, name: P.name, desc: P.desc, need: soma(P.L, t) })) : Object.values(BUILDS);
+    const pode = (b) => (b.planta ? C.tem(b.need) : b.casa ? C.tem(b.need) : g.inv.has(b.need));
     this.cur = L.find((b) => b.id === this.cur?.id) || L[0];
     this.l.innerHTML = '';
     for (const b of L) {
-      const ok = g.inv.has(b.need), e = el('button', ok ? '' : 'nao', `${ico('b_' + b.id)}<span>${esc(b.name)}</span>${ok ? glyph('sim', 'pronto') : ''}`, this.l);
+      const ok = pode(b), e = el('button', ok ? '' : 'nao', `${ico((b.planta ? 'r_' : 'b_') + b.id)}<span>${esc(b.name)}</span>${ok ? glyph('sim', 'pronto') : ''}`, this.l);
       e.setAttribute('aria-label', `${b.name}${ok ? ', dá para construir' : ', faltam materiais'}`);
       e.classList.toggle('on', b === this.cur);
       e.onclick = () => {
@@ -177,23 +183,26 @@ export class BuildUI extends ListUI {
         this.draw();
       };
     }
-    const D = this.det, b = this.cur, ok = g.inv.has(b.need);
-    this.top(b.id, 'b_' + b.id, b.name, b.desc);
-    if (casa) this.escolha(D, b);
-    this.mats(b.need, D);
+    const D = this.det, b = this.cur, P = b.planta, n = P ? g.build.rapida.alcance(P.L, t) : 0, ok = P ? n > 0 : pode(b);
+    this.top(b.id, (P ? 'r_' : 'b_') + b.id, b.name, b.desc);
+    if (b.casa || P) this.escolha(D, (m) => (P ? g.build.rapida.alcance(P.L, m) > 0 : C.tem(CASA[b.id].need[m])));
+    this.mats(b.need, D, b.casa || P ? (sp) => C.conta(sp) : undefined);
+    // Casa inteira pode começar com o que houver: o resto fica marcado no lugar
+    if (P) el('p', 'fraco', n >= P.L.length ? `${P.L.length} peças. Você tem tudo.` : `${P.L.length} peças. ${n ? `Agora dá para erguer ${n}; o resto fica marcado no terreno até você trazer mais.` : 'Ainda não dá para erguer a primeira.'}`, D);
+    if (b.casa || P) el('p', 'fraco', 'Vale o material da mochila e o das caixas por perto.', D);
     const k = el('button', 'btn larga forte', `${glyph('construir')}<span>${ok ? 'Escolher o lugar' : 'Faltam materiais'}</span>`, D);
     k.style.marginTop = 'auto';
     k.disabled = !ok || g.player.ctrl.swim;
     k.onclick = () => {
       this.ui.close();
-      g.build.start(b.id, casa ? this.mat : undefined);
+      g.build.start(b.id, b.casa || P ? t : undefined);
     };
   }
   // Os cinco materiais, com a resistência de cada um
-  escolha(D, b) {
+  escolha(D, tem) {
     const f = el('div', 'escolhe', '', D), M = MATS[this.mat], max = MATS.ferro.hp;
     for (const t of ORDEM) {
-      const e = el('button', (t === this.mat ? 'on' : '') + (this.g.inv.has(CASA[b.id].need[t]) ? '' : ' nao'), `${ico(MATS[t].item)}<span>${MATS[t].name}</span>`, f);
+      const e = el('button', (t === this.mat ? 'on' : '') + (tem(t) ? '' : ' nao'), `${ico(MATS[t].item)}<span>${MATS[t].name}</span>`, f);
       e.setAttribute('aria-label', `${MATS[t].name}, resistência ${MATS[t].hp}`);
       e.onclick = () => {
         this.t = t;

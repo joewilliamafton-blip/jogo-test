@@ -62,7 +62,7 @@ export class BuildBar {
     FERR.forEach(([k], i) => cls(this.q[i], 'sel', m.tool === k));
     ORDEM.forEach((t, i) => {
       cls(this.m[i], 'sel', t === C.t && m.tool !== 'desmonta');
-      cls(this.m[i], 'nao', !m.tool && !v.has(custo(C.peca, t)));
+      cls(this.m[i], 'nao', !m.tool && !C.tem(custo(C.peca, t)));
     });
     // Nome, posição e custo
     const N = (k, t) => `${k === 'viga' ? 'Viga' : CASA[k].name} ${MATS[t].de}`;
@@ -70,11 +70,11 @@ export class BuildBar {
     const cm = m.livre ? Math.round(m.alt * 100) : 0;
     txt(this.pose, m.tool ? (a && m.tool === 'desmonta' ? 'Volta parte do material' : '') : [C.pose(), cm && `${cm > 0 ? '+' : '−'}${Math.abs(cm)} cm`].filter(Boolean).join(', '));
     sty(this.pose, 'display', this.pose.textContent ? '' : 'none');
-    const L = this.need(m, C), key = L ? L.map(([id, n]) => `${id}${Math.floor(v.count(id))}/${n}`).join() : '';
+    const L = this.need(m, C), key = L ? L.map(([id, n]) => `${id}${C.conta(id)}/${n}`).join() : '';
     if (this.ck === key) return;
     this.ck = key;
     this.custo.innerHTML = (L || []).map(([sp, n]) => {
-      const h = Math.floor(v.count(sp)), id = sp.split('|').find((q) => v.count(q)) || sp.split('|')[0];
+      const h = C.conta(sp), id = sp.split('|').find((q) => v.count(q)) || sp.split('|')[0];
       return `<span class="${h < n ? 'falta' : ''}" aria-label="${ITEMS[id].name}: tem ${h}, precisa de ${n}">${ico(id)}<b>${Math.min(h, 999)}/${n}</b></span>`;
     }).join('');
   }

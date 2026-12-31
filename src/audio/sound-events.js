@@ -216,12 +216,15 @@ export const SOUNDS = {
     if (e.prega) return void A.play('montar', at(e, 3.5, 60, { v: 0.6, rate: 1.35, wait: 0.4 }));
     // Peça de casa: duas marteladas no ritmo da mão, com o som do material
     if (e.mat) {
+      // Obra rápida: uma batida por peça, sem encobrir a seguinte
+      if (e.rapido) return void A.play({ pedra: 'caiPedra', ferro: 'chapa' }[e.mat] || 'martelo', at(e, 4, 110, { v: 0.62, cd: 0.1, wait: 0.3 }));
       A.play('montar', at(e, 5, 110, { pri: 2, wait: 0.4, v: 0.8, rate: { palha: 1.25, bambu: 1.12, pedra: 0.82, ferro: 0.92 }[e.mat] || 1 }));
       return void A.play({ pedra: 'caiPedra', ferro: 'chapa' }[e.mat] || 'martelo', at(e, 4, 130, { v: 0.8, wait: 0.5 }));
     }
     A.play('montar', at(e, 5, 110, { pri: 2, wait: 0.4 }));
     if (!['fogueira', 'cama'].includes(e.k)) for (let i = 0; i < 3; i++) A.play('martelo', at(e, 4, 130, { delay: 0.35 + i * 0.24, v: 0.75, cd: 0, wait: 0.5 }));
   },
+  casaPronta: (e, A) => A.play('ui_criar', { bus: 'ui', wait: 0.4 }),
   porta: (e, A) => {
     A.play('dobradica', at(e, 2.4, 40, { v: 0.9, rate: e.mat === 'ferro' ? 0.8 : e.mat === 'palha' || e.mat === 'bambu' ? 1.3 : 1 }));
     A.play('trinco', at(e, 2, 34, { v: 0.8, delay: e.on ? 0 : 0.42 }));

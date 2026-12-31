@@ -296,7 +296,7 @@ export class Equipment {
 
   update(dt) {
     // Na obra a mão é do martelo; a tocha acesa continua iluminando
-    const g = this.g, inv = g.inv, s = g.build.mode?.casa && !this.lit ? inv.s.find((q) => q && ITEMS[q.id].tool?.kind === 'hammer') || null : inv.held, it = s && ITEMS[s.id];
+    const g = this.g, inv = g.inv, s = (g.build.mode?.casa || g.build.mode?.planta || (g.build.rapida.ativa && Math.hypot(g.player.ctrl.vel.x, g.player.ctrl.vel.z) < 0.4)) && !this.lit ? inv.s.find((q) => q && ITEMS[q.id].tool?.kind === 'hammer') || null : inv.held, it = s && ITEMS[s.id];
     // Troca de item visível
     const key = s ? s.id + (it.tool?.cap && s.w > 0 ? '+' : '') : '';
     if (this.sel !== key && !g.busy) {
