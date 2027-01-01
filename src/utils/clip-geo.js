@@ -184,3 +184,73 @@ export function trunkProfile(geo, h, n = 12) {
   }
   return r;
 }
+
+// Superfície da madeira em volta do eixo do tronco: para cada altura e direção, até onde vai a madeira ligada a ele
+// (casca, colarinho dos galhos e o começo de cada galho). Cada volta só é medida quando alguém encosta naquela altura
+const VOLTA = 0.06, RAIOS = 64, TAU = Math.PI * 2;
+export class Casca {
+  constructor(geo, perfil) {
+    this.geo = geo;
+    this.P = perfil;
+    this.L = new Map();
+    this.F = new Map(); // triângulos de madeira por faixa de altura
+    const P = geo.attributes.position.array, M = geo.attributes.aMat.array, ix = geo.index.array;
+    for (let t = 0; t < ix.length; t += 3) {
+      if (M[ix[t] * 4] < -0.5) continue;
+      const a = P[ix[t] * 3 + 1], b = P[ix[t + 1] * 3 + 1], c = P[ix[t + 2] * 3 + 1], e = Math.floor(Math.max(a, b, c) / VOLTA);
+      for (let f = Math.floor(Math.min(a, b, c) / VOLTA); f <= e; f++) (this.F.get(f) ?? this.F.set(f, []).get(f)).push(t);
+    }
+  }
+  centro(y) {
+    const P = this.P;
+    let i = 0;
+    while (i < P.length - 2 && P[i + 1].y < y) i++;
+    const a = P[i], b = P[i + 1] || a, f = Math.min(1, Math.max(0, (y - a.y) / Math.max(1e-3, b.y - a.y)));
+    return [a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f];
+  }
+  linha(i) {
+    let l = this.L.get(i);
+    if (l) return l;
+    const y = i * VOLTA, P = this.geo.attributes.position.array, N = this.geo.attributes.normal.array, ix = this.geo.index.array, [cx, cz] = this.centro(y), S = [];
+    for (const t of this.F.get(i) || []) {
+      const o = [];
+      let nx = 0, nz = 0;
+      for (let k = 0; k < 3; k++) {
+        const a = ix[t + k] * 3, b = ix[t + ((k + 1) % 3)] * 3, ya = P[a + 1], yb = P[b + 1];
+        nx += N[a];
+        nz += N[a + 2];
+        if (ya > y === yb > y) continue;
+        const f = (y - ya) / (yb - ya);
+        o.push(P[a] + (P[b] - P[a]) * f - cx, P[a + 2] + (P[b + 2] - P[a + 2]) * f - cz);
+      }
+      if (o.length === 4) S.push([...o, nx, nz]);
+    }
+    this.L.set(i, (l = new Float32Array(RAIOS + 1)));
+    for (let j = 0; j < RAIOS; j++) {
+      const a = (j / RAIOS) * TAU, dx = Math.sin(a), dz = Math.cos(a), E = [];
+      for (const [x0, z0, x1, z1, nx, nz] of S) {
+        const ex = x1 - x0, ez = z1 - z0, q = dx * ez - dz * ex;
+        if (Math.abs(q) < 1e-9) continue;
+        const u = (x0 * dz - z0 * dx) / q, r = (x0 * ez - z0 * ex) / q;
+        if (u >= -1e-3 && u <= 1.001 && r > 0) E.push([r, nx * dx + nz * dz > 0 ? -1 : 1]);
+      }
+      E.sort((p, q) => p[0] - q[0]);
+      // Quantas madeiras envolvem o eixo; ao sair da última acaba o tronco, a não ser que outra comece ali mesmo
+      let c = E.reduce((n, e) => n - e[1], 0), R = 0;
+      for (let q = 0; q < E.length; q++) {
+        c += E[q][1];
+        if (E[q][1] > 0) continue;
+        if (c <= 0 || q === E.length - 1) R = E[q][0];
+        if (c <= 0 && !(E[q + 1]?.[0] < R + 0.04)) break;
+      }
+      l[j] = R;
+    }
+    l[RAIOS] = l[0];
+    return l;
+  }
+  // Do eixo até a madeira na direção a (seno em x, cosseno em z) e na altura y
+  raio(a, y) {
+    const f = y / VOLTA, i = Math.floor(f), u = f - i, g = ((((a / TAU) % 1) + 1) % 1) * RAIOS, j = Math.min(RAIOS - 1, Math.floor(g)), w = g - j, A = this.linha(i), B = this.linha(i + 1);
+    return (A[j] * (1 - w) + A[j + 1] * w) * (1 - u) + (B[j] * (1 - w) + B[j + 1] * w) * u;
+  }
+}

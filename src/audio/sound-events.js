@@ -164,8 +164,23 @@ export const SOUNDS = {
   },
   climb: (e, A) => {
     A.play('escalar', me(A, 1.1, { v: 1 }));
-    A.play('esforco', me(A, 1.5, { v: 0.9, delay: 0.12 }));
+    if (!e.leve) A.play('esforco', me(A, 1.5, { v: 0.9, delay: 0.12 }));
   },
+  trepa: (e, A) => {
+    A.play('escalar', me(A, 1.2, { v: 0.9 }));
+    A.play('roupa', me(A, 0.8, { v: 1.2 }));
+  },
+  // Cada vez que uma mão agarra de novo: casca no tronco, madeira na escada, corda que range na de corda
+  agarra: (e, A) => {
+    if (e.k === 'tronco') {
+      A.play('casca', me(A, 1.4, { v: 0.42, rate: 0.8, dr: 0.12 }));
+      if (Math.random() < 0.3 && !e.desce) A.play('esforco', me(A, 1.5, { v: 0.45, cd: 1.6 }));
+    } else {
+      A.play('passo_madeira', me(A, 0.6, { v: e.k === 'corda' ? 0.5 : 0.8, rate: 1.25, dr: 0.09 }));
+      if (e.k === 'corda' && Math.random() < 0.5) A.play('puxa', me(A, 1.4, { v: 0.3, rate: 0.6 }));
+    }
+  },
+  raspa: (e, A) => A.play('rolar', me(A, 0.8, { v: 0.6, rate: 1.3, cd: 0.14 })),
   dodge: (e, A) => {
     A.play('rolar', me(A, 0.4));
     A.play('vento1', me(A, 1, { v: 0.8 }));
@@ -452,7 +467,7 @@ export const SOUNDS = {
   ui: (e, A) => A.play('ui_' + e.k, { bus: 'ui', dr: 0.02 }),
 };
 // Eventos que não têm som de propósito: estado interno, texto na tela ou assunto da trilha
-export const SILENT = new Set(['acendeu', 'rompeu', 'watch', 'toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'filmAsk', 'filmDo', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
+export const SILENT = new Set(['trepaFim', 'acendeu', 'rompeu', 'watch', 'toast', 'scene', 'legend', 'open', 'progress', 'paused', 'wear', 'weather', 'view', 'unlock', 'stealth', 'species', 'slept', 'settings', 'region', 'place', 'loaded', 'inv', 'filmLine', 'filmAsk', 'filmDo', 'fact', 'edge', 'day', 'danger', 'cineSkip', 'swimStart', 'swimEnd', 'caveIn', 'caveOut', 'fishLost', 'step', 'land', 'animalStep']);
 
 export function wire(A) {
   for (const k in SOUNDS) bus.on(k, (e) => SOUNDS[k](e || {}, A));

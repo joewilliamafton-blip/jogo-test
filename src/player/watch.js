@@ -272,7 +272,7 @@ export class Watch {
   toggle() {
     if (this.on) return this.baixa();
     const g = this.g;
-    if (g.busy || g.sitting || g.player.ctrl.swim || g.player.ctrl.climb) return false;
+    if (g.busy || g.sitting || g.player.ctrl.swim || g.player.ctrl.climb || g.player.ctrl.trepa) return false;
     if (!g.act('relogio', { tag: 'watch', cancel: () => this.fim(), end: () => this.fim() })) return false;
     this.on = true;
     this.chk = 0;

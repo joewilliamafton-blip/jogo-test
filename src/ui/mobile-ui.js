@@ -25,6 +25,7 @@ const GUIA = {
   ultraleve: { attack: ['acelerar', 'Mais motor'], block: ['freio', 'Menos motor e, no chão, frear'] },
   planador: { attack: ['correr', 'Correr e, no ar, mergulhar'], block: ['freio', 'Segurar e, no ar, ir devagar'], jump: ['pular', 'Saltar'] },
   mao: { block: ['caixa', 'Abrir a caçamba'], use: ['despejar', 'Despejar a carga'] },
+  trepa: { jump: ['pular', 'Pular para trás'], crouch: ['descer', 'Escorregar para baixo'], sprint: ['correr', 'Subir depressa'] },
 };
 const DEAD = 0.13;
 
@@ -342,7 +343,7 @@ export class Touch {
       this.fit();
     }
     if (touch) {
-      const D = g.veic.usa, V = D && GUIA[D.E.comando || (D.E.motor ? 'motor' : 'pe')];
+      const D = g.veic.usa, V = D ? GUIA[D.E.comando || (D.E.motor ? 'motor' : 'pe')] : c.trepa ? GUIA.trepa : null;
       if (this.dir !== V) {
         this.dir = V;
         for (const [a, , , , , l] of BT) this.b[a].setAttribute('aria-label', V?.[a]?.[1] || l);
@@ -350,7 +351,7 @@ export class Touch {
       cls(this.b.sprint, 'nada', !!g.veic.dono);
       cls(this.b.sprint, 'on', g.run);
       if (V) {
-        const S = D.S, on = { attack: D.E.vela && S.vela, use: D.E.motor ? S.farol : S.ancora, jump: D.e.mao };
+        const S = D?.S, on = D ? { attack: D.E.vela && S.vela, use: D.E.motor ? S.farol : S.ancora, jump: D.e.mao } : { crouch: c.trepa?.larga };
         for (const [a] of BT) {
           const b = V[a];
           sty(this.b[a], 'display', b ? '' : 'none');
@@ -382,9 +383,9 @@ export class Touch {
       }
     }
     // Avisos de interação
-    const D = g.veic.usa, a = D?.noAlto ? null : D ? { text: D.mao ? 'Soltar o carrinho' : D.descer || 'Descer', off: !!D.preso } : g.sitting ? { text: 'Levantar' } : g.busy || B ? null : g.inter.cur, b = D || g.sitting || g.busy || B ? null : g.inter.alt;
-    this.show(this.p1, a, D ? 'descer' : 'mao', touch);
-    this.show(this.p2, b, 'usar', touch);
+    const D = g.veic.usa, T = c.trepa, a = D?.noAlto ? null : T ? { text: 'Soltar' } : D ? { text: D.mao ? 'Soltar o carrinho' : D.descer || 'Descer', off: !!D.preso } : g.sitting ? { text: 'Levantar' } : g.busy || B ? null : g.inter.cur, b = T ? g.trepa.extra || (touch ? null : { text: 'W e S sobem e descem, A e D dão a volta, C escorrega', off: 1 }) : D || g.sitting || g.busy || B ? null : g.inter.alt;
+    this.show(this.p1, a, D ? 'descer' : T ? 'largar' : 'mao', touch);
+    this.show(this.p2, b, T && !b?.off ? 'mao' : 'usar', touch);
     if (B) {
       const K = B.casa && g.build.casa, sim = B.planta ? `Erguer aqui: ${B.planta.name.toLowerCase()}` : B.veic ? (B.de ? `Pôr aqui: ${B.veic.curto.toLowerCase()}` : `Montar aqui: ${B.veic.curto.toLowerCase()}`) : !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
       this.show(this.p1, { text: B.ok ? sim : B.why || 'Olhe para onde a peça vai', off: !B.ok }, 'construir', touch);

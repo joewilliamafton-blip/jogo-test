@@ -39,7 +39,7 @@ export class Interaction {
   }
   update(dt) {
     const g = this.g;
-    if (g.busy || g.player.ctrl.climb || g.dead || g.cine || g.veic?.usa) {
+    if (g.busy || g.player.ctrl.climb || g.player.ctrl.trepa || g.dead || g.cine || g.veic?.usa) {
       this.cur = this.alt = null;
       return;
     }

@@ -144,7 +144,7 @@ export class Combat {
   }
   block(on) {
     const g = this.g, c = g.player.ctrl;
-    if (on && !this.blocking && (!g.busy || g.busy === 'charge') && c.grounded && !(c.jumpBuf > 0) && !c.swim && !c.climb) {
+    if (on && !this.blocking && (!g.busy || g.busy === 'charge') && c.grounded && !(c.jumpBuf > 0) && !c.swim && !c.climb && !c.trepa) {
       this.blocking = true;
       this.holding = null;
       this.charging = false;
@@ -165,7 +165,7 @@ export class Combat {
   }
   dodge() {
     const g = this.g, c = g.player.ctrl;
-    if (!c.grounded || c.dash || c.stagger > 0 || c.climb || c.swim || (g.busy && g.busy !== 'block' && g.busy !== 'charge')) return;
+    if (!c.grounded || c.dash || c.stagger > 0 || c.climb || c.trepa || c.swim || (g.busy && g.busy !== 'block' && g.busy !== 'charge')) return;
     if (!g.surv.spend(COST.dodge, 8)) return;
     this.unblock();
     if (g.busy) g.stopAct();

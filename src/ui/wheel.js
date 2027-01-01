@@ -192,6 +192,7 @@ export class Wheel {
     const no = (t) => (bus.emit('toast', { t, k: 'warn' }), false);
     if (g.busy && g.busy !== 'block' && g.busy !== 'charge') return no('Espere terminar o que está fazendo.');
     if (kind === 'craft') {
+      if (c.trepa) return no('Suas mãos estão ocupadas. Desça primeiro.');
       if (c.swim || c.climb) return no('Saia da água para trabalhar com as mãos.');
       if (o.b) return o.ok ? g.build.start(o.b.id) : no(`Faltam materiais para: ${o.name}.`);
       const e = g.craft.craft(o.r);

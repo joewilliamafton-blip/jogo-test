@@ -19,6 +19,7 @@ import { Survival, COST } from './player/survival.js';
 import { Combat } from './player/combat.js';
 import { Archery } from './player/archery.js';
 import { Equipment } from './player/equipment.js';
+import { Trepa } from './player/trepa.js';
 import { Fogo } from './systems/fire.js';
 import { Inventory, HOT } from './systems/inventory.js';
 import { Drops } from './systems/drops.js';
@@ -106,12 +107,13 @@ export class Game {
     this.equip = new Equipment(this);
     this.fogo = new Fogo(this);
     this.vai = null; // caminhada automática até um alvo
+    this.trepa = new Trepa(this);
     this.inter = new Interaction(this);
     this.explore = new Explore(this);
     this.lights = new Lights(this);
     this.amb = new Ambience(this);
     this.veic = new Veiculos(this);
-    this.inter.register(this.veic, this.drops, this.bow, this.trees, this.res, this.farm, this.cava, this.build);
+    this.inter.register(this.veic, this.drops, this.bow, this.trees, this.trepa, this.res, this.farm, this.cava, this.build);
     // Cratera: ponto mais alto da lava
     let c = null;
     for (const p of this.water.lavaPts) if (!c || p.y > c.y) c = p;
@@ -375,8 +377,8 @@ export class Game {
       s.st = Math.max(0, s.st - COST.jump);
       s.lag = Math.max(s.lag, 0.8);
     });
-    this.on('climb', () => {
-      this.surv.spend(COST.climb, 0);
+    this.on('climb', (e) => {
+      this.surv.spend(e.leve ? 2 : COST.climb, 0);
       if (this.busy) this.stopAct();
     });
     this.on('splash', (e) => this.parts.splash(e.x, e.y, e.z, clamp(e.v / 7, 0.3, 1.6)));
@@ -471,6 +473,7 @@ export class Game {
     } else if (rel.on && (P.jump || P.dodge || P.interact || P.use || P.block || P.view || c.swim)) rel.baixa();
     if (this.veic.dono) return this.veic.controla(I, dt);
     if (this.veic.mao) return this.veic.leva.controla(I, dt);
+    if (c.trepa) return this.trepa.controla(I);
     const mx = I.move.x, my = I.move.y, m = Math.hypot(mx, my);
     if (this.sitting && (m > 0.4 || P.jump || P.interact)) {
       this.stand();
@@ -534,7 +537,7 @@ export class Game {
     this.combat.update(dt, !!H.attack);
     this.bow.update(dt, !!H.attack);
     if (this.vai?.faz) return; // o gesto decide para onde o corpo olha
-    if (cam.first && !this.busy && !c.climb && !this.sitting) c.face = c.swim && m < 0.1 ? null : cam.yaw + Math.PI;
+    if (cam.first && !this.busy && !c.climb && !c.trepa && !this.sitting) c.face = c.swim && m < 0.1 ? null : cam.yaw + Math.PI;
     else if (!cam.first && !this.busy && !this.sitting && c.face !== null) c.face = null;
   }
   select(i) {

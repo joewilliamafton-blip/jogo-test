@@ -4,7 +4,7 @@ import { RAPIER, GROUP, FREEZE } from '../physics/physics-world.js';
 import { SPECIES } from '../world/tree-models.js';
 import { vegMat } from '../world/veg-material.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
-import { clipTree, trunkProfile, sliceTrunk, across } from '../utils/clip-geo.js';
+import { clipTree, trunkProfile, sliceTrunk, across, Casca } from '../utils/clip-geo.js';
 import { CROWN, SHAKE, ITEMS } from './items.js';
 import { roll } from './inventory.js';
 import { bus } from '../utils/events.js';
@@ -174,6 +174,10 @@ export class Trees {
 
   profile(k) {
     return (this.prof ??= [])[k] ?? (this.prof[k] = trunkProfile(this.v.geo[k][0], SPECIES[k].h * 0.86));
+  }
+  // Superfície da madeira da espécie, com o relevo e a base dos galhos
+  casca(k) {
+    return ((this.cas ??= [])[k] ??= new Casca(this.v.geo[k][0], this.profile(k)));
   }
   // Colisores do tronco entre duas alturas (espaço local já escalado)
   trunkCols(k, sc, y0, y1, shift = 0, dens = 260) {

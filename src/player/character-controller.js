@@ -50,6 +50,7 @@ export class Controller {
     this.ground = null;
     this.fly = false;
     this.monta = null; // veículo que o jogador dirige
+    this.trepa = null; // tronco ou escada em que ele está agarrado
     this.conves = null; // barco em cujo convés ele pisa
     this.leva = { x: 0, z: 0 }; // embalo do convés, que continua valendo durante o pulo
     this.empurra = true;
@@ -77,7 +78,7 @@ export class Controller {
     this.yaw = this.yaw0 = this.viewYaw = yaw;
     this.off = 0;
     this.air = 0;
-    this.climb = this.dash = this.step = null;
+    this.climb = this.dash = this.step = this.trepa = null;
     this.rb.setTranslation({ x, y: y + this.h / 2, z }, true);
     this.ph.refresh();
     this.ph.stream(x, z);
@@ -133,7 +134,7 @@ export class Controller {
     if (this.grounded) this.vel.y = up;
     this.grounded = false;
     this.stagger = 0.35;
-    this.climb = null;
+    this.climb = this.trepa = null;
   }
 
   tryClimb() {
@@ -146,7 +147,8 @@ export class Controller {
       const h = ph.cast(p.x, p.y + y, p.z, dx, 0, dz, RAD + 0.55);
       if (h && h.ny < 0.55 && (!hit || h.d < hit.d)) hit = h;
     }
-    if (!hit || hit.info?.type === 'tree') return false;
+    if (hit?.info?.type === 'tree') return !this.swim && this.wish.m > 0.3 && hit.d < RAD + 0.5 && !!this.agarra?.(hit.info.i);
+    if (!hit) return false;
     const f = hit.d + 0.34, tx = p.x + dx * f, tz = p.z + dz * f, top = ph.cast(tx, p.y + 2.15, tz, 0, -1, 0, 1.85);
     if (!top || top.ny < 0.66) return false;
     const h = top.y - p.y;
@@ -180,6 +182,12 @@ export class Controller {
 
     // Dirigindo: quem manda na posição é o veículo
     if (this.monta) {
+      this.rb.setNextKinematicTranslation({ x: p.x, y: p.y + this.h / 2, z: p.z });
+      return;
+    }
+    // Agarrado num tronco ou numa escada
+    if (this.trepa) {
+      this.trepa.passo(dt);
       this.rb.setNextKinematicTranslation({ x: p.x, y: p.y + this.h / 2, z: p.z });
       return;
     }

@@ -799,9 +799,9 @@ export class Animator {
       }
       if (pk > 0 && PO?.hands) {
         // raiz: mãos no referencial dos pés, para alcançar mesa, cinto e volante sem depender do tronco
-        target(s > 0 ? PO.hands.L : PO.hands.R, A, PO.raiz ? _qI : _qc, PO.raiz ? _v0 : _o, _b, _q2);
+        target(s > 0 ? PO.hands.L : PO.hands.R, A, PO.raiz ? _qI : _qc, PO.raiz ? _v0 : _o, _b, _q2, PO.pega?.[s > 0 ? 'L' : 'R']?.go);
         if (PA?.hands) {
-          target(s > 0 ? PA.hands.L : PA.hands.R, A, PA.raiz ? _qI : _qc, PA.raiz ? _v0 : _o, _b2, _q4);
+          target(s > 0 ? PA.hands.L : PA.hands.R, A, PA.raiz ? _qI : _qc, PA.raiz ? _v0 : _o, _b2, _q4, PA.pega?.[s > 0 ? 'L' : 'R']?.go);
           _b.lerpVectors(_b2, _b, mk);
           _q2.copy(_q4.slerp(_q2, mk));
         }
@@ -920,7 +920,11 @@ export class Animator {
       if (ad !== null) want = lerp(want, ad, ka);
       const kf = 1 - Math.exp(-(C?.fast || ad !== null ? 34 : 16) * dt);
       A.fw += (want - A.fw) * kf;
-      A.gk += ((cabo ? 1 : 0) - A.gk) * kf;
+      // pega: a postura diz em volta de que cada mão fecha (tronco, degrau, corda)
+      const px = pk > 0.3 ? PO?.pega?.[s > 0 ? 'L' : 'R'] : null;
+      if (px) A.gx = px;
+      else if (cabo || A.gk < 0.05) A.gx = null;
+      A.gk += ((cabo || px ? 1 : 0) - A.gk) * kf;
       poseFingers(A, rig, clamp(A.fw));
       rig.fkFrom(A.h);
       // Eixo da ferramenta (mão direita) para a mão esquerda e para o item
@@ -982,13 +986,13 @@ export class Animator {
 }
 
 const HEAD_OFF = new Vector3(0, 1.665, 0.075);
-function target(H, A, q, o, P, Q) {
+function target(H, A, q, o, P, Q, go = A.go) {
   // Converte alvo do referencial do tronco para punho e orientação da mão
   _x.set(H[3], H[4], H[5]).applyQuaternion(q);
   _y.set(H[6], H[7], H[8]).applyQuaternion(q);
   basis(Q, _x, _y).multiply(A.rq);
   P.set(H[0], H[1], H[2]).applyQuaternion(q).add(o);
-  _y.copy(A.go).applyQuaternion(Q);
+  _y.copy(go).applyQuaternion(Q);
   P.sub(_y);
 }
 // Tornozelo a partir do contato do pé, rolando sobre calcanhar ou ponta

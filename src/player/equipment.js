@@ -90,7 +90,7 @@ export class Equipment {
   attack() {
     const g = this.g, c = g.player.ctrl, it = g.held, k = it?.tool?.kind;
     if (g.fish.state) return g.fish.primary();
-    if (c.swim || c.climb) return;
+    if (c.swim || c.climb || c.trepa) return;
     if (k === 'axe' || k === 'pick') {
       const t = this.target(k);
       if (t) return this.work(k, t);
@@ -136,7 +136,7 @@ export class Equipment {
   // Botão segurado enquanto outra ação terminava: começa a trabalhar assim que as mãos ficam livres
   keep() {
     const g = this.g, c = g.player.ctrl, k = g.held?.tool?.kind;
-    if (g.busy || g.combat.holding !== null || c.swim || c.climb || (k !== 'axe' && k !== 'pick')) return;
+    if (g.busy || g.combat.holding !== null || c.swim || c.climb || c.trepa || (k !== 'axe' && k !== 'pick')) return;
     const t = this.target(k);
     if (t) this.work(k, t);
   }

@@ -96,7 +96,8 @@ export class Player {
     const c = this.ctrl, cam = this.cam, an = this.anim;
     c.frame(alpha);
     this.g.veic?.segue(dt); // o carrinho vai para as mãos antes de o corpo ser posado
-    const showItem = this.item && !this.hideItem && !(an.clip && (an.clip.c.tool === 'hide')) && !c.climb && !(an.poseK > 0.5);
+    this.g.trepa?.frame(dt);
+    const showItem = this.item && !this.hideItem && !(an.clip && (an.clip.c.tool === 'hide')) && !c.climb && !c.trepa && !(an.poseK > 0.5);
     const bow = this.g.bow, arco = this.item?.carry === 'bow';
     if (bow) this.arq.pose(dt, bow.estado(arco && showItem));
     const V = c.monta ? this.g.veic : null, D = c.conves, K = this.dk;
