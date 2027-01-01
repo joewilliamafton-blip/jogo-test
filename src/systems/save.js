@@ -145,9 +145,10 @@ export function valid(d) {
 
 const r2 = (v) => +(+v).toFixed(2);
 export function collect(g) {
-  const c = g.player.ctrl, m = g.player.cam;
+  // Quem está agarrado num tronco ou numa escada volta de onde começou a subir
+  const c = g.player.ctrl, m = g.player.cam, o = g.trepa.salvo || c.pos;
   return {
-    v: VERSION, p: { x: r2(c.pos.x), y: r2(c.pos.y), z: r2(c.pos.z), yaw: r2(c.yaw), cy: r2(m.yaw), cp: r2(m.pitch), first: m.first ? 1 : 0, zoom: r2(m.zoom), cave: c.inCave ? 1 : 0, low: c.low ? 1 : 0 },
+    v: VERSION, p: { x: r2(o.x), y: r2(o.y), z: r2(o.z), yaw: r2(c.yaw), cy: r2(m.yaw), cp: r2(m.pitch), first: m.first ? 1 : 0, zoom: r2(m.zoom), cave: c.inCave ? 1 : 0, low: c.low ? 1 : 0 },
     t: +g.time.total.toFixed(4), s: g.surv.save(), inv: g.inv.save(), w: g.weather.save(), tr: g.trees.save(), mi: g.mining.save(), dr: g.drops.save(), fl: g.bow.save(), fa: g.farm.save(), cv: g.cava.save(), bu: g.build.save(), ve: g.veg.saveTaken(),
     ex: g.explore.save(), vc: g.veic.save(), st: g.story?.save(), wi: g.wild?.save?.(), po: g.pois?.save?.(), stats: g.stats, played: Math.round(g.played || 0), spawn: g.spawn, bed: g.bed || null,
   };
@@ -161,6 +162,7 @@ export function restore(g, d) {
   g.fish.stop(true);
   g.build.cancel(true);
   g.veic.larga();
+  g.trepa.larga();
   g.player.anim.setPose(null);
   g.free();
   const T = g.time, lost = [];
