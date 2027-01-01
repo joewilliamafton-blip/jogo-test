@@ -173,7 +173,7 @@ export class BuildUI extends ListUI {
       : modo === 'Rápida' ? casas.filter((P) => !P.arvore).map(inteira)
         : modo === 'Nas árvores' ? [...casas.filter((P) => P.arvore).map(inteira), ...Object.values(BUILDS).filter((b) => b.alto)]
           : Object.values(BUILDS).filter((b) => !b.alto && !b.veic === (modo !== 'Veículos'));
-    const pode = (b) => (b.planta ? C.tem(b.need) : b.casa ? C.tem(b.need) : g.inv.has(b.need));
+    const pode = (b) => (b.planta || b.casa || b.alto ? C.tem(b.need) : g.inv.has(b.need));
     this.cur = L.find((b) => b.id === this.cur?.id) || L[0];
     this.l.innerHTML = '';
     for (const b of L) {

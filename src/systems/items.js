@@ -69,6 +69,7 @@ add('ferramenta', [
   ['tocha', 'Tocha', 0.7, 5, 'Ilumina, aquece um pouco e afasta animais.', { tool: { kind: 'torch', dur: 420, dmg: 7, stam: 6, reach: 2.2, carry: 'raise' } }],
   ['isqueiro', 'Isqueiro', 0.05, 1, 'Veio na bagagem do voo. Acende na hora, até o gás acabar.', { tool: { kind: 'spark', dur: 60 }, max: 1, den: 1.2 }],
   ['pederneira', 'Pederneira', 0.15, 1, 'Pedra e aço que soltam faísca. Acende o fogo bem mais rápido que girar um graveto.', { tool: { kind: 'spark', dur: 90 }, max: 1, den: 3, snd: 'pedra' }],
+  ['lupa', 'Lupa', 0.3, 1, 'Junta a luz do sol num ponto e queima a isca. Não gasta nunca, mas só funciona de dia, com sol.', { tool: { kind: 'spark' }, max: 1, den: 2, snd: 'cristal' }],
   ['cuia', 'Cuia de coco', 0.3, 1, 'Guarda água para beber, regar ou ferver.', { tool: { kind: 'water', cap: 4, reach: 2.4, carry: 'cup' }, max: 1 }],
   ['cantil', 'Cantil de alumínio', 0.4, 1, 'Veio do avião. Leva bastante água.', { tool: { kind: 'water', cap: 8, reach: 2.4, carry: 'cup' }, max: 1 }],
 ]);
@@ -178,6 +179,7 @@ export const RECIPES = [
   R('martelo', 1, [['pedra', 1], ['galho', 1], ['corda', 1]], { g: 'Ferramentas' }),
   R('tocha', 1, [['galho', 1], ['fibra', 3], ['resina|casca', 1]], { g: 'Ferramentas' }),
   R('pederneira', 1, [['pedra', 2], ['sucata', 1], ['fibra', 1]], { g: 'Ferramentas' }),
+  R('lupa', 1, [['vidro', 1], ['galho', 1], ['fibra', 2]], { g: 'Ferramentas', st: 'bancada' }),
   R('galho', 4, [['madeira', 1]], { g: 'Materiais' }),
   R('adobe', 4, [['barro', 3], ['fibra|folhas', 2]], { g: 'Materiais' }),
   R('isca', 3, [['cogumelo|figo|carne|cactoF', 1]], { g: 'Pesca' }),

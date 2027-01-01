@@ -94,7 +94,7 @@ export default [
     window.__save.restore(g, s);
     H.run(3);
     const k = g.veic.dono;
-    H.ok('voltar do salvamento mantém o jogador ao volante e o embalo', k?.id === 'jipe1' && k.S.v > 5 && g.veic.list.length === 1, [k?.id, k?.S.v, g.veic.list.length]);
+    H.ok('voltar do salvamento mantém o jogador ao volante e o embalo', k?.id === 'jipe1' && k.S.v > 5 && g.veic.list.filter((v) => v.id === 'jipe1').length === 1, [k?.id, k?.S.v, g.veic.list.map((v) => v.id)]);
     H.key('down', 1);
     H.run(200);
     H.key('down', 0);

@@ -47,10 +47,17 @@ export class Fogo {
     const isca = ISCA.find((k) => g.inv.count(k)), i = S.findIndex((s) => s?.id === 'isqueiro');
     if (i >= 0 && (!b || isca)) return { j: 'isqueiro', i, isca: b ? isca : null };
     if (!isca) return { falta: 'Precisa de fibra, casca ou folhas secas para pegar fogo.' };
+    const lupa = g.inv.count('lupa') > 0;
+    if (lupa && this.sol()) return { j: 'lupa', isca };
     const p = S.findIndex((s) => s?.id === 'pederneira');
     if (p >= 0) return { j: 'pederneira', i: p, isca };
-    if (!g.inv.count('galho')) return { falta: 'Precisa de um galho para girar, de uma pederneira ou de um isqueiro.' };
+    if (!g.inv.count('galho')) return { falta: lupa ? 'A lupa precisa de sol forte, longe da sombra.' : 'Precisa de um galho para girar, de uma pederneira ou de um isqueiro.' };
     return { j: 'broca', isca };
+  }
+  // Sol bastante para a lupa: alto, sem nuvem fechada e fora da sombra
+  sol() {
+    const g = this.g;
+    return g.sky.sun.y > 0.22 && g.weather.s.over < 0.4 && g.weather.s.fog < 0.4 && g.weather.rain < 0.05 && !g.player.ctrl.inCave && g.shadeAt(g.player.ctrl.pos) < 0.6;
   }
   // b: fogueira, forno ou tocha fixa. Sem b, a tocha que está na mão
   acende(b = null) {
@@ -83,7 +90,8 @@ export class Fogo {
     else if (J.j === 'isqueiro') L.push({ clip: b ? (alto ? 'levaF' : 'isqueiro') : 'isqueiroT', aimY, k: [0, 1], maos: b ? { R: 'isqueiro' } : { L: 'isqueiro' }, chama: b ? 'R' : 'L', hit: () => this.pega() });
     else {
       // Trabalho no chão: a tocha fica deitada com a estopa junto da isca
-      if (J.j === 'broca') L.push({ clip: 'broca', loop: 3.1 * vento, k: [0, 0.74], fuma: 1, broca: 1 });
+      if (J.j === 'lupa') L.push({ clip: 'lente', k: [0, 0.74], maos: { R: 'lupa' }, fuma: 1, sol: 1 });
+      else if (J.j === 'broca') L.push({ clip: 'broca', loop: 3.1 * vento, k: [0, 0.74], fuma: 1, broca: 1 });
       else for (let n = 2 + (Math.random() < 0.5 * vento ? 1 : 0), i = 0; i < n; i++) L.push({ clip: 'risca', k: [(i / n) * 0.7, ((i + 1) / n) * 0.7], maos: { L: 'silexF', R: 'eslabao' }, fuma: i / n, hit: () => this.faisca() });
       L.push({ clip: 'sopra', k: [0.74, 1], fuma: 1.4, brasa: 1, ini: () => this.gasta(), hit: () => bus.emit('sopra', this.P), end: () => !alto && this.pega() });
       if (alto) L.push({ clip: 'levaF', aimY, k: [1, 1], tufo: 1, hit: () => this.pega() });
@@ -210,7 +218,7 @@ export class Fogo {
       }
     }
     // Fumaça: primeiro um fio, depois mais grossa conforme a brasa se forma
-    const f = (s.fuma || 0) * (s.broca ? u * u : 1);
+    const f = (s.fuma || 0) * (s.broca || s.sol ? u * u : 1);
     if (f > 0.04 && Math.random() < dt * 26 * f) g.parts.spawn(P.x + rnd(-0.02, 0.02), P.y + 0.03, P.z + rnd(-0.02, 0.02), rnd(-0.05, 0.05), rnd(0.35, 0.6), rnd(-0.05, 0.05), FIO);
     if (s.brasa || (s.broca && u > 0.7)) {
       // Brasa: acende um pouco mais a cada sopro
@@ -218,6 +226,12 @@ export class Fogo {
       g.flames.put(P.x, P.y + 0.005, P.z, 0.05 + 0.10 * e, 0.03 + 0.12 * e * e, { k: 0.25 + 0.75 * e, seed: 0.3, wind: 0.2 });
       this.light = { x: P.x, y: P.y + 0.12, z: P.z, r: 5, c: [3.2 * e * n, 1 * e * n, 0.2 * e * n] };
       if (s.brasa && Math.random() < dt * 9 * u) g.parts.spawn(P.x, P.y + 0.04, P.z, rnd(-0.15, 0.15), rnd(0.4, 0.9), rnd(-0.15, 0.15), FX.ember);
+    }
+    // O ponto de sol na isca: branco, e cada vez mais firme
+    if (s.sol && w > 0.5) {
+      const e = clamp((w - 0.5) * 1.4) * (0.85 + 0.15 * Math.sin(g.t * 7));
+      g.flames.put(P.x, P.y + 0.012, P.z, 0.018 + 0.02 * u, 0.016 + 0.05 * u * u, { k: 0.5 + 0.5 * e, seed: 0.2, wind: 0.1 });
+      this.light = { x: P.x, y: P.y + 0.08, z: P.z, r: 1.6, c: [3 * e, 2.6 * e, 1.7 * e] };
     }
     // Chaminha do isqueiro, ou o tufo em brasa levado até a tocha
     const M = s.chama === 'L' ? an.itemL : an.itemM;

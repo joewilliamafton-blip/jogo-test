@@ -52,6 +52,16 @@ M.pederneira = () => {
   g.set(C.corda, L.ROPE, 1).tube([[0.004, -0.004, 0.014], [0.012, -0.045, 0.012], [0.036, -0.062, 0.016], [0.052, -0.050, 0.018]], 0.0024, 5, { cap0: true, cap1: true, vs: 30 });
   return g;
 };
+// Lupa: lente de vidro derretido num aro de galho verde, amarrada a um cabo
+M.lupa = () => {
+  const g = new Geo();
+  g.set(C.vidro, L.CRYSTAL, 0.06).push(0, 0.050, 0, Math.PI / 2, 0, 0).ball(0.040, 0.0065, 0.040, 22, 8, () => 1, { us: 0.4, vs: 0.2 }).pop();
+  g.set(C.galhoE, L.GRAIN, 0.8).tube(Array.from({ length: 21 }, (_, i) => [Math.sin((i / 20) * 2 * Math.PI) * 0.0425, 0.050 - Math.cos((i / 20) * 2 * Math.PI) * 0.0425, 0]), 0.0048, 7, { us: 1, vs: 8 });
+  g.tube([[0, 0.006, 0], [0.002, -0.04, 0.001], [-0.001, -0.095, 0]], (t) => 0.0068 + 0.0014 * t, 8, { us: 1, vs: 4, cap0: true, cap1: true });
+  g.set(C.corda, L.ROPE, 1);
+  for (let i = 0; i < 4; i++) g.push(0, 0.006 - i * 0.0052, 0).tube(Array.from({ length: 11 }, (_, k) => [Math.cos((k / 10) * 2 * Math.PI) * 0.0092, k * 0.0004, Math.sin((k / 10) * 2 * Math.PI) * 0.0092]), 0.0026, 5, { vs: 20 }).pop();
+  return g;
+};
 M.isqueiro = () => {
   const g = new Geo();
   g.set(C.laranja, L.PLASTIC, 0.35).push(0, -0.006, 0).box(0.024, 0.062, 0.0115, { bevel: 0.0045 }).pop();

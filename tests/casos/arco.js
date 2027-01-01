@@ -146,7 +146,8 @@ export default [
       const antes = new V3().setFromMatrixPosition(s.m.matrix), x0 = a.x, z0 = a.z;
       H.run(120);
       const agora = new V3().setFromMatrixPosition(s.m.matrix), anda = Math.hypot(a.x - x0, a.z - z0);
-      const perto = Math.hypot(agora.x - a.x, agora.z - a.z), corpo = a.D.len * a.scale + 0.6;
+      // A ponta é que está no corpo: a haste sobra para fora, do lado de onde o tiro veio
+      const e = s.m.matrix.elements, perto = Math.min(...[0, 0.2, 0.4, 0.6].map((k) => Math.hypot(e[12] + e[4] * k - a.x, e[14] + e[6] * k - a.z))), corpo = a.D.len * a.scale + 0.25;
       H.ok('e vai junto quando ele corre', anda > 1 && antes.distanceTo(agora) > 0.5 && perto < corpo && agora.y > a.y, [anda, perto, corpo].map((v) => +v.toFixed(2)));
     }
     // Veado: um tiro inteiro no peito basta
