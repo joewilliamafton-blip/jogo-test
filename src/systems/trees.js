@@ -91,6 +91,7 @@ export class Trees {
   chop(t, d, p, pow) {
     const g = this.g, v = this.v;
     if (v.tst[t] === 1 || v.tst[t] === 3) return 0;
+    g.alto?.avisa(t);
     const s = this.sp(t), h = this.hero(t), max = s.hp * v.ts[t];
     const a = Math.atan2(-d.x, -d.z), rec = this.hp.get(t) || [max, a, 0], dm = pow * rnd(0.9, 1.1);
     if (this.side(rec, a)) {

@@ -4,7 +4,7 @@ import { Mesh, Matrix4, Vector3, Quaternion } from 'three';
 import { RAPIER, GROUP } from '../physics/physics-world.js';
 import { ORDER } from '../render/order.js';
 import { cast, uncast, LAYER_REFL } from '../render/shadows.js';
-import { G, H, LAJE, SOBE, casaGeo, junta, lugar, arremates, solidos, variacao, POSE, ESTEIO } from './house-models.js';
+import { G, H, LAJE, SOBE, casaGeo, junta, lugar, arremates, solidos, variacao, POSE, ESTEIO, GONZO, FOLHA, VAOZINHO } from './house-models.js';
 import { caixas, encosta, carga } from './house-contact.js';
 import { CASA, MATS, ITEMS } from './items.js';
 import { bus } from '../utils/events.js';
@@ -12,12 +12,12 @@ import { clamp, damp, list, plural, rnd } from '../utils/math.js';
 
 const M = G / 2, BLOCO = G * 3, MAX = 420, PERNA = 3.2, ALCANCE = 3.6; // meia célula, lado do bloco de desenho, limite de peças, estaca mais comprida, células em volta da casa que seguem a malha dela
 export const ORDEM = Object.keys(MATS);
-const TIPO = { piso: 'f', teto: 'f', parede: 'w', janela: 'w', porta: 'w', mureta: 'w', empena: 'w', telhado: 'r', escada: 's', pilar: 'p', viga: 'v' };
+const TIPO = { piso: 'f', alcapao: 'f', teto: 'f', parede: 'w', janela: 'w', porta: 'w', mureta: 'w', empena: 'w', telhado: 'r', escada: 's', pilar: 'p', viga: 'v' };
 const ALT = { parede: 2, janela: 2, porta: 2, mureta: 1, empena: 1, escada: 2, pilar: 2 }; // altura em meios andares
 const LADO = [[0, -1], [-1, 0], [0, 1], [1, 0]]; // também é para onde sobe o telhado ou a escada de giro q
 const POSES = { parede: ['Em pé', 'De lado', 'Deitada'], janela: ['Em pé', 'De lado', 'Deitada'], pilar: ['Em pé', 'Deitado'] };
 // Peças que dividem o mesmo botão da barra
-export const FAMILIA = [['piso'], ['parede', 'janela', 'porta', 'mureta', 'empena'], ['telhado', 'teto'], ['escada'], ['pilar']];
+export const FAMILIA = [['piso', 'alcapao'], ['parede', 'janela', 'porta', 'mureta', 'empena'], ['telhado', 'teto'], ['escada'], ['pilar']];
 
 const classe = (p) => (p.o === 2 ? 'f' : TIPO[p.k]);
 export const classeDe = (k) => TIPO[k], AGUENTA = MAX;
@@ -209,7 +209,7 @@ export class Casa {
       return x;
     };
     m.alvo = null;
-    m.m = m.tool ? [] : [poe(casaGeo(this.peca, this.t)), ...(m.k === 'porta' ? [poe(casaGeo('folha', this.t))] : [])];
+    m.m = m.tool ? [] : [poe(casaGeo(this.peca, this.t)), ...(FOLHA[m.k] ? [poe(casaGeo(FOLHA[m.k], this.t))] : [])];
     this.poeM = poe;
   }
 
@@ -530,6 +530,13 @@ export class Casa {
     return r;
   }
 
+  // Casa na árvore: as células em volta do tronco se prendem direto nele, em cada andar. Tronco grosso passa pelo meio da célula 0,0
+  nucleo(b, p) {
+    if (!b.arv || p.n < 2 || p.k === 'teto' || classe(p) !== 'f') return 0;
+    const { i, j } = p;
+    return (b.ag ? Math.abs(i) + Math.abs(j) < 2 : (i === 0 || i === -1) && (j === 0 || j === -1)) && this.g.alto.segura(b, p.n) ? b.arv : 0;
+  }
+
   // ---- Conferência ----
   // Motivo para não caber, ou null
   confere(b, p) {
@@ -551,6 +558,7 @@ export class Casa {
       if (b.solta) b.pe = c === 'f' && y - R.a > 0.9 && [...p.viz].some((q) => carga(p.cx, q.cx) < 9) ? 0 : 1;
     }
     p.chao = this.firme(b, p);
+    p.fx = this.nucleo(b, p);
     let v = this.vao(b, p);
     if (v > MATS[p.t].vao && (p.fx = this.fixo(p))) v = 0;
     if (v === Infinity) return b.solta ? 'Sem apoio: encoste em alguma coisa' : c === 'f' ? 'Sem apoio: falta parede, pilar ou chão por perto' : 'Sem apoio embaixo';
@@ -600,7 +608,7 @@ export class Casa {
     let q = null;
     ph.rw.intersectionsWithShape(_v, _q, new RAPIER.Cuboid(hx, hy, hz), (k) => {
       const t = ph.info.get(k.handle);
-      if (!t || t.type === 'terrain' || t.type === 'plant' || t.type === 'stump' || t.type === 'root' || t.type === 'player' || t.p || (b.solta && !t.b)) return true;
+      if (!t || t.type === 'terrain' || t.type === 'plant' || t.type === 'stump' || t.type === 'root' || t.type === 'player' || t.p || (b.solta && !t.b) || (t.type === 'tree' && b.arv === t.i + 1 && c !== 'p')) return true;
       q = t;
       return false;
     }, undefined, GROUP.Q_SOLID);
@@ -843,7 +851,7 @@ export class Casa {
     U.set(...(m.ok ? [0.35, 2.2, 0.75] : [2.6, 0.35, 0.2])).multiplyScalar(1 + 1.3 * (m.pulso = Math.max(0, (m.pulso || 0) - dt * 4)));
     for (const x of m.m) x.visible = true;
     m.m[0].matrixWorld.copy(m.m[0].matrix.copy(m.V.M));
-    if (m.m[1]) m.m[1].matrixWorld.copy(m.m[1].matrix.copy(m.V.M).multiply(DOBRA));
+    if (m.m[1]) m.m[1].matrixWorld.copy(m.m[1].matrix.copy(m.V.M).multiply(GONZO[m.k]));
   }
   // Reforçar e desmontar: a peça para onde se olha acende
   mira(m) {
@@ -852,11 +860,11 @@ export class Casa {
     if (alvo !== m.alvo) {
       for (const x of m.m) g.scene.remove(x);
       m.alvo = alvo;
-      m.m = alvo ? [this.poeM(casaGeo(alvo.k, alvo.t)), ...(alvo.k === 'porta' ? [this.poeM(casaGeo('folha', alvo.t))] : [])] : [];
+      m.m = alvo ? [this.poeM(casaGeo(alvo.k, alvo.t)), ...(FOLHA[alvo.k] ? [this.poeM(casaGeo(FOLHA[alvo.k], alvo.t))] : [])] : [];
       m.m.forEach((x, i) => {
         x.visible = true;
         x.matrix.multiplyMatrices(alvo.b.M, alvo.ML);
-        if (i) x.matrix.multiply(DOBRA).multiply(_a.makeRotationY(alvo.ang || 0));
+        if (i) x.matrix.multiply(GONZO[alvo.k]).multiply(girada(alvo, alvo.ang || 0));
         // Um fio maior que a peça, para a luz não brigar com ela
         x.matrix.multiply(_a.makeTranslation(0, i ? 1 : 1.1, 0)).scale(_s.set(1.012, 1.012, i || TIPO[alvo.k] === 'w' ? 1.25 : 1.012)).multiply(_a.makeTranslation(0, i ? -1 : -1.1, 0));
         x.matrixWorld.copy(x.matrix);
@@ -1006,7 +1014,7 @@ export class Casa {
     this.n++;
     if (classe(p) === 'f' && p.n < 2 && p.w.y - this.g.world.heightAt(p.w.x, p.w.z) < 1.6) this.g.trees.enterra(_v.set(p.i * G, 0, p.j * G).applyMatrix4(b.M).x, _v.z, M * 1.2);
     this.colide(p);
-    if (p.k === 'porta' && !p.o) this.folha(p);
+    if (FOLHA[p.k] && !p.o) this.folha(p);
     if (novo) {
       const m = new Mesh(casaGeo(p.k, p.t, 0, variacao(p)), this.g.itemMat);
       m.matrixAutoUpdate = false;
@@ -1062,6 +1070,7 @@ export class Casa {
     }
     p.novo = null;
     this.obra.despenca((o) => o.peca === p);
+    g.alto?.perdeu(p);
     // O que estava em cima do piso não fica flutuando
     if (classe(p) === 'f') for (const o of [...this.obra.list]) if (!o.fixed && !o.em) {
       _w.set(o.x, o.y, o.z).applyMatrix4(b.inv);
@@ -1086,25 +1095,26 @@ export class Casa {
   folha(p) {
     const g = this.g;
     if (!p.f) {
-      p.f = new Mesh(casaGeo('folha', p.t), g.itemMat);
+      p.f = new Mesh(casaGeo(FOLHA[p.k], p.t), g.itemMat);
       p.f.matrixAutoUpdate = false;
       cast(p.f, true, false);
       p.f.layers.enable(LAYER_REFL);
       g.scene.add(p.f);
       this.portas.add(p);
       p.ang = p.a * ABRE;
-      _v.set(0, 1, 0).applyMatrix4(p.ML).applyMatrix4(p.b.M);
-      p.pw = _v.clone();
-    } else p.f.geometry = casaGeo('folha', p.t);
+      p.k === 'porta' ? _v.set(0, 1, 0) : _v.set((VAOZINHO[0] + VAOZINHO[1]) / 2, 0, (VAOZINHO[2] + VAOZINHO[3]) / 2);
+      p.pw = _v.applyMatrix4(p.ML).applyMatrix4(p.b.M).clone();
+    } else p.f.geometry = casaGeo(FOLHA[p.k], p.t);
     this.poeFolha(p);
     this.tranca(p);
   }
   poeFolha(p) {
-    p.f.matrix.multiplyMatrices(p.b.M, p.ML).multiply(DOBRA).multiply(_a.makeRotationY(p.ang));
+    p.f.matrix.multiplyMatrices(p.b.M, p.ML).multiply(GONZO[p.k]).multiply(girada(p, p.ang));
     p.f.matrixWorld.copy(p.f.matrix);
   }
   tranca(p) {
-    const L = p.ML.clone().multiply(DOBRA).multiply(new Matrix4().makeRotationY(p.a * ABRE)), info = { type: 'build', p, porta: 1, mat: SOM[p.t], surface: PISA[p.t] };
+    if (p.k !== 'porta') return; // o piso do alçapão é firme por cima, aberto ou fechado: quem sobe passa pela escalada
+    const L = p.ML.clone().multiply(GONZO.porta).multiply(new Matrix4().makeRotationY(p.a * ABRE)), info = { type: 'build', p, porta: 1, mat: SOM[p.t], surface: PISA[p.t] };
     this.g.phys.addStatic(p.id + 'f', p.w.x, p.w.z, 2, (ph) => [ph.collider(this.forma(p.b.M, L, { c: [0.465, 1.0, 0], h: [0.45, 0.97, 0.03] }), info, GROUP.THIN)], info);
   }
   abre(p) {
@@ -1119,9 +1129,17 @@ export class Casa {
     p.mexe = true;
     bus.emit('porta', { x: p.w.x, y: p.w.y, z: p.w.z, on: !!p.a, mat: p.t });
   }
+  // Tampa do alçapão: abre para quem passa e se fecha atrás
+  tampa(p, on) {
+    if (!!p.a === !!on) return;
+    p.a = on ? 1 : 0;
+    p.mexe = true;
+    bus.emit('porta', { x: p.pw.x, y: p.pw.y, z: p.pw.z, on: !!on, mat: p.t });
+  }
   provide(p, add) {
     for (const q of this.portas) {
       const d = q.pw;
+      if (q.k !== 'porta') continue;
       if (Math.abs(d.x - p.x) > 3 || Math.abs(d.z - p.z) > 3) continue;
       add({ x: d.x, y: d.y, z: d.z, r: 1.9, pr: 0.1, text: q.a ? 'Fechar a porta' : 'Abrir a porta', fn: () => this.abre(q) });
     }
@@ -1163,7 +1181,7 @@ export class Casa {
       o.s += s + this.brilho(b, e[12], e[13], e[14]);
     };
     for (const p of b.L) if (!p.novo) poe({ k: p.k, t: p.t, M: p.ML, v: variacao(p) }, p.id + p.t);
-    for (const a of [...arremates([...b.L].filter((p) => !p.novo)), ...this.estacas(b), ...this.alicerce(b), ...this.degraus(b)]) {
+    for (const a of [...arremates([...b.L].filter((p) => !p.novo)), ...this.estacas(b), ...this.alicerce(b), ...this.degraus(b), ...(b.arv ? this.g.alto.escoras(b) : [])]) {
       const e = a.M.elements;
       poe({ k: a.k, t: a.t, M: a.M, v: a.v }, `${a.k}${a.t}${e[12].toFixed(1)},${e[13].toFixed(2)},${e[14].toFixed(1)},${e[0].toFixed(1)}`);
     }
@@ -1553,7 +1571,7 @@ export class Casa {
     return this.bases.some((b) => {
       if (Math.hypot(b.x - x, b.z - z) > b.r + r) return false;
       _w.set(x, b.y, z).applyMatrix4(b.inv);
-      for (const p of b.L) if (p.n < 2 && Math.abs(p.i * G - _w.x) < M + r && Math.abs(p.j * G - _w.z) < M + r) return true;
+      for (const p of b.L) if (p.n < 2 && Math.abs(p.i * G - _w.x) < M + r && Math.abs(p.j * G - _w.z) < M + r && p.w.y - this.g.world.heightAt(p.w.x, p.w.z) < 2.2) return true;
       return false;
     });
   }
@@ -1569,10 +1587,11 @@ export class Casa {
     for (const id of b.D || []) this.g.phys.removeStatic(id);
     const i = this.bases.indexOf(b);
     if (i >= 0) this.bases.splice(i, 1);
+    if (b.arv) this.g.alto.soltaArvore(b);
   }
   save() {
     const r = (v) => +v.toFixed(3);
-    return this.bases.map((b) => [r(b.x), r(b.y), r(b.z), r(b.yaw), [...b.L].map((p) => [p.k, p.t, p.i, p.j, p.n, p.d, p.q, p.o, Math.round(p.hp), p.a, ...(p.fx ? [p.fx] : [])]), ...(b.obra || b.en?.length ? [b.pe, this.obra.rapida.save(b)] : b.pe === 0 ? [0] : [])]);
+    return this.bases.map((b) => [r(b.x), r(b.y), r(b.z), r(b.yaw), [...b.L].map((p) => [p.k, p.t, p.i, p.j, p.n, p.d, p.q, p.o, Math.round(p.hp), p.k === 'porta' ? p.a : 0, ...(p.fx ? [p.fx] : [])]), ...(b.arv ? [b.pe, b.obra || b.en?.length ? this.obra.rapida.save(b) : 0, [b.arv, b.an, b.ag]] : b.obra || b.en?.length ? [b.pe, this.obra.rapida.save(b)] : b.pe === 0 ? [0] : [])]);
   }
   load(d) {
     for (const b of [...this.bases]) this.apaga(b);
@@ -1580,6 +1599,7 @@ export class Casa {
     for (const s of list(d)) {
       if (!Array.isArray(s) || !s.slice(0, 4).every((v) => Number.isFinite(v) && Math.abs(v) < 3000)) continue;
       const b = this.base(...s.slice(0, 4), s[5] === 0 ? 0 : 1);
+      if (Array.isArray(s[7]) && s[7].every(Number.isInteger)) this.g.alto.prendeArvore(b, ...s[7]);
       for (const q of list(s[4])) {
         if (!Array.isArray(q) || !CASA[q[0]] || !MATS[q[1]] || !q.slice(2, 10).every((v) => Number.isInteger(v)) || Math.abs(q[2]) > 60 || Math.abs(q[3]) > 60 || Math.abs(q[4]) > 40 || this.n >= MAX) continue;
         const [k, t, i, j, n, e, g, o, hp, a] = q, p = { k, t, i, j, n, d: e ? 1 : 0, q: g & 3, o: POSES[k]?.[o] && k !== 'pilar' ? o : 0, hp: clamp(hp, 1, MATS[t].hp), a: Math.sign(a || 0), fx: Number.isInteger(q[10]) ? q[10] : 0 };
@@ -1594,5 +1614,6 @@ export class Casa {
     for (const b of L.slice(1)) if (this.bases.includes(b)) this.arruma(b, true);
   }
 }
-const M90 = Math.PI / 2, ABRE = 1.68, DOBRA = new Matrix4().makeTranslation(-0.465, 0, 0), FORA = [1, 0], ABERTO = [1, 0], _l = [1, 0], _r = [1, 0];
+const girada = (p, a) => (p.k === 'porta' ? _a.makeRotationY(a) : _a.makeRotationZ(-a));
+const M90 = Math.PI / 2, ABRE = 1.68, FORA = [1, 0], ABERTO = [1, 0], _l = [1, 0], _r = [1, 0];
 const _um = new Vector3(1, 1, 1), _E = new Vector3(), _D = new Vector3(), _P = new Vector3(), _v = new Vector3(), _w = new Vector3(), _s = new Vector3(), _q = new Quaternion(), _m = new Matrix4(), _a = new Matrix4();

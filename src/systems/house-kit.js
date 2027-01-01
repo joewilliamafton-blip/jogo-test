@@ -10,6 +10,8 @@ export const COR = { casca: srgb(0x7a5f45), palha: srgb(0xab9468), corda: srgb(0
 export const varia = (c, k) => c.map((v) => v * k);
 export const sombra = (y) => 0.60 + 0.40 * Math.min(1, Math.max(0, y / 0.45));
 
+export const VAOZINHO = [-M + 0.08, -M + 0.92, -M + 0.08, -M + 0.92]; // vão do alçapão no piso: [x0, x1, z0, z1], na quina -x -z
+
 // Recorta um polígono convexo (x, y) pelo lado a·x + b·y <= c
 export function corta(P, [a, b, c]) {
   const o = [];
@@ -24,7 +26,40 @@ export function corta(P, [a, b, c]) {
   return o;
 }
 export const ret = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-// Placa: polígono com espessura de z0 a z1. ch: chanfro das quinas. deita: desenho do material corre em y
+// Abre um vão retangular [x0, x1, z0, z1] de cima a baixo numa malha já montada, cortando os triângulos que passam por ele
+export function vaza(g, [x0, x1, z0, z1]) {
+  const LISTAS = [['p', 3], ['n', 3], ['u', 2], ['c', 4], ['m', 4]], I = [], le = (k) => LISTAS.map(([a, n]) => g[a].slice(k * n, k * n + n));
+  const entre = (a, b, t) => a.map((A, q) => A.map((v, i) => v + (b[q][i] - v) * t)), grava = (q) => (LISTAS.forEach(([a], i) => g[a].push(...q[i])), g.count - 1);
+  // Separa um polígono pelo plano eixo = c: [lado de baixo, lado de cima]
+  const parte = (P, e, c) => {
+    const A = [], B = [];
+    P.forEach((p, i) => {
+      const q = P[(i + 1) % P.length], a = p[0][e] - c, b = q[0][e] - c;
+      if (a <= 0) A.push(p);
+      if (a >= 0) B.push(p);
+      if (a * b < 0) {
+        const m = entre(p, q, a / (a - b));
+        A.push(m), B.push(m);
+      }
+    });
+    return [A, B];
+  };
+  for (let t = 0; t < g.i.length; t += 3) {
+    const K = [g.i[t], g.i[t + 1], g.i[t + 2]], X = K.map((k) => g.p[k * 3]), Z = K.map((k) => g.p[k * 3 + 2]);
+    if (Math.max(...X) <= x0 || Math.min(...X) >= x1 || Math.max(...Z) <= z0 || Math.min(...Z) >= z1) {
+      I.push(...K);
+      continue;
+    }
+    const [a, r1] = parte(K.map(le), 0, x0), [r2, b] = parte(r1, 0, x1), [c, r3] = parte(r2, 2, z0), [, d] = parte(r3, 2, z1);
+    for (const P of [a, b, c, d]) if (P.length > 2) {
+      const k = P.map(grava);
+      for (let i = 1; i < k.length - 1; i++) I.push(k[0], k[i], k[i + 1]);
+    }
+  }
+  g.i = I;
+  return g;
+}
+// Placa: polígono com espessura de z0 a z1. ch: chanfro das quinas. deita: desenho do material corre em y. so 1: sem a face de baixo; so 2: a de baixo é lisa
 export function placa(g, P, z0, z1, o = {}) {
   if (P.length < 3) return g;
   const n = P.length, us = o.us ?? 1.2, ul = o.ul ?? us, ou = o.ou ?? 0, ov = o.ov ?? 0, uv = o.deita ? (x, y) => [y * us + ou, x * ul + ov] : (x, y) => [x * us + ou, y * ul + ov], ao = o.ao || (() => 1), c = o.ch || 0;
@@ -34,7 +69,7 @@ export function placa(g, P, z0, z1, o = {}) {
     return [x + dx * k, y + dy * k];
   }) : P;
   for (const s of o.so === 1 ? [1] : [1, -1]) {
-    const z = s > 0 ? z1 : z0, f = In.map(([x, y]) => g.v(x, y, z, 0, 0, s, ...uv(x, y), ao(y)));
+    const liso = s < 0 && o.so === 2, z = s > 0 ? z1 : z0 + (liso ? c : 0), f = (liso ? P : In).map(([x, y]) => g.v(x, y, z, 0, 0, s, ...uv(x, y), ao(y)));
     for (let i = 1; i < n - 1; i++) s > 0 ? g.tri(f[0], f[i], f[i + 1]) : g.tri(f[0], f[i + 1], f[i]);
   }
   for (let i = 0; i < n; i++) {
@@ -48,7 +83,7 @@ export function placa(g, P, z0, z1, o = {}) {
     const pi = In[i], qi = In[(i + 1) % n], u = e(...p, z1 - c, 0.6, A, 0), v = e(...q, z1 - c, 0.6, B, 0), w = e(...qi, z1, 0.8, B, -c), x = e(...pi, z1, 0.8, A, -c);
     g.tri(u, v, w);
     g.tri(u, w, x);
-    if (o.so === 1) continue;
+    if (o.so) continue;
     const u2 = e(...p, z0 + c, -0.6, A, 0), v2 = e(...q, z0 + c, -0.6, B, 0), w2 = e(...qi, z0, -0.8, B, -c), x2 = e(...pi, z0, -0.8, A, -c);
     g.tri(u2, w2, v2);
     g.tri(u2, x2, w2);

@@ -3,10 +3,10 @@
 import { BufferGeometry, BufferAttribute, Matrix4 } from 'three';
 import { Geo, srgb } from '../utils/geo.js';
 import { LAYER as L } from '../render/layers.js';
-import { G, H, LAJE, AP, SOBE, RAMPA, INCL, M, h01, COR, varia, sombra, corta, ret, placa, tora, bambu, amarra, caibro, viga, rebite, topo } from './house-kit.js';
+import { G, H, LAJE, AP, SOBE, RAMPA, INCL, M, VAOZINHO, h01, COR, varia, sombra, corta, ret, vaza, placa, tora, bambu, amarra, caibro, viga, rebite, topo } from './house-kit.js';
 import { PANOS, NOVO, PELES, LENHO, CORPO, COBRE, MACICO, FUNDO, ESTEIO, VARIAS, verga, vez } from './house-mats.js';
 
-export { G, H, LAJE, AP, SOBE, ESTEIO };
+export { G, H, LAJE, AP, SOBE, ESTEIO, VAOZINHO };
 // Preenche um retângulo do plano (x, y) com o material. o.corte: meia-plano que corta a peça (empena)
 const PANO = {
   ...PANOS,
@@ -196,7 +196,7 @@ const PECA = {
     else if (t === 'madeira') for (let i = 0; i < 12; i++) {
       const k = h01(i, 72), z = -M + (i + 0.5) * 0.2;
       g.set(varia(COR.tabua, 0.72 + 0.46 * k), L.GRAIN, 1).push(0, -0.004 * h01(i, 73), z, -Math.PI / 2, 0, 0);
-      placa(g, ret(-M, M, -0.097, 0.097), -0.044, 0, { us: 1.9, ul: 0.42, deita: true, ou: k * 5, ov: i * 0.31, ch: 0.005, so: 1 });
+      placa(g, ret(-M, M, -0.097, 0.097), -0.044, 0, { us: 1.9, ul: 0.42, deita: true, ou: k * 5, ov: i * 0.31, ch: 0.005, so: 2 });
       g.pop();
     } else if (t === 'pedra') {
       g.set(COR.reboco, L.CONCRETE, 1.1).push(0, -0.075, 0).box(G, 0.125, G, { bevel: 0, us: 0.8, ao: 0.7 }).pop();
@@ -223,6 +223,62 @@ const PECA = {
       else if (t === 'bambu') bambu(g, [x, -0.115, -M], [x, -0.115, M], 0.045, 5);
       else if (t === 'madeira') caibro(g, x, -0.092, 0, 0.09, 0.096, G, 0.75);
       else viga(g, x, -0.082, 0, 0.08, 0.116, G, 0.75);
+    }
+  },
+  // Piso com um vão na quina -x -z, emoldurado. A tampa é uma malha à parte
+  alcapao(g, t) {
+    const P = new Geo();
+    PECA.piso(P, t);
+    g.add(vaza(P, VAOZINHO));
+    batente(g, t);
+  },
+  // Tampa do alçapão, com o gonzo na origem: fechada, deita para -x
+  tampa(g, t) {
+    const w = VAOZINHO[1] - VAOZINHO[0] - 0.012, e = w / 2, corda = t !== 'ferro' && t !== 'cristal' && t !== 'tijolo';
+    if (t === 'ferro') {
+      g.set(COR.aco, L.STEEL, 1, 0.8).push(-e, -0.014, 0).box(w, 0.022, w, { bevel: 0.004, us: 0.8 }).pop();
+      for (const z of [-0.27, 0.27]) viga(g, -e, -0.040, z, w - 0.08, 0.030, 0.05, 0.8);
+    } else if (t === 'bambu') {
+      for (let i = 0; i < 9; i++) bambu(g, [-w + 0.005, -0.026, -e + (i + 0.5) * (w / 9)], [-0.005, -0.026, -e + (i + 0.5) * (w / 9)], w / 18.6, i);
+      for (const x of [-w + 0.12, -0.12]) bambu(g, [x, -0.082, -e + 0.02], [x, -0.082, e - 0.02], 0.026, 7);
+    } else if (t === 'palha') {
+      for (let i = 0; i < 10; i++) tora(g, [-w + 0.005, -0.030, -e + (i + 0.5) * (w / 10)], [-0.005, -0.030, -e + (i + 0.5) * (w / 10)], w / 20.8, i);
+      for (const x of [-w + 0.12, -0.12]) tora(g, [x, -0.088, -e + 0.02], [x, -0.088, e - 0.02], 0.024, 7);
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const k = h01(i, 91);
+        g.set(varia(COR.tabua, 0.74 + 0.42 * k), L.GRAIN, 1).push(0, -0.003 * h01(i, 92), -e + (i + 0.5) * (w / 5), -Math.PI / 2, 0, 0);
+        placa(g, ret(-w, 0, -w / 10 + 0.002, w / 10 - 0.002), -0.038, 0, { us: 1.9, ul: 0.42, deita: true, ou: k * 4, ov: i * 0.27, ch: 0.004 });
+        g.pop();
+      }
+      for (const x of [-w + 0.13, -0.13]) caibro(g, x, -0.056, 0, 0.08, 0.034, w - 0.05);
+    }
+    // Argola de corda ou de ferro para puxar
+    g.set(corda ? COR.corda : COR.acoE, corda ? L.ROPE : L.STEEL, 1, corda ? 0 : 0.75);
+    g.tube([[-w + 0.10, -0.01, -0.07], [-w + 0.08, 0.030, -0.06], [-w + 0.055, 0.040, 0], [-w + 0.08, 0.030, 0.06], [-w + 0.10, -0.01, 0.07]], 0.011, 5, { us: 1, vs: 6 });
+    // Gonzos: duas voltas de corda ou duas dobradiças
+    for (const z of [-0.26, 0.26]) {
+      if (corda) g.push(-0.004, -0.016, z, 0, Math.PI / 2, 0), amarra(g, 0, 0, 0, 0.030, 0.034, 0.05), g.pop();
+      else viga(g, -0.03, 0.006, z, 0.16, 0.012, 0.05);
+    }
+  },
+  // Paus em pé que prendem a plataforma no tronco, esticados de leve até a medida certa
+  escora: (g, t) => barrote(g, t, 1.8),
+  travessa: (g, t) => barrote(g, t, 4.3),
+  // Voltas de corda em torno de um tronco de raio 1
+  volta(g) {
+    g.set(COR.corda, L.ROPE, 1);
+    for (const [y, a] of [[-0.036, 0.02], [0, -0.015], [0.036, 0.012]]) g.tube(Array.from({ length: 19 }, (_, i) => {
+      const q = (i / 18) * Math.PI * 2;
+      return [Math.sin(q), y + a * Math.sin(q * 2), Math.cos(q)];
+    }), 0.020, 5, { us: 1, vs: 3.5 });
+  },
+  // Árvore que segura a casa, só para o retrato da planta
+  tronco(g) {
+    g.set(varia(COR.casca, 1.15), L.BARK, 1).tube([[0, -3.3, 0], [0.05, -1, 0], [-0.03, 1.5, 0], [0, 4.1, 0]], (t) => 0.42 - 0.16 * t, 12, { us: 2, vs: 0.6 });
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4, r = i ? 1.25 : 0;
+      g.set([0.16 + 0.05 * h01(i, 3), 0.27 + 0.07 * h01(i, 4), 0.07], L.CLOTH, 1).push(Math.sin(a) * r, 4.6 + 0.7 * h01(i, 5), Math.cos(a) * r).ball(1.05, 0.78, 1.05, 9, 6).pop();
     }
   },
   // Teto plano: mais leve que o piso, com a armação à vista por baixo. A face de cima fica em y = 0 e aguenta gente em cima
@@ -414,7 +470,7 @@ const PECA = {
     } else if (t === 'madeira') {
       for (const x of [-0.46, 0.46]) caibro(g, x, -0.47, 0, 0.05, 0.86, 0.25);
       g.set(varia(COR.tabua, 0.92), L.GRAIN, 1).push(0, 0, 0, -Math.PI / 2, 0, 0);
-      placa(g, ret(-0.56, 0.56, -0.155, 0.155), -0.045, 0, { us: 1.9, ul: 0.42, deita: true, ou: 2.1, ov: 0.4, ch: 0.007, so: 1 });
+      placa(g, ret(-0.56, 0.56, -0.155, 0.155), -0.045, 0, { us: 1.9, ul: 0.42, deita: true, ou: 2.1, ov: 0.4, ch: 0.007, so: 2 });
       g.pop();
     } else if (t === 'pedra') {
       g.set(varia(COR.pedra[1], 0.92), L.ROCK, 1).push(0, -0.50, 0).box(1.04, 0.80, 0.30, { bevel: 0.02, us: 0.75, ou: 0.3 }).pop();
@@ -491,6 +547,20 @@ const PECA = {
     }
   },
 };
+function barrote(g, t, L0) {
+  if (t === 'ferro') viga(g, 0, L0 / 2, 0, 0.085, L0, 0.085);
+  else if (t === 'bambu') bambu(g, [0, 0, 0], [0, L0, 0], 0.052, 3, 7);
+  else if (t === 'madeira' || t === 'cristal' || t === 'tijolo') caibro(g, 0, L0 / 2, 0, 0.10, L0, 0.10, 0.9);
+  else tora(g, [0, 0, 0], [0, L0, 0], t === 'palha' ? 0.048 : 0.062);
+}
+// Moldura do vão do alçapão: esconde as pontas cortadas do piso
+function batente(g, t) {
+  const [x0, x1, z0, z1] = VAOZINHO, e = 0.05, h = LAJE + 0.006, y = -LAJE / 2 + 0.001, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, lx = x1 - x0 + e * 2, lz = z1 - z0;
+  for (const [x, z, w, d] of [[mx, z0 - e / 2, lx, e], [mx, z1 + e / 2, lx, e], [x0 - e / 2, mz, e, lz], [x1 + e / 2, mz, e, lz]]) {
+    if (t === 'ferro') viga(g, x, y, z, w, h, d);
+    else caibro(g, x, y, z, w, h, d);
+  }
+}
 export const PECAS = Object.keys(PECA);
 // Material novo: usa a peça própria, a de outro material ou a comum
 for (const k of PECAS) {
@@ -551,6 +621,12 @@ const LONGE = {
     g.pop();
   },
   folha: (g, t) => chapa(g, t, ret(0, 0.93, 0.01, 1.97)),
+  alcapao: (g, t) => g.add(vaza(LONGE.piso(new Geo(), t), VAOZINHO)),
+  tampa: (g, t) => chapa(g.push(0, 0, 0, -Math.PI / 2, 0, 0), t, ret(-0.83, 0, -0.41, 0.41), { z0: -0.05, z1: -0.002, ao: () => 1 }).pop(),
+  escora: (g, t) => corpo(g, t).push(0, 0.9, 0).box(0.095, 1.8, 0.095, { bevel: 0, us: 1 }).pop(),
+  travessa: (g, t) => corpo(g, t).push(0, 2.15, 0).box(0.095, 4.3, 0.095, { bevel: 0, us: 1 }).pop(),
+  tronco: (g, t) => PECA.tronco(g, t),
+  volta: (g) => g.set(COR.corda, L.ROPE, 1).tube(Array.from({ length: 11 }, (_, i) => [Math.sin((i / 10) * Math.PI * 2), 0, Math.cos((i / 10) * Math.PI * 2)]), 0.045, 4, { us: 1, vs: 3.5 }),
 };
 LONGE.pe = (g, t) => LONGE.pilar(g, t, 1);
 LONGE.degrau = (g, t) => {
@@ -686,7 +762,7 @@ export function solidos(k, t) {
   }
   if (k === 'mureta') return [cx(-M, M, -LAJE, SOBE - LAJE, e)];
   if (k === 'empena') return [{ P: [[-M, -LAJE], [M, -LAJE], [M, SOBE], [-M, 0]].flatMap(([x, y]) => [[x, y, -e], [x, y, e]]) }];
-  if (k === 'piso' || k === 'teto') return [{ c: [0, -LAJE / 2, 0], h: [M, LAJE / 2, M] }];
+  if (k === 'piso' || k === 'teto' || k === 'alcapao') return [{ c: [0, -LAJE / 2, 0], h: [M, LAJE / 2, M] }];
   if (k === 'telhado') {
     const s = Math.sin(Math.atan2(SOBE, G)), c = Math.cos(Math.atan2(SOBE, G));
     return [casco([[-0.30, 0], [-0.30, 0.10], [RAMPA, 0], [RAMPA, 0.10]].map(([u, h]) => [0.02 + u * s + h * c, M - u * c + h * s]), M)];
@@ -698,3 +774,6 @@ export function solidos(k, t) {
   return [];
 }
 export const VAO = { porta: POR, janela: JAN };
+// Onde a folha de cada peça gira: porta na lateral, tampa do alçapão no lado de dentro do vão
+export const GONZO = { porta: new Matrix4().makeTranslation(-0.465, 0, 0), alcapao: new Matrix4().makeTranslation(VAOZINHO[1] - 0.006, 0, (VAOZINHO[2] + VAOZINHO[3]) / 2) };
+export const FOLHA = { porta: 'folha', alcapao: 'tampa' };

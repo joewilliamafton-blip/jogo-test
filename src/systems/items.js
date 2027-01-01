@@ -254,6 +254,13 @@ export const BUILDS = {
   caiaque: { veic: 1, name: 'Caiaque de couro', desc: 'Varas amarradas e couro esticado com resina. O mais rápido a remo e o mais leve; pedra e batida furam o couro.', need: [['galhoG', 8], ['couro|tecido', 5], ['corda', 4], ['resina', 4]], r: 1.3, slope: 1, hp: 240 },
   jangada: { veic: 1, name: 'Jangada', desc: 'Seis paus, vela de retalhos e remo de popa. Leva 200 quilos em 16 pilhas, tem âncora, e dá para andar e pescar em cima dela.', need: [['madeira', 14], ['tabua', 3], ['corda', 10], ['bambu', 3], ['tecido|couro', 6], ['pedra', 2]], r: 1.8, slope: 1, hp: 700 },
 };
+// Nas árvores: o que se vê aqui é o gasto do menor tamanho. Ele cresce com a altura ou com o vão, e quem faz a conta é alturas.js
+Object.assign(BUILDS, {
+  degraus: { alto: 1, name: 'Degraus no tronco', desc: 'Tábuas pregadas na casca, uma a cada 30 centímetros. Servem até em tronco grosso demais para abraçar, e subir por elas quase não cansa.', need: [['tabua', 3], ['galho', 3]], r: 0.5, slope: 1, hp: 120 },
+  escadaMao: { alto: 1, name: 'Escada de mão', desc: 'Dois paus compridos e travessas amarradas, apoiada na beirada de um piso alto. Alcança até 7 metros e meio.', need: [['galhoG', 3], ['corda', 1]], r: 0.5, slope: 1, hp: 120 },
+  escadaCorda: { alto: 1, name: 'Escada de corda', desc: 'Pendurada na beirada ou no vão do alçapão, desce até 18 metros. Balança com o vento e com quem sobe.', need: [['corda', 2], ['galhoG', 1]], r: 0.5, slope: 1, hp: 120 },
+  ponte: { alto: 1, name: 'Ponte de corda', desc: 'Liga duas casas na árvore, ou uma delas ao barranco, com até 24 metros de vão. Escolha uma ponta e depois a outra.', need: [['tabua', 4], ['corda', 4], ['galhoG', 4]], r: 0.5, slope: 1, hp: 200 },
+});
 for (const k in BUILDS) BUILDS[k].id = k;
 
 // ---- Casa por peças: cinco materiais, do mais frágil ao mais forte ----
@@ -275,6 +282,7 @@ export const CASA = {
   piso: { name: 'Piso', curto: 'Piso', desc: 'Vai no chão, na beira da água ou no alto, como andar de cima. Em terreno torto ganha estacas sozinho.',
     need: { palha: [['galho', 4], ['folhas', 4]], bambu: [['bambu', 5], ['corda', 1]], madeira: [['tabua', 5], ['madeira', 1]], pedra: [['pedra', 10]], barro: [['galho', 3], ['barro', 6]], tora: [['madeira', 5]], adobe: [['adobe', 8], ['barro', 2]], tijolo: [['tijolo', 8], ['barro', 2]], cristal: [['cristal', 6], ['lingote', 1]],
       ferro: [['lingote', 2], [SUC, 2]] } },
+  alcapao: { name: 'Piso com alçapão', curto: 'Alçapão', de: 'piso', mais: ['corda', 1], desc: 'Piso com uma portinhola na quina, para passar a escada ou o tronco. Ela se abre quando você chega por baixo; girar troca a quina.' },
   parede: { name: 'Parede', curto: 'Parede', desc: 'Em pé no chão, na borda do piso ou em cima de outra parede. Pode ficar em pé, de lado ou deitada.',
     need: { palha: [['galho', 3], ['folhas', 6], ['fibra', 2]], bambu: [['bambu', 5], ['corda', 1]], madeira: [['tabua', 5], ['madeira', 1]], pedra: [['pedra', 12], ['madeira', 1]], barro: [['galho', 4], ['barro', 6], ['fibra', 2]], tora: [['madeira', 7], ['fibra', 2]], adobe: [['adobe', 10], ['barro', 3]], tijolo: [['tijolo', 12], ['barro', 3]], cristal: [['cristal', 8], ['lingote', 1]],
       ferro: [['lingote', 3], [SUC, 2]] } },

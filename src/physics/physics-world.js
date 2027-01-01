@@ -194,7 +194,10 @@ export class PhysicsWorld {
   // Colisores de um tronco em pé, ou do toco até a altura H. As raízes em parede da samaúma são sólidas
   trunk(t, info, H) {
     const v = this.veg, k = v.tk[t], s = SPECIES[k], sc = v.ts[t], h = H ?? Math.min(7, s.h * sc * 0.6), x = v.tx[t], y = v.ty[t], z = v.tz[t], a = v.ta[t] / 2, D = [];
-    D.push(RAPIER.ColliderDesc.cylinder(h / 2 + 0.3, v.treeRadius(t) * (s.lobes ? 1.3 : 1.08) + 0.02).setTranslation(x, y + h / 2 - 0.3, z));
+    // Árvore que segura uma casa: o tronco tem a grossura certa em cada altura, para caber gente em volta dele lá em cima
+    const justo = H === undefined && this.fino?.(t);
+    if (justo) D.push(...justo);
+    else D.push(RAPIER.ColliderDesc.cylinder(h / 2 + 0.3, v.treeRadius(t) * (s.lobes ? 1.3 : 1.08) + 0.02).setTranslation(x, y + h / 2 - 0.3, z));
     if (s.lobes) for (const L of (this.lobes[k] ??= trunkLobes(v.geo[k][0], [-0.3, 0.6, 1.6, 3]))) {
       const top = Math.min(L.y1, h / sc), f = (top - L.y0) / (L.y1 - L.y0), P = [];
       if (f <= 0.02) continue;
@@ -364,7 +367,7 @@ export class PhysicsWorld {
   sphere(ox, oy, oz, dx, dy, dz, rad, max, groups = GROUP.Q_CAM) {
     this.ball ??= new Map();
     if (!this.ball.has(rad)) this.ball.set(rad, new RAPIER.Ball(rad));
-    const h = this.rw.castShape({ x: ox, y: oy, z: oz }, { x: 0, y: 0, z: 0, w: 1 }, { x: dx, y: dy, z: dz }, this.ball.get(rad), 0, max, true, undefined, groups);
+    const h = this.rw.castShape({ x: ox, y: oy, z: oz }, { x: 0, y: 0, z: 0, w: 1 }, { x: dx, y: dy, z: dz }, this.ball.get(rad), 0, max, true, undefined, groups, undefined, undefined, this.vaza);
     return h ? h.time_of_impact ?? h.timeOfImpact : null;
   }
   // Piso sob um ponto, incluindo estruturas e cavernas

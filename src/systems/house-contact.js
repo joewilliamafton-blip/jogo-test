@@ -6,7 +6,7 @@ const cx = (x0, x1, y0, y1, e = 0.06) => ({ c: [(x0 + x1) / 2, (y0 + y1) / 2, 0]
 const muro = [cx(-M, M, -LAJE, AP)], laje = [{ c: [0, -LAJE / 2, 0], h: [M, LAJE / 2, M], a: 0 }];
 // Caixas de cada peça no espaço dela; a = inclinação em torno de x
 const CAIXA = {
-  parede: muro, janela: muro, porta: muro, mureta: [cx(-M, M, -LAJE, SOBE - LAJE)], empena: [cx(-M, 0, -LAJE, SOBE / 2), cx(0, M, -LAJE, SOBE)], piso: laje, teto: laje,
+  parede: muro, janela: muro, porta: muro, mureta: [cx(-M, M, -LAJE, SOBE - LAJE)], empena: [cx(-M, 0, -LAJE, SOBE / 2), cx(0, M, -LAJE, SOBE)], piso: laje, teto: laje, alcapao: laje,
   telhado: [{ c: [0, SOBE / 2 + 0.07, 0], h: [M, 0.06, Math.hypot(G, SOBE) / 2 + 0.12], a: AGUA }], escada: [{ c: [0, H / 2 - 0.1, 0], h: [1.1, 0.12, Math.hypot(H, G) / 2 - 0.05], a: SUBIDA }],
   pilar: [{ c: [0, H / 2, 0], h: [0.09, H / 2, 0.09], a: 0 }], viga: [{ c: [0, 0, 0], h: [M, 0.09, 0.09], a: 0 }],
 };

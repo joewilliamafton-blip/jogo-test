@@ -377,7 +377,7 @@ export class Touch {
         cls(this.stick, 'corre', g.run);
         cls(this.b.block, 'on', g.combat.blocking);
         // Na casa por peças dá para pular e continuar a obra; virar, encaixe, subir e descer só aparecem quando servem
-        const h = { jump: B && !K, dodge: B && !(peca && K.pose()), crouch: B && !peca, use: K && B.tool, ergue: !(peca && B.livre), baixa: !(peca && B.livre) };
+        const alt = (peca && B.livre) || B?.alto === 'planta' || B?.alto === 'degraus', h = { jump: B && !K, dodge: B && !(peca && K.pose()), crouch: B && !peca, use: K && B.tool, ergue: !alt, baixa: !alt };
         for (const a in h) sty(this.b[a], 'display', h[a] ? 'none' : '');
         for (const a of ['attack', 'block']) sty(this.b[a], 'display', '');
       }
@@ -387,9 +387,9 @@ export class Touch {
     this.show(this.p1, a, D ? 'descer' : T ? 'largar' : 'mao', touch);
     this.show(this.p2, b, T && !b?.off ? 'mao' : 'usar', touch);
     if (B) {
-      const K = B.casa && g.build.casa, sim = B.planta ? `Erguer aqui: ${B.planta.name.toLowerCase()}` : B.veic ? (B.de ? `Pôr aqui: ${B.veic.curto.toLowerCase()}` : `Montar aqui: ${B.veic.curto.toLowerCase()}`) : !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
+      const K = B.casa && g.build.casa, sim = B.alto ? g.alto.frase(B) : B.planta ? `Erguer aqui: ${B.planta.name.toLowerCase()}` : B.veic ? (B.de ? `Pôr aqui: ${B.veic.curto.toLowerCase()}` : `Montar aqui: ${B.veic.curto.toLowerCase()}`) : !K ? 'Construir aqui' : B.tool === 'desmonta' ? 'Desmontar' : B.tool ? B.acao?.text : `Colocar ${CASA[K.peca].curto.toLowerCase()}`;
       this.show(this.p1, { text: B.ok ? sim : B.why || 'Olhe para onde a peça vai', off: !B.ok }, 'construir', touch);
-      if (!touch) this.show(this.p2, { text: !K ? 'Girar com R, cancelar com B' : B.tool ? 'Sair com B' : `R gira${K.pose() ? ', F vira' : ''}, ${B.livre ? 'roda sobe e desce' : 'Q troca o material'}, G ${K.solta ? 'liga' : 'desliga'} o encaixe`, off: 1 }, 'girar', true);
+      if (!touch) this.show(this.p2, { text: B.alto ? (B.alto === 'ponte' ? (B.a ? 'B volta ao começo' : 'Cancelar com B') : B.alto === 'planta' || B.alto === 'degraus' ? 'R gira, roda sobe e desce, B cancela' : 'Cancelar com B') : !K ? 'Girar com R, cancelar com B' : B.tool ? 'Sair com B' : `R gira${K.pose() ? ', F vira' : ''}, ${B.livre ? 'roda sobe e desce' : 'Q troca o material'}, G ${K.solta ? 'liga' : 'desliga'} o encaixe`, off: 1 }, 'girar', true);
     }
     cls(this.nav.journal, 'novo', this.ui.fresh);
     const rel = g.player.watch.on;

@@ -35,6 +35,7 @@ import { Farming } from './systems/farming.js';
 import { Cava } from './systems/digging.js';
 import { Veiculos } from './vehicles/fleet.js';
 import { Construction } from './systems/construction.js';
+import { Alturas } from './systems/alturas.js';
 import { Explore } from './systems/explore.js';
 import { Wildlife } from './systems/wildlife.js';
 import { Intro } from './systems/intro.js';
@@ -108,12 +109,13 @@ export class Game {
     this.fogo = new Fogo(this);
     this.vai = null; // caminhada automática até um alvo
     this.trepa = new Trepa(this);
+    this.alto = new Alturas(this);
     this.inter = new Interaction(this);
     this.explore = new Explore(this);
     this.lights = new Lights(this);
     this.amb = new Ambience(this);
     this.veic = new Veiculos(this);
-    this.inter.register(this.veic, this.drops, this.bow, this.trees, this.trepa, this.res, this.farm, this.cava, this.build);
+    this.inter.register(this.veic, this.drops, this.bow, this.trees, this.trepa, this.alto, this.res, this.farm, this.cava, this.build);
     // Cratera: ponto mais alto da lava
     let c = null;
     for (const p of this.water.lavaPts) if (!c || p.y > c.y) c = p;
@@ -458,7 +460,7 @@ export class Game {
     if (this.craft.busy && Math.hypot(I.move.x, I.move.y) > 0.4) this.craft.cancel();
     I.obra = !!this.build.mode?.casa;
     // Na obra, a roda do mouse sobe e desce a peça solta
-    if (I.zoomD && !(I.obra && !I.lastTouch && this.build.casa.ergue(-Math.sign(I.zoomD)))) cam.zoom = clamp(cam.zoom + I.zoomD * 0.35, 1.7, 6);
+    if (I.zoomD && !(!I.lastTouch && (I.obra ? this.build.casa.ergue(-Math.sign(I.zoomD)) : this.build.mode?.alto && this.alto.altura(-Math.sign(I.zoomD) * 0.3)))) cam.zoom = clamp(cam.zoom + I.zoomD * 0.35, 1.7, 6);
     if (P.view) {
       cam.first = !cam.first;
       cam.pitch = clamp(cam.pitch, -1.2, 1.1);
@@ -517,9 +519,11 @@ export class Game {
 
     // Modo construção troca o sentido dos botões
     if (this.build.mode) {
+      const alto = this.build.mode.alto;
+      if (alto) this.alto.ajusta(P, H, dt);
       if (P.rotate) this.build.rotate(1);
       if (P.attack || P.interact) this.build.confirm();
-      if (P.block || P.build) this.build.cancel();
+      if ((P.block || P.build) && !(alto && this.alto.volta())) this.build.cancel();
       return;
     }
     if (P.interact) {
@@ -793,6 +797,7 @@ export class Game {
     this.grab.update(dt);
     this.craft.update(dt);
     this.build.update(dt, hours, secs);
+    this.alto.update(dt);
     this.wild?.update(dt, hours);
     this.pois?.update(dt, hours);
     this.birutas.update(dt);

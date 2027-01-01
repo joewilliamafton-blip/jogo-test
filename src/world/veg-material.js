@@ -1,10 +1,10 @@
 // Materiais da vegetação e das rochas: vento por peso, translucidez, corte no tronco, rachaduras, cristal e impostores.
-import { ShaderMaterial, DoubleSide, NoBlending, FrontSide, Vector3, Vector4, Matrix3 } from 'three';
+import { ShaderMaterial, DoubleSide, NoBlending, FrontSide, Vector3, Vector4, Matrix3, Matrix4 } from 'three';
 import { makeMat, propTex, propSurface, U } from '../render/materials.js';
 import { LAYER } from '../render/textures.js';
 import { CRYSTAL, VEINS } from '../render/glsl.js';
 
-export const vegU = { uFA: { value: null }, uFAs: { value: 2048 } };
+export const vegU = { uFA: { value: null }, uFAs: { value: 2048 }, uPoda: { value: new Matrix4() }, uPodaH: { value: new Vector3() } }; // uPoda: caixa da casa na árvore mais próxima, onde folha não entra
 export const rockU = { uTA: { value: null }, uTB: { value: null } };
 
 const VARY = 'varying vec2 vUv;\nvarying vec4 vCol;\nvarying vec4 vMat;\nvarying vec4 vIn;\n';
@@ -60,6 +60,9 @@ const INST_VERT = /* glsl */ `
       vIn.zw = vec2(1.0);
     #endif
   #endif
+  #ifndef PLANT
+    if (aMat.x < -0.5 && uPodaH.x > 0.0) { vec3 pq = abs((uPoda * vec4(wp, 1.0)).xyz) - uPodaH; vIn.w = min(vIn.w, clamp(max(pq.x, max(pq.y, pq.z)) * 12.0, -4.0, 1.0)); }
+  #endif
 `;
 const VPARS = /* glsl */ `
 attribute vec4 color;
@@ -71,6 +74,10 @@ varying vec3 vLP;
 attribute vec4 aI0;
 attribute vec4 aI1;
 uniform vec4 uLod;
+#endif
+#ifndef PLANT
+uniform mat4 uPoda;
+uniform vec3 uPodaH;
 #endif
 #ifdef PLANT
 uniform sampler2D uTrample;
@@ -140,9 +147,9 @@ const HERO_NOTCH = /* glsl */ `
 `;
 
 const FRAG = /* glsl */ `
-  #ifndef HERO
+  // Galho que atravessaria a casa na árvore é serrado rente às paredes
+  if (uPodaH.x > 0.0 && vMat.x > -0.5 && vMat.z > 0.2 && vMat.z < 0.6) { vec3 pq = abs((uPoda * vec4(vWP, 1.0)).xyz) - uPodaH; if (max(pq.x, max(pq.y, pq.z)) < 0.0) discard; }
   if (vIn.z < 0.999 || vIn.w < 0.999) { float dz = ign(gl_FragCoord.xy); if (dz < 1.0 - vIn.z || dz >= vIn.w) discard; }
-  #endif
   #ifdef HERO
   gl_FragDepth = gl_FragCoord.z;
   #endif
@@ -190,7 +197,7 @@ const FRAG = /* glsl */ `
 const DFRAG = /* glsl */ `
   if (vMat.x < -0.5) { ${LEAF_TEX} if (vao) discard; }
 `;
-const FPARS = `uniform highp sampler2DArray uPA;\nuniform highp sampler2DArray uPB;\nuniform sampler2D uFA;\nuniform float uFAs;\n${HERO_PARS}${DITHER}
+const FPARS = `uniform mat4 uPoda;\nuniform vec3 uPodaH;\nuniform highp sampler2DArray uPA;\nuniform highp sampler2DArray uPB;\nuniform sampler2D uFA;\nuniform float uFAs;\n${HERO_PARS}${DITHER}
 #ifdef HERO
 uniform mat3 vWR;
 #endif

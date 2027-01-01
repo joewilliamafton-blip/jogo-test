@@ -44,6 +44,14 @@ class Planta {
     for (const i of xs) for (const j of zs) this.p('pilar', i, j, n);
     return this;
   }
+  // Planta que se ergue presa a uma árvore; f monta a versão para tronco grosso
+  grosso(f) {
+    const P = new Planta(this.id, this.name);
+    f(P);
+    this.arvore = 1;
+    this.largo = P.L;
+    return this;
+  }
   // Entrada sem porta: ganha degraus sozinha quando fica acima do chão
   entrada(i, j, n = 0, d = 0) {
     this.en.push([i, j, n, d]);
@@ -77,13 +85,22 @@ export const PLANTAS = Object.fromEntries([
     .fila('###', 0, 0, 0, 0).fila('##', 0, 0, 0, 1).fila('##', 3, 0, 0, 1).pilares(0, [0, 3], [2]).fila('###', 0, 0, 2, 0)
     .p('mureta', 0, 0, 2, 1).p('mureta', 3, 0, 2, 1).p('empena', 0, 1, 2, 1, 0).p('empena', 3, 1, 2, 1, 0).p('empena', 0, 0, 3, 1, 0).p('empena', 3, 0, 3, 1, 0)
     .p('telhado', 0, 1, 2).p('telhado', 1, 1, 2).p('telhado', 2, 1, 2).p('telhado', 0, 0, 3).p('telhado', 1, 0, 3).p('telhado', 2, 0, 3),
+  // Nas árvores: o tronco passa na quina das quatro células do meio. Tronco grosso passa pelo meio da célula 0,0 (lista `largo`)
+  nova('plataforma', 'Plataforma', 'Piso preso no tronco, com alçapão para quem sobe por ele. É o começo de qualquer casa na árvore.')
+    .p('alcapao', 0, 0, 0).piso(-1, -1, 2, 2, 0, '0,0').grosso((P) => P.p('alcapao', 0, 0, 0).piso(-1, -1, 3, 3, 0, '0,0')),
+  nova('arvore', 'Casa na árvore', 'Um quarto em volta do tronco, com alçapão, janelas, porta e varanda.')
+    .p('alcapao', 0, -1, 0, 0, 1).piso(-1, -1, 2, 3, 0, '0,-1').sala(-1, -1, 2, 2, 0, 'oo', 'o#', 'o#', '#D').fila('- ', -1, 2, 0, 0).fila('-', -1, 1, 0, 1).fila('-', 1, 1, 0, 1).duas(-1, -1, 2, 2)
+    .grosso((P) => {
+      P.p('alcapao', 0, 0, 0, 0, 0).piso(-1, -1, 3, 4, 0, '0,0').sala(-1, -1, 3, 3, 0, 'o#o', 'o#o', 'o#o', 'oDo').fila('- -', -1, 3, 0, 0).fila('-', -1, 2, 0, 1).fila('-', 2, 2, 0, 1);
+      for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) P.p('teto', i, j, 2);
+    }),
 ].map((P) => [P.id, P]));
 
 // De baixo para cima; no mesmo nível: piso, pilar, parede, escada, viga e telhado
 // Escada que nasce no alto se segura no piso onde chega: vem logo depois dele
 const FASE = { f: 0, p: 1, w: 2, s: 3, v: 4, r: 5 }, ordem = (a) => (a[0] === 'escada' && a[3] ? (a[3] + 2) * 10 + 0.5 : a[3] * 10 + FASE[classeDe(a[0])]);
 for (const P of Object.values(PLANTAS)) {
-  P.L.sort((a, b) => ordem(a) - ordem(b) || b[2] - a[2] || a[1] - b[1]);
+  for (const L of [P.L, P.largo || []]) L.sort((a, b) => ordem(a) - ordem(b) || b[2] - a[2] || a[1] - b[1]);
   // Tamanho em células: as bordas e quinas ficam meia célula para trás do próprio número
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y1 = 0;
   for (const [k, i, j, n, d] of P.L) {
@@ -100,9 +117,9 @@ export function soma(L, t) {
   return [...S];
 }
 // Desenho leve da lista inteira, com os arremates quando a casa está completa
-export function plantaGeo(L, t, fim = true) {
+export function plantaGeo(L, t, fim = true, tronco = false) {
   const P = L.map((a) => peca(a, t));
-  return junta([...P.map((p) => ({ k: p.k, t, M: lugar(p.k, p.i, p.j, p.n, p.d, p.q) })), ...(fim ? arremates(P) : [])], 1);
+  return junta([...P.map((p) => ({ k: p.k, t, M: lugar(p.k, p.i, p.j, p.n, p.d, p.q) })), ...(fim ? arremates(P) : []), ...(tronco ? [{ k: 'tronco', t, M: lugar('pilar', 0, 0, 0) }] : [])], 1);
 }
 const PASSO = 0.2, PERTO = 9; // segundos por peça; até onde se afastar sem parar a obra
 const nPecas = (n) => `${n} ${n === 1 ? 'peça' : 'peças'}`;
@@ -361,7 +378,7 @@ export class Rapida {
       // Oferece no ponto mais perto do que falta
       let e = null, d = 3.4;
       for (const a of o.L) {
-        if (a[3] > 3) continue;
+        if (a[3] - (b.an || 0) > 3) continue;
         const M = lugar(a[0], a[1], a[2], 0, a[4], a[5]).elements, D = _v.set(M[12], 0, M[14]).applyMatrix4(b.M).distanceTo(_w.set(p.x, b.y, p.z));
         if (D < d) d = D, e = { x: _v.x, z: _v.z };
       }

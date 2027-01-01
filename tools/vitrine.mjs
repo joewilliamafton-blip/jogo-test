@@ -1,7 +1,7 @@
 // Vitrine: fotografa modelos do jogo lado a lado, sem abrir o jogo inteiro. Serve para conferir a forma de cada peça.
 // uso: node tools/vitrine.mjs saida.png id[:vista],id[:vista]... [--px=420] [--cols=4] [--fonte=item|obra|leve|aviao|casa|veiculo|bicho]
 // Na fonte `aviao`, `peça@nome` usa uma câmera pronta de tools/vitrine/aviao.js
-// vistas: inteiro (padrão), cabeca (30 cm do alto), lado, frente, topo, perto
+// vistas: inteiro (padrão), cabeca (30 cm do alto), lado, frente, topo, baixo, perto
 import { createRequire } from 'node:module';
 import { writeFileSync, readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -54,7 +54,7 @@ window.foto = (ids, px, cols, fonte, giro, sobe, clay) => {
     const b = geo.boundingBox.clone();
     if (vista === 'cabeca') b.min.y = Math.max(b.min.y, b.max.y - 0.30);
     if (vista === 'pe') b.max.y = Math.min(b.max.y, b.min.y + 0.30);
-    const c = b.getCenter(new Vector3()), yaw = vista === 'lado' ? -Math.PI / 2 : vista === 'frente' ? 0 : vista === 'tras' ? Math.PI : vista === 'atras' ? Math.PI + giro : -Math.PI / 2 + giro, up = vista === 'topo' ? 1.35 : vista === 'lado' || vista === 'frente' ? 0.02 : sobe;
+    const c = b.getCenter(new Vector3()), yaw = vista === 'lado' ? -Math.PI / 2 : vista === 'frente' ? 0 : vista === 'tras' ? Math.PI : vista === 'atras' ? Math.PI + giro : -Math.PI / 2 + giro, up = vista === 'topo' ? 1.35 : vista === 'baixo' ? -0.6 : vista === 'lado' || vista === 'frente' ? 0.02 : sobe;
     const d = new Vector3(Math.sin(yaw) * -1 * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up)), rt = new Vector3().crossVectors(new Vector3(0, 1, 0), d).normalize(), u2 = new Vector3().crossVectors(d, rt);
     u.uL0.value.copy(d).multiplyScalar(0.55).addScaledVector(rt, -0.75).addScaledVector(u2, 0.8).normalize();
     u.uL1.value.copy(d).multiplyScalar(0.3).addScaledVector(rt, 1).addScaledVector(u2, 0.1).normalize();

@@ -180,6 +180,7 @@ export class Vegetation {
     this.te = f();
     this.tw = f();
     this.tk = new Uint8Array(n);
+    this.quieta = new Set(); // árvores que seguram uma casa: o tronco não balança
     this.tst = new Uint8Array(n); // 0 viva, 1 toco, 2 oculta (em corte ou queda), 3 toco removido
     this.tid = new Uint32Array(n);
     this.tcell = new Int32Array(TN * TN).fill(-1);
@@ -674,7 +675,7 @@ export class Vegetation {
         if (d > D1 + m) continue;
         const sp = this.sp[tk[t]], s = this.ts[t];
         if (!this.sphere(x, y + sp.y * s * 0.5, z, Math.max(sp.x, sp.y * 0.5) * s)) continue;
-        const sw = SWAYK[tk[t]] / Math.max(0.5, s);
+        const sw = this.quieta.has(t) ? 0 : SWAYK[tk[t]] / Math.max(0.5, s);
         if (d < D0 + m) this.t0[tk[t]].add(x, y, z, s, this.ta[t], this.te[t], this.tw[t], sw);
         if (d > D0 - 5 - m) this.t1[tk[t]].add(x, y, z, s, this.ta[t], this.te[t], this.tw[t], sw);
       }
@@ -755,7 +756,7 @@ export class Vegetation {
         if (this.tst[t]) continue;
         const s = this.ts[t], sp = this.sp[tk(this, t)], x = this.tx[t], y = this.ty[t], z = this.tz[t];
         if (!inside(x, y + sp.y * s * 0.5, z, Math.max(sp.x, sp.y * 0.5) * s)) continue;
-        T[this.tk[t]].add(x, y, z, s, this.ta[t], this.te[t], 0, SWAYK[this.tk[t]] / Math.max(0.5, s));
+        T[this.tk[t]].add(x, y, z, s, this.ta[t], this.te[t], 0, this.quieta.has(t) ? 0 : SWAYK[this.tk[t]] / Math.max(0.5, s));
       }
       for (let t = this.rstart[k], q = this.rstart[k + 1]; t < q; t++) {
         if (this.rst[t] || (this.rcv[t] && !this.deep)) continue;

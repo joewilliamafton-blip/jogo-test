@@ -147,7 +147,7 @@ export class Controller {
       const h = ph.cast(p.x, p.y + y, p.z, dx, 0, dz, RAD + 0.55);
       if (h && h.ny < 0.55 && (!hit || h.d < hit.d)) hit = h;
     }
-    if (hit?.info?.type === 'tree') return !this.swim && this.wish.m > 0.3 && hit.d < RAD + 0.5 && !!this.agarra?.(hit.info.i);
+    if (hit?.info?.type === 'tree' || hit?.info?.alto) return !this.swim && this.wish.m > 0.3 && hit.d < RAD + 0.5 && !!this.agarra?.(hit.info.i, hit.info.alto);
     if (!hit) return false;
     const f = hit.d + 0.34, tx = p.x + dx * f, tz = p.z + dz * f, top = ph.cast(tx, p.y + 2.15, tz, 0, -1, 0, 1.85);
     if (!top || top.ny < 0.66) return false;
@@ -211,6 +211,7 @@ export class Controller {
       c.t += dt / c.T;
       const t = Math.min(1, c.t), u = smoothstep(0, 0.62, t), f = smoothstep(0.42, 1, t);
       p.set(c.from.x + (c.to.x - c.from.x) * f, c.from.y + (c.to.y - c.from.y) * u, c.from.z + (c.to.z - c.from.z) * f);
+      if (c.y1 !== undefined) this.yaw = c.y0 + angDiff(c.y0, c.y1) * smoothstep(0, 0.45, t); // saindo de um alçapão: vira para a borda onde apoia as mãos
       this.rb.setNextKinematicTranslation({ x: p.x, y: p.y + this.h / 2, z: p.z });
       this.speed = 0;
       this.air = 0;

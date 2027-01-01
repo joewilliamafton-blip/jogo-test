@@ -79,6 +79,7 @@ export class Construction {
   // leva: objeto que já existe e está mudando de lugar
   start(k, t, leva = null) {
     if (CASA[k]) return this.casa.start(k, t);
+    if (PLANTAS[k]?.arvore || BUILDS[k]?.alto) return this.g.alto.start(k, t);
     if (PLANTAS[k]) return this.rapida.start(k, t);
     if (BUILDS[k].veic) return this.patio.start(k, t);
     this.cancel(true);
@@ -100,6 +101,7 @@ export class Construction {
   rotate(s = 1) {
     const m = this.mode;
     if (m?.casa) return this.casa.gira(s);
+    if (m?.alto) return this.g.alto.gira(s);
     if (m?.planta) return void (m.rot = (m.rot + s) & 3);
     if (m?.veic) return void ((m.rot += s * 0.2618), (m.t = 0));
     if (m && !DEF[m.k].mural) m.onde ? (m.quarto = (m.quarto + s) & 3) : (m.rot += s * 0.2618), m.t = 0;
@@ -108,6 +110,7 @@ export class Construction {
     const m = this.mode;
     if (!m) return;
     for (const q of m.m) this.g.scene.remove(q);
+    if (m.alto) for (const q of m.m) q.geometry.dispose();
     this.mode = null;
     if (m.leva) this.firma(m.leva);
     if (!quiet) bus.emit('buildMode', { k: null });
@@ -214,6 +217,7 @@ export class Construction {
   }
   preview(dt) {
     if (this.mode.casa) return this.casa.preview(dt);
+    if (this.mode.alto) return this.g.alto.preview(dt);
     if (this.mode.planta) return this.rapida.preview(dt);
     if (this.mode.veic) return this.patio.preview(dt);
     const m = this.mode;
@@ -324,6 +328,7 @@ export class Construction {
   confirm() {
     const m = this.mode, g = this.g;
     if (m?.casa) return this.casa.confirm();
+    if (m?.alto) return this.g.alto.confirm();
     if (m?.planta) return this.rapida.confirm();
     if (m?.veic) return this.patio.confirm();
     if (!m || g.busy) return;
@@ -689,12 +694,13 @@ export class Construction {
   save() {
     const r = (v) => +v.toFixed(3), fx = {};
     for (const b of this.list) if (b.fixed) fx[b.id] = this.state(b);
-    return { l: this.list.filter((b) => !b.fixed).map((b) => ({ k: b.k, p: [r(b.x), r(b.y), r(b.z), r(b.yaw)], c: b.cave ? 1 : 0, ...(b.em ? { e: b.em } : 0), ...this.state(b) })), fx, h: this.casa.save() };
+    return { l: this.list.filter((b) => !b.fixed).map((b) => ({ k: b.k, p: [r(b.x), r(b.y), r(b.z), r(b.yaw)], c: b.cave ? 1 : 0, ...(b.em ? { e: b.em } : 0), ...this.state(b) })), fx, h: this.casa.save(), a: this.g.alto?.save() };
   }
   load(d) {
     for (const b of [...this.list]) if (!b.fixed) this.remove(b);
     // A casa vem antes: os móveis se apoiam no piso dela
     this.casa.load(d?.h);
+    this.g.alto?.load(d?.a);
     const put = (b, s) => {
       if (Number.isFinite(s.h)) b.hp = clamp(s.h, 1, BUILDS[b.k]?.hp || 999);
       b.fuel = num(s.f, 0, 0, 999);

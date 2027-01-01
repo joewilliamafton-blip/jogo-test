@@ -176,7 +176,7 @@ export function galga(P, E) {
     [n, ar] = ciclo(E.f + fp);
     y = 0.3 - a + n * a;
     z = d + E.incl * y - ar * 0.06;
-    poe(P.legs[k], s * (L - 0.05), z - 0.075, s * 5, 6 + ar * 14, y + 0.02 + ar * 0.03);
+    poe(P.legs[k], s * (L - 0.05), z - 0.075, s * 5, 6 + ar * 14, y + (E.pisa ?? 0.02) + ar * 0.03);
   }
   const m = Math.sin(E.f * TAU);
   P.hip[0] = 0.90;
@@ -199,7 +199,7 @@ export class Trepa {
     this.salto = 0; // tempo em que o pulo ainda não agarra de novo, depois de soltar
     this.bracos = { L: g.player.anim.arm[0], R: g.player.anim.arm[1] };
     this.avisoT = 0;
-    g.player.ctrl.agarra = (t) => this.agarra(t);
+    g.player.ctrl.agarra = (t, o) => this.agarra(t, o);
   }
   get ativo() {
     return this.S;
@@ -268,10 +268,13 @@ export class Trepa {
     const g = this.g, c = g.player.ctrl;
     return !(this.S || c.monta || c.climb || c.swim || c.stagger > 0 || g.dead || g.cine || g.sleeping || g.sitting || g.veic.mao);
   }
-  // Pulo contra uma árvore: agarra o tronco
-  agarra(t) {
+  // Pulo contra uma árvore ou uma escada (o): agarra nela
+  agarra(t, o) {
     const g = this.g;
     if (!this.pode() || g.build.mode || this.salto > 0 || (g.busy && g.busy !== 'block')) return false;
+    const E = (o || g.alto.degrausEm(t))?.E;
+    if (E) this.naEscada(E, clamp(g.player.ctrl.pos.y + 0.16, E.y0 + 0.25, E.y1 - 0.05));
+    if (E || o) return !!E;
     const r = this.recusa(t);
     if (r) {
       this.nota(r);
@@ -313,11 +316,12 @@ export class Trepa {
     const c = this.g.player.ctrl, p = c.pos, y = o.y ?? p.y + 0.32, e = this.eixo(t, y + 0.9, _e);
     this.g.trees.hero(t);
     const a = o.a ?? Math.atan2(p.x - e.x, p.z - e.z);
-    this.comeca({ kind: 'tronco', t, a, y, d: Math.min(FOLGA + GALHO, this.corpo(t, a, y)), top: this.topo(t), f: 0, kv: 1, ka: 0, dir: 0, T: o.T });
+    this.comeca({ kind: 'tronco', t, a, y, d: Math.min(FOLGA + GALHO, this.corpo(t, a, y)), top: this.topo(t), f: 0, kv: 1, ka: 0, dir: 0, T: o.T, desce: o.desce });
   }
-  // Pega a escada E, a partir da altura y dos pés
-  naEscada(E, y, T) {
-    this.comeca({ kind: 'escada', E, y, f: y / CE, T });
+  // Pega a escada E, a partir da altura y dos pés. As passadas contam do degrau mais alto: mão e pé caem sempre em cima de um.
+  // desce: quem estava em cima do piso primeiro passa para fora dele e depois abaixa
+  naEscada(E, y, T, desce) {
+    this.comeca({ kind: 'escada', E, y, f: (y - (E.zero || 0)) / CE, T, desce });
   }
   // Solta: v é a velocidade com que o corpo sai
   solta(x = 0, y = 0, z = 0) {
@@ -338,11 +342,11 @@ export class Trepa {
   }
   // Passa do tronco ou da escada para um piso, apoiando as mãos na borda
   sai(to) {
-    const c = this.g.player.ctrl, h = Math.max(0.3, to.y - c.pos.y);
+    const c = this.g.player.ctrl, h = Math.max(0.3, to.y - c.pos.y), y0 = c.yaw;
     c.trepa = null;
     this.fim();
     c.vel.set(0, 0, 0);
-    c.climb = { t: 0, T: 0.40 + h * 0.34, from: c.pos.clone(), to: new Vector3(to.x, to.y + 0.02, to.z), h };
+    c.climb = { t: 0, T: 0.40 + h * 0.34, from: c.pos.clone(), to: new Vector3(to.x, to.y + 0.02, to.z), h, y0, y1: Math.atan2(to.x - c.pos.x, to.z - c.pos.z) };
     bus.emit('climb', { h, leve: 1 });
   }
   // Onde a partida salva deixa quem estava no alto
@@ -402,8 +406,8 @@ export class Trepa {
     const L = this.alvo(S, _a);
     if (S.tt < 1) {
       S.tt = Math.min(1, S.tt + dt / S.T);
-      const u = smoothstep(0, 1, S.tt);
-      c.pos.set(lerp(S.de.x, L.x, u), lerp(S.de.y, L.y, u), lerp(S.de.z, L.z, u));
+      const u = smoothstep(0, S.desce ? 0.55 : 1, S.tt), v = S.desce ? smoothstep(0.30, 1, S.tt) : u;
+      c.pos.set(lerp(S.de.x, L.x, u), lerp(S.de.y, L.y, v), lerp(S.de.z, L.z, u));
       c.yaw = S.dy + angDiff(S.dy, L.yaw) * u;
     } else {
       c.pos.set(L.x, L.y, L.z);
@@ -431,7 +435,8 @@ export class Trepa {
     let want = cai ? -cai : S.my > 0 ? S.my * 0.92 * (S.rapido ? 1.45 : 1) * (1 - molhado * 0.25) * ritmo : S.my * 1.45 * (S.rapido ? 1.3 : 1) * ritmo;
     if (want > 0 && (!this.livre(c, S) || this.galho(S, S.y + 0.10, S.a))) want = 0;
     S.vy = approach(S.vy, want, want ? dt * (cai ? 7 : 5) : dt * 9);
-    const e = this.eixo(S.t, S.y + 0.9, _e), lado = cai ? 0 : (S.mx * 0.80 * (S.rapido ? 1.3 : 1)) / (e.r + FOLGA);
+    // Com um alçapão em cima, quem só sobe é levado para o lado dele
+    const rumo = !cai && S.my > 0.3 && !S.mx ? g.alto.rumo(S) : null, e = this.eixo(S.t, S.y + 0.9, _e), lado = cai ? 0 : ((rumo === null ? S.mx : clamp(rumo * 4, -1, 1)) * 0.80 * (S.rapido ? 1.3 : 1)) / (e.r + FOLGA);
     // Para a direita de quem olha o tronco, o ângulo em volta dele cresce
     S.va = approach(S.va, lado, dt * 7);
     if (S.va && (!this.lado(c, S, dt) || this.galho(S, S.y, S.a + Math.sign(S.va) * 0.10))) S.va = 0;
@@ -461,6 +466,10 @@ export class Trepa {
       }
     }
     if (cai && S.vy < -1) this.raspa(dt, S, c, e);
+    if (S.my > 0.3 && !cai && S.tt >= 1) {
+      const to = g.alto.saida(S.t, S.y, S.copa || S.y >= S.top - 0.03);
+      if (to) return this.sai(to);
+    }
     this.pousa(S, c);
   }
   // Troca de apoio: cada meio ciclo uma mão agarra de novo
@@ -490,9 +499,9 @@ export class Trepa {
   livre(c, S) {
     const p = c.pos, h = this.g.phys.cast(p.x, p.y + 1.3, p.z, 0, 1, 0, 0.62, GROUP.Q_SOLID, c.col, (k) => {
       const i = this.g.phys.info.get(k.handle);
-      return i?.type !== 'tree' && i?.type !== 'plant' && !this.g.alto?.passa(i, p, S);
+      return i?.type !== 'tree' && i?.type !== 'plant' && !this.g.alto.passa(i, p);
     });
-    if (h && S.my > 0.3) this.nota('Tem um piso no caminho. Dê a volta no tronco ou suba pelo alçapão.');
+    if (h && S.my > 0.3 && !(S.kind === 'tronco' && Math.abs(this.g.alto.rumo(S) ?? 0) > 0.06)) this.nota('Tem um piso no caminho. Dê a volta no tronco ou suba pelo alçapão.');
     return !h;
   }
   // Nada do lado para onde vai?
@@ -501,7 +510,7 @@ export class Trepa {
     for (const y of [0.35, 1.2, 1.7]) {
       const h = this.g.phys.cast(p.x, p.y + y, p.z, s, 0, k, 0.40 + Math.abs(S.va * dt), GROUP.Q_SOLID, c.col, (q) => {
         const i = this.g.phys.info.get(q.handle);
-        return i?.type !== 'tree' && i?.type !== 'plant' && !(i?.type === 'build' && i.p?.k === 'piso' && y > 1);
+        return i?.type !== 'tree' && i?.type !== 'plant' && !(i?.type === 'build' && (i.p?.k === 'piso' || i.p?.k === 'alcapao') && y > 1);
       });
       if (h) return false;
     }
@@ -561,7 +570,7 @@ export class Trepa {
     const S = this.S, c = this.g.player.ctrl;
     if (S.kind === 'escada') {
       const L = S.E.lugar(S.y, _a);
-      galga(this.PE, { f: S.f, d: L.d ?? 0.33, incl: S.E.incl || 0, larg: S.E.larg, grosso: S.E.grosso, arm: this.bracos });
+      galga(this.PE, { f: S.f, d: L.d ?? 0.33, incl: L.incl ?? S.E.incl ?? 0, larg: S.E.larg, grosso: S.E.grosso, pisa: S.E.pisa, arm: this.bracos });
       return;
     }
     const v = c.view, y = c.viewYaw, s = Math.sin(y), k = Math.cos(y);
@@ -582,6 +591,7 @@ export class Trepa {
     const usa = g.held && (g.held.food || g.held.use || g.held.wear || ['torch', 'flare', 'water', 'hammer', 'veic'].includes(g.held.tool?.kind));
     g.veg.treesNear(p.x, p.z, 2.4, (t) => {
       if (g.veg.tst[t] === 1 || g.veg.tst[t] === 3) return;
+      if (g.alto.degrausEm(t)) return; // tem degraus deste lado: quem oferece é a escada
       const e = this.eixo(t, p.y + 1, _e), dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) - e.r;
       // Só de frente e bem perto: árvore é o que mais tem na ilha
       if (d > 0.85 || Math.abs(angDiff(g.player.cam.yaw + Math.PI, Math.atan2(dx, dz))) > 0.6) return;

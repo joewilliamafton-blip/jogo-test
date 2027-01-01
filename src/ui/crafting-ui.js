@@ -2,6 +2,7 @@
 import { RECIPES, BUILDS, CASA, MATS, ITEMS, STATION } from '../systems/items.js';
 import { FAMILIA, ORDEM } from '../systems/house.js';
 import { PLANTAS, soma } from '../systems/house-plans.js';
+import { exemplo } from '../systems/alturas.js';
 import { bus } from '../utils/events.js';
 import { $, $$, el, glyph, esc, chips } from './dom.js';
 import { ico } from './icons.js';
@@ -152,12 +153,12 @@ export class CraftUI extends ListUI {
 }
 
 // O que se constrói: peça por peça, a casa inteira de uma vez, os objetos do acampamento e os veículos
-const MODOS = ['Livre', 'Rápida', 'Acampamento', 'Veículos'];
+const MODOS = ['Livre', 'Rápida', 'Nas árvores', 'Acampamento', 'Veículos'];
 export class BuildUI extends ListUI {
   mount(at, head) {
     this.cat = null;
     this.base(at, head, 'Construir', MODOS);
-    if (this.cur && !this.cur.casa) $$('.fichas button', at)[this.cur.planta ? 1 : this.cur.veic ? 3 : 2].click();
+    if (this.cur && !this.cur.casa) $$('.fichas button', at)[this.cur.planta && !this.cur.planta.arvore ? 1 : this.cur.planta || this.cur.alto ? 2 : this.cur.veic ? 4 : 3].click();
     this.draw();
     this.enter();
   }
@@ -167,9 +168,11 @@ export class BuildUI extends ListUI {
     return (this.t ??= C.t || [...ORDEM].reverse().find((t) => C.tem(CASA.parede.need[t])) || 'palha');
   }
   draw() {
-    const g = this.g, C = g.build.casa, modo = this.cat || MODOS[0], t = this.mat;
+    const g = this.g, C = g.build.casa, modo = this.cat || MODOS[0], t = this.mat, inteira = (P) => ({ planta: P, id: P.id, name: P.name, desc: P.desc, need: soma(P.L, t) }), casas = Object.values(PLANTAS);
     const L = modo === 'Livre' ? FAMILIA.flat().map((k) => ({ casa: 1, id: k, name: CASA[k].name, desc: CASA[k].desc, need: CASA[k].need[t] }))
-      : modo === 'Rápida' ? Object.values(PLANTAS).map((P) => ({ planta: P, id: P.id, name: P.name, desc: P.desc, need: soma(P.L, t) })) : Object.values(BUILDS).filter((b) => !b.veic === (modo !== 'Veículos'));
+      : modo === 'Rápida' ? casas.filter((P) => !P.arvore).map(inteira)
+        : modo === 'Nas árvores' ? [...casas.filter((P) => P.arvore).map(inteira), ...Object.values(BUILDS).filter((b) => b.alto)]
+          : Object.values(BUILDS).filter((b) => !b.alto && !b.veic === (modo !== 'Veículos'));
     const pode = (b) => (b.planta ? C.tem(b.need) : b.casa ? C.tem(b.need) : g.inv.has(b.need));
     this.cur = L.find((b) => b.id === this.cur?.id) || L[0];
     this.l.innerHTML = '';
@@ -188,7 +191,9 @@ export class BuildUI extends ListUI {
     if (b.casa || P) this.escolha(D, (m) => (P ? g.build.rapida.alcance(P.L, m) > 0 : C.tem(CASA[b.id].need[m])));
     this.mats(b.need, D, b.casa || P ? (sp) => C.conta(sp) : undefined);
     // Casa inteira pode começar com o que houver: o resto fica marcado no lugar
-    if (P) el('p', 'fraco', n >= P.L.length ? `${P.L.length} peças. Você tem tudo.` : `${P.L.length} peças. ${n ? `Agora dá para erguer ${n}; o resto fica marcado no terreno até você trazer mais.` : 'Ainda não dá para erguer a primeira.'}`, D);
+    if (P) el('p', 'fraco', n >= P.L.length ? `${P.L.length} peças. Você tem tudo.` : `${P.L.length} peças. ${n ? `Agora dá para erguer ${n}; o resto fica marcado no lugar até você trazer mais.` : 'Ainda não dá para erguer a primeira.'}`, D);
+    if (P?.arvore) el('p', 'fraco', 'Serve em jatobá, samaúma, ipê, figueira, pinheiro e embaúba. Você escolhe a altura.', D);
+    if (b.alto) el('p', 'fraco', exemplo(b.id), D);
     if (b.casa || P) el('p', 'fraco', 'Vale o material da mochila e o das caixas por perto.', D);
     const k = el('button', 'btn larga forte', `${glyph('construir')}<span>${ok ? 'Escolher o lugar' : 'Faltam materiais'}</span>`, D);
     k.style.marginTop = 'auto';
