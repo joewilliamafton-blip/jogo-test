@@ -195,6 +195,41 @@ export function kit() {
       this.run(62);
       return { certo: !!p && p.k === k && p.i === i && p.j === j && p.n === n && (!w || p.d === d), p, why, novas: C.n - a };
     },
+    // Plataforma ou casa na árvore t, pelo modo de construção, com quem ergue do lado ang
+    naArvore(k, t, { ang = 0, dist = 3.3, alt, mat = 'madeira' } = {}) {
+      const A = g.alto, v = g.veg, e = g.trepa.eixo(t, v.ty[t] + 1.4, { x: 0, z: 0, r: 0 }), x = e.x + Math.sin(ang) * dist, z = e.z + Math.cos(ang) * dist, N = {};
+      g.inv.weight = () => 0;
+      for (const q of ['piso', 'parede', 'porta', 'telhado']) for (const [id] of __CASA[q].need[mat]) N[id.split('|')[0]] = 1;
+      const enche = () => {
+        for (const id in N) if (g.inv.count(id) < 60) this.give(id, 90);
+      };
+      enche();
+      this.at(x, z, Math.atan2(e.x - x, e.z - z));
+      this.run(10);
+      g.build.start(k, mat);
+      if (alt) g.build.mode.alt = alt;
+      this.run(14);
+      const m = g.build.mode, r = { ok: m.ok, why: m.why, alt: m.alt, ag: m.O?.ag };
+      g.build.confirm();
+      for (let i = 0; r.ok && i < 50 && !(A.baseDe(t) && !A.baseDe(t).obra); i++) {
+        enche();
+        this.run(60);
+        const q = A.baseDe(t);
+        if (q?.obra && !q.obra.anda) g.build.rapida.segue(q);
+      }
+      for (let i = 0; i < 20 && g.busy; i++) this.run(10);
+      return { ...r, b: A.baseDe(t) };
+    },
+    // Sobe segurando para a frente até estar em pé de novo
+    sobe(max = 1200) {
+      const T = g.trepa, c = g.player.ctrl;
+      this.key('up', true);
+      let n = 0;
+      for (; n < max && (T.S || c.climb || n < 20); n += 10) this.run(10), (g.surv.st = 100);
+      this.key('up', false);
+      this.run(40);
+      return n;
+    },
     // Casa pronta de uma vez, para os casos que não testam a obra: 3 x 2 células
     pronta(x, z, t, alt = 0, yaw = 0) {
       const C = g.build.casa, b = C.base(x, g.world.heightAt(x, z) + 0.35, z, yaw), p = (k, i, j, n, d = 0, q = 0) => C.poe(b, { k, t, i, j, n, d, q });

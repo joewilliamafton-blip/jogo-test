@@ -118,6 +118,10 @@ export class Alturas {
     }
     return L;
   }
+  // Há um andar com alçapão logo acima de quem está na altura y?
+  acima(t, y) {
+    return this.g.veg.quieta.has(t) && this.alcapoes(t).some((e) => e.Y > y + 1 && e.Y < y + 4);
+  }
   // Ponto dentro do vão do alçapão q?
   noVao(q, x, z, f = 0) {
     const dx = x - q.pw.x, dz = z - q.pw.z, s = Math.sin(q.b.yaw), c = Math.cos(q.b.yaw), e = (VAOZINHO[1] - VAOZINHO[0]) / 2 + f;
@@ -279,6 +283,7 @@ export class Alturas {
     if (g.player.ctrl.inCave) return 'Só ao ar livre';
     if (C.n + K.length > AGUENTA) return 'Limite de peças atingido';
     if (b0?.obra) return 'Termine antes a obra que já está nesta árvore';
+    if (b0 && !this.segura(b0, n)) return 'O tronco é fino demais para outro andar nessa altura';
     if (b0 && m.planta.id !== 'plataforma') return 'Esta árvore já segura uma plataforma. Continue a casa em cima dela com as peças soltas';
     const b = { M: m.M.clone().setPosition(x, y, z), x, y, z, yaw };
     let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9, alto = 0;
@@ -815,9 +820,16 @@ export class Alturas {
       a0 = Math.min(a0, q.i), a1 = Math.max(a1, q.i), c0 = Math.min(c0, q.j), c1 = Math.max(c1, q.j), n0 = Math.min(n0, q.n), n1 = Math.max(n1, q.n + 2);
     }
     if (n1 < 0) return void H.set(0, 0, 0);
-    for (const q of b.L) if (classeDe(q.k) === 'r') n1 = Math.max(n1, q.n + 1);
+    // As águas do telhado: a cumeeira corre onde a fileira mais alta termina
+    const T = vegU.uPodaT.value.set(0, 0, 0, 0), R = [...b.L].filter((q) => classeDe(q.k) === 'r');
+    if (R.length) {
+      const n = Math.max(...R.map((q) => q.n)), x = (q) => (q.q & 1 ? (q.i + LADO[q.q & 3][0] / 2 - (a0 + a1) / 2) * G : (q.j + LADO[q.q & 3][1] / 2 - (c0 + c1) / 2) * G), L = R.filter((q) => q.n === n), e = L[0].q & 1;
+      n1 = Math.max(n1, n + 1);
+      if (L.every((q) => (q.q & 1) === e && Math.abs(x(q) - x(L[0])) < 0.1)) T.set(e, 1 - e, x(L[0]), SOBE / G);
+    }
     H.set(((a1 - a0 + 1) * G) / 2 - 0.05, ((n1 - n0) * SOBE) / 2 + 0.1, ((c1 - c0 + 1) * G) / 2 - 0.05);
     vegU.uPoda.value.makeTranslation((-(a0 + a1) / 2) * G, (-(n0 + n1) / 2) * SOBE + 0.1, (-(c0 + c1) / 2) * G).multiply(b.inv);
+    return H;
   }
 
   // ---- Persistência ----

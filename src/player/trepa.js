@@ -595,10 +595,10 @@ export class Trepa {
       const e = this.eixo(t, p.y + 1, _e), dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) - e.r;
       // Só de frente e bem perto: árvore é o que mais tem na ilha
       if (d > 0.85 || Math.abs(angDiff(g.player.cam.yaw + Math.PI, Math.atan2(dx, dz))) > 0.6) return;
-      const tem = g.trees.canShake(t) && g.held?.tool?.kind !== 'axe', off = this.recusa(t);
+      const cima = g.alto.acima(t, p.y), tem = !cima && g.trees.canShake(t) && g.held?.tool?.kind !== 'axe', off = this.recusa(t);
       if (off && (tem || MOLE[g.trees.sp(t).id] || g.veg.ts[t] < 0.6)) return;
       if (tem && usa) return;
-      add({ x: e.x, y: p.y + 1.35, z: e.z, r: e.r + 1.25, text: 'Subir na árvore', key: tem ? 'use' : undefined, pr: tem ? 0.1 : -0.35, off: off || '', fn: () => c.grounded && this.sobe(t) });
+      add({ x: e.x, y: p.y + 1.35, z: e.z, r: e.r + 1.25, text: cima ? 'Subir para o outro andar' : 'Subir na árvore', key: tem ? 'use' : undefined, pr: cima ? 0.45 : tem ? 0.1 : -0.35, off: off || '', fn: () => c.grounded && this.sobe(t) });
     });
   }
 }

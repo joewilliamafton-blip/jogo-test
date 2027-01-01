@@ -286,7 +286,7 @@ export const CASA = {
   parede: { name: 'Parede', curto: 'Parede', desc: 'Em pé no chão, na borda do piso ou em cima de outra parede. Pode ficar em pé, de lado ou deitada.',
     need: { palha: [['galho', 3], ['folhas', 6], ['fibra', 2]], bambu: [['bambu', 5], ['corda', 1]], madeira: [['tabua', 5], ['madeira', 1]], pedra: [['pedra', 12], ['madeira', 1]], barro: [['galho', 4], ['barro', 6], ['fibra', 2]], tora: [['madeira', 7], ['fibra', 2]], adobe: [['adobe', 10], ['barro', 3]], tijolo: [['tijolo', 12], ['barro', 3]], cristal: [['cristal', 8], ['lingote', 1]],
       ferro: [['lingote', 3], [SUC, 2]] } },
-  janela: { name: 'Parede com janela', curto: 'Janela', de: 'parede', desc: 'Deixa entrar luz e dá para ver quem chega. Deitada, vira um alçapão.' },
+  janela: { name: 'Parede com janela', curto: 'Janela', de: 'parede', desc: 'Deixa entrar luz e dá para ver quem chega. Deitada, vira uma claraboia.' },
   porta: { name: 'Parede com porta', curto: 'Porta', de: 'parede', mais: ['corda', 1], desc: 'Vem com a porta pronta, que abre e fecha. Fechada, nenhum bicho entra.' },
   mureta: { name: 'Meia parede', curto: 'Mureta', de: 'parede', k: 0.5, desc: 'Para varanda e sacada. Também sobe o telhado meio andar.' },
   empena: { name: 'Empena', curto: 'Empena', de: 'parede', k: 0.5, desc: 'O triângulo que fecha a lateral embaixo do telhado.' },
