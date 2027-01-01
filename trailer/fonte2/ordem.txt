@@ -1,0 +1,1 @@
+base.js,planos.js,velho1.js,velho2.js,voo.js,cena.js,casa.js,lugares.js,misterio.js,final.js,ad.js,mec.js
